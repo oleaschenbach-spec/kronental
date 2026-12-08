@@ -1,14 +1,13 @@
-// Simulation: zwei einfache Computer-Spieler spielen viele Partien gegeneinander.
+// Simulation: zwei einfache Computer-Spieler (src/logic/bot.js) spielen viele Partien gegeneinander.
 // Prüft, dass die Regeln nichts kaputtmachen (Rohstoffe 0–3, keine Karte geht verloren),
 // und misst, wie lange eine Partie dauert.
 // Aufruf: npm run sim   (oder: node tools/sim.mjs 500 für 500 Partien)
 // Beendet sich mit Fehlercode 1, wenn ein Fehler auftritt oder zu viele Partien hängen bleiben.
 const G = await import('../src/logic/game.js');
-const { CARDS, DECK } = await import('../src/data/cards.js');
+const { playTurn } = await import('../src/logic/bot.js');
+const { DECK } = await import('../src/data/cards.js');
 const GAMES = +(process.argv[2] || 200);
-const has = n => typeof G[n] === 'function';
 
-const rnd = a => a[Math.floor(Math.random() * a.length)];
 function check(g) {
   for (const p of g.players) for (const c of Object.values(p.grid)) {
     if (c.type === 'land' && !(c.stock >= 0 && c.stock <= 3)) throw new Error('stock ' + c.stock);
@@ -18,87 +17,12 @@ function check(g) {
   if (cards !== DECK.length) throw new Error(`Karten verloren: ${cards} statt ${DECK.length}`);
 }
 
-function placeLands(g, i) {
-  while (g.pendingLand.length) {
-    let t = [];
-    for (const a of [0, 1]) { t = G.validTargets(g, i, a ? { kind: 'land', anywhere: a } : { kind: 'land' }); if (t.length) { G.build(g, i, a ? { kind: 'land', anywhere: a } : { kind: 'land' }, ...rnd(t)); break; } }
-    if (!t.length) G.discardPendingLand(g);
-  }
-}
-
-function resolvePicks(g, i) {
-  if (!has('pickOptions')) return;
-  let guard = 0;
-  while (g.players[i].picks.length && guard++ < 20) {
-    const o = G.pickOptions(g, i);
-    if (!o.options.length) { G.skipPick(g, i); continue; }
-    if (o.kind === 'swap') {
-      const t = G.totals(g.players[i]);
-      const give = G.RES.filter(r => t[r] > 1).sort((a, b) => t[b] - t[a])[0];
-      const get = G.RES.filter(r => r !== give && G.capacity(g.players[i], r) > 0).sort((a, b) => t[a] - t[b])[0];
-      if (!give || !get) { G.skipPick(g, i); continue; }
-      G.resolvePick(g, i, { give, get });
-    } else G.resolvePick(g, i, rnd(o.options));
-  }
-}
-
 const stats = { days: [], played: {}, swaps: 0, errors: 0, stuck: 0 };
+const hooks = { check, onAction: id => { stats.played[id] = (stats.played[id] || 0) + 1; }, onSwap: () => stats.swaps++ };
 for (let n = 0; n < GAMES; n++) {
   const g = G.createGame();
   try {
-    while (g.winner === null && g.day < 400) {
-      const i = g.current, p = g.players[i];
-      G.startTurn(g);
-      check(g);
-      if (g.winner !== null) break;
-      resolvePicks(g, i);
-      let acted = true, steps = 0;
-      while (acted && steps++ < 30 && g.winner === null) {
-        acted = false;
-        for (const kind of ['city', 'settlement']) {
-          if (p.stacks[kind] && G.canAfford(p, G.COST[kind])) {
-            const t = G.validTargets(g, i, { kind });
-            if (t.length) { G.build(g, i, { kind }, ...rnd(t)); acted = true; }
-            if (kind === 'settlement' && acted) {
-              if (g.scoutPick) while (g.scoutPick) G.scoutTake(g, rnd(g.landStack).res);
-              placeLands(g, i);
-            }
-          }
-        }
-        for (let idx = 0; idx < p.hand.length && !acted; idx++) {
-          const c = CARDS[p.hand[idx]];
-          if (c.color === 'yellow') {
-            if (!G.canPlayAction(g, i, idx)) continue;
-            const id = p.hand[idx];
-            const arg = id === 'sterndeuterin' ? G.actionTargets(g, i, idx)[0] : undefined;
-            if (G.playAction(g, i, idx, arg).ok) { stats.played[id] = (stats.played[id] || 0) + 1; resolvePicks(g, i); acted = true; }
-            continue;
-          }
-          if (!G.canAfford(p, c.cost)) continue;
-          const t = G.validTargets(g, i, { kind: 'card', idx });
-          if (t.length) { G.build(g, i, { kind: 'card', idx }, ...rnd(t)); acted = true; }
-        }
-        if (!acted && p.stacks.road && G.canAfford(p, G.COST.road) && !G.validTargets(g, i, { kind: 'settlement' }).length) {
-          const t = G.validTargets(g, i, { kind: 'road' });
-          if (t.length) { G.build(g, i, { kind: 'road' }, ...rnd(t)); acted = true; }
-        }
-        if (!acted) {
-          const t = G.totals(p);
-          const give = G.RES.find(r => t[r] >= 3);
-          const want = ['erz', 'getreide', 'holz', 'lehm', 'wolle', 'gold'].find(r => r !== give && t[r] < 2 && G.capacity(p, r) > 0);
-          if (give && want && G.bankTrade(g, give, want)) acted = true;
-        }
-        check(g);
-      }
-      if (has('swapCard') && p.hand.length && Math.random() < 0.3) {
-        const si = g.cardStacks.findIndex(s => s.length);
-        if (si >= 0 && G.swapCard(g, 0, si)) stats.swaps++;
-      }
-      let guard = 0;
-      while (G.needsDraw(g) && guard++ < 10) { const si = g.cardStacks.findIndex(s => s.length); G.drawFrom(g, si); }
-      check(g);
-      G.endTurn(g);
-    }
+    while (g.winner === null && g.day < 400) playTurn(g, hooks);
     if (g.winner === null) {
       stats.stuck++;
       if (stats.stuck <= 3) {

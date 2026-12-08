@@ -15,8 +15,10 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 
 ## Aufbau des Codes
 - `src/logic/game.js`: alle Spielregeln, **ohne Grafik und ohne DOM** (soll später beim Online-Modus auf dem Gerät des Gastgebers laufen). Offene Auswahlen (`picks`) liegen im Spielstand, damit jeder Spieler in seinem eigenen Zug wählt.
+- `src/logic/bot.js`: einfacher Computer-Spieler (für die Simulation und die zufällige Spielszene im Startbild).
 - `src/data/cards.js`: alle Karten mit Kosten und Wirkung.
-- `src/app.js`: Zugablauf (Weitergeben, Tageswechsel, Herold, Bauen, Nachziehen).
+- `src/app.js`: Startbild, Menüs, Zugablauf (Weitergeben, Tageswechsel, Herold, Bauen, Nachziehen), Speichern/Weiterspielen.
+- `src/settings.js`: Einstellungen und Spielstand im Browser-Speicher (localStorage). Ändert sich der Aufbau des Spielstands, `SAVE_VERSION` erhöhen.
 - `src/ui/hud.js`, `src/ui/uiart.js`, `src/style.css`: Holz-Oberfläche und Fenster.
 - `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
 - `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
@@ -33,7 +35,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `npm run icons`: App-Symbole neu erzeugen
 
 ## Testen im Browser
-`window.kronental` ist die laufende App (`.g` ist der Spielstand). Nach dem Laden einmal auf den Bildschirm tippen (Spielerwechsel), dann die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen.
+`window.kronental` ist die laufende App (`.g` ist der Spielstand, `.screen` ist `'title'` oder `'game'`). Das Spiel startet im Startbild: „Neues Spiel“ tippen, dann einmal auf den Bildschirm tippen (Spielerwechsel) und die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen (auch Hochformat 768 × 1024). Zum Testen eines frischen Starts vorher `localStorage.clear()`.
 
 ## Veröffentlichen
 - Alles auf dem Zweig `main` wird automatisch geprüft (`npm run check`) und auf **GitHub Pages** veröffentlicht (`.github/workflows/deploy.yml`). Nach 1–2 Minuten ist die neue Version online. Die iPad-App holt sie beim nächsten Öffnen (eventuell App einmal ganz schließen und neu öffnen).

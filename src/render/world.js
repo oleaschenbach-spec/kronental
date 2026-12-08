@@ -392,11 +392,49 @@ export class World {
     }
   }
 
+  // Startbild: Wolken und ihre Schatten ziehen langsam über das Tal, ab und zu funkelt eine Landschaft.
+  drawAmbient(ctx, t) {
+    const { W, H } = this;
+    if (!this.cloudArt) {
+      this.cloudArt = [5, 9, 13].map(seed => {
+        const [c, g] = cv(120, 64);
+        S.cloud(g, 60, 34, 17, seed);
+        const [s, sg] = cv(120, 64);
+        sg.drawImage(c, 0, 0);
+        sg.globalCompositeOperation = 'source-in';
+        sg.fillStyle = 'rgba(10,40,20,0.17)';
+        sg.fillRect(0, 0, 120, 64);
+        return { c, s };
+      });
+    }
+    const span = W + 180, sec = t / 1000;
+    const drift = [
+      { art: 0, speed: 5, off: 40, y: Math.round(H * 0.24), shadowOnly: true },
+      { art: 1, speed: 3.5, off: 260, y: Math.round(H * 0.6), shadowOnly: true },
+      { art: 2, speed: 7, off: 500, y: Math.round(H * 0.06) },
+    ];
+    for (const d of drift) {
+      const x = Math.round(((sec * d.speed + d.off) % span) - 150);
+      const a = this.cloudArt[d.art];
+      ctx.drawImage(a.s, x + 14, d.y + (d.shadowOnly ? 0 : 46));
+      if (!d.shadowOnly) ctx.drawImage(a.c, x, d.y);
+    }
+    if (t - (this.lastSparkle || 0) > 1100) {
+      this.lastSparkle = t;
+      const lands = Object.entries(this.grid).filter(([, c]) => c.type === 'land' && c.stock > 0);
+      if (lands.length) {
+        const [k] = lands[Math.floor(Math.random() * lands.length)];
+        this.sparkle(...k.split(',').map(Number));
+      }
+    }
+  }
+
   // Ein Bild pro Bildschirm-Aktualisierung
   frame(t) {
     const ctx = this.ctx;
     if (!this.scene) return;
     ctx.drawImage(this.scene, 0, 0);
+    if (this.ambient) this.drawAmbient(ctx, t);
 
     // Leuchtende Bauplätze (pulsieren sanft)
     if (this.targets.length) {

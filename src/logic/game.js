@@ -124,13 +124,15 @@ export function vp(g, i) {
 }
 
 // ---------- Neues Spiel ----------
-export function createGame() {
+// opts.names: Namen der beiden Spieler, opts.winVp: Siegpunkte zum Gewinnen (Einstellungen)
+export function createGame(opts = {}) {
+  const names = opts.names || ['Spieler 1', 'Spieler 2'];
   const deck = shuffle([...DECK]);
   const third = Math.ceil(deck.length / 3);
   const cardStacks = [deck.slice(0, third), deck.slice(third, 2 * third), deck.slice(2 * third)];
   const landStack = shuffle([...LAND_STACK]).map(res => ({ res, num: d6() }));
 
-  const players = ['Spieler 1', 'Spieler 2'].map((name, i) => {
+  const players = names.map((name, i) => {
     const grid = {};
     grid[key(4, 6)] = { type: 'settlement' };
     grid[key(5, 6)] = { type: 'road' };
@@ -146,7 +148,7 @@ export function createGame() {
   });
 
   return {
-    players, current: 0, day: 0, phase: 'start',
+    players, current: 0, day: 0, phase: 'start', winVp: opts.winVp || WIN_VP,
     landStack, cardStacks, eventDeck: shuffle([...EVENT_CARDS]),
     knightOwner: null, millOwner: null, winner: null,
     pendingLand: [], pendingAt: null, scoutPick: 0,
@@ -501,8 +503,11 @@ function updateFigures(g) {
   g.millOwner = t0 > tradePoints(b) && t0 > 0 ? 0 : t1 > tradePoints(a) && t1 > 0 ? 1 : null;
 }
 
+// Siegpunkte zum Gewinnen (in den Einstellungen wählbar, sonst 12)
+export const winTarget = g => g.winVp || WIN_VP;
+
 function checkWin(g) {
   for (let i = 0; i < 2; i++) {
-    if (vp(g, i) >= WIN_VP) { g.winner = i; g.phase = 'over'; return; }
+    if (vp(g, i) >= winTarget(g)) { g.winner = i; g.phase = 'over'; return; }
   }
 }

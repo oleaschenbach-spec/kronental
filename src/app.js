@@ -1,9 +1,11 @@
 // Steuerung: verbindet Spiellogik, Welt und Oberfläche (Zugablauf, Bauen, Eingabe).
 import * as G from './logic/game.js';
+import { randomScenario } from './logic/bot.js';
 import { CARDS } from './data/cards.js';
 import { World, MAP_W, MAP_H, C } from './render/world.js';
 import { Hud, slot } from './ui/hud.js';
 import { cloudWall, iconUrl } from './ui/uiart.js';
+import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES } from './settings.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt' };
@@ -12,11 +14,13 @@ export class App {
   constructor() {
     this.canvas = document.getElementById('world');
     this.world = new World(this.canvas);
-    this.g = G.createGame();
+    this.settings = loadSettings();
+    this.screen = 'title';  // 'title' = Startbild, 'game' = laufendes Spiel
+    this.g = randomScenario();
     this.viewIdx = 0;
     this.mode = null;
     this.targets = [];
-    this.busy = false;     // während Animationen keine Eingabe
+    this.busy = true;      // während Animationen (und im Startbild) keine Eingabe auf der Karte
     this.lastHerald = null;
     this.hud = new Hud(this);
 
@@ -25,9 +29,90 @@ export class App {
     this.setupInput();
     const loop = t => { this.world.frame(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
+    // Wird die App auf dem iPad weggewischt, sofort speichern
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); });
+    addEventListener('pagehide', () => this.saveNow());
 
+    this.showTitle(false);
+  }
+
+  // ---------- Startbild und Menüs ----------
+  // Im Hintergrund eine zufällige Spielszene: zwei Computer-Spieler haben ein paar Tage gespielt.
+  showTitle(newScene = true) {
+    this.saveNow();
+    this.screen = 'title';
+    if (newScene) this.g = randomScenario();
+    const g = this.g;
+    const size = i => Object.keys(g.players[i].grid).length;
+    this.viewIdx = size(1) > size(0) ? 1 : 0;
+    this.mode = null; this.targets = []; this.lastHerald = null;
+    this.busy = true;
+    this.hud.closeModal();
+    this.hud.hideOverlay();
+    this.world.ambient = true;
     this.refresh();
-    this.beginTurn();
+    this.hud.showTitle(this.savedInfo());
+  }
+
+  // Kurzinfo zum gespeicherten Spiel für das Startbild
+  savedInfo() {
+    const s = loadGame();
+    if (!s) return null;
+    return { day: Math.max(1, s.day), names: `${s.players[0].name} gegen ${s.players[1].name}` };
+  }
+
+  startGame(g, resume) {
+    this.hud.closeModal();
+    this.hud.clouds(() => {
+      this.screen = 'game';
+      this.g = g;
+      this.world.ambient = false;
+      this.hud.hideTitle();
+      this.viewIdx = g.current;
+      this.mode = null; this.targets = []; this.lastHerald = null;
+      this.refresh();
+    }, () => (resume ? this.resume() : this.beginTurn()));
+  }
+
+  // Gespeichertes Spiel dort fortsetzen, wo es aufgehört hat
+  resume() {
+    const g = this.g, hud = this.hud;
+    if (g.phase === 'start') { this.beginTurn(); return; }
+    this.viewIdx = g.current;
+    this.busy = true;
+    this.refresh();
+    hud.handoff(g.current, g.players[g.current].name, () => {
+      hud.hideOverlay();
+      this.busy = false;
+      this.refresh();
+      if (g.scoutPick) hud.scoutModal();
+      else if (g.pendingLand.length) this.placePendingLands();
+      else if (g.phase === 'action') this.runPicks();
+    });
+  }
+
+  // Speichern: kurz nach jeder Änderung, sofort beim Schließen der App
+  queueSave() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveNow(), 300);
+  }
+  saveNow() {
+    clearTimeout(this.saveTimer);
+    if (this.screen === 'game' && this.g) saveGame(this.g);
+  }
+
+  setName(i, value) {
+    const name = value.replace(/[<>&"]/g, '').trim().slice(0, 12);
+    this.settings.names[i] = name || DEFAULT_NAMES[i];
+    saveSettings(this.settings);
+    if (this.screen === 'game') { this.g.players[i].name = this.settings.names[i]; this.refresh(); }
+  }
+
+  setOption(k, v) {
+    this.settings[k] = JSON.parse(v);
+    saveSettings(this.settings);
+    this.hud.settingsModal();
+    if (this.screen === 'game') this.refresh();
   }
 
   // ---------- Bildschirmgröße ----------
@@ -80,6 +165,7 @@ export class App {
   refresh(opts = {}) {
     this.world.setGrid(this.g.players[this.viewIdx].grid, { targets: this.targets, ...opts });
     this.hud.update();
+    if (this.screen === 'game') this.queueSave();
   }
 
   // ---------- Knöpfe der Oberfläche ----------
@@ -151,9 +237,19 @@ export class App {
         if (got) { hud.toast(`Neue Karte: <b>${CARDS[got].name}</b>`); this.refresh(); }
         break;
       }
-      case 'help': hud.helpModal(); break;
+      // Startbild und Menüs
+      case 'tcont': { const s = loadGame(); if (s) this.startGame(s, true); else this.showTitle(false); break; }
+      case 'tnew': { const info = this.savedInfo(); if (info) hud.confirmNewModal(info); else this.newGame(); break; }
+      case 'tnewok': this.newGame(); break;
+      case 'tomenu': this.saveNow(); hud.closeModal(); hud.clouds(() => this.showTitle(true)); break;
+      case 'menu': if (!this.busy || this.canDraw()) { this.setMode(null); hud.menuModal(); } break;
+      case 'rules': hud.helpModal(); break;
+      case 'settings': hud.settingsModal(); break;
+      case 'set': this.setOption(d.k, d.v); break;
+      // Zurück aus Regeln/Einstellungen: im Spiel zum Menü, im Startbild zum Startbild
+      case 'back': if (this.screen === 'game') hud.menuModal(); else hud.closeModal(); break;
       case 'close': hud.closeModal(); break;
-      case 'newgame': hud.closeModal(); this.newGame(); break;
+      case 'newgame': this.newGame(); break;
       case 'herald':
         if (this.lastHerald && !hud.heraldOpen() && !this.busy) hud.herald(this.lastHerald);
         break;
@@ -460,10 +556,8 @@ export class App {
   }
 
   newGame() {
-    this.g = G.createGame();
-    this.viewIdx = 0;
-    this.mode = null; this.targets = []; this.lastHerald = null;
-    this.hud.closeModal();
-    this.beginTurn();
+    clearGame();
+    const s = this.settings;
+    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp }), false);
   }
 }

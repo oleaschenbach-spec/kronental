@@ -74,6 +74,7 @@ export const portraitUrl = kind => url('por' + kind, () => (kind === 'raeuber' ?
 export const buildIconUrl = k => url('b' + k, () => S.buildIcon(k));
 export const cardBackUrl = () => url('back', () => S.cardBack());
 export const sunUrl = () => url('sun', () => S.bigSun());
+export const crownUrl = () => url('bigcrown', () => S.bigCrown());
 export const moonUrl = () => url('moon', () => S.bigMoon());
 
 // Wolkenwand für den Wechsel zwischen den Fürstentümern (eine Hälfte; side = 1 links, -1 rechts)

@@ -3,7 +3,7 @@ import * as G from '../logic/game.js';
 import { CARDS } from '../data/cards.js';
 import {
   iconUrl, clockUrl, handUrl, roundButtonUrl, cardArtUrl, crestUrl, portraitUrl,
-  buildIconUrl, cardBackUrl, sunUrl, moonUrl,
+  buildIconUrl, cardBackUrl, sunUrl, moonUrl, crownUrl,
 } from './uiart.js';
 import { kindOf } from '../render/world.js';
 
@@ -41,7 +41,7 @@ const TEMPLATE = `
   <div id="rbtns">
     <button class="rbtn" data-act="trade" id="tradeBtn" title="Handel mit der Bank">${img(roundButtonUrl('handel'))}</button>
     <button class="rbtn" data-act="swap" id="swapBtn" title="Karte tauschen">${img(roundButtonUrl('tausch'))}</button>
-    <button class="rbtn" data-act="help" title="Regeln">${img(roundButtonUrl('buch'))}</button>
+    <button class="rbtn" data-act="menu" title="Menü">${img(roundButtonUrl('menue'))}</button>
   </div>
   <div id="buildbar" class="frame"></div>
   <div id="buildtip" class="frame hidden"></div>
@@ -53,6 +53,7 @@ const TEMPLATE = `
   <button id="endturn" class="frame blue" data-act="end">${ic('mond')}<span>Zug beenden</span></button>
   <div id="dialog" class="hidden" data-act="dnext"></div>
   <div id="floats"></div>
+  <div id="title" class="hidden"></div>
   <div id="toasts"></div>
   <div id="modalwrap" class="hidden"><div id="modal" class="frame"></div></div>
   <div id="flash"></div>
@@ -75,7 +76,16 @@ export class Hud {
       e.stopPropagation();
       app.action(el.dataset.act, el.dataset);
     });
+    // Namen in den Einstellungen: jede Änderung sofort übernehmen, Enter schließt die Tastatur
+    this.root.addEventListener('input', e => {
+      if (e.target.dataset.name !== undefined) app.setName(+e.target.dataset.name, e.target.value);
+    });
+    this.root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
   }
+
+  get set() { return this.app.settings; }
+  // Siegpunkte zum Gewinnen: im Spiel aus dem Spielstand, im Startbild aus den Einstellungen
+  winVp() { return this.app.screen === 'game' ? G.winTarget(this.g) : this.set.winVp; }
 
   get g() { return this.app.g; }
 
@@ -92,8 +102,8 @@ export class Hud {
     this.$('crest').src = crestUrl(vi);
     this.$('pname').textContent = viewed.name;
     const v = G.vp(g, vi);
-    this.$('vpfill').style.width = `${Math.min(100, (v / G.WIN_VP) * 100)}%`;
-    this.$('vptext').textContent = `${v} / ${G.WIN_VP}`;
+    this.$('vpfill').style.width = `${Math.min(100, (v / G.winTarget(g)) * 100)}%`;
+    this.$('vptext').textContent = `${v} / ${G.winTarget(g)}`;
     const t = G.totals(viewed);
     this.$('resbar').innerHTML = G.RES.map(r => `<span class="slot" title="${G.RES_NAME[r]}">${ic(r)}<b>${t[r]}</b></span>`).join('');
     this.$('powers').innerHTML =
@@ -151,6 +161,7 @@ export class Hud {
 
     // Aufgabe / Tipp unten links
     this.$('quest').innerHTML = `<span class="check"></span>${app.hint()}`;
+    this.$('quest').classList.toggle('hidden', !this.set.hints);
 
     // Handkarten des Spielers am Zug
     const limit = G.handLimit(me);
@@ -228,6 +239,7 @@ export class Hud {
   }
 
   shake(strong) {
+    if (!this.set.shake) return;
     const s = document.getElementById('screen');
     s.classList.remove('shake', 'shake2'); void s.offsetWidth;
     s.classList.add(strong ? 'shake' : 'shake2');
@@ -246,8 +258,9 @@ export class Hud {
     o.onclick = () => { o.onclick = null; cb(); };
   }
 
+  // Nacht und Morgen (Einstellung „Schnell“: halb so lang)
   dayAnim(day, cb) {
-    const o = this.$('overlay');
+    const o = this.$('overlay'), f = this.set.fast ? 0.5 : 1;
     o.onclick = null;
     o.className = 'night';
     o.innerHTML = `<div class="stars"></div><div class="sky">${img(moonUrl(), 'moon')}</div><div class="big">Die Nacht vergeht …</div>`;
@@ -255,9 +268,9 @@ export class Hud {
       o.className = 'dawn';
       o.innerHTML = `<div class="sky">${img(sunUrl(), 'sun')}</div><div class="big">Tag ${day}</div>`;
       this.spinClock();
-    }, 900);
-    setTimeout(() => { o.className = 'fade'; }, 1900);
-    setTimeout(() => { o.className = 'hidden'; o.innerHTML = ''; cb(); }, 2250);
+    }, 900 * f);
+    setTimeout(() => { o.className = 'fade'; }, 1900 * f);
+    setTimeout(() => { o.className = 'hidden'; o.innerHTML = ''; cb(); }, 2250 * f);
   }
 
   hideOverlay() { const o = this.$('overlay'); o.className = 'hidden'; o.onclick = null; }
@@ -290,15 +303,16 @@ export class Hud {
   heraldOpen() { return !this.$('dialog').classList.contains('hidden'); }
 
   clouds(mid, done) {
-    const c = this.$('clouds');
+    const c = this.$('clouds'), f = this.set.fast ? 0.6 : 1;
+    c.style.setProperty('--cd', `${0.55 * f}s`);
     c.classList.add('in');
     setTimeout(() => {
       mid();
       setTimeout(() => {
         c.classList.remove('in');
-        setTimeout(() => done && done(), 560);
+        setTimeout(() => done && done(), 560 * f);
       }, 180);
-    }, 600);
+    }, 600 * f);
   }
   setCloudImages(left, right) {
     const [l, r] = this.root.querySelectorAll('#clouds .cl');
@@ -404,11 +418,88 @@ export class Hud {
       <div class="mbtns"><button class="btn" data-act="swap">Zurück</button><button class="btn" data-act="close">Abbrechen</button></div>`);
   }
 
+  // ---------- Startbild ----------
+  // info: gespeichertes Spiel ({ day, names }) oder null
+  showTitle(info) {
+    const t = this.$('title');
+    this.root.classList.add('intitle');
+    t.className = '';
+    t.innerHTML = `
+      <div class="tshade top"></div><div class="tshade bottom"></div>
+      <div class="logo">
+        <div class="rope l"></div><div class="rope r"></div>
+        <div class="plaque frame">
+          <div class="lname">Kronen<span class="t">t${img(crownUrl(), 'crown')}</span>al</div>
+          <div class="lsub">Ein Fürstentum im Tal</div>
+        </div>
+      </div>
+      <div class="tmenu">
+        ${info ? `<button class="tbtn frame blue" data-act="tcont">${ic('pfeil')}<span>Weiterspielen<small>Tag ${info.day} · ${info.names}</small></span></button>` : ''}
+        <button class="tbtn frame ${info ? '' : 'blue'}" data-act="tnew">${ic('krone')}<span>Neues Spiel<small>2 Spieler, ein Gerät</small></span></button>
+        <button class="tbtn frame" data-act="settings">${ic('zahnrad')}<span>Einstellungen</span></button>
+        <button class="tbtn frame" data-act="rules">${ic('buch')}<span>Regeln</span></button>
+      </div>`;
+  }
+  hideTitle() {
+    this.root.classList.remove('intitle');
+    this.$('title').className = 'hidden';
+    this.$('title').innerHTML = '';
+  }
+
+  // Vor einem neuen Spiel: das gespeicherte geht verloren
+  confirmNewModal(info) {
+    this.openModal(`
+      <div class="mtitle">${ic('krone')} Neues Spiel beginnen?</div>
+      <div class="mtext">Dein gespeichertes Spiel (Tag ${info.day}, ${info.names}) wird dabei ersetzt.</div>
+      <div class="mbtns"><button class="btn" data-act="close">Abbrechen</button><button class="btn blue" data-act="tnewok">Neues Spiel</button></div>`);
+  }
+
+  // Menü während des Spiels
+  menuModal() {
+    this.openModal(`
+      <div class="mtitle">${ic('menue')} Menü</div>
+      <div class="mlist">
+        <button class="tbtn frame blue" data-act="close">${ic('pfeil')}<span>Weiterspielen</span></button>
+        <button class="tbtn frame" data-act="rules">${ic('buch')}<span>Regeln</span></button>
+        <button class="tbtn frame" data-act="settings">${ic('zahnrad')}<span>Einstellungen</span></button>
+        <button class="tbtn frame" data-act="tomenu">${ic('stadt')}<span>Hauptmenü</span></button>
+      </div>
+      <div class="note">Das Spiel wird nach jedem Schritt automatisch gespeichert.</div>`);
+  }
+
+  // Einstellungen (werden sofort gespeichert)
+  settingsModal() {
+    const s = this.set, inGame = this.app.screen === 'game';
+    const seg = (k, opts) => `<div class="seg">${opts.map(([v, label, sub]) =>
+      `<button class="sbtn ${s[k] === v ? 'sel' : ''}" data-act="set" data-k="${k}" data-v="${v}">${sub !== undefined ? `<b>${sub}</b>` : ''}<span>${label}</span></button>`).join('')}</div>`;
+    const name = i => `<label class="nrow">${img(crestUrl(i), 'ncrest')}<input data-name="${i}" maxlength="12" value="${s.names[i].replace(/"/g, '&quot;')}" autocomplete="off" spellcheck="false"></label>`;
+    this.openModal(`
+      <div class="mtitle">${ic('zahnrad')} Einstellungen</div>
+      <div class="sgrid">
+        <div class="scol">
+          <div class="lbl">Namen</div>
+          <div class="names">${name(0)}${name(1)}</div>
+          <div class="lbl">Siegpunkte zum Gewinnen</div>
+          ${seg('winVp', [[10, 'Kurz', 10], [12, 'Normal', 12], [15, 'Lang', 15]])}
+          ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="note">Gilt ab dem nächsten Spiel (jetzt: ${G.winTarget(this.g)}).</div>` : ''}
+        </div>
+        <div class="scol">
+          <div class="lbl">Nacht und Wolken</div>
+          ${seg('fast', [[false, 'Gemütlich'], [true, 'Schnell']])}
+          <div class="lbl">Tipps unten links</div>
+          ${seg('hints', [[true, 'An'], [false, 'Aus']])}
+          <div class="lbl">Wackeln bei Räubern</div>
+          ${seg('shake', [[true, 'An'], [false, 'Aus']])}
+        </div>
+      </div>
+      <div class="mbtns"><button class="btn blue" data-act="back">Fertig</button></div>`);
+  }
+
   helpModal() {
     this.openModal(`
       <div class="mtitle">${ic('buch')} So spielt man Kronental</div>
       <div class="help">
-        <p>${ic('krone')}<span>Wer zuerst <b>${G.WIN_VP} Siegpunkte</b> hat, wird Herzog von Kronental.</span></p>
+        <p>${ic('krone')}<span>Wer zuerst <b>${this.winVp()} Siegpunkte</b> hat, wird Herzog von Kronental.</span></p>
         <p>${ic('sonne')}<span>Nach jedem Zug bricht ein <b>neuer Tag</b> an. Ein Teil deiner Landschaften trägt dann Ernte, und der Herold verkündet ein Ereignis. Tippe auf die Uhr, um die Meldung noch einmal zu sehen.</span></p>
         <p>${ic('holz')}<span>Die goldenen Punkte zeigen, wie viele Rohstoffe auf einer Landschaft liegen (höchstens 3).</span></p>
         <p>${img(buildIconUrl('settlement'), 'hicon')}<span>Baue Straßen, Siedlungen (1 Punkt) und Städte (2 Punkte). Jede Siedlung bringt 2 neue Landschaften. Jeder hat 10 Straßen, 5 Siedlungen und 4 Städte im Vorrat.</span></p>
@@ -418,13 +509,13 @@ export class Hud {
         <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Das Lager schützt.</span></p>
         <p>${ic('schwert')}<span>Die größte Rittermacht und die größte Handelsmacht ${ic('handel', 'inl')} bringen je 1 Punkt.</span></p>
       </div>
-      <div class="mbtns"><button class="btn" data-act="newgame">Neues Spiel</button><button class="btn blue" data-act="close">Weiterspielen</button></div>`);
+      <div class="mbtns"><button class="btn blue" data-act="back">Zurück</button></div>`);
   }
 
   winner(i, name) {
     this.openModal(`
       <div class="win">${img(crestUrl(i), 'bigcrest')}<div class="mtitle">${name} wird Herzog von Kronental!</div>
       <div class="mtext">${ic('krone')} ${G.vp(this.g, i)} Siegpunkte</div></div>
-      <div class="mbtns"><button class="btn blue" data-act="newgame">Neues Spiel</button></div>`);
+      <div class="mbtns"><button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button></div>`);
   }
 }
