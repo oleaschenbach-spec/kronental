@@ -1,6 +1,7 @@
 // Pixel-Grafiken für die Oberfläche (Uhr, runde Knöpfe, Kartenbilder, Wolkenwand).
 import { cv, px, hash, vnoise, bayer, sprite } from '../pixel/core.js';
 import * as S from '../pixel/sprites.js';
+import * as T from '../pixel/title.js';
 import { cellArt } from '../render/world.js';
 import { landSprite } from '../pixel/lands.js';
 
@@ -74,8 +75,32 @@ export const portraitUrl = kind => url('por' + kind, () => (kind === 'raeuber' ?
 export const buildIconUrl = k => url('b' + k, () => S.buildIcon(k));
 export const cardBackUrl = () => url('back', () => S.cardBack());
 export const sunUrl = () => url('sun', () => S.bigSun());
-export const crownUrl = () => url('bigcrown', () => S.bigCrown());
 export const moonUrl = () => url('moon', () => S.bigMoon());
+
+// Startbild und Menüs
+let logo = null;
+export function logoArt() {
+  if (!logo) {
+    const l = T.titleLogo();
+    logo = { ...l, url: l.art.toDataURL(), maskUrl: l.mask.toDataURL() };
+  }
+  return logo;
+}
+export const titleCrownUrl = () => url('tcrown', () => T.titleCrown());
+export const ribbonUrl = (w, h = 14) => url(`rib${w}x${h}`, () => T.ribbon(w, h));
+export const plankUrl = (w, h, kind = 'wood', seed = 1) => url(`pl${w}x${h}${kind}${seed}`, () => T.plank(w, h, kind, seed));
+export const cornerUrl = rot => url('corner' + rot, () => T.cornerPiece(rot));
+export const woodUrl = () => url('woodtile', () => T.woodTile());
+export const sparkUrl = () => url('spark', () => T.sparkStar());
+export { RIBBON_TAIL } from '../pixel/title.js';
+
+// Breite eines Textes in der Pixel-Schrift (für Stoffbänder, die genau passen sollen)
+let measureCtx = null;
+export function textWidth(text, size = 9, weight = 600) {
+  measureCtx ||= cv(1, 1)[1];
+  measureCtx.font = `${weight} ${size}px "Pixelify Sans"`;
+  return Math.ceil(measureCtx.measureText(text).width);
+}
 
 // Wolkenwand für den Wechsel zwischen den Fürstentümern (eine Hälfte; side = 1 links, -1 rechts)
 export function cloudWall(w, h, side) {

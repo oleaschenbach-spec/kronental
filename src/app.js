@@ -2,8 +2,8 @@
 import * as G from './logic/game.js';
 import { randomScenario } from './logic/bot.js';
 import { CARDS } from './data/cards.js';
-import { World, MAP_W, MAP_H, C } from './render/world.js';
-import { Hud, slot } from './ui/hud.js';
+import { World, MAP_W, MAP_H, C, OX, OY } from './render/world.js';
+import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
 import { cloudWall, iconUrl } from './ui/uiart.js';
 import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES } from './settings.js';
 
@@ -50,15 +50,45 @@ export class App {
     this.hud.closeModal();
     this.hud.hideOverlay();
     this.world.ambient = true;
+    const info = this.savedInfo();
+    this.titleLayout = this.layoutTitle(!!info);
+    if (this.world.W && this.titleLayout.moved) this.world.resize(this.w, this.h);
     this.refresh();
-    this.hud.showTitle(this.savedInfo());
+    this.hud.showTitle(info, this.titleLayout);
+  }
+
+  // Startbild anordnen: im Querformat stehen die Knöpfe links und das Fürstentum rückt nach rechts,
+  // im Hochformat steht der Schriftzug oben und die Knöpfe unten. Die Landschaft wird so verschoben,
+  // dass das Fürstentum frei in der Mitte des übrigen Platzes liegt.
+  layoutTitle(hasSave) {
+    const { w, h } = this, side = w / h > 1.15;
+    const cells = Object.keys(this.g.players[this.viewIdx].grid).map(k => k.split(',').map(Number));
+    const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+    const x0 = Math.min(...xs, 5), x1 = Math.max(...xs, 6), y0 = Math.min(...ys, 5), y1 = Math.max(...ys, 6);
+    const bx = Math.floor((w - MAP_W) / 2) + OX, by = Math.floor((h - MAP_H) / 2) + OY;
+    const L = bx + x0 * C, R = bx + (x1 + 1) * C, T = by + y0 * C - 20, B = by + (y1 + 1) * C;
+    const menuH = hasSave ? 86 : 60;
+    const area = side
+      ? { l: TITLE_MENU_X + TITLE_MENU_W + 6, r: w, t: TITLE_LOGO_B, b: h - 4 }
+      : { l: 0, r: w, t: TITLE_LOGO_B + 30, b: h - 14 - menuH };
+    const clamp = (v, a, b) => Math.round(Math.max(a, Math.min(b, v)));
+    // Waagrecht: möglichst mittig, aber das Meer rechts soll sichtbar bleiben (Ufer bei OX + 12 Felder + 18)
+    // und die Knöpfe dürfen das Fürstentum nie verdecken.
+    const seaMax = w - 34 - (bx + G.GRID * C + 18);
+    let dx = Math.min((area.l + area.r) / 2 - (L + R) / 2, seaMax);
+    dx = clamp(Math.max(dx, area.l - L), -60, 110);
+    const dy = clamp((area.t + area.b) / 2 - (T + B) / 2, -50, 60);
+    // Der Schriftzug steht mittig über dem Fürstentum
+    const cx = clamp((L + R) / 2 + dx, 124, w - 124);
+    return { side, cx, moved: this.world.setShift(dx, dy) };
   }
 
   // Kurzinfo zum gespeicherten Spiel für das Startbild
   savedInfo() {
     const s = loadGame();
     if (!s) return null;
-    return { day: Math.max(1, s.day), names: `${s.players[0].name} gegen ${s.players[1].name}` };
+    const [a, b] = s.players.map(p => p.name);
+    return { day: Math.max(1, s.day), names: `${a} gegen ${b}`, pair: `${a} & ${b}` };
   }
 
   startGame(g, resume) {
@@ -67,6 +97,7 @@ export class App {
       this.screen = 'game';
       this.g = g;
       this.world.ambient = false;
+      if (this.world.setShift(0, 0)) this.world.resize(this.w, this.h);
       this.hud.hideTitle();
       this.viewIdx = g.current;
       this.mode = null; this.targets = []; this.lastHerald = null;
@@ -133,7 +164,9 @@ export class App {
     ui.style.width = `${w}px`;
     ui.style.height = `${h}px`;
     ui.style.transform = `scale(${s})`;
+    if (this.screen === 'title' && this.hud.titleShown) this.titleLayout = this.layoutTitle(!!this.savedInfo());
     this.world.resize(w, h);
+    if (this.screen === 'title' && this.hud.titleShown) this.hud.placeTitle(this.titleLayout);
     this.hud.setCloudImages(cloudWall(Math.ceil(w / 2) + 30, h, 1), cloudWall(Math.ceil(w / 2) + 30, h, -1));
     this.refresh();
   }

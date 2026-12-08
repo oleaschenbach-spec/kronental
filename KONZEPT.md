@@ -263,10 +263,11 @@ Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
 
 ## 12e. Startbild, Menü und Einstellungen (Dezember 2026)
 
-- **Startbild:** Holzschild „Kronental“ mit goldener Krone über dem „t“, im Hintergrund jedes Mal ein **zufälliges Fürstentum**: Zwei Computer-Spieler (`src/logic/bot.js`) spielen dafür 34 bis 52 Tage. Wolkenschatten ziehen langsam über das Tal, Landschaften funkeln. Unten die Knöpfe Weiterspielen (mit Tag und Namen), Neues Spiel, Einstellungen, Regeln.
+- **Startbild:** Goldener Pixel-Schriftzug „KRONENTAL“ (eigene Buchstaben in `src/pixel/title.js`, mit Krone, rotem Stoffband, Glanz und Funkeln). Im Hintergrund jedes Mal ein **zufälliges Fürstentum**: Zwei Computer-Spieler (`src/logic/bot.js`) spielen dafür 34 bis 52 Tage. Die Landschaft wird so verschoben, dass das Fürstentum frei liegt. Wolkenschatten, Schmetterlinge, Herbstblätter und ab und zu ein Vogelschwarm ziehen über das Tal. Knöpfe als Holzbretter: im Querformat links, im Hochformat unten (Weiterspielen mit Tag und Namen, Neues Spiel, Einstellungen, Regeln).
+- **Fenster:** Holzmaserung, goldene Eckbeschläge, Überschrift als rotes Stoffband.
 - **Automatisch speichern:** Das Spiel wird nach jedem Schritt im iPad gespeichert und auch beim Wegwischen der App. „Weiterspielen“ macht genau dort weiter (mit Weitergeben an den Spieler am Zug). Vor einem neuen Spiel fragt das Spiel nach, wenn noch ein gespeichertes da ist.
 - **Menü im Spiel:** runder Knopf mit drei Leisten (oben rechts, ersetzt den Regel-Knopf): Weiterspielen, Regeln, Einstellungen, Hauptmenü.
-- **Einstellungen:** Namen der beiden Spieler, Siegpunkte zum Gewinnen (10 kurz, 12 normal, 15 lang; gilt ab dem nächsten Spiel), Tempo von Nacht und Wolken (gemütlich oder schnell), Tipps unten links an/aus, Wackeln bei Räubern an/aus.
+- **Einstellungen:** Namen der beiden Spieler, Siegpunkte zum Gewinnen (10 kurz, 12 normal, 15 lang; gilt ab dem nächsten Spiel), Schalter für schnelle Übergänge (Nacht und Wolken), Tipps unten links und Wackeln bei Räubern.
 
 ---
 

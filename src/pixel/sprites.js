@@ -728,31 +728,17 @@ export function icon(name, size = 9) {
         }
         break;
       }
+      case 'feder':
+        // Schreibfeder (Namen ändern)
+        for (let i = 2; i < 8; i++) { px(g, '#ffffff', o + i - 1, o + 7 - i, 2, 1); if (i > 2 && i < 7) px(g, '#d0d6e4', o + i + 1, o + 8 - i, 1, 1); }
+        for (let i = 0; i < 7; i++) px(g, '#8a5a32', o + 1 + i, o + 7 - i, 1, 1);
+        px(g, '#3a2414', o, o + 8, 1, 1);
+        break;
       case 'menue':
         // drei Holzleisten (Menü)
         for (const y of [1, 4, 7]) { px(g, '#fff4d6', o, o + y, 9, 1); px(g, '#d8c296', o, o + y + 1, 9, 1); }
         break;
     }
-  });
-}
-
-// Große Krone über dem „t“ im Logo
-export function bigCrown() {
-  return sprite(21, 16, g => {
-    const G0 = '#ffe680', G1 = '#f4c22a', G2 = '#c08a10';
-    const tri = (cx, top, half) => {
-      for (let y = top; y <= 10; y++) {
-        const w = Math.round(((y - top) / (10 - top)) * half);
-        px(g, G1, cx - w, y, 2 * w + 1, 1); px(g, G0, cx - w, y, 1, 1);
-      }
-    };
-    tri(3, 5, 2); tri(10, 3, 3); tri(17, 5, 2); tri(6, 7, 1); tri(14, 7, 1);
-    // Kugeln auf den Zacken
-    for (const [cx, top] of [[3, 5], [10, 3], [17, 5]]) { px(g, G1, cx - 1, top - 2, 3, 2); px(g, '#fff6b0', cx - 1, top - 2, 1, 1); }
-    // Reif mit Edelsteinen
-    px(g, G1, 1, 11, 19, 4); px(g, G0, 1, 11, 19, 1); px(g, G2, 1, 14, 19, 1);
-    px(g, '#e8343a', 9, 12, 3, 2); px(g, '#ff8a80', 9, 12, 1, 1);
-    px(g, '#3e64d0', 4, 12, 2, 2); px(g, '#3e64d0', 15, 12, 2, 2); px(g, '#9ac0ff', 4, 12, 1, 1); px(g, '#9ac0ff', 15, 12, 1, 1);
   });
 }
 

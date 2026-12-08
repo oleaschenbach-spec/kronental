@@ -3,12 +3,22 @@ import * as G from '../logic/game.js';
 import { CARDS } from '../data/cards.js';
 import {
   iconUrl, clockUrl, handUrl, roundButtonUrl, cardArtUrl, crestUrl, portraitUrl,
-  buildIconUrl, cardBackUrl, sunUrl, moonUrl, crownUrl,
+  buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
+  cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
 } from './uiart.js';
 import { kindOf } from '../render/world.js';
 
 const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
 const ic = (name, cls = '') => img(iconUrl(name), cls);
+const medal = name => img(roundButtonUrl(name), 'medal');
+// Rotes Stoffband als Überschrift eines Fensters (genau so breit wie der Text)
+const head = (text, icon) => {
+  const w = textWidth(text, 9) + (icon ? 13 : 0) + 20;
+  return `<div class="mhead"><div class="rib" style="width:${w + 2 * RIBBON_TAIL + 2}px;background-image:url(${ribbonUrl(w)})">${icon ? ic(icon) : ''}<span>${text}</span></div></div>`;
+};
+// Knopf als Holzbrett (kind: 'wood' oder 'royal' = blau mit Goldrand)
+const plankBtn = (act, w, h, kind, inner, seed = 1, cls = '') =>
+  `<button class="pbtn ${kind} ${cls}" data-act="${act}" style="width:${w}px;height:${h}px;background-image:url(${plankUrl(w, h, kind, seed)})">${inner}</button>`;
 export const slot = (r, n, cls = '') => `<span class="slot ${cls}">${ic(r)}<b>${n}</b></span>`;
 const costSlots = (cost, have) => Object.entries(cost).map(([r, n]) => slot(r, n, have && have[r] < n ? 'miss' : '')).join('');
 // Kleine Karte zum Antippen in Fenstern (Suchen, Tauschen, Spion)
@@ -16,6 +26,9 @@ const pickCard = (id, attrs) => {
   const c = CARDS[id];
   return `<button class="pick ${c.color}" ${attrs}><div class="pname">${c.name}</div>${img(cardArtUrl(kindOf({ type: 'building', id }), 34, 24))}<div class="pcost">${costSlots(c.cost)}</div></button>`;
 };
+
+// Startbild: Knopfspalte links (Querformat) und Unterkante des Schriftzugs, in logischen Pixeln
+export const TITLE_MENU_X = 16, TITLE_MENU_W = 160, TITLE_LOGO_B = 92;
 
 const BUILD = [['road', 'Straße'], ['settlement', 'Siedlung'], ['city', 'Stadt']];
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt' };
@@ -67,6 +80,9 @@ export class Hud {
     this.root = document.getElementById('ui');
     this.root.innerHTML = TEMPLATE;
     this.$ = id => document.getElementById(id);
+    // Holzmaserung und Goldecken für die Fenster
+    this.root.style.setProperty('--wood', `url(${woodUrl()})`);
+    for (let r = 0; r < 4; r++) this.root.style.setProperty(`--cn${r}`, `url(${cornerUrl(r)})`);
     this.trade = { give: null, get: null };
     this.swapSel = { give: null, get: null }; // Auswahl beim Wanderhändler
     this.tip = null; // Bauleisten-Hinweis ohne Baumodus (z. B. wenn Rohstoffe fehlen)
@@ -320,8 +336,11 @@ export class Hud {
   }
 
   // ---------- Fenster ----------
-  openModal(html) {
-    this.$('modal').innerHTML = html;
+  // size: '' (normal), 'narrow' (Menü) oder 'wide' (Einstellungen)
+  openModal(html, size = '') {
+    const m = this.$('modal');
+    m.className = `frame ${size}`;
+    m.innerHTML = html;
     this.$('modalwrap').className = '';
   }
   closeModal() { this.$('modalwrap').className = 'hidden'; }
@@ -420,27 +439,42 @@ export class Hud {
 
   // ---------- Startbild ----------
   // info: gespeichertes Spiel ({ day, names }) oder null
-  showTitle(info) {
-    const t = this.$('title');
+  // layout: { side, cx } aus App.layoutTitle()
+  showTitle(info, layout) {
+    const t = this.$('title'), L = logoArt();
     this.root.classList.add('intitle');
-    t.className = '';
+    this.titleShown = true;
+    const sub = 'Ein Fürstentum im Tal', rw = textWidth(sub, 8) + 24, W = TITLE_MENU_W;
+    const mask = `-webkit-mask-image:url(${L.maskUrl});mask-image:url(${L.maskUrl})`;
     t.innerHTML = `
-      <div class="tshade top"></div><div class="tshade bottom"></div>
+      <div class="tvig"></div><div class="tshade top"></div><div class="tshade bottom"></div><div class="tshade left"></div>
       <div class="logo">
-        <div class="rope l"></div><div class="rope r"></div>
-        <div class="plaque frame">
-          <div class="lname">Kronen<span class="t">t${img(crownUrl(), 'crown')}</span>al</div>
-          <div class="lsub">Ein Fürstentum im Tal</div>
+        <div class="lword" style="width:${L.w}px;height:${L.h}px">
+          ${img(L.url, 'lart')}
+          <div class="shine" style="${mask}"></div>
+          ${L.sparks.map(([x, y], i) => `<img class="spark" src="${sparkUrl()}" alt="" style="left:${x - 3}px;top:${y - 3}px;animation-delay:${1.6 + i * 1.7}s">`).join('')}
+          ${img(titleCrownUrl(), 'crown')}
         </div>
+        <div class="rib" style="width:${rw + 2 * RIBBON_TAIL + 2}px;background-image:url(${ribbonUrl(rw)})"><span>${sub}</span></div>
       </div>
-      <div class="tmenu">
-        ${info ? `<button class="tbtn frame blue" data-act="tcont">${ic('pfeil')}<span>Weiterspielen<small>Tag ${info.day} · ${info.names}</small></span></button>` : ''}
-        <button class="tbtn frame ${info ? '' : 'blue'}" data-act="tnew">${ic('krone')}<span>Neues Spiel<small>2 Spieler, ein Gerät</small></span></button>
-        <button class="tbtn frame" data-act="settings">${ic('zahnrad')}<span>Einstellungen</span></button>
-        <button class="tbtn frame" data-act="rules">${ic('buch')}<span>Regeln</span></button>
+      <div class="tmenu" style="--mw:${W}px">
+        ${info ? plankBtn('tcont', W, 30, 'royal', `${medal('pfeil')}<span>Weiterspielen<small>Tag ${info.day} · ${info.pair}</small></span>`, 1, 'big') : ''}
+        ${plankBtn('tnew', W, info ? 26 : 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Neues Spiel<small>2 Spieler, ein Gerät</small></span>`, 2, 'big')}
+        <div class="trow">
+          ${plankBtn('settings', (W - 4) / 2, 22, 'wood', `${ic('zahnrad')}<span>Einstellungen</span>`, 3)}
+          ${plankBtn('rules', (W - 4) / 2, 22, 'wood', `${ic('buch')}<span>Regeln</span>`, 4)}
+        </div>
       </div>`;
+    this.placeTitle(layout);
+  }
+  placeTitle(layout) {
+    const t = this.$('title');
+    t.className = layout.side ? 'side' : 'tall';
+    t.style.setProperty('--cx', `${layout.cx}px`);
+    t.style.setProperty('--mx', `${TITLE_MENU_X}px`);
   }
   hideTitle() {
+    this.titleShown = false;
     this.root.classList.remove('intitle');
     this.$('title').className = 'hidden';
     this.$('title').innerHTML = '';
@@ -449,55 +483,59 @@ export class Hud {
   // Vor einem neuen Spiel: das gespeicherte geht verloren
   confirmNewModal(info) {
     this.openModal(`
-      <div class="mtitle">${ic('krone')} Neues Spiel beginnen?</div>
+      ${head('Neues Spiel beginnen?', 'krone')}
       <div class="mtext">Dein gespeichertes Spiel (Tag ${info.day}, ${info.names}) wird dabei ersetzt.</div>
-      <div class="mbtns"><button class="btn" data-act="close">Abbrechen</button><button class="btn blue" data-act="tnewok">Neues Spiel</button></div>`);
+      <div class="mbtns">${plankBtn('close', 76, 22, 'wood', '<span>Abbrechen</span>', 8)}${plankBtn('tnewok', 84, 22, 'royal', '<span>Neues Spiel</span>', 9)}</div>`);
   }
 
   // Menü während des Spiels
   menuModal() {
+    const W = 148;
     this.openModal(`
-      <div class="mtitle">${ic('menue')} Menü</div>
+      ${head('Menü')}
       <div class="mlist">
-        <button class="tbtn frame blue" data-act="close">${ic('pfeil')}<span>Weiterspielen</span></button>
-        <button class="tbtn frame" data-act="rules">${ic('buch')}<span>Regeln</span></button>
-        <button class="tbtn frame" data-act="settings">${ic('zahnrad')}<span>Einstellungen</span></button>
-        <button class="tbtn frame" data-act="tomenu">${ic('stadt')}<span>Hauptmenü</span></button>
+        ${plankBtn('close', W, 26, 'royal', `${medal('pfeil')}<span>Weiterspielen</span>`, 5)}
+        ${plankBtn('rules', W, 24, 'wood', `${medal('buch')}<span>Regeln</span>`, 6)}
+        ${plankBtn('settings', W, 24, 'wood', `${medal('zahnrad')}<span>Einstellungen</span>`, 7)}
+        ${plankBtn('tomenu', W, 24, 'wood', `${medal('stadt')}<span>Hauptmenü</span>`, 8)}
       </div>
-      <div class="note">Das Spiel wird nach jedem Schritt automatisch gespeichert.</div>`);
+      <div class="note">Das Spiel wird nach jedem Schritt automatisch gespeichert.</div>`, 'narrow');
   }
 
   // Einstellungen (werden sofort gespeichert)
   settingsModal() {
     const s = this.set, inGame = this.app.screen === 'game';
-    const seg = (k, opts) => `<div class="seg">${opts.map(([v, label, sub]) =>
-      `<button class="sbtn ${s[k] === v ? 'sel' : ''}" data-act="set" data-k="${k}" data-v="${v}">${sub !== undefined ? `<b>${sub}</b>` : ''}<span>${label}</span></button>`).join('')}</div>`;
-    const name = i => `<label class="nrow">${img(crestUrl(i), 'ncrest')}<input data-name="${i}" maxlength="12" value="${s.names[i].replace(/"/g, '&quot;')}" autocomplete="off" spellcheck="false"></label>`;
+    const name = i => `<label class="nrow">${img(crestUrl(i), 'ncrest')}<input data-name="${i}" maxlength="12" value="${s.names[i].replace(/"/g, '&quot;')}" autocomplete="off" spellcheck="false">${ic('feder', 'pen')}</label>`;
+    const tiles = [[10, 'Kurz'], [12, 'Normal'], [15, 'Lang']].map(([v, label]) =>
+      `<button class="vtile ${s.winVp === v ? 'sel' : ''}" data-act="set" data-k="winVp" data-v="${v}">${ic('krone')}<b>${v}</b><span>${label}</span></button>`).join('');
+    const sw = (k, label, sub) => `<button class="srow" data-act="set" data-k="${k}" data-v="${!s[k]}">
+      <span>${label}<small>${sub}</small></span><i class="sw ${s[k] ? 'on' : ''}"><b>${s[k] ? 'An' : 'Aus'}</b></i></button>`;
     this.openModal(`
-      <div class="mtitle">${ic('zahnrad')} Einstellungen</div>
+      ${head('Einstellungen', 'zahnrad')}
       <div class="sgrid">
-        <div class="scol">
-          <div class="lbl">Namen</div>
+        <div class="spanel">
+          <div class="shead">Spieler</div>
           <div class="names">${name(0)}${name(1)}</div>
-          <div class="lbl">Siegpunkte zum Gewinnen</div>
-          ${seg('winVp', [[10, 'Kurz', 10], [12, 'Normal', 12], [15, 'Lang', 15]])}
-          ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="note">Gilt ab dem nächsten Spiel (jetzt: ${G.winTarget(this.g)}).</div>` : ''}
+          <div class="snote">Tippe auf einen Namen, um ihn zu ändern.</div>
         </div>
-        <div class="scol">
-          <div class="lbl">Nacht und Wolken</div>
-          ${seg('fast', [[false, 'Gemütlich'], [true, 'Schnell']])}
-          <div class="lbl">Tipps unten links</div>
-          ${seg('hints', [[true, 'An'], [false, 'Aus']])}
-          <div class="lbl">Wackeln bei Räubern</div>
-          ${seg('shake', [[true, 'An'], [false, 'Aus']])}
+        <div class="spanel">
+          <div class="shead">Siegpunkte zum Gewinnen</div>
+          <div class="vtiles">${tiles}</div>
+          ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="snote">Gilt ab dem nächsten Spiel (jetzt ${G.winTarget(this.g)}).</div>` : ''}
         </div>
       </div>
-      <div class="mbtns"><button class="btn blue" data-act="back">Fertig</button></div>`);
+      <div class="spanel">
+        <div class="shead">Spielgefühl</div>
+        ${sw('fast', 'Schnelle Übergänge', 'Nacht und Wolken ziehen schneller vorbei')}
+        ${sw('hints', 'Tipps anzeigen', 'Hinweise unten links im Spiel')}
+        ${sw('shake', 'Wackeln bei Räubern', 'Der Bildschirm bebt bei einem Überfall')}
+      </div>
+      <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>`, 'wide');
   }
 
   helpModal() {
     this.openModal(`
-      <div class="mtitle">${ic('buch')} So spielt man Kronental</div>
+      ${head('So spielt man Kronental', 'buch')}
       <div class="help">
         <p>${ic('krone')}<span>Wer zuerst <b>${this.winVp()} Siegpunkte</b> hat, wird Herzog von Kronental.</span></p>
         <p>${ic('sonne')}<span>Nach jedem Zug bricht ein <b>neuer Tag</b> an. Ein Teil deiner Landschaften trägt dann Ernte, und der Herold verkündet ein Ereignis. Tippe auf die Uhr, um die Meldung noch einmal zu sehen.</span></p>
@@ -509,7 +547,7 @@ export class Hud {
         <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Das Lager schützt.</span></p>
         <p>${ic('schwert')}<span>Die größte Rittermacht und die größte Handelsmacht ${ic('handel', 'inl')} bringen je 1 Punkt.</span></p>
       </div>
-      <div class="mbtns"><button class="btn blue" data-act="back">Zurück</button></div>`);
+      <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Zurück</span>', 11)}</div>`);
   }
 
   winner(i, name) {

@@ -82,13 +82,21 @@ export class World {
     this.sceneKey = null;
   }
 
+  // Verschiebung der ganzen Landschaft (Startbild: Platz für Schriftzug und Knöpfe).
+  // Gibt true zurück, wenn sich etwas geändert hat; danach resize() aufrufen.
+  setShift(dx, dy) {
+    if (dx === (this.sx || 0) && dy === (this.sy || 0)) return false;
+    this.sx = dx; this.sy = dy;
+    return true;
+  }
+
   // Bildschirmgröße in logischen Pixeln
   resize(w, h) {
     this.W = w; this.H = h;
     this.canvas.width = w; this.canvas.height = h;
     this.ctx.imageSmoothingEnabled = false;
-    this.ex = Math.floor((w - MAP_W) / 2);
-    this.ey = Math.floor((h - MAP_H) / 2);
+    this.ex = Math.floor((w - MAP_W) / 2) + (this.sx || 0);
+    this.ey = Math.floor((h - MAP_H) / 2) + (this.sy || 0);
     const [sc, sctx] = cv(w, h);
     this.scene = sc; this.sctx = sctx;
     this.groundKey = null;
@@ -232,7 +240,7 @@ export class World {
     const { ex, ey } = this;
     const list = [];
     const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
-    const X0 = -ex - 20, X1 = MAP_W + ex + 20, Y0 = -ey - 6, Y1 = MAP_H + ey + 46;
+    const X0 = -ex - 20, X1 = this.W - ex + 20, Y0 = -ey - 6, Y1 = this.H - ey + 46;
 
     // Berge oben links
     for (let y = 6 - Math.ceil((6 - Y0) / 10) * 10; y < 150; y += 10) {
@@ -419,6 +427,7 @@ export class World {
       ctx.drawImage(a.s, x + 14, d.y + (d.shadowOnly ? 0 : 46));
       if (!d.shadowOnly) ctx.drawImage(a.c, x, d.y);
     }
+    this.drawLife(ctx, sec);
     if (t - (this.lastSparkle || 0) > 1100) {
       this.lastSparkle = t;
       const lands = Object.entries(this.grid).filter(([, c]) => c.type === 'land' && c.stock > 0);
@@ -426,6 +435,54 @@ export class World {
         const [k] = lands[Math.floor(Math.random() * lands.length)];
         this.sparkle(...k.split(',').map(Number));
       }
+    }
+  }
+
+  // Startbild: Schmetterlinge über der Lichtung, fallende Herbstblätter, ab und zu ein Vogelschwarm
+  drawLife(ctx, sec) {
+    const { W, H } = this;
+    const mx = this.ex + OX + (N * C) / 2, my = this.ey + OY + (N * C) / 2;
+    // Schmetterlinge
+    const BF = [['#ffffff', '#d0d6e4'], ['#ffe680', '#e0a020'], ['#9ac0ff', '#3e64d0']];
+    BF.forEach(([a, b], i) => {
+      const ph = i * 2.1;
+      const x = Math.round(mx + Math.sin(sec * 0.31 + ph) * 70 + Math.sin(sec * 1.7 + ph * 3) * 8);
+      const y = Math.round(my + Math.cos(sec * 0.23 + ph * 1.3) * 52 + Math.sin(sec * 2.3 + ph) * 5);
+      px(ctx, 'rgba(20,60,10,0.25)', x, y + 6, 2, 1);
+      if (Math.floor(sec * 9 + i * 3) % 2) { px(ctx, a, x - 2, y, 2, 2); px(ctx, a, x + 1, y, 2, 2); px(ctx, b, x - 1, y + 2, 1, 1); px(ctx, b, x + 1, y + 2, 1, 1); }
+      else { px(ctx, a, x - 1, y, 1, 2); px(ctx, a, x + 1, y, 1, 2); }
+      px(ctx, '#20180f', x, y, 1, 3);
+    });
+    // Herbstblätter, die langsam durchs Bild treiben
+    const LEAF = [['#f2c23a', '#b0700c'], ['#dc9c1e', '#8a5208'], ['#f08a4a', '#a8401c'], ['#ffe680', '#c08a10']];
+    for (let i = 0; i < 9; i++) {
+      const h = hash(i, 4242);
+      const span = W + 60, spanY = H + 60;
+      const x = Math.round(((h % span) + sec * (7 + (h >>> 5) % 6)) % span - 30 + Math.sin(sec * 1.3 + i) * 7);
+      const y = Math.round((((h >>> 10) % spanY) + sec * (11 + (h >>> 15) % 7)) % spanY - 30);
+      const [c, d] = LEAF[i % LEAF.length];
+      if (Math.sin(sec * 3 + i * 1.7) > 0) { px(ctx, c, x, y, 2, 1); px(ctx, d, x + 1, y + 1, 2, 1); }
+      else { px(ctx, c, x + 1, y, 1, 2); px(ctx, d, x, y + 1, 1, 1); }
+    }
+    // Vogelschwarm: alle 26 Sekunden einmal quer über das Tal
+    if (!this.birdArt) {
+      const frame = up => sprite(11, 8, g => {
+        const pts = up ? [[1, 1], [2, 2], [3, 3], [4, 4], [5, 4], [6, 4], [7, 3], [8, 2], [9, 1]] : [[1, 4], [2, 3], [3, 3], [4, 3], [5, 4], [6, 3], [7, 3], [8, 3], [9, 4]];
+        for (const [x, y] of pts) px(g, x === 5 ? '#e4ecf6' : '#ffffff', x, y);
+        px(g, '#f4a020', 5, up ? 5 : 5);
+      });
+      this.birdArt = [frame(true), frame(false)];
+    }
+    const cyc = sec % 26;
+    if (cyc < 12) {
+      const k = cyc / 12;
+      const bx = -40 + k * (W + 80), by = H * 0.78 - k * H * 0.62;
+      [[0, 0], [-9, -5], [-10, 6], [-19, -9], [-20, 11]].forEach(([dx, dy], i) => {
+        const x = Math.round(bx + dx), y = Math.round(by + dy);
+        ctx.fillStyle = 'rgba(10,40,20,0.18)';
+        ctx.fillRect(x + 14, y + 34, 5, 1);
+        ctx.drawImage(this.birdArt[Math.floor(sec * 5 + i * 1.5) % 2], x - 5, y - 4);
+      });
     }
   }
 
