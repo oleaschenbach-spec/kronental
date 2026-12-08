@@ -1,0 +1,272 @@
+# Spielkonzept – „Kronental“
+
+> Status: spielbarer Prototyp (v0.3, Hotseat an einem Gerät). Regeln werden während der Entwicklung angepasst.
+> Vorlage: Mechanik von „Die Siedler von Catan – Das Kartenspiel“ (eigener Name, eigene Grafik, eigene Karten).
+
+---
+
+## 1. Kurzbeschreibung
+
+Ein gemütliches 2,5D-Pixel-Art-Aufbauspiel für **2 Spieler online**. Jeder baut sein eigenes kleines Fürstentum auf einem **isometrischen Raster**. Gebaut wird über **Handkarten**, Rohstoffe kommen nicht über Würfel, sondern über **„Tage“**: Nach jedem Zug bricht ein neuer Tag an, und ein zufälliger Rohstoff wird produziert.
+
+**Welt:** Das **Kronental**, ein gemütliches Tal im Mittelalter-Stil mit Fachwerk, Windmühlen und Bächen. Zwei Fürstenhäuser wetteifern freundschaftlich um die Gunst des Königs. Wer zuerst genug Ansehen (Siegpunkte) hat, wird zum Herzog des Tals ernannt. Jedes Fürstentum liegt auf seiner eigenen Lichtung im Tal.
+
+**Logo-Idee:** „Kronental“ in Pixel-Schrift, mit einer kleinen Krone über dem „T“.
+
+**Stimmung:** freundlich, warm, gemütlich. Weiche Farben, Laternenlicht, Rauch aus Schornsteinen, Tiere auf Weiden. Perspektive wie im Beispielbild, aber heller und einladender.
+
+---
+
+## 2. Spielablauf (eine Runde)
+
+```
+Zug Spieler A  →  neuer Tag (Ertrag + evtl. Ereignis)  →  Zug Spieler B  →  neuer Tag  → ...
+```
+
+1. **Neuer Tag bricht an** (Animation: Sonne geht auf, Hahn kräht)
+   - Ein **zufälliger Rohstoff** wird bestimmt (ersetzt den Ertragswürfel).
+   - Alle Landschaften dieses Rohstoffs geben Ertrag (bei beiden Spielern).
+   - Mit einer gewissen Chance tritt ein **Sonderereignis** ein (ersetzt den Ereigniswürfel), animiert in der Welt.
+2. **Aktionsphase** des aktiven Spielers:
+   - Handkarten ausspielen bzw. bauen (Straße, Siedlung, Stadt, Ausbauten)
+   - Handeln (mit der Bank, später evtl. mit dem Mitspieler)
+3. **Karten nachziehen** bis zum Handkartenlimit.
+4. **Zug beenden** → nächster Tag.
+
+### Ertrag: versteckte Zahlen (entschieden)
+- Intern funktioniert alles wie im Original: Jede Landschaft hat eine **Zahl (1–6)**, und am neuen Tag wird **im Hintergrund gewürfelt**.
+- Der Spieler sieht **weder Würfel noch Zahlen**. Er sieht nur: Der neue Tag bricht an, und bestimmte Landschaften produzieren (Animation, z. B. ein Holzstapel wächst).
+- Gilt für beide Spieler gleichzeitig, genau wie der Ertragswurf im Original.
+- Ereignisse werden ebenfalls intern ausgewürfelt (versteckter Ereigniswürfel).
+
+- **Kein Hinweis nötig:** Bei einem Würfel (1–6) ist jede Zahl gleich wahrscheinlich, also liefert jedes Feld im Schnitt gleich oft. Es gibt keine „besseren“ Felder, die Zahlen bestimmen nur, *welche* Felder gemeinsam liefern.
+
+---
+
+## 3. Übersetzung der Originalregeln
+
+| Original (Kartenspiel)        | Unser Spiel                                             |
+|-------------------------------|---------------------------------------------------------|
+| Ertragswürfel                 | Neuer Tag → versteckter Wurf, passende Landschaften liefern |
+| Ereigniswürfel                | Versteckter Wurf → Sonderereignis am Tagesanfang (animiert) |
+| Fürstentum als Kartenreihe    | Isometrisches Raster, jedes Feld = Gebäude/Landschaft   |
+| Landschaftskarten (gedreht = Rohstoffmenge) | Landschaftsfeld mit sichtbarem Lager (z. B. 0–3 Holzstapel) |
+| Straßen / Siedlungen / Städte | Gebäude auf Rasterfeldern, Straßen verbinden sie        |
+| Ausbaukarten (Gebäude, Einheiten) | Handkarten, die man auf passende Felder zieht       |
+| Ereigniskarten                | Sonderereignisse mit Animation                          |
+| Handelsvorteil / Stärkevorteil | Bleibt erhalten (Anzeige als Banner/Fahne)             |
+| Siegpunkte                    | Bleibt erhalten, Ziel z. B. 12 Punkte (anpassbar)       |
+
+### Rohstoffe (Platzhalternamen)
+Holz (Wald), Lehm (Hügel), Wolle (Weide), Getreide (Acker), Erz (Gebirge), Gold (Goldfluss)
+
+---
+
+## 4. Das Fürstentum (Raster)
+
+- **Entschieden: freie Fläche.** Man kann in alle Richtungen bauen, nicht nur in einer Reihe.
+- **Raster von oben gesehen** (seit v0.2, vorher isometrisch), Start: 2 Siedlungen + 1 Straße + 6 Landschaften in der Mitte.
+- Das Gebiet **wächst**, wenn man Straßen und Siedlungen baut: Um neue Gebäude herum lichtet sich der Nebel, und neue Bauplätze werden frei.
+
+### Platzierregeln (Vorschlag, wird im Bau angepasst)
+Damit die Original-Regeln auf einer freien Fläche funktionieren:
+- **Straßen** müssen an eine bestehende Straße oder Siedlung angrenzen.
+- **Siedlungen** müssen an eine Straße angrenzen. Zwischen zwei Siedlungen liegt mindestens eine Straße (wie im Original).
+- **Landschaften** müssen an eine Siedlung oder Stadt angrenzen. Jede Siedlung hat eine begrenzte Zahl Landschaftsplätze um sich herum (im Original 2, eine Stadt hat mehr Platz).
+- **Ausbauten** (z. B. Mühle, Schmiede) kommen auf freie Plätze direkt an einer Siedlung oder Stadt. Städte haben mehr Ausbauplätze.
+- **Ausbauten verstärken angrenzende Landschaften** (z. B. Mühle verdoppelt den Getreideertrag benachbarter Äcker). Auf der freien Fläche wird das Platzieren dadurch zur Taktik.
+- Gültige Felder **leuchten auf**, sobald man eine Karte zieht. Ungültige bleiben dunkel.
+
+### Optik
+- Wie im Beispielbild: Das Raster ist nur beim Bauen sichtbar (dezente Linien), sonst wirkt alles natürlich.
+- Unbebaute Felder sind Wiese, Bäume und Deko. Der Rand der Karte liegt im Nebel.
+
+### Größe (entschieden: begrenzt)
+- Jedes Fürstentum liegt auf einer **Lichtung mit fester Größe**, umgeben von Wald, Bergen oder Wasser (Startwert z. B. **12 × 12 Felder**, wird beim Testen angepasst).
+- Platz ist **knapp**: Wo man Straßen, Siedlungen und Landschaften hinsetzt, ist eine echte Entscheidung.
+- Beide Spieler haben die gleiche Größe und die gleiche Startform, das ist fair.
+- **Später denkbar:** Felder mit Hindernissen (Felsen, Teich), die man mit einer Karte freiräumen kann, oder verschiedene Karten-Layouts.
+
+---
+
+## 5. Zwei Fürstentümer, ein Spiel
+
+- Jeder Spieler sieht **sein Fürstentum** im Hauptbild.
+- Ein **Pfeil am Bildschirmrand** wechselt zum Fürstentum des Mitspielers: Die Kamera fliegt durch eine **Wolkenschicht** hinüber (ähnlich wie man in Aufbauspielen andere Dörfer besucht).
+- Beim Mitspieler kann man **nur schauen**, nicht bauen.
+- Eine kleine Anzeige zeigt immer: wer am Zug ist, Siegpunkte beider Spieler, Vorteile (Handel/Stärke).
+
+---
+
+## 6. Mehrspieler
+
+- **2 Spieler online**, ein Spieler **hostet** und bekommt einen **Raumcode**, der andere tritt mit dem Code bei.
+- Rundenbasiert, also wenig Netzwerk-Last und gut machbar.
+
+- **Entschieden: gegeneinander.** Wie im Original gewinnt, wer zuerst die nötigen Siegpunkte hat.
+- Damit bleiben die Konkurrenz-Mechaniken erhalten: Räuber, Fehde, Handels- und Stärkevorteil, Aktionskarten gegen den Gegner.
+- Was der Gegner einem antut (z. B. Rohstoff klauen), wird auch im eigenen Fürstentum animiert gezeigt, damit man es mitbekommt.
+
+---
+
+## 7. Handkarten und Bedienung
+
+- **Handkarten unten am Bildschirm**, aufgefächert.
+- **Wie im Original (entschieden):**
+  - Startwert **3 Handkarten** (im Original kann das Limit durch bestimmte Karten steigen).
+  - Am Zugende zieht man bis zum Limit nach und **wählt dabei selbst, von welchem Stapel**.
+  - Mehrere **verdeckte Nachziehstapel** liegen bereit. Sie werden als Stapel am Bildschirmrand dargestellt, gezogen wird per Tippen.
+  - Sonderregeln aus dem Original (z. B. gegen Rohstoffe einen Stapel durchsuchen, eine Handkarte austauschen) übernehmen wir. Die genauen Werte gleichen wir mit der Anleitung ab, wenn wir die Karten festlegen.
+- Karte anklicken/ziehen → passende Rasterfelder leuchten auf → ablegen → Gebäude „wächst“ mit kleiner Bauanimation.
+- Kosten stehen auf der Karte; fehlen Rohstoffe, ist die Karte ausgegraut.
+- Rohstoffleiste oben (wie die Anzeige oben links im Beispielbild), Tageszähler oben in der Mitte („Tag 23“).
+
+---
+
+## 8. Sonderereignisse (animiert)
+
+Erste Ideen, angelehnt an die Original-Ereignisse, aber gemütlicher:
+
+| Ereignis       | Wirkung (vorläufig)                                   | Animation                         |
+|----------------|-------------------------------------------------------|-----------------------------------|
+| Räuber/Banditen | Wer zu viele Rohstoffe hat, verliert Gold/Wolle      | Banditen schleichen durchs Dorf   |
+| Gute Ernte     | Jeder bekommt einen Rohstoff nach Wahl                | Felder leuchten golden            |
+| Handelsschiff  | Spieler mit Handelsvorteil bekommt Bonus             | Schiff legt im Hafen an           |
+| Fest / Jahrmarkt | Spieler mit Stärke/Ruhm bekommt Bonus              | Feuerwerk, Lampions               |
+| Unwetter/Seuche | Bestimmte Felder geben einen Tag nichts             | Regenwolke über den Feldern       |
+| Jahreswechsel  | Ereignisstapel wird neu gemischt                      | Schnee, dann Frühling             |
+
+---
+
+## 9. Grafikstil
+
+- **Entschieden (Dezember 2026): helles Fantasy-Königreich von oben** im 16-Bit-Pixel-Stil, nah an den Referenzbildern des Nutzers: runde Bäume mit dunklem Umriss, Sandwege, Fluss mit Brücke, Berge, Meer mit Strand, Wolken am Kartenrand.
+- Alle Grafiken sind **eigene Pixel-Art, im Code gezeichnet** (`src/pixel/`). **Keine Emojis** in der Oberfläche.
+- **Oberfläche aus Holz:** Leisten mit Symbol-Feldern, goldene runde Tages-Uhr, helles Herold-Fenster mit Porträt (beim Räuber ein Räuber-Porträt).
+- **Tag/Nacht-Gefühl** beim Tageswechsel (Mond, dann aufgehende Sonne, Uhrzeiger dreht sich).
+- Lebendige Details: Leute auf den Wegen, Schafe, Vogelscheuche, Marktstände, Ritterzelte.
+- Die Landschaft wächst mit der Bildschirmgröße mit (mehr Wald oder Meer), das Fürstentum bleibt gleich groß.
+
+---
+
+## 10. Technik (entschieden: Browser, Hauptziel iPad)
+
+**Rahmen:** Du programmierst nicht selbst. Claude schreibt den Code und erklärt jeden Schritt, den du machen musst (z. B. etwas starten, ein Konto anlegen).
+
+- **Läuft im Browser:** auf dem iPad (Safari), aber auch auf PC und Handy. Keine Installation, kein App Store.
+- **Als „App“ auf dem iPad:** über „Zum Home-Bildschirm hinzufügen“ startet das Spiel im Vollbild mit eigenem Symbol (PWA).
+- **Technik:** JavaScript mit **Vite**. Die Welt wird auf ein Canvas gezeichnet (512 × 384 Pixel, scharf hochskaliert), die Oberfläche ist HTML darüber. Seit v0.2 ohne Phaser, weil die ganze Lichtung auf einen Bildschirm passt und kein Verschieben oder Zoomen nötig ist.
+- **Raumcode-Mehrspieler:** Verbindung direkt zwischen den beiden Geräten (WebRTC, z. B. mit PeerJS). Der Host erzeugt einen kurzen Raumcode, der andere gibt ihn ein. Das Gerät des Hosts verwaltet das Spiel, ein eigener Server ist dafür nicht nötig.
+- **Veröffentlichen:** kostenlos als Webseite (z. B. GitHub Pages oder Netlify). Dafür brauchst du später einmalig ein kostenloses Konto, ich erkläre die Schritte.
+- **Grafiken:** zuerst Platzhalter oder freie Asset-Packs, später eigene Pixel-Art.
+
+### Was das iPad für die Bedienung bedeutet
+- **Alles per Touch:** Karten mit dem Finger aufs Raster ziehen, Tippen statt Mausklick.
+- **Kein Hover:** Infos zu Feldern kommen durch Antippen (außerhalb des Baumodus).
+- **Querformat** als Standard (Hochformat geht auch), große Schaltflächen. Die ganze Lichtung passt auf den Bildschirm, Verschieben und Zoomen ist nicht nötig.
+- Pixel-Art bleibt auf dem Retina-Display scharf (kein Verwischen beim Skalieren).
+
+---
+
+## 11. Erste Version (Prototyp)
+
+Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
+
+1. Ein Fürstentum auf dem Raster mit Startaufbau
+2. Tageswechsel mit zufälligem Rohstoff
+3. Handkarten: Straße, Siedlung, Stadt + 3–4 Ausbauten
+4. Siegpunkte und Spielende
+5. Zwei Spieler lokal (Hotseat) → danach Online mit Raumcode
+6. 2–3 Sonderereignisse mit einfacher Animation
+7. Wolken-Wechsel zum Fürstentum des Mitspielers
+
+**Später:** mehr Karten, Erweiterungen aus der Anleitung, Handel zwischen Spielern, schönere Grafik, Sound.
+
+---
+
+## 12. Stand Prototyp v0.1 (Dezember 2026)
+
+**Fertig:**
+- Lichtung 12 × 12 mit Startaufbau (2 Siedlungen, 1 Straße, 6 Landschaften mit je 1 Rohstoff)
+- Rohstoffe liegen wie im Original **auf den Landschaften** (0–3, kleine goldene Punkte)
+- Neuer Tag mit verstecktem Ertrags- und Ereigniswurf, Tag/Nacht-Einblendung
+- Ereignisse: Räuber (Schonzeit 4 Tage), Handelsvorteil, Erfolgreiches Jahr, Ritterturnier, Ereigniskarten (Frühlingsregen, Festtag, Herbststurm)
+- Bauen: Straße, Siedlung (danach 2 neue Landschaften schräg daneben), Stadt
+- 15 Ausbaukarten (Verdoppler, Kloster, Lager, Ritter, Markt, Handelshaus, Rathaus, Kapelle)
+- Handkarten (Limit 3, Kloster +1), Nachziehen aus 3 Stapeln, gezielt suchen für 2 Rohstoffe
+- Bankhandel 3:1, Rittermacht und Handelsmacht, Sieg bei 12 Punkten
+- Wolkenwechsel zum anderen Fürstentum, Spielerwechsel an einem Gerät (Hotseat)
+
+**Platzierregeln im Raster (so umgesetzt):**
+- Straße: grenzt gerade an Straße, Siedlung oder Stadt
+- Siedlung: grenzt gerade an eine Straße, keine andere Siedlung direkt daneben
+- Landschaft: schräg an der Siedlung
+- Ausbau: rund um eine Siedlung (2 Plätze) oder Stadt (4 Plätze), rote Karten nur an Städte. Eine Stadt darf zusätzlich je ein Feld **über und unter ihren Ausbauten** nutzen (seit v0.2, sonst passten nur 2 Karten an eine Stadt)
+- „Angrenzend“ für Verdoppler und Lager: alle 8 Nachbarfelder
+
+**Noch nicht drin (Stand v0.1):** Online mit Raumcode, Aktionskarten (gelb), Handel zwischen Spielern, Karte austauschen, eigene Rohstoffwahl bei Ereignissen, Sound. Kartenkosten waren Platzhalter. Der größte Teil davon ist seit v0.3 drin (siehe 12c).
+
+---
+
+## 12b. Stand v0.2 (Dezember 2026): neues Design eingebaut
+
+- Das Spiel (`index.html`) nutzt jetzt den gewählten Stil: Welt von oben, Holz-Oberfläche, eigene Pixel-Symbole.
+- **Aufbau des Codes:**
+  - `src/logic/game.js`: Spielregeln (unverändert getrennt von der Grafik, für den späteren Online-Modus)
+  - `src/render/world.js`: zeichnet die Welt (Gelände, Wald, Fürstentum, leuchtende Bauplätze, Effekte)
+  - `src/ui/hud.js` und `src/ui/uiart.js`: Holz-Oberfläche, Herold, Fenster, Pixel-Bilder für die Oberfläche
+  - `src/app.js`: Zugablauf (Weitergeben, Nacht/Tag, Herold, Bauen, Nachziehen, Wolkenwechsel)
+  - `src/pixel/`: alle Pixel-Grafiken (Bäume, Gebäude, Symbole, Porträts); die Landschaften stehen in `src/pixel/lands.js`
+- **Bedienung:** Bauleiste links (Kosten erscheinen darunter, fehlende Rohstoffe rot), Handkarten unten (rutschen beim Bauen nach unten), Tipp unten links schlägt den nächsten Schritt vor, Tippen auf ein Feld zeigt, was dort ist, Tippen auf die Uhr zeigt die Meldung des Tages noch einmal, Buch-Knopf öffnet die Kurzregeln.
+- Jeder Ausbau hat ein eigenes Bild (auch Ziegelei, Gießerei, Handelshaus, Rathaus, Kapelle und die vier Ritter in ihren Farben).
+- Der alte isometrische Prototyp liegt in `archiv/prototyp-iso/`. Die Stilentwürfe (`stile.html`, `stile2.html`, `stile3.html`) bleiben als Vorlage.
+- **Landschaften (Dezember 2026):** Aus drei Entwürfen (`landschaften.html`) wurde **Entwurf 1 „Üppig“** gewählt und eingebaut: Mischwald mit Axt im Stumpf, Weizenfeld mit Vogelscheuche und Garben, Weide mit Tränke und Lamm, verschneite Gipfel mit Stollen und Lore, Lehmhügel mit Pfütze und Ziegeln, Goldbach mit Schilf und Waschpfanne. Unten rechts bleibt Platz für die Vorratspunkte.
+
+---
+
+## 12c. Stand v0.3 (Dezember 2026): Regeln fertig
+
+**Warum es Änderungen gab:** Eine automatische Simulation (zwei Bots spielen Hunderte Partien) zeigte, dass etwa die Hälfte der Partien **nie endete**: Der gemeinsame Vorrat an Siedlungen und Städten war leer, bevor jemand 12 Punkte hatte. Außerdem bauten sich Spieler mit gerade gelegten Landschaften selbst zu.
+
+**Neue und geänderte Regeln:**
+- **Eigener Vorrat pro Spieler:** je 10 Straßen, 5 Siedlungen, 4 Städte (vorher gemeinsam). Ist der eigene Vorrat leer, ist der Knopf gesperrt.
+- **Landschaftsstapel:** 22 Landschaften (je 4 Holz, Lehm, Wolle, Getreide, Erz und 2 Gold).
+- **Landschaften nur schräg** an Siedlungen und Städten, damit man sich die Bauplätze für Straßen nicht zubaut.
+- **Der letzte Straßenplatz bleibt frei:** Ausbauten und Landschaften dürfen das letzte freie Feld für eine Straße nicht belegen (solange man noch Straßen und Siedlungen im Vorrat hat). Sonst konnte man zwei Städte rundherum mit Ausbauten zubauen und nie mehr wachsen. Das Spiel sagt dann: „Ein Feld bleibt frei für deine nächste Straße.“
+- **Rohstoffwahl bei Ereignissen:** Erfolgreiches Jahr (beide), Ritterturnier (Sieger, bei Gleichstand beide), Festtag (wer weniger Punkte hat, bei Gleichstand beide) suchen sich einen Rohstoff aus. Beim Handelsvorteil sucht sich der Besitzer aus, welchen Rohstoff er dem Gegner wegnimmt. Trifft es den Spieler, der gerade nicht am Zug ist, wählt er zu Beginn seines Zugs (wichtig für den späteren Online-Modus).
+- **Karte austauschen:** Einmal pro Zug eine Handkarte unter einen Stapel legen und dafür die oberste Karte nehmen (runder Knopf oben rechts).
+- **Gelbe Aktionskarten** (je 2 im Stapel): einmal ausspielen, danach kommen sie unter den kleinsten Stapel.
+
+| Karte          | Kosten         | Wirkung                                                    |
+|----------------|----------------|------------------------------------------------------------|
+| Sterndeuterin  | 1 Gold         | Du tippst eine eigene Landschaft, deren Zahl erntet am nächsten Tag |
+| Wanderhändler  | 1 Getreide     | Zweimal 1 Rohstoff gegen 1 anderen tauschen                |
+| Goldschmied    | 2 Gold         | 3 Rohstoffe nach Wahl                                      |
+| Späher         | 1 Wolle        | Bei der nächsten Siedlung suchst du die 2 Landschaften selbst aus |
+| Spion          | 1 Wolle, 1 Gold | Eine Handkarte des Gegners nehmen                          |
+
+- **Kartenkosten abgestimmt** (`src/data/cards.js`): Verdoppler und Ritter kosten 2–3 Rohstoffe, Siegpunkt-Ausbauten (Rathaus, Kapelle) 4. Gold braucht man vor allem für rote und gelbe Karten. Der Stapel hat 36 Karten (26 Ausbauten, 10 Aktionskarten).
+
+**Ergebnis der Simulation** (`npm run sim`): 1000 von 1000 Partien enden, im Mittel nach etwa 60 Tagen (also rund 30 Züge pro Spieler). Für echte Spieler ist auch ein Patt bei den Vorteilen praktisch ausgeschlossen, weil Rittermacht (Stärke gesamt 7) und Handelsmacht (gesamt 5) ungerade sind und so nie unentschieden ausgehen, wenn alles gebaut ist.
+
+**Noch nicht drin:** Online mit Raumcode, Handel zwischen den Spielern (passt am besten zum Online-Modus), Sound.
+
+---
+
+## 12d. iPad-App und Arbeiten vom iPad (Dezember 2026)
+
+- **iPad-App (PWA):** Kronental hat ein eigenes App-Symbol (die Burg aus dem Spiel, erzeugt mit `npm run icons`), startet vom Home-Bildschirm im Vollbild und läuft nach dem ersten Öffnen **auch ohne Internet** (Offline-Speicher `public/sw.js`). Neue Versionen kommen beim nächsten Öffnen automatisch.
+- **Veröffentlichen:** Der Code liegt auf GitHub. Alles auf `main` wird automatisch geprüft (Simulation + Build) und auf GitHub Pages veröffentlicht. Ist eine Regel kaputt, bleibt die alte Version online.
+- **Arbeiten vom iPad:** Mit Claude Code im Browser (claude.ai/code) auf dem iPad kann Claude direkt am GitHub-Projekt arbeiten. Die Anleitung für Claude steht in `CLAUDE.md`. Änderungen landen als Pull Request; wer ihn auf GitHub übernimmt („Merge“), bringt die Änderung ins Spiel.
+
+---
+
+## 13. Offene Fragen (für die nächste Runde)
+
+1. ~~Koop oder gegeneinander?~~ → **gegeneinander** (entschieden)
+2. ~~Zahlen auf Landschaften?~~ → **ja, aber versteckt** (intern gewürfelt), kein Hinweis nötig.
+3. ~~Engine/Plattform?~~ → **Browser, Hauptziel iPad**, Claude programmiert (seit v0.2 eigenes Canvas statt Phaser)
+7. ~~Grafikstil?~~ → **Fantasy-Königreich von oben mit Holz-Oberfläche** (Stilentwurf 3)
+4. ~~Rasterform?~~ → **freie Fläche, begrenzt** (Lichtung, Startwert ca. 12 × 12)
+5. ~~Handkarten?~~ → **wie im Original** (3 Karten, Nachziehen aus mehreren Stapeln nach Wahl)
+6. ~~Name und Welt?~~ → **Kronental** (gemütliches Mittelalter-Tal, zwei Fürstenhäuser). Vor einer Veröffentlichung prüfen, ob der Name frei ist.

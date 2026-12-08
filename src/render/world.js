@@ -1,0 +1,446 @@
+// Die Welt von oben: eine Lichtung mit dem Fürstentum, drumherum Wald, Fluss, Berge und Meer.
+// Die Karte hat einen festen Kern (512 x 384). Ist der Bildschirm breiter oder höher,
+// wächst die Landschaft einfach weiter (mehr Wald, mehr Meer).
+//
+// Damit das Neuzeichnen auf dem iPad schnell bleibt, wird alles, was sich nie ändert
+// (Gelände, Wald oberhalb und unterhalb der Lichtung, Wolken), nur einmal gezeichnet.
+import { cv, px, hash, vnoise, bayer, sprite, hexRgb } from '../pixel/core.js';
+import * as S from '../pixel/sprites.js';
+import { landSprite } from '../pixel/lands.js';
+import { GRID, key } from '../logic/game.js';
+
+export const C = S.CELL;                 // 24 Pixel pro Feld
+export const MAP_W = 512, MAP_H = 384;
+export const OX = 112, OY = 48;          // linke obere Ecke der Lichtung (Kartenkoordinaten)
+const N = GRID;
+
+const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
+const PATHY = new Set(['road', 'settlement', 'city']);
+
+export function kindOf(c) {
+  if (c.type === 'land') return LAND_KIND[c.res];
+  if (c.type === 'building') return c.id;
+  return c.type;
+}
+
+// ---------- Gelände ----------
+const ry = OY + 6 * C + 12;                                            // Höhe des Pfads zur Brücke
+const rx = y => OX - 46 + 8 * Math.sin(y / 41) + 3 * Math.sin(y / 13); // Fluss-Mitte
+const shoreX = y => OX + N * C + 18 + 5 * Math.sin(y / 21) + 3 * Math.sin(y / 8 + 1);
+const inClearing = (x, y, m = 0) => x >= OX - m && x < OX + N * C + m && y >= OY - m && y < OY + N * C + m;
+const isMountain = (x, y) => (y < 150 && x < rx(y) - 8) || (y < 38 && x < OX + 44);
+// Alles in der Lichtung hat seinen Fußpunkt zwischen diesen Höhen (Kartenkoordinaten)
+const CLEAR_MIN_Y = OY + 8, CLEAR_MAX_Y = OY + N * C + 4;
+
+function segDist(x, y, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / l2)) : 0;
+  return Math.hypot(x - x1 - t * dx, y - y1 - t * dy);
+}
+
+function shadow(ctx, x, y, w) {
+  ctx.fillStyle = 'rgba(20,60,10,0.25)';
+  for (let dy = -1; dy <= 1; dy++) {
+    const ww = Math.round(w * (dy === 0 ? 1 : 0.7));
+    ctx.fillRect(Math.round(x - ww), Math.round(y + dy), ww * 2, 1);
+  }
+}
+
+const cache = {};
+const cached = (k, make) => (cache[k] ||= make());
+export const cellArt = kind => cached('cell' + kind, () => S.cellSprite(kind));
+
+function treeSprite(type, v) {
+  return cached(`t${type}${v}`, () => sprite(36, 46, g => {
+    if (type === 'pine') S.pine(g, 18, 43, 15 + v * 2);
+    else if (type === 'autumn') S.treeRound(g, 18, 43, 5 + v, S.PAL.leafAutumn);
+    else if (type === 'abush') S.bush(g, 18, 43, S.PAL.leafAutumn, 3 + v);
+    else if (type === 'bush') S.bush(g, 18, 43, S.PAL.leaf, 2 + v);
+    else if (type === 'hay') S.haystack(g, 18, 43);
+    else if (type === 'rock') S.rock(g, 18, 43, 2 + v);
+    else if (type === 'peak') S.peak(g, 18, 43, 14 + v * 2, 8 + v);
+    else S.treeRound(g, 18, 43, 5 + v);
+  }));
+}
+const treeItem = (x, y, type, v, sh = 0) => ({ y, draw: g => { if (sh) shadow(g, x, y, sh); g.drawImage(treeSprite(type, v), x - 18, y - 43); } });
+
+const SHIRTS = [['#d8463a', '#6a3e1e'], ['#3e64d0', '#e0b050'], ['#4f9a3a', '#2a1a10'], ['#8a50c8', '#6a3e1e'], ['#e0a020', '#2a1a10']];
+const villager = i => cached('v' + i, () => sprite(12, 14, o => S.villager(o, 6, 12, SHIRTS[i][0], SHIRTS[i][1])));
+
+export class World {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.scene = null;
+    this.grid = {};
+    this.targets = [];
+    this.targetSet = new Set();
+    this.hide = null;
+    this.pop = null;
+    this.parts = [];
+    this.groundKey = null;
+    this.sceneKey = null;
+  }
+
+  // Bildschirmgröße in logischen Pixeln
+  resize(w, h) {
+    this.W = w; this.H = h;
+    this.canvas.width = w; this.canvas.height = h;
+    this.ctx.imageSmoothingEnabled = false;
+    this.ex = Math.floor((w - MAP_W) / 2);
+    this.ey = Math.floor((h - MAP_H) / 2);
+    const [sc, sctx] = cv(w, h);
+    this.scene = sc; this.sctx = sctx;
+    this.groundKey = null;
+    this.sceneKey = null;
+    this.buildBase();
+    this.buildOuter();
+    this.rebuild();
+  }
+
+  setGrid(grid, { targets = [], hide = null } = {}) {
+    this.grid = grid;
+    this.targets = targets;
+    this.hide = hide;
+    this.targetSet = new Set(targets.map(([x, y]) => key(x, y)));
+    this.rebuild();
+  }
+
+  // ---------- Umrechnung ----------
+  cellAt(lx, ly) {
+    const cx = Math.floor((lx - this.ex - OX) / C), cy = Math.floor((ly - this.ey - OY) / C);
+    return cx >= 0 && cy >= 0 && cx < N && cy < N ? [cx, cy] : null;
+  }
+  cellPos(cx, cy) { return { x: this.ex + OX + cx * C, y: this.ey + OY + cy * C }; }
+
+  // ---------- Grundgelände (nur einmal je Bildschirmgröße): Gras, Fluss, Meer ----------
+  buildBase() {
+    const { W, H, ex, ey } = this;
+    const img = new ImageData(W, H);
+    const d = img.data, kind = new Uint8Array(W * H);
+    const G = S.PAL.grass.map(hexRgb), WA = S.PAL.water.map(hexRgb), SA = S.PAL.sand.map(hexRgb);
+    const EDGE = hexRgb('#2e6a22');
+    const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+    const water = (x, y) => {
+      if (y % 5 === 0 && hash(x >> 2, y) % 6 === 0) return WA[2];
+      return vnoise(x, y, 18) + bayer(x, y) * 0.3 > 0.62 ? WA[4] : WA[0];
+    };
+    for (let cy = 0; cy < H; cy++) {
+      const y = cy - ey;
+      const sx = shoreX(y), rv = rx(y);   // nur einmal pro Zeile berechnen
+      for (let cx = 0; cx < W; cx++) {
+        const x = cx - ex;
+        const i = (cy * W + cx) * 4, k = cy * W + cx;
+        const sd = x - sx;
+        if (sd >= -1) {
+          kind[k] = 2;
+          put(i, sd < 0 ? EDGE : sd < 3 ? SA[0] : sd < 4 ? WA[3] : sd < 7 ? WA[1] : water(x, y));
+          continue;
+        }
+        const rd = Math.abs(x - rv);
+        if (rd < 7.5) {
+          kind[k] = 2;
+          put(i, rd >= 6.5 ? EDGE : rd >= 5.5 ? WA[3] : rd >= 4 ? WA[1] : water(x, y));
+          continue;
+        }
+        const v = vnoise(x, y, 22) + bayer(x, y) * 0.22;
+        put(i, v > 0.6 ? G[0] : G[1]);
+      }
+    }
+    this.base = { data: d, kind };
+  }
+
+  // ---------- Boden mit Wegen, Halmen und Blumen (neu, wenn sich das Fürstentum ändert) ----------
+  drawGround() {
+    const { W, H, ex, ey } = this;
+    const grid = this.grid;
+    const gk = Object.entries(grid).map(([k, c]) => k + c.type[0]).sort().join(';');
+    if (gk === this.groundKey) return;
+    this.groundKey = gk;
+
+    const img = new ImageData(new Uint8ClampedArray(this.base.data), W, H);
+    const d = img.data;
+    const kind = this.kind = new Uint8Array(this.base.kind);
+    const SA = S.PAL.sand.map(hexRgb), PSH = hexRgb('#4c9e2e');
+    const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; };
+
+    // Wege: Abstand zum nächsten Wegstück, nur rund um die Wege berechnet
+    const segs = [];
+    for (const [k, c] of Object.entries(grid)) {
+      if (!PATHY.has(c.type)) continue;
+      const [x, y] = k.split(',').map(Number);
+      const cx = OX + x * C + 12, cy = OY + y * C + 14;
+      if (c.type === 'road') segs.push([cx, cy, cx, cy, 4.5]);
+      for (const [a, b] of [[1, 0], [0, 1]]) {
+        const n = grid[key(x + a, y + b)];
+        if (n && PATHY.has(n.type)) segs.push([cx, cy, OX + (x + a) * C + 12, OY + (y + b) * C + 14, 4.5]);
+      }
+    }
+    segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]);
+    const pv = new Float32Array(W * H).fill(99);
+    const touched = [];
+    for (const [x1, y1, x2, y2, r] of segs) {
+      const minX = Math.max(0, Math.floor(Math.min(x1, x2) - r - 3 + ex)), maxX = Math.min(W - 1, Math.ceil(Math.max(x1, x2) + r + 3 + ex));
+      const minY = Math.max(0, Math.floor(Math.min(y1, y2) - r - 3 + ey)), maxY = Math.min(H - 1, Math.ceil(Math.max(y1, y2) + r + 3 + ey));
+      for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+        const k = y * W + x;
+        if (kind[k] === 2) continue;
+        const v = segDist(x - ex, y - ey, x1, y1, x2, y2) - r;
+        if (v < pv[k]) { if (pv[k] === 99) touched.push(k); pv[k] = v; }
+      }
+    }
+    for (const k of touched) {
+      const p = pv[k];
+      if (p >= 2) continue;
+      const x = (k % W) - ex, y = Math.floor(k / W) - ey;
+      if (p < 1) { kind[k] = 1; put(k * 4, p >= 0 ? SA[2] : hash(x, y) % 9 === 0 ? SA[1] : SA[0]); }
+      else put(k * 4, PSH);
+    }
+    const [gc, ctx] = cv(W, H);
+    ctx.putImageData(img, 0, 0);
+
+    // Grashalme und Blumen
+    const isGrass = (x, y) => x >= 0 && y >= 0 && x < W && y < H && kind[y * W + x] === 0;
+    const g0 = (-ex % 6 + 6) % 6, g1 = (-ey % 6 + 6) % 6;
+    for (let gy = g1; gy < H; gy += 6) for (let gx = g0; gx < W; gx += 6) {
+      const h = hash(gx - ex, gy - ey);
+      if (h % 3) continue;
+      const x = gx + (h % 5), y = gy + ((h >>> 4) % 5);
+      if (!isGrass(x, y) || !isGrass(x + 2, y)) continue;
+      const c = (h >>> 8) % 4 === 0 ? S.PAL.grass[3] : S.PAL.grass[2];
+      px(ctx, c, x, y); px(ctx, c, x + 1, y - 1); px(ctx, c, x + 2, y);
+    }
+    const FL = [['#ffffff', '#ffd84a'], ['#ffd84a', '#f08a20'], ['#ff7aa8', '#ffffff'], ['#8ab8ff', '#ffffff'], ['#ff5a4a', '#ffd84a']];
+    const f0 = (-ex % 11 + 11) % 11, f1 = (-ey % 11 + 11) % 11;
+    for (let gy = f1 + 2; gy < H; gy += 11) for (let gx = f0 + 2; gx < W; gx += 11) {
+      const h = hash((gx - ex) * 3, (gy - ey) * 7);
+      if (h % 4) continue;
+      const x = gx + (h % 7), y = gy + ((h >>> 5) % 7);
+      if (!isGrass(x - 1, y) || !isGrass(x + 1, y) || !isGrass(x, y - 1) || !isGrass(x, y + 1)) continue;
+      const cell = this.cellAt(x, y);
+      if (cell && grid[key(...cell)]) continue;
+      const [p, c] = FL[(h >>> 9) % FL.length];
+      px(ctx, p, x - 1, y); px(ctx, p, x + 1, y); px(ctx, p, x, y - 1); px(ctx, S.PAL.grass[2], x, y + 1); px(ctx, c, x, y);
+    }
+    this.ground = gc;
+  }
+
+  // ---------- Landschaft außerhalb der Lichtung (nur einmal je Bildschirmgröße) ----------
+  // Was ganz oberhalb oder unterhalb der Lichtung steht, wird fest vorgezeichnet;
+  // nur der Wald links und rechts daneben wird mit dem Dorf zusammen sortiert.
+  buildOuter() {
+    const { ex, ey } = this;
+    const list = [];
+    const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
+    const X0 = -ex - 20, X1 = MAP_W + ex + 20, Y0 = -ey - 6, Y1 = MAP_H + ey + 46;
+
+    // Berge oben links
+    for (let y = 6 - Math.ceil((6 - Y0) / 10) * 10; y < 150; y += 10) {
+      const row = Math.round((y - 6) / 10);
+      for (let x = X0 + (row & 1) * 7; x < rx(y) - 13; x += 14) add(x, y, 'peak', hash(x, y) % 3);
+    }
+    for (let y = 4 - Math.ceil((4 - Y0) / 10) * 10; y < 34; y += 10) {
+      const row = Math.round((y - 4) / 10);
+      for (let x = rx(y) + 16 + (row & 1) * 7; x < OX + 40; x += 14) add(x, y, 'peak', hash(Math.round(x), y) % 3);
+    }
+    // Wald, Wiese, Deko
+    const sx = Math.floor(X0 / 9) * 9, sy = Math.floor(Y0 / 9) * 9;
+    for (let gy = sy; gy < Y1; gy += 9) for (let gx = sx; gx < X1; gx += 9) {
+      const h = hash(gx, gy + 999);
+      const x = gx + (h % 7) - 3, y = gy + ((h >>> 3) % 7) - 3;
+      if (inClearing(x, y + 8, 4)) continue;
+      if (x > shoreX(y) - 9 || Math.abs(x - rx(y)) < 12) continue;
+      if (x < OX + 4 && x > rx(ry) - 30 && Math.abs(y - ry) < 11) continue;
+      if (x <= rx(ry) - 30 && Math.abs(y - (ry + 3)) < 11) continue;
+      if (isMountain(x, y)) continue;
+      const r = (h >>> 7) % 100;
+      const n = vnoise(x, y, 46);
+      let type = null;
+      if (y > OY + N * C + 4) {
+        if (r < 18) type = 'autumn'; else if (r < 30) type = 'abush'; else if (r < 36) type = 'hay'; else if (r < 44) type = 'tree'; else if (r < 50) type = 'bush';
+      } else if (x < OX) {
+        if (r < 88) type = n < 0.55 ? 'pine' : (n > 0.72 ? 'autumn' : 'tree');
+      } else if (y < OY) {
+        if (r < 80) type = n > 0.62 ? 'autumn' : n < 0.38 ? 'pine' : 'tree';
+      } else if (r < 30) type = r < 12 ? 'bush' : r < 20 ? 'tree' : 'rock';
+      if (!type) continue;
+      add(x, y, type, (h >>> 12) % 3, ['tree', 'autumn', 'pine'].includes(type) ? 6 : 0);
+    }
+    // Brücke und ein Wanderer auf dem Pfad
+    const bx = Math.round(rx(ry));
+    list.push({ y: ry + 6, draw: g => g.drawImage(cached('bridge', () => sprite(30, 20, o => S.bridge(o, 15, 10))), bx - 15, ry - 10) });
+    list.push({ y: ry + 2, draw: g => g.drawImage(villager(4), OX - 26, ry - 10) });
+    list.sort((a, b) => a.y - b.y);
+
+    // Aufteilen: hinten (immer hinter dem Dorf), Mitte (mit dem Dorf sortiert), vorne (immer davor)
+    const back = list.filter(o => o.y < CLEAR_MIN_Y);
+    const front = list.filter(o => o.y > CLEAR_MAX_Y);
+    this.outerMid = list.filter(o => o.y >= CLEAR_MIN_Y && o.y <= CLEAR_MAX_Y);
+    const layer = items => {
+      const [c, g] = cv(this.W, this.H);
+      g.translate(ex, ey);
+      for (const o of items) o.draw(g);
+      return [c, g];
+    };
+    this.backLayer = layer(back)[0];
+    const [fc, fg] = layer(front);
+    fg.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawEdgeClouds(fg);
+    this.frontLayer = fc;
+  }
+
+  // ---------- Szene zusammensetzen ----------
+  rebuild() {
+    if (!this.scene) return;
+    // Nichts geändert? Dann bleibt das fertige Bild stehen.
+    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide;
+    if (sk === this.sceneKey) return;
+    this.sceneKey = sk;
+    this.drawGround();
+    const g = this.sctx;
+    g.clearRect(0, 0, this.W, this.H);
+    g.drawImage(this.ground, 0, 0);
+    g.drawImage(this.backLayer, 0, 0);
+    g.save();
+    g.translate(this.ex, this.ey);
+
+    const list = this.outerMid.slice();
+    const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
+    const grid = this.grid;
+
+    // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen)
+    for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) {
+      const k = key(cx, cy);
+      if (grid[k] || this.targetSet.has(k)) continue;
+      const h = hash(cx * 7 + 3, cy * 13 + 5);
+      const border = cx === 0 || cy === 0 || cx === N - 1 || cy === N - 1;
+      const x = OX + cx * C + 6 + (h % 12), y = OY + cy * C + 10 + ((h >>> 4) % 12);
+      if (border && h % 3 === 0) add(x, y, h % 2 ? 'tree' : 'pine', (h >>> 6) % 2, 6);
+      else if (h % 5 === 0) add(x, y, 'bush', (h >>> 6) % 2);
+      else if (h % 7 === 0) add(x, y, 'rock', 0);
+      else if (h % 11 === 0) add(x, y, 'hay', 0);
+    }
+
+    // Felder des Fürstentums
+    for (const [k, c] of Object.entries(grid)) {
+      if (c.type === 'road' || k === this.hide) continue;
+      const [cx, cy] = k.split(',').map(Number);
+      const x0 = OX + cx * C, y0 = OY + cy * C;
+      list.push({
+        y: y0 + C, draw: ctx => {
+          ctx.drawImage(this.artFor(c), x0 - S.CELL_OX, y0 - S.CELL_OY);
+          if (c.type === 'land') this.drawPips(ctx, x0, y0, c.stock);
+        },
+      });
+    }
+    // Leute auf den Wegen
+    for (const [k, c] of Object.entries(grid)) {
+      if (c.type !== 'road') continue;
+      const [cx, cy] = k.split(',').map(Number);
+      const h = hash(cx * 31, cy * 17);
+      if (h % 3 === 0) continue;
+      const x = OX + cx * C + 5 + (h % 12), y = OY + cy * C + 16 + ((h >>> 5) % 3);
+      list.push({ y, draw: ctx => ctx.drawImage(villager((h >>> 8) % 4), x - 6, y - 12) });
+    }
+
+    list.sort((a, b) => a.y - b.y);
+    for (const d of list) d.draw(g);
+    g.restore();
+    g.drawImage(this.frontLayer, 0, 0);
+  }
+
+  // Bild für ein Feld. Landschaften kommen aus Entwurf 1 (lands.js); landArt kann sie ersetzen (Vergleichsseite).
+  artFor(c) {
+    if (c.type !== 'land') return cellArt(kindOf(c));
+    return this.landArt ? this.landArt(c.res) : landSprite(1, c.res);
+  }
+
+  // Goldene Punkte: so viele Rohstoffe liegen auf der Landschaft (0 bis 3)
+  drawPips(ctx, x0, y0, stock) {
+    px(ctx, '#20180f', x0 + C - 15, y0 + C - 6, 14, 6);
+    px(ctx, '#5a3a22', x0 + C - 14, y0 + C - 5, 12, 4);
+    for (let i = 0; i < 3; i++) {
+      px(ctx, i < stock ? '#ffd84a' : '#2e2016', x0 + C - 13 + i * 4, y0 + C - 4, 2, 2);
+      if (i < stock) px(ctx, '#fff6c0', x0 + C - 13 + i * 4, y0 + C - 4, 1, 1);
+    }
+  }
+
+  drawEdgeClouds(g) {
+    const { W, H } = this;
+    const list = [[W - 34, 18, 20, 3], [W, H * 0.4, 24, 5], [W - 42, H + 8, 30, 7], [40, H + 8, 28, 9], [-14, H * 0.6, 20, 11], [W * 0.58, H + 16, 18, 13], [10, -6, 16, 15]];
+    for (const [x, y, s, seed] of list) S.cloud(g, Math.round(x), Math.round(y), s, seed);
+  }
+
+  // ---------- Effekte ----------
+  // Vorher setGrid(..., { hide: k }) aufrufen, damit das Feld nicht doppelt erscheint.
+  popCell(k, c) {
+    this.pop = { k, art: this.artFor(c), t0: performance.now() };
+    const [cx, cy] = k.split(',').map(Number);
+    const { x, y } = this.cellPos(cx, cy);
+    this.dust(x + 12, y + 18, '#e8d9b0', 12);
+  }
+  dust(x, y, col, n = 10) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      this.parts.push({ x, y, vx: Math.cos(a) * 0.9, vy: Math.sin(a) * 0.5 - 0.2, life: 30 + (i % 3) * 6, col });
+    }
+  }
+  sparkle(cx, cy) {
+    const { x, y } = this.cellPos(cx, cy);
+    for (let i = 0; i < 8; i++) {
+      this.parts.push({ x: x + C - 9 + (i % 4) - 2, y: y + C - 4, vx: (i - 3.5) * 0.15, vy: -0.6 - (i % 3) * 0.25, life: 34, col: i % 2 ? '#ffd84a' : '#fff6c0' });
+    }
+  }
+
+  // Ein Bild pro Bildschirm-Aktualisierung
+  frame(t) {
+    const ctx = this.ctx;
+    if (!this.scene) return;
+    ctx.drawImage(this.scene, 0, 0);
+
+    // Leuchtende Bauplätze (pulsieren sanft)
+    if (this.targets.length) {
+      const a = 0.6 + 0.4 * Math.sin(t / 260);
+      for (const [cx, cy] of this.targets) {
+        const { x, y } = this.cellPos(cx, cy);
+        ctx.fillStyle = `rgba(255,250,200,${0.22 + 0.16 * a})`;
+        ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
+        ctx.fillStyle = `rgba(255,248,200,${0.55 + 0.45 * a})`;
+        for (const [ax, ay] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          const bx = x + (ax ? C - 5 : 0), by = y + (ay ? C - 5 : 0);
+          ctx.fillRect(bx + (ax ? 1 : 0), by + (ay ? 4 : 0), 4, 1);
+          ctx.fillRect(bx + (ax ? 4 : 0), by, 1, 5);
+        }
+      }
+    }
+
+    // Neu gebautes Feld springt hervor
+    if (this.pop) {
+      const p = this.pop;
+      const k = Math.min(1, (t - p.t0) / 380);
+      const s1 = 1.70158, e = 1 + (s1 + 1) * Math.pow(k - 1, 3) + s1 * Math.pow(k - 1, 2);
+      const sc = 0.35 + 0.65 * e;
+      const [cx, cy] = p.k.split(',').map(Number);
+      const { x, y } = this.cellPos(cx, cy);
+      // Skaliert um den Fußpunkt der Zelle (Mitte unten)
+      const ax = S.CELL_OX + C / 2, ay = S.CELL_OY + C;
+      const fx = Math.round(x + C / 2 - ax * sc), fy = Math.round(y + C - ay * sc);
+      ctx.drawImage(p.art, fx, fy, Math.round(S.CELL_W * sc), Math.round(S.CELL_H * sc));
+      if (k >= 1) {
+        this.pop = null;
+        this.hide = null;
+        this.rebuild();
+      }
+    }
+
+    // Staub und Funken
+    if (this.parts.length) {
+      for (const q of this.parts) {
+        q.x += q.vx; q.y += q.vy; q.life--;
+        ctx.fillStyle = q.col;
+        ctx.fillRect(Math.round(q.x), Math.round(q.y), q.life > 12 ? 2 : 1, q.life > 12 ? 2 : 1);
+      }
+      this.parts = this.parts.filter(q => q.life > 0);
+    }
+  }
+}

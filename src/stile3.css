@@ -1,0 +1,80 @@
+html, body { margin: 0; background: #10150e; color: #f4e8d0; font-family: 'Pixelify Sans', monospace; }
+#wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+#controls { position: fixed; right: 8px; bottom: 8px; opacity: .85; }
+#screen { position: relative; width: calc(512px * var(--s)); height: calc(384px * var(--s)); overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+#world { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#ui { position: absolute; left: 0; top: 0; width: 512px; height: 384px; transform: scale(var(--s)); transform-origin: 0 0; font-size: 8px; line-height: 1; color: #20180f; }
+#ui img { image-rendering: pixelated; display: block; }
+#controls button { font: 600 15px 'Pixelify Sans', monospace; background: #c8904e; color: #20180f; border: 2px solid #20180f; box-shadow: inset 0 0 0 2px #e8b878; padding: 6px 14px; cursor: pointer; }
+.hidden { display: none !important; }
+
+/* Holzrahmen */
+.frame {
+  position: absolute; background: #c08548; border: 1px solid #20180f;
+  box-shadow: inset 0 0 0 1px #e6b072, inset -1px -1px 0 1px #9a6232, 0 1px 0 #20180f;
+}
+.slot {
+  display: inline-flex; align-items: center; gap: 1px; height: 11px; padding: 0 3px 0 0;
+  background: #f4dcaa; border: 1px solid #20180f; box-shadow: inset 0 -1px 0 #d8b47a;
+}
+.slot b { font-weight: 600; font-size: 8px; min-width: 6px; text-align: right; }
+
+/* Spieler oben links */
+#player { left: 4px; top: 4px; width: 98px; height: 28px; }
+#player .portrait { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; background: #e8d0a0; border: 1px solid #20180f; box-sizing: border-box; display: grid; place-items: center; }
+#player .pinfo { position: absolute; left: 29px; top: 4px; right: 4px; }
+#player .pname { color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f, 1px 0 0 #20180f, -1px 0 0 #20180f, 0 -1px 0 #20180f; margin-bottom: 3px; }
+#player .vp { display: flex; align-items: center; gap: 2px; }
+#player .bar { position: relative; flex: 1; height: 9px; background: #3a1e14; border: 1px solid #20180f; }
+#player .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #e04a3a; box-shadow: inset 0 1px 0 #ff8a70, inset 0 -1px 0 #a83028; }
+#player .bar span { position: absolute; inset: 0; text-align: center; font-size: 7px; line-height: 9px; color: #fff; text-shadow: 0 1px 0 #20180f; }
+
+/* Rohstoffe und Mächte */
+#resbar { left: 108px; top: 6px; display: flex; gap: 2px; padding: 3px; }
+#powers { left: 274px; top: 6px; display: flex; gap: 2px; padding: 3px; }
+
+/* Uhr oben rechts */
+#clock { position: absolute; right: 4px; top: 3px; width: 44px; cursor: pointer; }
+#dialog { cursor: pointer; }
+#clock .plaque { position: relative; margin: -4px auto 0; width: 40px; text-align: center; padding: 2px 0; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; }
+#rbtns { position: absolute; right: 52px; top: 5px; display: flex; flex-direction: column; gap: 3px; }
+
+/* Bauleiste links */
+#buildbar { left: 4px; top: 112px; padding: 3px; display: flex; flex-direction: column; gap: 3px; }
+.bslot { width: 30px; height: 30px; background: #f4dcaa; border: 1px solid #20180f; box-shadow: inset 0 -1px 0 #d8b47a; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.bslot span { font-size: 6px; margin-top: 0; }
+.bslot.sel { background: #fff2b0; box-shadow: inset 0 0 0 1px #ffd84a, 0 0 0 1px #ffd84a; }
+#buildtip { left: 44px; top: 114px; padding: 4px 5px; }
+#buildtip .ttl { color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; margin-bottom: 3px; }
+#buildtip .row { display: flex; gap: 2px; }
+#buildtip .hint { font-size: 6px; margin-top: 3px; color: #3a2414; }
+
+/* Wechsel zum anderen Fürstentum */
+#viewtab { right: 0; top: 160px; padding: 4px 3px 4px 5px; display: flex; align-items: center; gap: 3px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; border-right: none; }
+
+/* Aufgabe unten links */
+#quest { left: 4px; bottom: 6px; padding: 5px 7px; display: flex; align-items: center; gap: 4px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; }
+#quest .check { width: 6px; height: 6px; background: #f4dcaa; border: 1px solid #20180f; }
+
+/* Handkarten */
+#hand { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); display: flex; gap: 4px; align-items: flex-end; }
+.card { width: 58px; background: #f4dcaa; border: 1px solid #20180f; box-shadow: inset 0 0 0 1px #fff0c8, 0 1px 0 #20180f, 0 3px 0 rgba(0,0,0,.25); padding-bottom: 10px; }
+.card.hover { transform: translateY(-6px); box-shadow: inset 0 0 0 1px #fff0c8, 0 0 0 1px #ffd84a, 0 4px 0 rgba(0,0,0,.3); }
+.card .cname { color: #fff; font-weight: 600; font-size: 7px; text-align: center; padding: 2px 1px 2px; border-bottom: 1px solid #20180f; text-shadow: 0 1px 0 rgba(0,0,0,.45); }
+.card.green .cname { background: #4f9a3a; box-shadow: inset 0 1px 0 #7ac85a; }
+.card.red .cname { background: #c8453a; box-shadow: inset 0 1px 0 #f0705a; }
+.card .cart { margin: 3px 3px 2px; border: 1px solid #20180f; }
+.card .ctext { font-size: 6px; line-height: 1.15; padding: 0 3px; min-height: 14px; color: #3a2414; }
+.card .ccost { display: flex; gap: 1px; padding: 2px 3px 0; }
+.card .ccost .slot { height: 10px; }
+
+/* Zug beenden */
+#endturn { right: 4px; bottom: 6px; padding: 4px 7px 4px 4px; display: flex; align-items: center; gap: 3px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; background: #4f7ac8; box-shadow: inset 0 0 0 1px #7aa0e8, inset -1px -1px 0 1px #2a4a90, 0 1px 0 #20180f; }
+
+/* Ereignis-Fenster (Herold) */
+#dialog { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: 236px; height: 44px; background: #e4ecf6; border: 1px solid #20180f; box-shadow: inset 0 0 0 1px #ffffff, inset -1px -1px 0 1px #b4c4da, 0 2px 0 rgba(0,0,0,.35); }
+#dialog .dtext { position: absolute; left: 6px; top: 5px; right: 44px; font-size: 7px; line-height: 1.25; color: #20180f; }
+#dialog .dname { color: #2a46a0; font-weight: 600; margin-bottom: 1px; }
+#dialog .dgain { margin-top: 2px; }
+#dialog .dport { position: absolute; right: 5px; top: 5px; border: 1px solid #20180f; }
+#dialog .dnext { position: absolute; right: 44px; bottom: 3px; font-size: 6px; color: #5a6a80; }

@@ -1,0 +1,42 @@
+# Kronental – Hinweise für Claude
+
+## Wer hier arbeitet
+- Der Nutzer spricht **Deutsch** und **kann nicht programmieren**. Antworte auf Deutsch, in einfachen Worten, ohne Fachbegriffe (oder erkläre sie kurz). Claude schreibt den ganzen Code.
+- Gespielt wird vor allem auf dem **iPad** (als App vom Home-Bildschirm, Querformat, Touch). Oft arbeitet der Nutzer auch vom iPad aus mit Claude Code im Browser.
+- Wenn der Nutzer etwas selbst tun muss (z. B. auf GitHub einen Knopf drücken), erkläre jeden Schritt genau.
+
+## Was das Spiel ist
+Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Online mit Raumcode ist geplant). Die Mechanik orientiert sich am Catan-Kartenspiel, aber mit **eigenem Namen, eigenen Karten und eigener Grafik**. Alle Regeln und Entscheidungen stehen in [KONZEPT.md](KONZEPT.md) (Abschnitt 12c ist der aktuelle Regelstand).
+
+## Gestaltung (wichtig, vom Nutzer so gewünscht)
+- **Keine Emojis** in der Oberfläche. Alle Bilder sind **eigene Pixel-Art, im Code gezeichnet** (`src/pixel/`).
+- Stil: helles Fantasy-Königreich **von oben**, kleine Pixel mit dunklem Umriss, **Holz-Oberfläche** mit goldenen Akzenten. Neue Grafiken müssen dazu passen. Gib dir bei Grafik richtig Mühe.
+- Alle Texte im Spiel auf Deutsch.
+
+## Aufbau des Codes
+- `src/logic/game.js`: alle Spielregeln, **ohne Grafik und ohne DOM** (soll später beim Online-Modus auf dem Gerät des Gastgebers laufen). Offene Auswahlen (`picks`) liegen im Spielstand, damit jeder Spieler in seinem eigenen Zug wählt.
+- `src/data/cards.js`: alle Karten mit Kosten und Wirkung.
+- `src/app.js`: Zugablauf (Weitergeben, Tageswechsel, Herold, Bauen, Nachziehen).
+- `src/ui/hud.js`, `src/ui/uiart.js`, `src/style.css`: Holz-Oberfläche und Fenster.
+- `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
+- `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
+- `public/`: App-Datei (`manifest.webmanifest`), Offline-Speicher (`sw.js`), App-Symbole (`icons/`).
+- `tools/sim.mjs`: Simulation mit zwei Bots. `tools/icons.mjs`: erzeugt die App-Symbole aus der Pixel-Art.
+- `stile*.html`, `landschaften.html`, `archiv/`: alte Entwürfe, nicht Teil der App.
+
+## Befehle
+- `npm install` (einmal am Anfang)
+- `npm run dev`: Spiel lokal starten (http://localhost:5173)
+- `npm run sim`: 200 Partien simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden.
+- `npm run build`: fertige Version in `dist/` bauen
+- `npm run check`: Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
+- `npm run icons`: App-Symbole neu erzeugen
+
+## Testen im Browser
+`window.kronental` ist die laufende App (`.g` ist der Spielstand). Nach dem Laden einmal auf den Bildschirm tippen (Spielerwechsel), dann die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen.
+
+## Veröffentlichen
+- Alles auf dem Zweig `main` wird automatisch geprüft (`npm run check`) und auf **GitHub Pages** veröffentlicht (`.github/workflows/deploy.yml`). Nach 1–2 Minuten ist die neue Version online. Die iPad-App holt sie beim nächsten Öffnen (eventuell App einmal ganz schließen und neu öffnen).
+- Arbeitest du auf einem eigenen Zweig (z. B. in Claude Code im Browser): Erstelle am Ende einen Pull Request und erkläre dem Nutzer, dass er ihn auf GitHub mit **„Merge pull request“** und danach **„Confirm merge“** übernimmt. Erst dann ist die Änderung im Spiel. Ein Pull Request wird vorher automatisch geprüft (`.github/workflows/check.yml`).
+- Nach Regeländerungen auch `KONZEPT.md` anpassen.
+- Keine persönlichen Daten (Name, E-Mail) in Dateien oder Commits schreiben.

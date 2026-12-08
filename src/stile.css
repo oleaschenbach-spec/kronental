@@ -1,0 +1,60 @@
+body { margin: 0; background: #22302a; color: #f2efe6; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.intro { max-width: 1120px; margin: 0 auto; padding: 24px 16px 4px; }
+.intro h1 { margin: 0 0 6px; }
+.intro p { margin: 0; opacity: .8; }
+main { max-width: 1120px; margin: 0 auto; padding: 0 16px 60px; }
+
+.variant { margin-top: 34px; }
+.label { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 10px; }
+.label .num { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #f2efe6; color: #22302a; font-weight: 900; font-size: 24px; display: grid; place-items: center; }
+.label h2 { margin: 0; font-size: 24px; }
+.label h2 small { font-size: 14px; font-weight: 500; opacity: .7; margin-left: 6px; }
+.label p { margin: 4px 0 0; opacity: .85; }
+
+.stage { position: relative; width: 100%; aspect-ratio: 400 / 236; overflow: hidden; border-radius: 10px; }
+.world { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.hud { position: absolute; top: 2.5%; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 6px 14px; font-size: clamp(11px, 1.5vw, 16px); white-space: nowrap; }
+.cards { position: absolute; bottom: -14%; left: 50%; transform: translateX(-50%); display: flex; gap: 1.4%; width: 44%; }
+.card { flex: 1; display: flex; flex-direction: column; overflow: hidden; font-size: clamp(9px, 1.15vw, 13px); }
+.card .head { font-weight: 800; text-align: center; padding: 5px 4px; }
+.card .art { margin: 0 6px; }
+.card .art canvas { display: block; width: 100%; image-rendering: pixelated; }
+.card .txt { padding: 5px 7px; min-height: 2.6em; }
+.card .cost { padding: 4px 7px 14%; }
+
+/* 1 Waldtal: dunkles Blaugrün, verzierter Rahmen, Retro-Schrift */
+.v1 .hud { color: #f2f7f4; font-family: "Courier New", monospace; font-weight: 700; text-shadow: 0 2px 0 #0b1714; }
+.v1 .card { background: #1d3a3f; border: 4px solid #0e1f22; box-shadow: inset 0 0 0 3px #3f8a8c, 0 6px 0 rgba(0,0,0,.35); color: #dff2ee; font-family: "Courier New", monospace; }
+.v1 .card .head { background: #2b5a5e; border-bottom: 3px solid #0e1f22; text-transform: uppercase; letter-spacing: .5px; }
+.v1 .card.red { background: #5a3d14; box-shadow: inset 0 0 0 3px #e0b04a, 0 6px 0 rgba(0,0,0,.35); }
+.v1 .card.red .head { background: #c9902e; color: #2a1a05; }
+.v1 .card .art { border: 3px solid #0e1f22; margin-top: 6px; }
+
+/* 2 Sonnenwiese: Creme und Holz */
+.v2 .hud { background: #f3e3c3; color: #3b2614; border: 3px solid #6b4423; border-radius: 12px; box-shadow: 0 3px 0 #4a2e16; }
+.v2 .card { background: #fbf1dc; color: #3b2614; border: 4px solid #6b4423; border-radius: 10px; box-shadow: 0 5px 0 #4a2e16; }
+.v2 .card .head { background: #4f8f45; color: #fff; }
+.v2 .card.red .head { background: #c8553d; }
+.v2 .card .art { border: 3px solid #6b4423; border-radius: 6px; overflow: hidden; margin-top: 6px; }
+.v2 .card .cost { background: #efdcb5; }
+
+/* 3 Herbstlicht: Pergament mit Rostrot */
+.v3 .hud { background: #efdcb0; color: #3a2210; border: 3px solid #6b3a1e; border-radius: 4px; box-shadow: 0 3px 0 #3a2210; font-family: Georgia, serif; font-weight: 700; }
+.v3 .card { background: #f3e2b8; color: #3a2210; border: 3px solid #6b3a1e; border-radius: 3px; outline: 2px solid #f3e2b8; outline-offset: -7px; box-shadow: 0 5px 0 #3a2210; font-family: Georgia, serif; }
+.v3 .card .head { background: #7a8a3a; color: #fff6e0; font-style: italic; }
+.v3 .card.red .head { background: #b5552a; }
+.v3 .card .art { border: 2px solid #6b3a1e; margin-top: 6px; }
+
+/* 4 Dämmerung: Nachtblau mit Gold */
+.v4 .hud { color: #ffe7a8; background: rgba(20,24,52,.75); border: 2px solid #c9a24a; border-radius: 8px; }
+.v4 .card { background: #1c2240; color: #e6e2f4; border: 3px solid #c9a24a; border-radius: 8px; box-shadow: 0 0 18px rgba(255,207,107,.25), 0 6px 0 rgba(0,0,0,.4); }
+.v4 .card .head { background: #2c3460; color: #ffd77a; border-bottom: 2px solid #c9a24a; }
+.v4 .card.red .head { background: #4e2a3c; }
+.v4 .card .art { border: 2px solid #c9a24a; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+
+/* 5 Pastell: weiß, rund, schlicht */
+.v5 .hud { background: rgba(255,255,255,.9); color: #4a5560; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.v5 .card { background: #fff; color: #4a5560; border-radius: 16px; box-shadow: 0 8px 22px rgba(0,0,0,.15); }
+.v5 .card .head { background: #cdeac3; color: #3c5a40; }
+.v5 .card.red .head { background: #f7cdc8; color: #7a3a33; }
+.v5 .card .art { border-radius: 10px; overflow: hidden; margin-top: 6px; }

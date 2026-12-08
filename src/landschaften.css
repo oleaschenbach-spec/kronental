@@ -1,0 +1,29 @@
+html, body { margin: 0; background: #10150e; color: #f4e8d0; font-family: 'Pixelify Sans', monospace; }
+#page { max-width: 1180px; margin: 0 auto; padding: 16px; }
+canvas { image-rendering: pixelated; display: block; }
+header h1 { margin: 0 0 4px; font-weight: 600; font-size: 28px; color: #ffe27a; text-shadow: 0 2px 0 #20180f; }
+header p { margin: 0 0 12px; font-size: 16px; color: #d8ccb0; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+nav button {
+  font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 14px;
+  background: #c08548; color: #fff4d6; border: 2px solid #20180f;
+  box-shadow: inset 0 0 0 2px #e6b072, inset -2px -2px 0 2px #9a6232, 0 2px 0 #20180f; text-shadow: 0 2px 0 #20180f;
+}
+nav button b { font-size: 18px; font-weight: 600; }
+nav button span { font-size: 14px; opacity: .9; }
+nav button.sel { background: #4f7ac8; box-shadow: inset 0 0 0 2px #7aa0e8, inset -2px -2px 0 2px #2a4a90, 0 2px 0 #20180f; }
+.desc { background: #f4dcaa; color: #3a2414; border: 2px solid #20180f; box-shadow: inset 0 0 0 2px #fff0c8; padding: 10px 14px; margin-bottom: 14px; }
+.desc h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+.desc p { margin: 0; font-size: 16px; line-height: 1.35; }
+.tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.tiles figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tiles .tile { width: 120px; height: 132px; border: 2px solid #20180f; }
+@media (min-width: 1100px) { .tiles .tile { width: 160px; height: 176px; } }
+.tiles figcaption { font-size: 18px; font-weight: 600; color: #fff4d6; text-shadow: 0 2px 0 #20180f; }
+.vbox .lbl, .allbox .lbl { font-size: 16px; margin-bottom: 6px; color: #d8ccb0; }
+.vbox .village { width: 588px; height: 576px; border: 2px solid #20180f; }
+.allrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.allbox .village { width: 100%; height: auto; aspect-ratio: 196 / 192; border: 2px solid #20180f; }
+.allbox .lbl b { color: #ffe27a; }
+.minitiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 6px; }
+.minitiles .tile { width: 100%; height: auto; aspect-ratio: 40 / 44; }
