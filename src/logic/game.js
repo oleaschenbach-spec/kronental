@@ -28,6 +28,9 @@ export const MARKET = 5; // so viele Karten liegen offen in der Auslage
 export const MODES = ['classic', 'exp'];
 export const MODE_NAME = { classic: 'Klassisch', exp: 'Experimentell' };
 export const ROW = 6; // Klassisch: die Reihe mit Siedlungen, Städten und Straßen
+// Klassisch reicht die Lichtung eine Spalte weiter nach links (Spalte -1), damit auf beiden Seiten
+// zwei neue Siedlungen mit ihren Landschaften Platz haben (links: Siedlung in Spalte 0, Land in Spalte -1).
+export const CLASSIC_X0 = -1;
 const classic = g => g.mode !== 'exp';
 
 // ---------- Bausteine (nur Experimentell, siehe EXPERIMENTELL.md) ----------
@@ -162,8 +165,11 @@ const lands = (p, res) => cellsOf(p).filter(o => o.c.type === 'land' && (!res ||
 const buildings = p => cellsOf(p).filter(o => o.c.type === 'building');
 const cardStat = (p, stat) => buildings(p).reduce((s, o) => s + (CARDS[o.c.id][stat] || 0), 0);
 const has = (p, prop) => buildings(p).some(o => CARDS[o.c.id][prop]);
-// Schutz vor einem Ereignis durch ein Gebäude (Badhaus, Kirche, Wasserversorgung)
-export const shielded = (p, ev) => buildings(p).some(o => CARDS[o.c.id].shield === ev);
+// Wasserversorgung: löscht das Feuer des Drachen (Experimentell)
+export const shielded = (p, ev) => ev === 'feuer' && has(p, 'water');
+const countOf = (p, prop) => buildings(p).filter(o => CARDS[o.c.id][prop]).length;
+// Gebäude im Sinne von Feuerteufel: alle Ausbauten außer Rittern und Handelsflotten (die sind „Einheiten“)
+export const isUnit = id => !!(CARDS[id].knight || CARDS[id].fleet);
 const fleetOf = (p, res) => buildings(p).some(o => CARDS[o.c.id].fleet === res);
 const castleCount = p => cellsOf(p).filter(o => o.c.type === 'castle').length;
 export const castles = castleCount;
@@ -184,9 +190,10 @@ export const canAfford = (p, cost) => {
   return Object.entries(cost).every(([r, n]) => t[r] >= n);
 };
 export const handLimit = p => 3 + cardStat(p, 'hand');
-// Ritterstärke: Ritter und Turnierplatz zählen, jede Burg hat eine eigene Burgwache (+1)
-export const strength = p => cardStat(p, 'strength') + castleCount(p);
-export const tradePoints = p => cardStat(p, 'trade');
+// Ritterstärke: Ritter zählen, mit Schmiede jeder Ritter 1 mehr, jede Burg hat eine eigene Burgwache (+1)
+export const strength = p => cardStat(p, 'strength') + castleCount(p) + (has(p, 'smith') ? countOf(p, 'knight') : 0);
+// Handelspunkte: mit Hafen zählt jede Handelsflotte 1 mehr
+export const tradePoints = p => cardStat(p, 'trade') + countOf(p, 'harbor') * countOf(p, 'fleet');
 const cityCount = p => cellsOf(p).filter(o => o.c.type === 'city' || o.c.type === 'castle').length;
 // Mindestwert für Rittermacht und Handelsmacht
 export const POWER_MIN = 3;
@@ -244,6 +251,34 @@ function inSlots(p, t, x, y, cls) {
   if ((t.c.type !== 'city' && t.c.type !== 'castle') || x !== t.x || Math.abs(y - t.y) !== 2) return false;
   const mid = at(p, x, (y + t.y) / 2);
   return !!mid && mid.type === 'building';
+}
+// Orte, an denen ein Ausbau auf (x, y) liegt
+function townsOf(p, x, y) {
+  return cellsOf(p).filter(t => isTown(t.c) && inSlots(p, { x: t.x, y: t.y, c: t.c }, x, y, p.classic));
+}
+// Ausbauten, die an diesem Ort liegen
+function slotBuildings(p, x, y) {
+  return slotCells(p, x, y).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => o.c && o.c.type === 'building');
+}
+const isCityLike = c => !!c && (c.type === 'city' || c.type === 'castle');
+// Kirche: Ritter und Flotten an einer Stadt mit Kirche sind beim Bürgerkrieg sicher
+export const churchSafe = (p, x, y) => townsOf(p, x, y).some(t => isCityLike(t.c) && slotBuildings(p, t.x, t.y).some(o => CARDS[o.c.id].church));
+// Seuche: Landschaften rund um eine Stadt (die 8 Nachbarfelder; klassisch sind das die 4 schrägen)
+const citiesAround = (p, x, y) => around(x, y, N8).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => isCityLike(o.c));
+export const plagueSafe = (p, x, y) => buildings(p).some(o => CARDS[o.c.id].plague === 'all')
+  || citiesAround(p, x, y).some(t => slotBuildings(p, t.x, t.y).some(o => CARDS[o.c.id].plague === 'city'));
+export const nearCity = (p, x, y) => citiesAround(p, x, y).length > 0;
+// Ausbau zurück auf die Hand nehmen. Liegt darüber noch ein Ausbau (äußerer Platz einer Stadt), rutscht er nach.
+function unbuild(g, p, x, y) {
+  const c = at(p, x, y);
+  if (!c || c.type !== 'building') return null;
+  delete p.grid[key(x, y)];
+  p.hand.push(c.id);
+  for (const t of cellsOf(p).filter(o => isCityLike(o.c) && o.x === x && Math.abs(o.y - y) === 1)) {
+    const ox = x, oy = t.y + 2 * (y - t.y), outer = at(p, ox, oy);
+    if (outer && outer.type === 'building') { p.grid[key(x, y)] = outer; delete p.grid[key(ox, oy)]; }
+  }
+  return c.id;
 }
 export const neighbors = (p, x, y) => around(x, y, N8).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => o.c);
 export const slotMax = c => (c.type === 'castle' ? 6 : c.type === 'city' ? 4 : 2);
@@ -332,7 +367,7 @@ export function createGame(opts = {}) {
     knightOwner: null, millOwner: null, winner: null,
     pendingLand: [], pendingAt: null, scoutPick: 0,
     nextRoll: null, nextRollBy: null,
-    swaps: 0, harborUsed: false, refreshed: false, gifted: false, // pro Zug: Kartentausch, Hafen, neue Auslage, Geschenk
+    swaps: 0, refreshed: false, gifted: false, // pro Zug: Kartentausch, neue Auslage, Geschenk
     opts: ro, cardTotal, titles: {}, newTitles: [],
   };
   if (ro.opp === 'solo') g.chronicle = [];
@@ -356,13 +391,15 @@ function refillDeck(g) {
 
 // Räuber: Wer mehr als 7 Rohstoffe hat (im Winter mehr als 5), verliert alle Wolle und alles Gold (Lager schützen)
 export const robberLimit = g => (seasonOf(g) === WINTER ? 5 : 7);
+// Wie in der Kartenliste: Die Rohstoffe neben einem Befestigten Lager zählen nicht mit.
+// Wird es trotzdem mehr als 7, gehen alle Wolle und alles Gold verloren.
+export const robberCount = p => lands(p).filter(o => !isProtected(p, o.x, o.y)).reduce((s, o) => s + o.c.stock, 0);
 function robbers(g, p) {
-  const free = lands(p).filter(o => !isProtected(p, o.x, o.y));
-  const cnt = free.reduce((s, o) => s + o.c.stock, 0);
+  const cnt = robberCount(p);
   const lim = robberLimit(g);
-  if (cnt <= lim) return { lost: 0, line: `${p.name} ist sicher (${cnt} Rohstoffe).` };
+  if (cnt <= lim) return { lost: 0, line: `${p.name} ist sicher (${cnt} Rohstoffe zählen).` };
   let lost = 0;
-  free.filter(o => o.c.res === 'wolle' || o.c.res === 'gold').forEach(o => { lost += o.c.stock; o.c.stock = 0; });
+  lands(p).filter(o => o.c.res === 'wolle' || o.c.res === 'gold').forEach(o => { lost += o.c.stock; o.c.stock = 0; });
   return { lost, line: `${p.name} hatte ${cnt} Rohstoffe und verliert ${lost} Wolle/Gold.` };
 }
 const coop = g => R(g).coop;
@@ -382,7 +419,7 @@ function applyEvent(g, face) {
       // Gemeinsam: Die Unruhe wächst, wenn die Räuber reiche Beute machen (3 oder mehr)
       const hit = active(g).map(p => robbers(g, p)).map(r => { lines.push(r.line); return r.lost >= 3; });
       if (coop(g)) { if (hit.some(Boolean)) unrest(g, 1); lines.push(`Unruhe im Tal: ${g.unrest} von ${UNREST_MAX}.`); }
-      return { type: 'raeuber', icon: 'raeuber', title: 'Räuberüberfall!', text: `Wer mehr als ${robberLimit(g)} Rohstoffe hat, verliert alle Wolle und alles Gold.`, lines };
+      return { type: 'raeuber', icon: 'raeuber', title: 'Räuberüberfall!', text: `Wer mehr als ${robberLimit(g)} Rohstoffe hat, verliert alle Wolle und alles Gold. Was neben einem Lager liegt, zählt nicht mit.`, lines };
     }
     case 2: {
       if (coop(g)) {
@@ -430,55 +467,58 @@ function applyEvent(g, face) {
       let text = e.text, hurt = false;
       switch (id) {
         case 'baumeister':
+          // Jeder darf sich eine Karte aus dem Stapel aussuchen und gibt dafür eine Handkarte zurück
           active(g).forEach(p => {
-            const n = Math.min(2, cityCount(p));
-            if (n) p.picks.push({ kind: 'gain', n, why: e.title });
-            lines.push(n ? `${p.name} sucht sich ${n} Rohstoff${n > 1 ? 'e' : ''} aus.` : `${p.name} hat noch keine Stadt.`);
+            if (g.deck.length) { p.picks.push({ kind: 'master', n: 1, why: e.title, card: null }); lines.push(`${p.name} darf sich eine Karte aus dem Stapel aussuchen.`); }
           });
+          if (!g.deck.length) lines.push('Der Stapel ist leer.');
           break;
         case 'buergerkrieg':
-          active(g).forEach((p, i) => {
-            const safeKnights = coop(g) ? strength(p) >= 3 : g.knightOwner === i;
-            if (safeKnights) lines.push(`${p.name} ist sicher (${coop(g) ? 'Ritterstärke' : 'Rittermacht'}).`);
-            else if (shielded(p, 'buergerkrieg')) lines.push(`${p.name} ist sicher (Kirche).`);
-            else {
-              hurt = true;
-              if (!totalStock(p)) lines.push(`${p.name} hat nichts abzugeben.`);
-              else { p.picks.push({ kind: 'lose', n: 1, why: e.title }); lines.push(`${p.name} gibt 1 Rohstoff ab.`); }
-            }
-          });
-          if (coop(g)) text = 'Jeder gibt 1 Rohstoff ab. Sicher ist, wer eine Kirche oder 3 Ritterstärke hat. Sonst wächst die Unruhe.';
-          break;
-        case 'ertrag':
-          if (s === WINTER) {
-            // Im Winter ruhen Äcker und Weiden: dann tragen die Wälder mehr
+          if (coop(g) || isSolo(g)) {
+            // Gemeinsam und allein gibt es keinen Gegner, der aussucht: Wer nicht sicher ist, gibt 1 Rohstoff ab
             active(g).forEach(p => {
-              let n = 0;
-              lands(p, 'holz').forEach(o => { if (o.c.stock < 3) { o.c.stock++; n++; } });
-              lines.push(`${p.name}: +${n} Holz`);
+              if (strength(p) >= 3) lines.push(`${p.name} ist sicher (Ritterstärke).`);
+              else if (has(p, 'church')) lines.push(`${p.name} ist sicher (Kirche).`);
+              else {
+                hurt = true;
+                if (!totalStock(p)) lines.push(`${p.name} hat nichts abzugeben.`);
+                else { p.picks.push({ kind: 'lose', n: 1, why: e.title }); lines.push(`${p.name} gibt 1 Rohstoff ab.`); }
+              }
             });
-            text = 'Im Winter tragen die Wälder 1 Rohstoff mehr.';
+            text = 'Wer weniger als 3 Ritterstärke und keine Kirche hat, gibt 1 Rohstoff ab.';
             break;
           }
+          // Jeder nimmt einen Ritter oder eine Handelsflotte zurück auf die Hand, der Gegner bestimmt welche
+          P.forEach((p, k) => {
+            const units = unbuildOptions(p, 'unit', true);
+            if (units.length) { P[1 - k].picks.push({ kind: 'unbuild', n: 1, why: e.title, who: k, what: 'unit' }); lines.push(`${P[1 - k].name} bestimmt, welche Karte ${p.name} zurücknimmt.`); }
+            else lines.push(`${p.name} hat keinen Ritter und keine Handelsflotte, die es treffen kann.`);
+          });
+          break;
+        case 'ertrag':
+          // Jede Landschaft bekommt für jedes Befestigte Lager daneben 1 Rohstoff
           active(g).forEach(p => {
             let n = 0;
-            lands(p).filter(o => o.c.res === 'getreide' || o.c.res === 'wolle').forEach(o => { if (o.c.stock < 3) { o.c.stock++; n++; } });
-            lines.push(`${p.name}: +${n} Rohstoffe`);
+            lands(p).forEach(o => {
+              if (s === WINTER && (o.c.res === 'wolle' || o.c.res === 'getreide')) return; // im Winter ruhen Weiden und Äcker
+              const k = adjacent(p, o.x, o.y).filter(q => q.c.type === 'building' && CARDS[q.c.id].protect).length;
+              const add = Math.min(k, 3 - o.c.stock);
+              o.c.stock += add; n += add;
+            });
+            lines.push(`${p.name}: +${n} Rohstoff${n === 1 ? '' : 'e'}`);
           });
+          if (s === WINTER) text = 'Jede Landschaft bekommt für jedes Lager daneben 1 Rohstoff dazu (im Winter nicht Weiden und Äcker).';
           break;
         case 'fortschritt':
           active(g).forEach(p => {
-            const n = Math.min(2, buildings(p).filter(o => CARDS[o.c.id].boost).length);
+            const n = buildings(p).filter(o => o.c.id === 'kloster' || o.c.id === 'bibliothek').length;
             if (n) p.picks.push({ kind: 'gain', n, why: e.title });
-            lines.push(n ? `${p.name} sucht sich ${n} Rohstoff${n > 1 ? 'e' : ''} aus.` : `${p.name} hat keinen solchen Ausbau.`);
+            lines.push(n ? `${p.name} sucht sich ${n} Rohstoff${n > 1 ? 'e' : ''} aus.` : `${p.name} hat kein Kloster und keine Bibliothek.`);
           });
           break;
         case 'jahreswechsel':
-          g.deck.push(...g.market);
-          g.market = [];
-          refill(g);
-          g.eventDeck = shuffle(EVENT_DECK.filter(x => x !== id));
-          lines.push('Fünf neue Karten liegen in der Auslage.');
+          g.eventDeck = shuffle([...EVENT_DECK]);
+          lines.push('Alle Ereigniskarten kommen zurück in den Stapel.');
           break;
         case 'konflikt': {
           if (coop(g) || isSolo(g)) {
@@ -489,27 +529,25 @@ function applyEvent(g, face) {
             text = 'Fremde Ritter ziehen durchs Tal. Wer weniger als 2 Ritterstärke hat, gibt 1 Rohstoff ab.';
             break;
           }
-          const a = strength(P[0]), b = strength(P[1]);
-          if (a === b) lines.push(`Gleichstand (${a}:${b}): nichts passiert.`);
+          const w = g.knightOwner;
+          if (w === null) lines.push('Niemand hat die Rittermacht.');
+          else if (has(P[1 - w], 'moat')) lines.push(`Der Burggraben von ${P[1 - w].name} hält stand.`);
+          else if (!P[1 - w].hand.length) lines.push(`${P[1 - w].name} hat keine Handkarten.`);
           else {
-            const w = a > b ? 0 : 1;
-            if (has(P[1 - w], 'moat')) lines.push(`${P[w].name} ist stärker, aber der Burggraben von ${P[1 - w].name} hält stand.`);
-            else {
-              P[w].picks.push({ kind: 'steal', n: 1, why: e.title });
-              lines.push(`${P[w].name} ist stärker (${Math.max(a, b)}:${Math.min(a, b)}) und nimmt sich 1 Rohstoff.`);
-            }
+            P[w].picks.push({ kind: 'discard', n: Math.min(2, P[1 - w].hand.length), why: e.title });
+            lines.push(`${P[w].name} hat die Rittermacht und sucht 2 Handkarten von ${P[1 - w].name} aus.`);
           }
           break;
         }
         case 'seuche':
+          // Jede Landschaft an einer Stadt verliert 1 Rohstoff (Badhaus: Land an dieser Stadt, Wasserversorgung: alles)
           active(g).forEach(p => {
-            if (shielded(p, 'seuche')) { lines.push(`${p.name} ist sicher (Badhaus).`); return; }
-            hurt = true;
-            let lost = (take(p, 'wolle') ? 1 : 0) + (take(p, 'getreide') ? 1 : 0);
-            if (s === WINTER) lost += take(p, 'getreide') ? 1 : 0; // im Winter trifft es härter
-            lines.push(lost ? `${p.name} verliert ${lost} Rohstoff${lost > 1 ? 'e' : ''}.` : `${p.name} hatte nichts zu verlieren.`);
+            const hit = lands(p).filter(o => o.c.stock > 0 && nearCity(p, o.x, o.y));
+            const safe = hit.filter(o => plagueSafe(p, o.x, o.y));
+            hit.filter(o => !safe.includes(o)).forEach(o => { o.c.stock--; hurt = true; });
+            const lost = hit.length - safe.length;
+            lines.push(lost ? `${p.name} verliert ${lost} Rohstoff${lost > 1 ? 'e' : ''}.` : safe.length ? `${p.name} ist geschützt.` : `${p.name} verliert nichts.`);
           });
-          if (s === WINTER) text = 'Jeder verliert 1 Wolle und 2 Getreide (Winter). Ein Badhaus schützt.';
           break;
       }
       if (coop(g) && ['buergerkrieg', 'seuche'].includes(id)) {
@@ -549,10 +587,11 @@ export function startTurn(g) {
     pre.push({ type: 'season', season: s, icon: S.icon, title: `${g.day === 1 ? 'Es ist' : 'Der'} ${S.name}${g.day === 1 ? '' : ' beginnt'}`, text: S.text, lines: [`Jahr ${yearOf(g)}`] });
   }
   const ev = applyEvent(g, d6());
-  // Hat ein Alchimist die Ernte bestimmt, gilt ihre Zahl statt des Wurfs
-  const fixed = g.nextRoll !== null ? { by: g.nextRollBy } : null;
-  const produced = produce(g, g.nextRoll ?? d6());
-  g.nextRoll = null; g.nextRollBy = null;
+  // Hat der Spieler am Zug mit dem Alchimisten seine Ernte bestimmt, gilt ihre Zahl statt des Wurfs
+  const mine = g.nextRoll !== null && (g.nextRollBy === g.current || g.nextRollBy === null);
+  const fixed = mine ? { by: g.nextRollBy } : null;
+  const produced = produce(g, mine ? g.nextRoll : d6());
+  if (mine) { g.nextRoll = null; g.nextRollBy = null; }
   // Erntefest am letzten Herbsttag
   if (s === 2 && seasonDay(g) === SEASON_LEN) {
     const lines = g.players.map(p => {
@@ -622,14 +661,14 @@ function dragonStep(g) {
 // ---------- Wachsendes Tal ----------
 // Liegt ein Feld im bebaubaren Bereich (Lichtung oder gerodetes Gebiet)?
 export function inArea(g, p, x, y) {
-  if (x >= 0 && y >= 0 && x < GRID && y < GRID) return true;
+  if (x >= (classic(g) ? CLASSIC_X0 : 0) && y >= 0 && x < GRID && y < GRID) return true;
   if (!R(g).tal) return false;
   const [bx, by] = blockOf(x, y);
   return ringOf(bx, by) <= RINGS && p.cleared.includes(bkey(bx, by));
 }
 // Rechteck, in dem Felder liegen können
 export function areaBounds(g, p) {
-  let x0 = 0, y0 = 0, x1 = GRID - 1, y1 = GRID - 1;
+  let x0 = classic(g) ? CLASSIC_X0 : 0, y0 = 0, x1 = GRID - 1, y1 = GRID - 1;
   if (R(g).tal) for (const k of p.cleared) {
     const [bx, by] = k.split(',').map(Number);
     x0 = Math.min(x0, bx * BLOCK); y0 = Math.min(y0, by * BLOCK);
@@ -789,8 +828,9 @@ function targetsRaw(g, i, mode) {
     // Klassisch: Straßen und Siedlungen nur in der einen Reihe, abwechselnd nach links und rechts
     if (cls && (mode.kind === 'road' || mode.kind === 'settlement')) {
       if (y !== ROW) continue;
-      const side = [at(p, x - 1, y), at(p, x + 1, y)].filter(Boolean);
-      ok = mode.kind === 'road' ? side.some(c => isTown(c)) : side.some(c => c.type === 'road');
+      // Eine Straße nur dort, wo dahinter noch eine Siedlung Platz hat (sonst führt sie ins Nichts)
+      if (mode.kind === 'road') ok = [-1, 1].some(d => isTown(at(p, x - d, y)) && inArea(g, p, x + d, y) && !at(p, x + d, y));
+      else ok = [at(p, x - 1, y), at(p, x + 1, y)].some(c => c && c.type === 'road');
       if (ok) out.push([x, y]);
       continue;
     }
@@ -813,13 +853,9 @@ function targetsRaw(g, i, mode) {
 
 export const cardOf = (g, i, idx) => CARDS[g.players[i].hand[idx]];
 
-// Kosten einer Karte für diesen Spieler (mit Schmiede kosten Ritter 1 Erz weniger)
+// Kosten einer Karte für diesen Spieler
 export function cardCost(p, id) {
-  const c = CARDS[id];
-  if (!c.knight || !has(p, 'smith') || !c.cost.erz) return c.cost;
-  const cost = { ...c.cost };
-  if (--cost.erz <= 0) delete cost.erz;
-  return cost;
+  return CARDS[id].cost;
 }
 // x, y: bei Rodungen das Feld (die Kosten hängen vom Ring ab); ohne Feld die günstigste mögliche
 export function costOf(g, i, mode, x, y) {
@@ -902,7 +938,21 @@ export function scoutTake(g, res) {
 // ---------- Eigene Auswahl (Rohstoff aussuchen, wegnehmen, tauschen, Karte nehmen) ----------
 // Jede Auswahl liegt beim Spieler, bis er am Zug ist. options: was gerade erlaubt ist.
 // card: Karte aus der Auslage (Ruine), fill: Landschaft dieser Sorte wird voll (Quelle),
-// gift: Handkarte dem Partner geben (Gemeinsam, Bote)
+// gift: Handkarte dem Partner geben (Gemeinsam, Bote), give: dem Gegner 1 Rohstoff geben (Händler),
+// unbuild: Ausbau des Spielers `who` zurück auf seine Hand (what: 'building', 'knight' oder 'unit'),
+// discard: Handkarte des Gegners unter den Stapel (Konflikt), search: Stapel durchsuchen (erst Karte, dann bezahlen),
+// master: Baumeister (erst Karte aus dem Stapel, dann eine Handkarte zurück)
+export function unbuildOptions(p, what, church = false) {
+  return buildings(p).filter(o => {
+    const c = CARDS[o.c.id];
+    if (what === 'knight' && !c.knight) return false;
+    if (what === 'unit' && !isUnit(o.c.id)) return false;
+    if (what === 'building' && isUnit(o.c.id)) return false;
+    return !(church && churchSafe(p, o.x, o.y));
+  }).map(o => key(o.x, o.y));
+}
+// Spion: Ritter, Handelsflotten und Aktionskarten
+export const spyable = id => isUnit(id) || CARDS[id].color === 'yellow';
 export function pickOptions(g, i) {
   const p = g.players[i], op = g.players[1 - i], pk = p.picks[0];
   if (!pk) return null;
@@ -911,10 +961,17 @@ export function pickOptions(g, i) {
   else if (pk.kind === 'steal') { const t = totals(op); options = RES.filter(r => t[r] > 0 && capacity(p, r) > 0); }
   else if (pk.kind === 'swap') { const t = totals(p); options = RES.filter(r => t[r] > 0 && RES.some(s => s !== r && capacity(p, s) > 0)); }
   else if (pk.kind === 'lose') { const t = totals(p); options = RES.filter(r => t[r] > 0); }
-  else if (pk.kind === 'spy') options = op.hand.map((_, k) => k);
+  else if (pk.kind === 'give') { const t = totals(p); options = RES.filter(r => t[r] > 0 && capacity(op, r) > 0); }
+  else if (pk.kind === 'spy') options = op.hand.map((_, k) => k).filter(k => isSolo(g) || coop(g) || spyable(op.hand[k]));
   else if (pk.kind === 'card') options = g.market.map((_, k) => k);
   else if (pk.kind === 'fill') options = RES.filter(r => capacity(p, r) > 0);
   else if (pk.kind === 'gift') options = p.hand.map((_, k) => k);
+  else if (pk.kind === 'unbuild') options = unbuildOptions(g.players[pk.who], pk.what, pk.why === 'Bürgerkrieg');
+  else if (pk.kind === 'discard') options = op.hand.map((_, k) => k);
+  else if (pk.kind === 'search') {
+    if (!pk.card) options = deckKinds(g);
+    else { const t = totals(p); options = RES.filter(r => t[r] > 0); }
+  } else if (pk.kind === 'master') options = pk.card ? p.hand.map((_, k) => k) : deckKinds(g);
   return { ...pk, options };
 }
 export function resolvePick(g, i, choice) {
@@ -925,13 +982,14 @@ export function resolvePick(g, i, choice) {
     case 'gain': if (!o.options.includes(choice)) return false; gain(p, choice); break;
     case 'steal': if (!o.options.includes(choice)) return false; take(op, choice); gain(p, choice); break;
     case 'lose': if (!o.options.includes(choice)) return false; take(p, choice); break;
+    case 'give': if (!o.options.includes(choice)) return false; take(p, choice); gain(op, choice); break;
     case 'swap': {
       const { give, get } = choice || {};
       if (!RES.includes(give) || !RES.includes(get) || give === get || totals(p)[give] < 1 || capacity(p, get) < 1) return false;
       take(p, give); gain(p, get);
       break;
     }
-    case 'spy': if (op.hand[choice] === undefined) return false; p.hand.push(op.hand.splice(choice, 1)[0]); break;
+    case 'spy': if (!o.options.includes(choice)) return false; p.hand.push(op.hand.splice(choice, 1)[0]); break;
     case 'card': {
       if (g.market[choice] === undefined) return false;
       p.hand.push(g.market.splice(choice, 1)[0]);
@@ -945,42 +1003,84 @@ export function resolvePick(g, i, choice) {
       break;
     }
     case 'gift': if (p.hand[choice] === undefined) return false; op.hand.push(p.hand.splice(choice, 1)[0]); break;
+    case 'unbuild': {
+      if (!o.options.includes(choice)) return false;
+      unbuild(g, g.players[pk.who], ...choice.split(',').map(Number));
+      break;
+    }
+    case 'discard': if (op.hand[choice] === undefined) return false; g.deck.push(op.hand.splice(choice, 1)[0]); break;
+    case 'search': {
+      if (!o.options.includes(choice)) return false;
+      if (!pk.card) pk.card = choice;
+      else { take(p, choice); pk.paid.push(choice); }
+      if (pk.paid.length < pk.cost) return true; // noch nicht fertig bezahlt
+      g.deck.splice(g.deck.indexOf(pk.card), 1);
+      p.hand.push(pk.card);
+      break;
+    }
+    case 'master': {
+      if (!o.options.includes(choice)) return false;
+      if (!pk.card) {
+        // Karte aus dem Stapel nehmen, danach eine Handkarte zurückgeben
+        g.deck.splice(g.deck.indexOf(choice), 1);
+        p.hand.push(choice);
+        pk.card = choice;
+        return true;
+      }
+      g.deck.push(p.hand.splice(choice, 1)[0]); // unter den Stapel
+      break;
+    }
   }
   if (--pk.n <= 0) p.picks.shift();
   updateFigures(g);
   checkTitles(g);
+  checkWin(g);
   return true;
 }
-export const skipPick = (g, i) => { g.players[i].picks.shift(); };
+// Auswahl überspringen. Stapel durchsuchen: Bezahltes kommt zurück. Baumeister: die genommene Karte geht zurück.
+export const skipPick = (g, i) => {
+  const p = g.players[i], pk = p.picks.shift();
+  if (pk?.kind === 'search') pk.paid.forEach(r => gain(p, r));
+  if (pk?.kind === 'master' && pk.card) {
+    const k = p.hand.lastIndexOf(pk.card);
+    if (k >= 0) g.deck.push(p.hand.splice(k, 1)[0]);
+  }
+  if (pk) { updateFigures(g); checkWin(g); }
+};
 
 // ---------- Aktionskarten (gelb): kostenlos ausspielen, danach zurück unter den Stapel ----------
+// Gegeneinander sind Bischof und Kräuterhexe Abwehrkarten: Sie wirken von selbst, wenn der Gegner
+// Raubzug/Feuerteufel bzw. den Schwarzen Ritter spielt. Allein und gemeinsam spielt man sie normal aus.
+const vsMode = g => !coop(g) && !isSolo(g);
+const isGuard = (g, c) => vsMode(g) && !!c.guard;
 export function canPlayAction(g, i, idx) {
   const p = g.players[i], op = g.players[1 - i], c = CARDS[p.hand[idx]];
-  if (!c || c.color !== 'yellow' || !canAfford(p, c.cost)) return false;
+  if (!c || c.color !== 'yellow' || !canAfford(p, c.cost) || isGuard(g, c)) return false;
   switch (c.action) {
     case 'stars': return g.nextRoll === null && lands(p).length > 0;
     case 'swap': return totalStock(p) > 0;
     case 'herbs': return lands(p).some(o => o.c.stock === 0);
     case 'scout': return !p.scout && p.stacks.settlement > 0 && g.landStack.length > 0;
-    case 'spy': return isSolo(g) ? g.market.length > 0 : coop(g) ? p.hand.length > 1 : op.hand.length > 0;
-    case 'bishop': case 'fire': case 'caravan': case 'raid': case 'duel': return true;
+    case 'spy': return isSolo(g) ? g.market.length > 0 : coop(g) ? p.hand.length > 1 : op.hand.some(spyable);
+    case 'bishop': case 'fire': case 'trader': case 'raid': case 'duel': return true;
   }
   return false;
 }
 // Warum geht die Karte gerade nicht? (für die Meldung in der Oberfläche)
 export function actionBlocker(g, i, idx) {
   const p = g.players[i], c = CARDS[p.hand[idx]];
+  if (isGuard(g, c)) return c.guard === 'bishop' ? 'Der Bischof wirkt von selbst, wenn dein Gegner Raubzug oder Feuerteufel spielt.' : 'Die Kräuterhexe wirkt von selbst, wenn dein Gegner den Schwarzen Ritter spielt.';
   if (!canAfford(p, c.cost)) return 'Dir fehlen Rohstoffe dafür.';
   switch (c.action) {
     case 'stars': return g.nextRoll !== null ? 'Die nächste Ernte ist schon bestimmt.' : 'Du hast keine Landschaft.';
     case 'swap': return 'Du hast keine Rohstoffe zum Tauschen.';
     case 'herbs': return 'Keine deiner Landschaften ist leer.';
     case 'scout': return p.scout ? 'Dein Kundschafter ist schon unterwegs.' : !p.stacks.settlement ? 'Du hast keine Siedlung mehr im Vorrat.' : 'Es gibt keine neuen Landschaften mehr.';
-    case 'spy': return isSolo(g) ? 'Die Auslage ist leer.' : coop(g) ? 'Du hast keine andere Karte, die der Bote bringen könnte.' : 'Dein Gegner hat keine Handkarten.';
+    case 'spy': return isSolo(g) ? 'Die Auslage ist leer.' : coop(g) ? 'Du hast keine andere Karte, die der Bote bringen könnte.' : 'Dein Gegner hat keinen Ritter, keine Flotte und keine Aktionskarte auf der Hand.';
   }
   return '';
 }
-// Was eine Aktionskarte im Gemeinsam-Modus anders macht (für das Fenster)
+// Was eine Aktionskarte allein oder gemeinsam anders macht (für das Fenster)
 export function actionInfo(g, id) {
   const c = CARDS[id];
   if (isSolo(g)) {
@@ -990,6 +1090,8 @@ export function actionInfo(g, id) {
       case 'duel': return 'Allein im Tal: Deine Ritter stellen einen fremden Ritter. Mit mindestens 1 Ritterstärke gewinnst du und suchst dir 2 Rohstoffe aus, sonst 1.';
       case 'fire': return 'Allein im Tal: Der Feuerteufel brennt Gestrüpp ab. Eine deiner leeren Landschaften bekommt 1 Rohstoff, dazu suchst du dir 1 Rohstoff aus.';
       case 'bishop': return 'Allein im Tal: Der Bischof segnet dein Fürstentum. Du suchst dir 1 Rohstoff aus.';
+      case 'trader': return 'Allein im Tal: Ein Händler kommt vorbei. Du suchst dir 1 Rohstoff aus.';
+      case 'herbs': return 'Allein im Tal: Bis zu 3 deiner leeren Landschaften bekommen je 1 Rohstoff.';
     }
     return c.info;
   }
@@ -999,17 +1101,28 @@ export function actionInfo(g, id) {
     case 'raid': case 'duel': return 'Gemeinsam ziehst du gegen die Räuber im Tal: Die Unruhe sinkt um 1.';
     case 'fire': return 'Gemeinsam vertreibt das Feuer die Räuber aus dem Wald: Die Unruhe sinkt um 1.';
     case 'bishop': return 'Gemeinsam segnet der Bischof das Tal: Du suchst dir 2 Rohstoffe aus.';
+    case 'trader': return 'Gemeinsam: Ein Händler kommt vorbei. Du suchst dir 1 Rohstoff aus.';
+    case 'herbs': return 'Gemeinsam: Bis zu 3 deiner leeren Landschaften bekommen je 1 Rohstoff.';
   }
   return c.info;
 }
 // Alchimist: tippbar sind alle eigenen Landschaften
 export const actionTargets = (g, i) => lands(g.players[i]).map(o => [o.x, o.y]);
 
-// Ergebnis: { ok, msg } – msg beschreibt, was passiert ist (für die Meldung)
+// Abwehrkarte des Gegners (Bischof, Kräuterhexe) von seiner Hand nehmen und unter den Stapel legen
+function useGuard(g, op, guard) {
+  const k = op.hand.findIndex(id => CARDS[id].guard === guard);
+  if (k < 0) return null;
+  const id = op.hand.splice(k, 1)[0];
+  g.deck.push(id);
+  return CARDS[id].name;
+}
+
+// Ergebnis: { ok, msg, roll } – msg beschreibt, was passiert ist (für die Meldung), roll: der Würfel (falls gewürfelt)
 export function playAction(g, i, idx, target) {
   if (!canPlayAction(g, i, idx)) return { ok: false, msg: actionBlocker(g, i, idx) || 'Das geht gerade nicht.' };
   const p = g.players[i], op = g.players[1 - i], id = p.hand[idx], c = CARDS[id];
-  let land = null, msg = '';
+  let land = null, msg = '', roll;
   if (c.action === 'stars') {
     land = target && at(p, target[0], target[1]);
     if (!land || land.type !== 'land') return { ok: false, msg: 'Tippe eine deiner Landschaften.' };
@@ -1017,15 +1130,23 @@ export function playAction(g, i, idx, target) {
   pay(p, c.cost);
   p.hand.splice(idx, 1);
   g.deck.push(id);
-  if (coop(g) && ['spy', 'raid', 'duel', 'fire', 'bishop'].includes(c.action)) {
+  const herbs = () => {
+    const t = totals(p);
+    const empty = lands(p).filter(o => o.c.stock === 0).sort((a, b) => t[a.c.res] - t[b.c.res]).slice(0, 3);
+    empty.forEach(o => { o.c.stock = 1; });
+    return `Die Kräuterhexe lässt ${empty.length} Landschaft${empty.length > 1 ? 'en' : ''} wieder tragen.`;
+  };
+  if (coop(g) && ['spy', 'raid', 'duel', 'fire', 'bishop', 'trader', 'herbs'].includes(c.action)) {
     if (c.action === 'spy') { p.picks.push({ kind: 'gift', n: 1, why: 'Bote' }); msg = `Welche Karte soll der Bote zu ${op.name} bringen?`; }
     else if (c.action === 'bishop') { p.picks.push({ kind: 'gain', n: 2, why: c.name }); msg = 'Der Bischof segnet das Tal.'; }
+    else if (c.action === 'trader') { p.picks.push({ kind: 'gain', n: 1, why: c.name }); msg = 'Ein Händler kommt vorbei.'; }
+    else if (c.action === 'herbs') msg = herbs();
     else { unrest(g, -1); msg = `Die Räuber fliehen aus dem Tal. Unruhe: ${g.unrest} von ${UNREST_MAX}.`; }
     updateFigures(g);
     checkWin(g);
     return { ok: true, msg };
   }
-  if (isSolo(g) && ['spy', 'raid', 'duel', 'fire', 'bishop'].includes(c.action)) {
+  if (isSolo(g) && ['spy', 'raid', 'duel', 'fire', 'bishop', 'trader', 'herbs'].includes(c.action)) {
     // Allein: Karten gegen den Gegner wirken gegen die Wildnis und bringen dir etwas
     if (c.action === 'spy') { p.picks.push({ kind: 'card', n: 1, why: c.name }); msg = 'Der Spion bringt dir eine Karte aus der Auslage.'; }
     else if (c.action === 'raid') { p.picks.push({ kind: 'gain', n: 2, why: c.name }); msg = 'Du hebst ein Räubernest aus.'; }
@@ -1038,72 +1159,74 @@ export function playAction(g, i, idx, target) {
       if (l) l.c.stock = 1;
       p.picks.push({ kind: 'gain', n: 1, why: c.name });
       msg = l ? 'Das Feuer macht Platz: Eine leere Landschaft trägt wieder.' : 'Das Feuer brennt altes Gestrüpp ab.';
-    } else { p.picks.push({ kind: 'gain', n: 1, why: c.name }); msg = 'Der Bischof segnet dein Fürstentum.'; }
+    } else if (c.action === 'herbs') msg = herbs();
+    else { p.picks.push({ kind: 'gain', n: 1, why: c.name }); msg = c.action === 'trader' ? 'Ein Händler kommt vorbei.' : 'Der Bischof segnet dein Fürstentum.'; }
     updateFigures(g);
     return { ok: true, msg };
   }
+  // Würfelkarten: bei 1 bis 5 gewinnst du, bei 6 dein Gegner. Hat er die passende Abwehrkarte, gewinnst du nur bei 1 und 2.
+  const duelRoll = guard => {
+    roll = d6();
+    const used = useGuard(g, op, guard);
+    const win = roll <= (used ? 2 : 5);
+    return { win, pre: `Gewürfelt: ${roll}.${used ? ` ${op.name} setzt ${used === 'Bischof' ? 'den Bischof' : 'die Kräuterhexe'} ein.` : ''}` };
+  };
   switch (c.action) {
-    case 'stars': g.nextRoll = land.num; g.nextRollBy = i; msg = 'Der Alchimist hat gesprochen: Am nächsten Morgen erntet diese Landschaft.'; break;
+    case 'stars': g.nextRoll = land.num; g.nextRollBy = i; msg = 'Der Alchimist hat gesprochen: Zu Beginn deines nächsten Zugs erntet diese Zahl.'; break;
     case 'swap': p.picks.push({ kind: 'swap', n: 2, why: c.name }); break;
-    case 'caravan': p.picks.push({ kind: 'gain', n: 2, why: c.name }); break;
+    case 'trader':
+      p.picks.push({ kind: 'steal', n: 2, why: c.name }, { kind: 'give', n: 1, why: c.name });
+      msg = `Nimm ${op.name} 2 Rohstoffe weg und gib 1 zurück.`;
+      break;
     case 'scout': p.scout = true; msg = 'Dein Kundschafter zieht los: Bei deiner nächsten Siedlung wählst du die Landschaften.'; break;
     case 'spy': p.picks.push({ kind: 'spy', n: 1, why: c.name }); break;
-    case 'bishop':
-      if (vp(g, i) < vp(g, 1 - i)) { p.picks.push({ kind: 'steal', n: 2, why: c.name }); msg = `Du liegst hinten: Der Bischof holt dir 2 Rohstoffe von ${op.name}.`; }
-      else { p.picks.push({ kind: 'gain', n: 1, why: c.name }); msg = 'Du liegst nicht hinten: Der Bischof schenkt dir 1 Rohstoff.'; }
-      break;
     case 'fire': {
-      if (shielded(op, 'feuer')) { msg = `Die Wasserversorgung von ${op.name} löscht das Feuer.`; break; }
-      let n = 0;
-      lands(op).filter(o => (o.c.res === 'holz' || o.c.res === 'getreide') && o.c.stock > 0 && !isProtected(op, o.x, o.y))
-        .forEach(o => { o.c.stock--; n++; });
-      msg = n ? `Der Feuerteufel verbrennt ${n} Rohstoff${n > 1 ? 'e' : ''} bei ${op.name}.` : `Der Feuerteufel findet bei ${op.name} nichts zum Verbrennen.`;
-      break;
-    }
-    case 'herbs': {
-      const t = totals(p);
-      const empty = lands(p).filter(o => o.c.stock === 0).sort((a, b) => t[a.c.res] - t[b.c.res]).slice(0, 3);
-      empty.forEach(o => { o.c.stock = 1; });
-      msg = `Die Kräuterhexe lässt ${empty.length} Landschaft${empty.length > 1 ? 'en' : ''} wieder tragen.`;
+      const r = duelRoll('bishop');
+      if (r.win) {
+        if (unbuildOptions(op, 'building').length) { p.picks.push({ kind: 'unbuild', n: 1, why: c.name, who: 1 - i, what: 'building' }); msg = `${r.pre} Such dir ein Gebäude von ${op.name} aus.`; }
+        else msg = `${r.pre} ${op.name} hat kein Gebäude.`;
+      } else if (unbuildOptions(p, 'building').length) {
+        op.picks.push({ kind: 'unbuild', n: 1, why: c.name, who: i, what: 'building' });
+        msg = `${r.pre} Das Feuer schlägt zurück: ${op.name} sucht sich in seinem Zug eines deiner Gebäude aus.`;
+      } else msg = `${r.pre} Das Feuer schlägt zurück, aber du hast kein Gebäude.`;
       break;
     }
     case 'raid': {
-      const r = robbers(g, op);
-      msg = r.lost ? `Raubzug! ${op.name} verliert ${r.lost} Wolle/Gold.` : r.line.replace('ist sicher', 'ist vor dem Raubzug sicher');
+      const r = duelRoll('bishop');
+      if (r.win) { p.picks.push({ kind: 'steal', n: 2, why: c.name }); msg = `${r.pre} Du nimmst ${op.name} 2 Rohstoffe weg.`; }
+      else { op.picks.push({ kind: 'steal', n: 2, why: c.name }); msg = `${r.pre} Der Raubzug misslingt: ${op.name} nimmt dir in seinem Zug 2 Rohstoffe weg.`; }
       break;
     }
     case 'duel': {
-      const a = strength(p) + 2, b = strength(op);
-      if (a > b && has(op, 'moat')) msg = `Du bist stärker (${a}:${b}), aber der Burggraben von ${op.name} hält stand.`;
-      else if (b > a && has(p, 'moat')) msg = `${op.name} ist stärker (${b}:${a}), aber dein Burggraben hält stand.`;
-      else if (a > b) { p.picks.push({ kind: 'steal', n: 1, why: c.name }); msg = `Du gewinnst das Duell (${a}:${b}).`; }
-      else if (b > a) { op.picks.push({ kind: 'steal', n: 1, why: c.name }); msg = `${op.name} gewinnt das Duell (${b}:${a}) und nimmt sich in seinem Zug 1 Rohstoff.`; }
-      else msg = `Unentschieden (${a}:${b}): Nichts passiert.`;
+      const r = duelRoll('herbs');
+      if (r.win) {
+        if (has(op, 'moat')) msg = `${r.pre} Aber der Burggraben von ${op.name} hält stand.`;
+        else if (unbuildOptions(op, 'knight').length) { p.picks.push({ kind: 'unbuild', n: 1, why: c.name, who: 1 - i, what: 'knight' }); msg = `${r.pre} Such dir einen Ritter von ${op.name} aus.`; }
+        else msg = `${r.pre} ${op.name} hat keinen Ritter.`;
+      } else if (has(p, 'moat')) msg = `${r.pre} Der Schwarze Ritter verliert, aber dein Burggraben hält stand.`;
+      else if (unbuildOptions(p, 'knight').length) {
+        op.picks.push({ kind: 'unbuild', n: 1, why: c.name, who: i, what: 'knight' });
+        msg = `${r.pre} Der Schwarze Ritter verliert: ${op.name} sucht sich in seinem Zug einen deiner Ritter aus.`;
+      } else msg = `${r.pre} Der Schwarze Ritter verliert, aber du hast keinen Ritter.`;
       break;
     }
   }
   updateFigures(g);
   checkWin(g);
-  return { ok: true, msg };
+  return { ok: true, msg, roll };
 }
 
 // ---------- Handel und Karten ----------
-// Wie viele gleiche Rohstoffe gibt man für 1 beliebigen? Normal 3, Gold 2, mit Handelsflotte 2 (Gold 1).
-function baseRate(p, give) {
-  if (fleetOf(p, give)) return give === 'gold' ? 1 : 2;
-  return give === 'gold' ? 2 : 3;
-}
-// Mit Hafen einmal pro Zug 1:1
-const harborFree = (g, p) => has(p, 'harbor') && !g.harborUsed;
+// Wie viele gleiche Rohstoffe gibt man für 1 beliebigen? Normal 3, mit Handelsflotte 2, Gold mit Münzgießerei 1.
 export function tradeRate(g, i, give) {
   const p = g.players[i];
-  return harborFree(g, p) ? 1 : baseRate(p, give);
+  if (give === 'gold' && has(p, 'mint')) return 1;
+  return fleetOf(p, give) ? 2 : 3;
 }
 export function bankTrade(g, give, get) {
   const p = g.players[g.current];
   const rate = tradeRate(g, g.current, give);
   if (give === get || totals(p)[give] < rate || capacity(p, get) < 1) return false;
-  if (harborFree(g, p) && baseRate(p, give) > 1) g.harborUsed = true;
   take(p, give, rate);
   gain(p, get, 1);
   return true;
@@ -1149,8 +1272,23 @@ export function refreshMarket(g) {
   return true;
 }
 
-// Eine Handkarte gegen eine Karte der Auslage tauschen (einmal pro Zug, mit Rathaus öfter)
-export const swapLimit = (g, i) => 1 + cardStat(g.players[i], 'swaps');
+// Stapel durchsuchen: beim Nachziehen für 2 Rohstoffe (je Rathaus 1 weniger) eine beliebige Karte aus dem Stapel
+export const SEARCH_COST = 2;
+export const searchCost = (g, i) => Math.max(0, SEARCH_COST - countOf(g.players[i], 'townhall'));
+export function canSearch(g, i) {
+  return needsDraw(g) && g.current === i && g.deck.length > 0 && totalStock(g.players[i]) >= searchCost(g, i) && !g.players[i].picks.length;
+}
+export function startSearch(g) {
+  const i = g.current;
+  if (!canSearch(g, i)) return false;
+  g.players[i].picks.push({ kind: 'search', n: 1, why: 'Stapel durchsuchen', cost: searchCost(g, i), paid: [], card: null });
+  return true;
+}
+// Verschiedene Karten im Stapel (jede Sorte einmal, für die Auswahl)
+export const deckKinds = g => [...new Set(g.deck)];
+
+// Eine Handkarte gegen eine Karte der Auslage tauschen (einmal pro Zug)
+export const swapLimit = (g, i) => 1;
 export function canSwap(g, i) {
   return g.swaps < swapLimit(g, i) && g.players[i].hand.length > 0 && g.market.length > 0;
 }
@@ -1168,7 +1306,7 @@ export function swapCard(g, idx, mi) {
 export function endTurn(g) {
   if (!isSolo(g)) g.current = 1 - g.current; // allein bleibt man immer am Zug
   g.phase = 'start';
-  g.swaps = 0; g.harborUsed = false; g.refreshed = false; g.gifted = false;
+  g.swaps = 0; g.refreshed = false; g.gifted = false;
 }
 
 function updateFigures(g) {

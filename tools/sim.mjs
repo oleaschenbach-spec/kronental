@@ -51,7 +51,7 @@ const DUELS = [
   // Klassisch liegt alles in einer Reihe, da hat der Klügere weniger Spielraum (gemessen: etwa 66 %)
   { name: 'Klassisch: Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.57, mode: 'classic', games: GAMES },
   { name: 'Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.6 },
-  { name: 'Schwer gegen Mittel', levels: ['hard', 'medium'], min: 0.55 },
+  { name: 'Schwer gegen Mittel', levels: ['hard', 'medium'], min: 0.55, games: GAMES },
 ];
 
 let failed = false;

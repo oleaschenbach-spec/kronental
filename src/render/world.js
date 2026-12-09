@@ -7,7 +7,7 @@
 import { cv, px, hash, vnoise, bayer, sprite, hexRgb } from '../pixel/core.js';
 import * as S from '../pixel/sprites.js';
 import { landSprite } from '../pixel/lands.js';
-import { GRID, key, TAL_MIN, TAL_MAX, BLOCK } from '../logic/game.js';
+import { GRID, key, TAL_MIN, TAL_MAX, BLOCK, CLASSIC_X0 } from '../logic/game.js';
 import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
 import * as XA from '../pixel/extra.js';
 
@@ -115,7 +115,7 @@ export class World {
   }
   // Liegt das Feld im bebaubaren Bereich (Lichtung oder gerodet)?
   inArea(x, y) {
-    if (x >= 0 && y >= 0 && x < N && y < N) return true;
+    if (x >= (this.T ? CLASSIC_X0 : 0) && y >= 0 && x < N && y < N) return true;
     return !!this.tal && this.tal.cleared.has(`${Math.floor(x / BLOCK)},${Math.floor(y / BLOCK)}`);
   }
 
@@ -165,7 +165,8 @@ export class World {
   cellAt(lx, ly) {
     const cx = Math.floor((lx - this.ex - OX) / C), cy = Math.floor((ly - this.ey - OY) / C);
     const [lo, hi] = this.big ? [TAL_MIN, TAL_MAX] : [0, N];
-    return cx >= lo && cy >= lo && cx < hi && cy < hi ? [cx, cy] : null;
+    const xlo = this.T ? CLASSIC_X0 : lo; // klassisch eine Spalte mehr links
+    return cx >= xlo && cy >= lo && cx < hi && cy < hi ? [cx, cy] : null;
   }
   cellPos(cx, cy) { return { x: this.ex + OX + cx * C, y: this.ey + OY + cy * C }; }
 
@@ -417,14 +418,14 @@ export class World {
     // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen).
     // Klassisch ist die Lichtung nur das Band der Zeilen 3 bis 9, der Rest gehört zur Landschaft.
     const [r0, r1] = this.T ? [3, 9] : this.big ? [TAL_MIN, TAL_MAX - 1] : [0, N - 1];
-    const [c0, c1] = this.big ? [TAL_MIN, TAL_MAX - 1] : [0, N - 1];
+    const [c0, c1] = this.big ? [TAL_MIN, TAL_MAX - 1] : [this.T ? CLASSIC_X0 : 0, N - 1];
     for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
       const k = key(cx, cy);
       if (grid[k] || this.targetSet.has(k)) continue;
       if (this.big && !this.inArea(cx, cy)) continue;
       const h = hash(cx * 7 + 3, cy * 13 + 5);
       const border = this.big ? [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !this.inArea(cx + a, cy + b))
-        : cx === 0 || cy === r0 || cx === N - 1 || cy === r1;
+        : cx === c0 || cy === r0 || cx === N - 1 || cy === r1;
       const x = OX + cx * C + 6 + (h % 12), y = OY + cy * C + 10 + ((h >>> 4) % 12);
       if (border && h % 3 === 0) add(x, y, h % 2 ? 'tree' : 'pine', (h >>> 6) % 2, 6);
       else if (h % 5 === 0) add(x, y, 'bush', (h >>> 6) % 2);
