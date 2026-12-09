@@ -6,8 +6,10 @@ import {
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
+  cmapIconUrl,
 } from './uiart.js';
 import { kindOf, C } from '../render/world.js';
+import { CMAP_NAMES } from '../render/classicmaps.js';
 import { artVersion } from '../pixel/sprites.js';
 
 const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
@@ -652,9 +654,16 @@ export class Hud {
           ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="snote">Gilt ab dem nächsten Spiel (jetzt ${G.winTarget(this.g)}).</div>` : ''}
         </div>
       </div>
-      <div class="spanel">
-        <div class="shead">Kartenbilder</div>
-        <div class="srow2"><span class="snote">Jedes Gebäude und jede Figur gibt es in 3 Versionen. In der Übersicht siehst du sie nebeneinander und tippst die an, die dir gefällt.</span>${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
+      <div class="sgrid">
+        <div class="spanel">
+          <div class="shead">Kartenbilder</div>
+          <div class="snote">Jedes Gebäude und jede Figur gibt es in 3 Versionen.</div>
+          <div class="srow2">${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
+        </div>
+        <div class="spanel">
+          <div class="shead">Landschaft im klassischen Spiel</div>
+          <div class="vtiles maps">${[1, 2, 3, 4].map(v => `<button class="vtile ${s.cmap === v ? 'sel' : ''}" data-act="set" data-k="cmap" data-v="${v}">${img(cmapIconUrl(v), 'mapic')}<span>${CMAP_NAMES[v]}</span></button>`).join('')}</div>
+        </div>
       </div>
       <div class="spanel">
         <div class="shead">Spielgefühl</div>

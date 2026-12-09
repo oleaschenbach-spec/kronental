@@ -8,6 +8,7 @@ import { cv, px, hash, vnoise, bayer, sprite, hexRgb } from '../pixel/core.js';
 import * as S from '../pixel/sprites.js';
 import { landSprite } from '../pixel/lands.js';
 import { GRID, key } from '../logic/game.js';
+import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -81,6 +82,14 @@ export class World {
     this.parts = [];
     this.groundKey = null;
     this.sceneKey = null;
+    this.theme = 'free'; // 'free' = freie Fläche (Experimentell), 1–4 = Hintergründe für Klassisch (classicmaps.js)
+  }
+
+  // Hintergrund wechseln; danach wird alles neu gezeichnet
+  setTheme(t) {
+    if (t === this.theme) return;
+    this.theme = t;
+    if (this.W) this.resize(this.W, this.H);
   }
 
   // Verschiebung der ganzen Landschaft (Startbild: Platz für Schriftzug und Knöpfe).
@@ -125,6 +134,8 @@ export class World {
   // ---------- Grundgelände (nur einmal je Bildschirmgröße): Gras, Fluss, Meer ----------
   buildBase() {
     const { W, H, ex, ey } = this;
+    this.T = CMAPS[this.theme] || null;
+    if (this.T) return this.buildBaseClassic();
     const img = new ImageData(W, H);
     const d = img.data, kind = new Uint8Array(W * H);
     const G = S.PAL.grass.map(hexRgb), WA = S.PAL.water.map(hexRgb), SA = S.PAL.sand.map(hexRgb);
@@ -159,6 +170,28 @@ export class World {
     this.base = { data: d, kind };
   }
 
+  // Klassisch: Boden aus dem gewählten Hintergrund (classicmaps.js)
+  buildBaseClassic() {
+    const { W, H, ex, ey, T } = this;
+    const img = new ImageData(W, H);
+    const d = img.data, kind = new Uint8Array(W * H);
+    const rgb = a => a.map(hexRgb);
+    const G = rgb(S.PAL.grass);
+    const P = {
+      WA: rgb(S.PAL.water), SA: rgb(S.PAL.sand), EDGE: hexRgb('#2e6a22'), HEDGE: hexRgb('#3c8a2c'),
+      WH: rgb(S.PAL.wheat), CROP: rgb(S.PAL.leaf), SOIL: [hexRgb('#8a5a32'), hexRgb('#a8743e')],
+    };
+    for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
+      const x = cx - ex, y = cy - ey, i = (cy * W + cx) * 4;
+      const r = T.base(x, y, P);
+      let c;
+      if (r) { kind[cy * W + cx] = r[0]; c = r[1]; }
+      else c = vnoise(x, y, 22) + bayer(x, y) * 0.22 > 0.6 ? G[0] : G[1];
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+    }
+    this.base = { data: d, kind };
+  }
+
   // ---------- Boden mit Wegen, Halmen und Blumen (neu, wenn sich das Fürstentum ändert) ----------
   drawGround() {
     const { W, H, ex, ey } = this;
@@ -185,7 +218,8 @@ export class World {
         if (n && PATHY.has(n.type)) segs.push([cx, cy, OX + (x + a) * C + 12, OY + (y + b) * C + 14, 4.5]);
       }
     }
-    segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]);
+    if (this.T) segs.push(...this.T.paths({ X0: -ex - 12, X1: W - ex + 12, Y0: -ey - 12, Y1: H - ey + 12 }));
+    else segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]);
     const pv = new Float32Array(W * H).fill(99);
     const touched = [];
     for (const [x1, y1, x2, y2, r] of segs) {
@@ -242,7 +276,30 @@ export class World {
     const list = [];
     const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
     const X0 = -ex - 20, X1 = this.W - ex + 20, Y0 = -ey - 6, Y1 = this.H - ey + 46;
+    if (this.T) this.T.outer({ X0, X1, Y0, Y1 }, add, o => list.push(o));
+    else this.outerFree(list, add, { X0, X1, Y0, Y1 });
+    list.sort((a, b) => a.y - b.y);
 
+    // Aufteilen: hinten (immer hinter dem Dorf), Mitte (mit dem Dorf sortiert), vorne (immer davor)
+    const lo = this.T ? CLASSIC_CLEAR.min : CLEAR_MIN_Y, hi = this.T ? CLASSIC_CLEAR.max : CLEAR_MAX_Y;
+    const back = list.filter(o => o.y < lo);
+    const front = list.filter(o => o.y > hi);
+    this.outerMid = list.filter(o => o.y >= lo && o.y <= hi);
+    const layer = items => {
+      const [c, g] = cv(this.W, this.H);
+      g.translate(ex, ey);
+      for (const o of items) o.draw(g);
+      return [c, g];
+    };
+    this.backLayer = layer(back)[0];
+    const [fc, fg] = layer(front);
+    fg.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawEdgeClouds(fg);
+    this.frontLayer = fc;
+  }
+
+  // Freie Fläche (Experimentell): Berge oben links, Wald, Fluss mit Brücke, Meer rechts
+  outerFree(list, add, { X0, X1, Y0, Y1 }) {
     // Berge oben links
     for (let y = 6 - Math.ceil((6 - Y0) / 10) * 10; y < 150; y += 10) {
       const row = Math.round((y - 6) / 10);
@@ -279,23 +336,6 @@ export class World {
     const bx = Math.round(rx(ry));
     list.push({ y: ry + 6, draw: g => g.drawImage(cached('bridge', () => sprite(30, 20, o => S.bridge(o, 15, 10))), bx - 15, ry - 10) });
     list.push({ y: ry + 2, draw: g => g.drawImage(villager(4), OX - 26, ry - 10) });
-    list.sort((a, b) => a.y - b.y);
-
-    // Aufteilen: hinten (immer hinter dem Dorf), Mitte (mit dem Dorf sortiert), vorne (immer davor)
-    const back = list.filter(o => o.y < CLEAR_MIN_Y);
-    const front = list.filter(o => o.y > CLEAR_MAX_Y);
-    this.outerMid = list.filter(o => o.y >= CLEAR_MIN_Y && o.y <= CLEAR_MAX_Y);
-    const layer = items => {
-      const [c, g] = cv(this.W, this.H);
-      g.translate(ex, ey);
-      for (const o of items) o.draw(g);
-      return [c, g];
-    };
-    this.backLayer = layer(back)[0];
-    const [fc, fg] = layer(front);
-    fg.setTransform(1, 0, 0, 1, 0, 0);
-    this.drawEdgeClouds(fg);
-    this.frontLayer = fc;
   }
 
   // ---------- Szene zusammensetzen ----------
@@ -317,12 +357,14 @@ export class World {
     const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
     const grid = this.grid;
 
-    // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen)
-    for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) {
+    // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen).
+    // Klassisch ist die Lichtung nur das Band der Zeilen 3 bis 9, der Rest gehört zur Landschaft.
+    const [r0, r1] = this.T ? [3, 9] : [0, N - 1];
+    for (let cy = r0; cy <= r1; cy++) for (let cx = 0; cx < N; cx++) {
       const k = key(cx, cy);
       if (grid[k] || this.targetSet.has(k)) continue;
       const h = hash(cx * 7 + 3, cy * 13 + 5);
-      const border = cx === 0 || cy === 0 || cx === N - 1 || cy === N - 1;
+      const border = cx === 0 || cy === r0 || cx === N - 1 || cy === r1;
       const x = OX + cx * C + 6 + (h % 12), y = OY + cy * C + 10 + ((h >>> 4) % 12);
       if (border && h % 3 === 0) add(x, y, h % 2 ? 'tree' : 'pine', (h >>> 6) % 2, 6);
       else if (h % 5 === 0) add(x, y, 'bush', (h >>> 6) % 2);

@@ -323,7 +323,14 @@ Im Startbild: **„Spielen“ → Klassisch oder Experimentell**, danach jeweils
 - **Ausbauten** liegen direkt über und unter ihrem Ort: Siedlung 2 Plätze (1 oben, 1 unten), Stadt 4 Plätze (je 2 übereinander, erst der innere, dann der äußere).
 - Start wie bisher: Siedlung – Straße – Siedlung mit 6 Landschaften. Auf dem 12 Felder breiten Raster passen so alle 5 Siedlungen.
 
-**Experimentell:** die bisherige freie Fläche (Abschnitt 4), man baut in alle Richtungen. Hier kommen künftig neue Ideen hin.
+**Landschaft im klassischen Spiel** (Einstellungen, 4 Vorschläge, `src/render/classicmaps.js`): Das Dorf liegt in einem breiten Band, der Weg läuft links und rechts aus dem Bild, und das Dorf ist eine Reihe höher gerückt, damit darunter etwas zu sehen ist.
+- **Flusstal:** Fluss unter dem Dorf, dahinter Herbstwald, oben Wald und Berge, ein Seitenweg mit Brücke
+- **Küste:** Sandstrand und Meer unter dem Dorf, Steg mit Ruderboot, Segelschiffe, oben Kiefernwald und Felsen
+- **Waldlichtung:** dichter Wald rundherum, ein Bach mit Brücke, ein Teich mit Rehen, Pilze und Baumstümpfe am Waldrand
+- **Bergsee:** Bergkette oben, ein Bach stürzt in einen See mit Enten und Boot, links unten bunte Felder mit Heu
+Experimentell behält die bisherige Karte (Fluss links, Meer rechts).
+
+**Experimentell:** die bisherige freie Fläche (Abschnitt 4), man baut in alle Richtungen. Hier kommen künftig neue Ideen hin. Der Plan dafür (Baukasten mit Computer-Gegner, Jahreszeiten, Burgen, wachsendem Tal, später Drache und Gemeinsam-Modus) steht in [EXPERIMENTELL.md](EXPERIMENTELL.md).
 
 **Technik:** `g.mode` im Spielstand (`'classic'` oder `'exp'`), Regeln in `targetsRaw` in `src/logic/game.js`. Das Startbild zeigt zufällig eine der beiden Spielarten. `npm run sim` spielt 200 Partien **je Spielart** (beide enden zuverlässig, im Mittel nach etwa 50 Tagen).
 

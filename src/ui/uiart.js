@@ -5,6 +5,7 @@ import * as T from '../pixel/title.js';
 import { cellArt } from '../render/world.js';
 import { landSprite } from '../pixel/lands.js';
 import * as K from '../pixel/cards.js';
+import { cmapIcon } from '../render/classicmaps.js';
 
 // Landschaften sehen überall aus wie im Spiel (Entwurf 1)
 const LAND_RES = { wald: 'holz', huegel: 'lehm', weide: 'wolle', acker: 'getreide', gebirge: 'erz', gold: 'gold' };
@@ -12,6 +13,8 @@ const artOf = (kind, v) => (LAND_RES[kind] ? landSprite(1, LAND_RES[kind]) : cel
 
 const cache = {};
 const url = (k, make) => (cache[k] ||= make().toDataURL());
+// Vorschaubild eines Hintergrunds für den klassischen Modus
+export const cmapIconUrl = n => url('cmap' + n, () => cmapIcon(n));
 
 export const iconUrl = name => url('i' + name, () => S.icon(name));
 

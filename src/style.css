@@ -308,6 +308,9 @@ html, body {
 #modal .vtile img { opacity: .4; }
 #modal .vtile.sel { background: #ffe680; box-shadow: inset 0 1px 0 #fffbe6, inset 0 -1px 0 #e0a020, 0 0 0 1px #ffd84a; color: #6a3e1e; }
 #modal .vtile.sel img { opacity: 1; }
+#modal .vtiles.maps .vtile { padding: 3px 0 2px; font-size: 5px; }
+#modal .vtiles.maps img.mapic { opacity: 1; width: 26px; height: 18px; }
+#modal .srow2:has(> .pbtn:only-child) { justify-content: center; }
 #modal .vtile:active { transform: translateY(1px); }
 #modal .srow { display: flex !important; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 1px; text-align: left; border-top: 1px solid #e4c48e; }
 #modal .shead + .srow { border-top: none; padding-top: 0; }

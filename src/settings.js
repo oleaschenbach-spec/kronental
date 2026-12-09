@@ -7,13 +7,15 @@ const SAVE_VERSION = 2; // erhöhen, wenn sich der Aufbau des Spielstands änder
 export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
 // art: gewählte Bildversion (1–3) je Karte, z. B. { saegewerk: 2 }; fehlt eine Karte, gilt der Standard (DEFAULT_ART in src/pixel/sprites.js)
 // test: Testmodus, alle Landschaften beider Spieler sind immer voll (unendlich Rohstoffe)
-export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, art: {} };
+// cmap: Hintergrund im klassischen Modus (1–4, siehe src/render/classicmaps.js)
+export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, cmap: 1, art: {} };
 
 export function loadSettings() {
   try {
     const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY_SETTINGS) || '{}') };
     s.names = [0, 1].map(i => (typeof s.names?.[i] === 'string' && s.names[i].trim()) || DEFAULT_NAMES[i]);
     if (![10, 12, 15].includes(s.winVp)) s.winVp = DEFAULTS.winVp;
+    if (![1, 2, 3, 4].includes(s.cmap)) s.cmap = DEFAULTS.cmap;
     delete s.design; // früher: Auswahl zwischen drei Kartendesigns (jetzt immer „Wappen“)
     s.art = Object.fromEntries(Object.entries(s.art && typeof s.art === 'object' ? s.art : {}).filter(([, v]) => [1, 2, 3].includes(v)));
     return s;

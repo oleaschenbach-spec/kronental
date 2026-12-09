@@ -58,7 +58,7 @@ export class App {
     this.world.ambient = true;
     const info = this.savedInfo();
     this.titleLayout = this.layoutTitle(!!info);
-    if (this.world.W && this.titleLayout.moved) this.world.resize(this.w, this.h);
+    this.placeWorld(g, this.titleLayout.moved);
     this.refresh();
     this.hud.showTitle(info, this.titleLayout);
   }
@@ -89,6 +89,17 @@ export class App {
     return { side, cx, moved: this.world.setShift(dx, dy) };
   }
 
+  // Hintergrund: Klassisch der gewählte (Einstellungen), Experimentell die freie Fläche
+  themeFor(g) { return g.mode === 'exp' ? 'free' : this.settings.cmap; }
+  // Klassisch liegt das Dorf eine Reihe höher, damit unter ihm Fluss, Strand oder See zu sehen sind
+  shiftFor(g) { return g.mode === 'exp' ? 0 : -C; }
+  // Hintergrund und Verschiebung zusammen setzen, damit nur einmal neu gezeichnet wird
+  placeWorld(g, moved) {
+    const th = this.themeFor(g), changed = this.world.theme !== th;
+    this.world.theme = th;
+    if (this.world.W && (moved || changed)) this.world.resize(this.w, this.h);
+  }
+
   // Kurzinfo zum gespeicherten Spiel für das Startbild
   // mode: eine Spielart, sonst das zuletzt gespielte Spiel
   savedInfo(mode) {
@@ -104,7 +115,7 @@ export class App {
       this.screen = 'game';
       this.g = g;
       this.world.ambient = false;
-      if (this.world.setShift(0, 0)) this.world.resize(this.w, this.h);
+      this.placeWorld(g, this.world.setShift(0, this.shiftFor(g)));
       this.setZoom(1, 0, 0);
       this.hud.hideTitle();
       this.viewIdx = g.current;
@@ -301,6 +312,7 @@ export class App {
 
   refresh(opts = {}) {
     if (this.screen === 'game' && this.settings.test) G.fillAll(this.g);
+    this.world.setTheme(this.themeFor(this.g));
     this.world.setGrid(this.g.players[this.viewIdx].grid, { targets: this.targets, ...opts });
     this.hud.update();
     if (this.screen === 'game') this.queueSave();
