@@ -96,10 +96,10 @@ function placeSmart(g, i, mode, targets, rand) {
   if (mode.kind === 'card') {
     const c = CARDS[p.hand[mode.idx]];
     return best(targets, ([x, y]) => {
-      const near = G.neighbors(p, x, y);
-      if (c.boost) return near.filter(o => o.c.type === 'land' && o.c.res === c.boost).length * 2;
-      if (c.protect) return near.filter(o => o.c.type === 'land').reduce((s, o) => s + 1 + o.c.stock, 0);
-      if (c.kitchen) return near.filter(o => o.c.type === 'land' && o.c.res === 'getreide').length;
+      const near = G.neighbors(p, x, y), adj = G.adjacent(p, x, y);
+      if (c.boost) return adj.filter(o => o.c.type === 'land' && o.c.res === c.boost).length * 2;
+      if (c.protect) return adj.filter(o => o.c.type === 'land').reduce((s, o) => s + 1 + o.c.stock, 0);
+      if (c.kitchen) return adj.filter(o => o.c.type === 'land' && o.c.res === 'getreide').length;
       // sonst: keine schrägen Plätze verbauen, die neue Landschaften brauchen könnten
       return -near.filter(o => G.isTown(o.c)).length * 0.1;
     }, rand);

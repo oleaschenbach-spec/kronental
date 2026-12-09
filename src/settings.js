@@ -10,7 +10,10 @@ export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
 // cmap: Hintergrund im klassischen Modus (1–4, siehe src/render/classicmaps.js)
 // rules: zuletzt gewählte Bausteine für „Experimentell“ (siehe normRules in src/logic/game.js)
 // showBot: Züge des Computer-Gegners Schritt für Schritt zeigen
-export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, cmap: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true };
+// classicOpp: Gegner im klassischen Spiel ('human' oder Computer 'easy' / 'medium' / 'hard')
+// solo: Bausteine für „Allein im Tal“ (Jahreszeiten, Burgen, Drache)
+export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, cmap: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
+  classicOpp: 'human', solo: { seasons: true, castles: true, dragon: 'off' } };
 
 export function loadSettings() {
   try {
@@ -19,6 +22,8 @@ export function loadSettings() {
     if (![10, 12, 15].includes(s.winVp)) s.winVp = DEFAULTS.winVp;
     if (![1, 2, 3, 4].includes(s.cmap)) s.cmap = DEFAULTS.cmap;
     if (!s.rules || typeof s.rules !== 'object') s.rules = { ...DEFAULTS.rules };
+    if (!['human', 'easy', 'medium', 'hard'].includes(s.classicOpp)) s.classicOpp = 'human';
+    if (!s.solo || typeof s.solo !== 'object') s.solo = { ...DEFAULTS.solo };
     delete s.design; // früher: Auswahl zwischen drei Kartendesigns (jetzt immer „Wappen“)
     s.art = Object.fromEntries(Object.entries(s.art && typeof s.art === 'object' ? s.art : {}).filter(([, v]) => [1, 2, 3].includes(v)));
     return s;
@@ -31,7 +36,10 @@ export function saveSettings(s) {
   try { localStorage.setItem(KEY_SETTINGS, JSON.stringify(s)); } catch { /* Speicher voll oder gesperrt */ }
 }
 
-// Ein Spielstand je Spielart ('classic', 'exp'). Früher gab es nur einen (freie Fläche = heute „Experimentell“).
+// Ein Spielstand je Platz: 'classic', 'exp' und 'solo' (allein im Tal; Spielart „Experimentell“ ohne Gegner).
+// Früher gab es nur einen (freie Fläche = heute „Experimentell“).
+export const SLOTS = ['classic', 'exp', 'solo'];
+export const slotOf = g => (g.mode === 'exp' && g.opts?.opp === 'solo' ? 'solo' : g.mode || 'classic');
 const saveKey = mode => `${KEY_SAVE}.${mode}`;
 function migrateOldSave() {
   try {
@@ -53,7 +61,9 @@ function readSave(mode) {
     const ok = g && Array.isArray(g.players) && g.players.length === 2 && g.players.every(p => p.grid && p.stacks && Array.isArray(p.hand))
       && Array.isArray(g.market) && Array.isArray(g.deck) && g.winner === null;
     if (!ok) return null;
-    g.mode = mode;
+    g.mode = mode === 'classic' ? 'classic' : 'exp';
+    // Ältere Spielstände: woran Verdoppler und Lager grenzen, hängt an der Spielart
+    g.players.forEach(p => { if (p.classic === undefined) p.classic = g.mode === 'classic'; });
     return { g, t: d.t || 0 };
   } catch {
     return null;
@@ -64,13 +74,13 @@ function readSave(mode) {
 export function loadGame(mode) {
   migrateOldSave();
   if (mode) return readSave(mode)?.g || null;
-  const all = ['classic', 'exp'].map(readSave).filter(Boolean).sort((a, b) => b.t - a.t);
+  const all = SLOTS.map(readSave).filter(Boolean).sort((a, b) => b.t - a.t);
   return all[0]?.g || null;
 }
 
 export function saveGame(g) {
   try {
-    const k = saveKey(g.mode || 'classic');
+    const k = saveKey(slotOf(g));
     if (g.winner !== null) localStorage.removeItem(k);
     else localStorage.setItem(k, JSON.stringify({ v: SAVE_VERSION, t: Date.now(), g }));
   } catch { /* Speicher voll oder gesperrt */ }
