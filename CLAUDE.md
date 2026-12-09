@@ -29,7 +29,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 ## Befehle
 - `npm install` (einmal am Anfang)
 - `npm run dev`: Spiel lokal starten (http://localhost:5173)
-- `npm run sim`: je 200 Partien pro Spielart (Klassisch, Experimentell, dazu Allein im Tal und Klassisch gegen den Computer) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden.
+- `npm run sim`: je 200 Partien pro Spielart (Klassisch, Experimentell, dazu Allein im Tal und Klassisch gegen den Computer) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden. Die Simulation nutzt einen festen Zufall (gleiche Partien bei jedem Lauf), damit die Prüfung nicht zufällig scheitert; `node tools/sim.mjs 200 7` spielt andere Partien.
 - `npm run build`: fertige Version in `dist/` bauen
 - `npm run cards`: Kartentest für das klassische Spiel (jede Karte, jedes Ereignis, die Bauregeln mit festen Würfeln). Nach Änderungen an Karten oder Regeln ausführen, muss `BESTANDEN` melden.
 - `npm run check`: Kartentest, Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)

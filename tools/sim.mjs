@@ -2,8 +2,21 @@
 // Prüft, dass die Regeln nichts kaputtmachen (Rohstoffe 0–3, keine Karte geht verloren, kein Vorrat
 // unter 0, nichts außerhalb des Tals), und misst, wie lange eine Partie dauert.
 // Geprüft werden beide Spielarten und die Bausteine der Spielart „Experimentell“ (siehe EXPERIMENTELL.md).
-// Aufruf: npm run sim   (oder: node tools/sim.mjs 500 für 500 Partien je Spielart)
+// Aufruf: npm run sim   (oder: node tools/sim.mjs 500 für 500 Partien je Spielart,
+//         node tools/sim.mjs 200 7 für andere Partien mit Startwert 7)
 // Beendet sich mit Fehlercode 1, wenn ein Fehler auftritt oder zu viele Partien hängen bleiben.
+// Fester Zufall: Jeder Lauf spielt genau dieselben Partien. So kann die Prüfung nicht zufällig scheitern
+// (z. B. „Schwer gewinnt 52 %“ bei 100 Partien, obwohl es mit 1000 Partien etwa 65 % sind).
+// Ändert sich eine Regel oder der Computer-Spieler, ändern sich auch die Partien.
+const SEED = +(process.argv[3] || 1);
+let seedState = SEED >>> 0;
+Math.random = () => {
+  seedState = (seedState + 0x6d2b79f5) >>> 0;
+  let t = seedState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const G = await import('../src/logic/game.js');
 const { playTurn } = await import('../src/logic/bot.js');
 const GAMES = +(process.argv[2] || 200);
@@ -51,6 +64,7 @@ const DUELS = [
   // Klassisch liegt alles in einer Reihe, da hat der Klügere weniger Spielraum (gemessen: etwa 66 %)
   { name: 'Klassisch: Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.57, mode: 'classic', games: GAMES },
   { name: 'Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.6 },
+  // gemessen mit 1000 Partien: etwa 65 %; 200 Partien, damit der Abstand zur Grenze sicher reicht
   { name: 'Schwer gegen Mittel', levels: ['hard', 'medium'], min: 0.55, games: GAMES },
 ];
 
