@@ -6,8 +6,9 @@ import {
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
-  cmapPreviewUrl, cloudPreviewUrl, dragonHeadUrl,
+  cmapPreviewUrl, cloudPreviewUrl, dragonHeadUrl, pigeonUrl,
 } from './uiart.js';
+import { cleanCode, CODE_LEN } from '../net/online.js';
 import { dragonBig, dragonShadow } from '../pixel/extra.js';
 import { PRESETS } from '../app.js';
 import { kindOf, C } from '../render/world.js';
@@ -123,6 +124,7 @@ const TEMPLATE = `
   <div id="floats"></div>
   <div id="dragonfly" class="hidden"></div>
   <div id="thinking" class="frame hidden"></div>
+  <div id="netbox" class="hidden"></div>
   <div id="title" class="hidden"></div>
   <div id="toasts"></div>
   <div id="modalwrap" class="hidden"><div id="modal" class="frame"></div></div>
@@ -155,8 +157,18 @@ export class Hud {
     // Namen in den Einstellungen: jede Änderung sofort übernehmen, Enter schließt die Tastatur
     this.root.addEventListener('input', e => {
       if (e.target.dataset.name !== undefined) app.setName(+e.target.dataset.name, e.target.value);
+      // Raumcode: nur Buchstaben, groß geschrieben
+      if (e.target.dataset.code !== undefined) {
+        const v = cleanCode(e.target.value);
+        if (v !== e.target.value) e.target.value = v;
+        this.netLine('');
+      }
     });
-    this.root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+    this.root.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+      e.target.blur();
+      if (e.target.dataset.code !== undefined) app.action('njoindo', {});
+    });
   }
 
   get set() { return this.app.settings; }
@@ -168,13 +180,16 @@ export class Hud {
   // ---------- Alles neu anzeigen ----------
   update() {
     const app = this.app, g = this.g;
-    const cur = g.current, vi = app.viewIdx;
+    // cur: wessen Karten und Vorrat unten stehen (am Gerät: Spieler am Zug, online: der eigene Platz)
+    const cur = app.seat(), vi = app.viewIdx;
     const me = g.players[cur], viewed = g.players[vi];
     const own = vi === cur;
     const canAct = app.canAct();
     const mode = app.mode;
 
     const ro = G.rules(g), game = app.screen === 'game';
+    // Online: der andere ist am Zug (oder die Verbindung wird erst abgeglichen)
+    const waiting = !!app.net && game && !app.myTurn() && g.winner === null;
     // Spieler oben links: Siegpunkte, im wachsenden Tal Ruhm, gemeinsam die Teampunkte
     this.$('crest').src = crestUrl(vi, G.isBot(g, vi) ? G.botLevel(g) : null);
     this.$('pname').textContent = viewed.name;
@@ -217,10 +232,10 @@ export class Hud {
         <span class="pips">${Array.from({ length: G.UNREST_MAX }, (_, k) => `<i class="${k < g.unrest ? 'on' : ''}"></i>`).join('')}</span>
         <span class="pow"><b>${g.unrest}/${G.UNREST_MAX}</b></span></button>`;
     }
-    this.$('status').innerHTML = st;
+    this.$('status').innerHTML = st + this.netBar();
 
     // Bauleiste
-    this.$('buildbar').classList.toggle('off', !own);
+    this.$('buildbar').classList.toggle('off', !own || waiting);
     const kinds = BUILD.filter(([k]) => (k !== 'castle' || ro.castles) && (k !== 'clear' || ro.tal));
     this.$('buildbar').innerHTML = kinds.map(([k, name]) => {
       const clear = k === 'clear';
@@ -303,7 +318,7 @@ export class Hud {
 
     // Offene Auslage: am Zugende zieht man daraus nach
     const mk = this.$('market');
-    const drawing = g.phase === 'draw' && own && !app.busy;
+    const drawing = g.phase === 'draw' && own && !app.busy && !waiting;
     mk.classList.toggle('hidden', !drawing);
     if (drawing) {
       const need = limit - me.hand.length;
@@ -315,8 +330,12 @@ export class Hud {
     }
 
     const et = this.$('endturn');
-    et.classList.toggle('hidden', g.phase !== 'action' || !own || g.winner !== null);
+    et.classList.toggle('hidden', !waiting && (g.phase !== 'action' || !own || g.winner !== null));
+    et.classList.toggle('wait', waiting);
+    const etHtml = waiting ? `${ic('taube')}<span>${app.net.synced ? `${g.players[1 - cur].name} ist am Zug` : 'Warte auf Abgleich'}</span>` : `${ic('mond')}<span>Zug beenden</span>`;
+    if (et.dataset.html !== etHtml) { et.innerHTML = etHtml; et.dataset.html = etHtml; }
     et.disabled = !canAct;
+    this.netUpdate();
     this.$('tradeBtn').disabled = !canAct;
     this.$('marketBtn').disabled = !canAct;
     this.$('giftBtn').classList.toggle('hidden', !(game && ro.coop));
@@ -457,6 +476,7 @@ export class Hud {
   // ---------- Fenster ----------
   // size: '' (normal), 'narrow' (Menü) oder 'wide' (Einstellungen)
   openModal(html, size = '') {
+    this.lobby = null; // Online-Fenster setzen das danach selbst
     const m = this.$('modal');
     m.className = `frame ${size}`;
     m.innerHTML = html;
@@ -774,7 +794,7 @@ export class Hud {
       </div>
       <div class="tmenu" style="--mw:${W}px">
         ${info ? plankBtn('tcont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>${info.modeName} · ${info.sub}</small></span>`, 1, 'big') : ''}
-        ${plankBtn('tplay', W, info ? 26 : 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Spielen<small>Klassisch, Experimentell, allein</small></span>`, 2, 'big')}
+        ${plankBtn('tplay', W, info ? 26 : 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Spielen<small>Klassisch, allein, online …</small></span>`, 2, 'big')}
         <div class="trow">
           ${plankBtn('settings', (W - 4) / 2, 22, 'wood', `${ic('zahnrad')}<span>Einstellungen</span>`, 3)}
           ${plankBtn('rules', (W - 4) / 2, 22, 'wood', `${ic('buch')}<span>Regeln</span>`, 4)}
@@ -804,6 +824,7 @@ export class Hud {
         ${plankBtn('pclassic', W, 30, 'royal', `${medal('krone')}<span>Klassisch<small>Wie in den Regeln: eine Reihe</small></span>`, 11, 'big')}
         ${plankBtn('pexp', W, 30, 'wood', `${medal('trank')}<span>Experimentell<small>Freie Fläche, neue Ideen</small></span>`, 12, 'big')}
         ${plankBtn('psolo', W, 30, 'wood', `${medal('axt')}<span>Allein im Tal<small>Endlos bauen, ohne Gegner</small></span>`, 19, 'big')}
+        ${plankBtn('ponline', W, 30, 'wood', `${medal('taube')}<span>Online<small>Zwei Geräte, mit Raumcode</small></span>`, 20, 'big')}
       </div>
       <div class="mbtns">${plankBtn('close', 72, 22, 'wood', '<span>Zurück</span>', 13)}</div>`, 'narrow');
   }
@@ -812,8 +833,8 @@ export class Hud {
   modeModal(mode, info) {
     const W = 168;
     const M = {
-      classic: { title: 'Klassisch', icon: 'krone', sub: 'gegen Mensch oder Computer',
-        about: 'Wie in den Regeln: Siedlungen und Straßen liegen in einer Reihe, du baust nach links und rechts. Landschaften liegen schräg darüber und darunter, Ausbauten direkt über und unter dem Ort. Du spielst gegen einen zweiten Menschen am selben Gerät oder gegen den Computer. Vor dem Start suchst du dir eine Landschaft aus.' },
+      classic: { title: 'Klassisch', icon: 'krone', sub: 'Mensch, Computer oder online',
+        about: 'Wie in den Regeln: Siedlungen und Straßen liegen in einer Reihe, du baust nach links und rechts. Landschaften liegen schräg darüber und darunter, Ausbauten direkt über und unter dem Ort. Du spielst gegen einen zweiten Menschen am selben Gerät, gegen den Computer oder online gegen jemanden auf einem anderen Gerät. Vor dem Start suchst du dir eine Landschaft aus.' },
       exp: { title: 'Experimentell', icon: 'trank', sub: 'Bausteine wählen',
         about: 'Freie Fläche: Du baust in alle Richtungen. Im Baukasten wählst du dazu Bausteine: Computer-Gegner, Jahreszeiten, Burgen, wachsendes Tal, Drache und gemeinsames Spiel.' },
       solo: { title: 'Allein im Tal', icon: 'axt', sub: 'Jahreszeiten, Burgen, Drache',
@@ -844,11 +865,15 @@ export class Hud {
     const tile = (o, label, sub, pic) => `<button class="vtile ${cur === o ? 'sel' : ''}" data-act="copp" data-v="${o}">${pic}<b>${label}</b><span>${sub}</span></button>`;
     const opp = ['human', 'easy', 'medium', 'hard'].map(o => o === 'human'
       ? tile('human', 'Mensch', '2 Spieler', img(crestUrl(1), 'otile'))
-      : tile(o, G.BOTS[o].title, G.BOTS[o].name, img(portraitUrl(`bot-${o}`), 'otile'))).join('');
+      : tile(o, G.BOTS[o].title, G.BOTS[o].name, img(portraitUrl(`bot-${o}`), 'otile'))).join('')
+      + tile('online', 'Online', '2 Geräte', img(pigeonUrl(0), 'otile pig'));
+    const note = cur === 'human' ? 'Ihr spielt zu zweit an einem Gerät und gebt es nach jedem Zug weiter.'
+      : cur === 'online' ? 'Jeder spielt auf seinem eigenen Gerät, auch in verschiedenen WLANs. Einer erstellt einen Raum und sagt den Code, der andere tritt mit dem Code bei.'
+      : G.BOTS[cur].text;
     this.openModal(`
       ${head('Klassisch: Neues Spiel', 'krone')}
       <div class="spanel"><div class="shead">Gegner</div><div class="vtiles opp">${opp}</div>
-        <div class="snote">${cur === 'human' ? 'Ihr spielt zu zweit an einem Gerät und gebt es nach jedem Zug weiter.' : G.BOTS[cur].text}</div></div>
+        <div class="snote">${note}</div></div>
       <div class="spanel"><div class="shead">Landschaft</div><div class="maps3">${[1, 2, 3].map(maptile).join('')}</div></div>
       <div class="mbtns">${plankBtn('pmode', 72, 22, 'wood', '<span>Zurück</span>', 17)}${plankBtn('setupgo', 96, 22, 'royal', `${ic('pfeil')}<span>Los geht's</span>`, 18)}</div>`, 'setup');
   }
@@ -919,7 +944,7 @@ export class Hud {
         ${plankBtn('settings', W, 24, 'wood', `${medal('zahnrad')}<span>Einstellungen</span>`, 7)}
         ${plankBtn('tomenu', W, 24, 'wood', `${medal('stadt')}<span>Hauptmenü</span>`, 8)}
       </div>
-      <div class="note">Das Spiel wird nach jedem Schritt automatisch gespeichert.</div>`, 'narrow');
+      <div class="note">${this.app.net ? `Online im Raum <b>${this.app.net.code}</b>. Die Partie bleibt auf beiden Geräten gespeichert.` : 'Das Spiel wird nach jedem Schritt automatisch gespeichert.'}</div>`, 'narrow');
   }
 
   // Einstellungen (werden sofort gespeichert)
@@ -1018,10 +1043,120 @@ export class Hud {
         <p>${ic('schwert')}<span>Die größte Rittermacht und die größte Handelsmacht ${ic('handel', 'inl')} bringen je 1 Punkt (jeweils mindestens 3).</span></p>
         <p>${ic('handel')}<span>Handel mit der Bank: 3 gleiche gegen 1 beliebigen. Handelsflotten tauschen ihren Rohstoff 2:1, die Münzgießerei Gold 1:1.</span></p>
         <p>${ic('bot')}<span><b>Gegen den Computer:</b> Klassisch und Experimentell kannst du auch gegen Müllerin Grete (leicht), Kaufherr Anselm (mittel) oder Herzog Raban (schwer) spielen.</span></p>
+        <p>${ic('taube')}<span><b>Online:</b> Zwei Geräte, auch in verschiedenen WLANs. Einer tippt auf „Raum erstellen“ und sagt seinem Mitspieler den Code aus 4 Buchstaben, der andere tippt auf „Raum beitreten“ und gibt ihn ein. Jeder sieht nur seine eigenen Handkarten. Bricht die Verbindung kurz ab, geht es danach einfach weiter; die Partie bleibt auf beiden Geräten gespeichert.</span></p>
         <p>${ic('axt')}<span><b>Allein im Tal:</b> ohne Gegner und ohne Ende. Karten, die sonst den Gegner treffen, bringen dir etwas (der Spion holt eine Karte aus der Auslage, Raubzug und Schwarzer Ritter bringen Rohstoffe). Ritter- und Handelsmacht hast du ab 3 Punkten. Nur hier zählt die Uhr die Tage.</span></p>
         <p>${ic('trank')}<span><b>Experimentell</b> gibt es Bausteine: <b>Computer-Gegner</b> (leicht, mittel, schwer), <b>Jahreszeiten</b> (jede lässt eine Landschaft doppelt ernten, im Winter ruhen Äcker und Weiden), <b>Burgen</b> (aus einer Stadt, 3 Punkte, 6 Plätze, violette Karten), <b>wachsendes Tal</b> (Wald roden, Funde, Titel und Ruhm), den <b>Drachen</b> (alle 10 Tage ein Angriff, Ritterstärke wehrt ihn ab) und <b>Gemeinsam</b> (zu zweit gegen die Unruhe).</span></p>
       </div>
       <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Zurück</span>', 11)}</div>`);
+  }
+
+  // ---------- Online ----------
+  // Online-Menü: Name, Raum erstellen, Raum beitreten, gespeicherte Partie fortsetzen
+  onlineModal(info) {
+    const W = 168, s = this.set;
+    this.openModal(`
+      ${head('Online spielen', 'taube')}
+      <div class="mtext">Zwei Geräte, auch in verschiedenen WLANs: Einer erstellt einen Raum und sagt den Code, der andere tritt mit dem Code bei. Ihr spielt Klassisch, jeder auf seinem eigenen Gerät.</div>
+      <div class="lbl">Dein Name</div>
+      <label class="nrow">${img(crestUrl(0), 'ncrest')}<input data-name="0" maxlength="12" value="${s.names[0].replace(/"/g, '&quot;')}" autocomplete="off" spellcheck="false">${ic('feder', 'pen')}</label>
+      <div class="mlist nlist">
+        ${info ? plankBtn('ncont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>${info.sub}</small></span>`, 21, 'big') : ''}
+        ${plankBtn('nhost', W, 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Raum erstellen<small>Du bekommst einen Code</small></span>`, 22, 'big')}
+        ${plankBtn('njoin', W, 30, 'wood', `${medal('taube')}<span>Raum beitreten<small>Code eingeben</small></span>`, 23, 'big')}
+      </div>
+      <div class="mbtns">${plankBtn(this.app.onlineBack || 'tplay', 72, 22, 'wood', '<span>Zurück</span>', 16)}</div>`, 'online');
+  }
+
+  // Gastgeber: Raumcode zum Weitersagen, Landschaft wählen, auf den Mitspieler warten
+  hostModal() {
+    const net = this.app.net, map = this.set.cmap;
+    if (!net) return;
+    const ready = net.room.up && !net.probing;
+    const maptile = n => `<button class="maptile ${map === n ? 'sel' : ''}" data-act="ncmap" data-v="${n}">${img(cmapPreviewUrl(n))}<b>${CMAP_NAMES[n]}</b></button>`;
+    this.openModal(`
+      ${head('Raum erstellen', 'krone')}
+      <div class="nhost">
+        <div class="npig">${img(pigeonUrl(0), 'f0')}${img(pigeonUrl(1), 'f1')}</div>
+        <div class="ncol">
+          <div class="mtext">Sag deinem Mitspieler diesen <b>Raumcode</b>. Er tippt auf „Raum beitreten“ und gibt ihn ein.</div>
+          <div class="roomcode ${ready ? '' : 'dim'}">${[...(ready ? net.code : '····')].map(c => `<b>${c}</b>`).join('')}</div>
+          <div class="netline"></div>
+        </div>
+      </div>
+      <div class="spanel"><div class="shead">Landschaft</div><div class="maps3">${[1, 2, 3].map(maptile).join('')}</div></div>
+      <div class="mbtns">${plankBtn('ncancel', 76, 22, 'wood', '<span>Abbrechen</span>', 17)}</div>`, 'setup');
+    this.lobby = { kind: 'host', code: net.code, ready };
+    this.netLobbyUpdate();
+  }
+
+  // Gast: Raumcode eingeben. code: gerade gesuchter Raum, err: Hinweis
+  joinModal(code = null, err = '') {
+    this.openModal(`
+      ${head('Raum beitreten', 'taube')}
+      <div class="mtext">Gib den Raumcode ein, den dir der Gastgeber sagt (4 Buchstaben).</div>
+      <div class="njoin"><input class="codein" data-code maxlength="${CODE_LEN}" value="${code || ''}" placeholder="····" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></div>
+      <div class="netline"></div>
+      <div class="mbtns">${plankBtn('ncancel', 72, 22, 'wood', '<span>Zurück</span>', 16)}${plankBtn('njoindo', 84, 22, 'royal', `${ic('pfeil')}<span>Beitreten</span>`, 18)}</div>`, 'online');
+    this.lobby = { kind: 'join' };
+    if (err) this.netLine(err, 'bad');
+    else this.netLobbyUpdate();
+  }
+
+  // Statuszeile in den Online-Fenstern
+  netLine(text, cls = '') {
+    const el = this.root.querySelector('#modal .netline');
+    if (!el) return;
+    const html = text ? `${cls === 'wait' ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}<span>${text}</span>` : '';
+    if (el.dataset.html !== html + cls) { el.innerHTML = html; el.className = `netline ${cls}`; el.dataset.html = html + cls; }
+  }
+
+  // Online-Fenster an den Zustand der Verbindung anpassen
+  netLobbyUpdate() {
+    const net = this.app.net, L = this.lobby;
+    if (!L || this.$('modalwrap').classList.contains('hidden')) return;
+    if (L.kind === 'host') {
+      if (!net) return;
+      const ready = net.room.up && !net.probing;
+      if (ready !== L.ready || net.code !== L.code) { this.hostModal(); return; }
+      if (!net.room.up) this.netLine('Verbinde mit dem Vermittlungsdienst …', 'wait');
+      else if (net.probing) this.netLine('Der Raum wird vorbereitet …', 'wait');
+      else this.netLine('Warte auf deinen Mitspieler …', 'wait');
+    } else if (L.kind === 'join') {
+      if (!net) return;
+      if (!net.room.up) this.netLine('Verbinde mit dem Vermittlungsdienst …', 'wait');
+      else if (Date.now() - net.since > 12000) this.netLine(`Noch kein Raum <b>${net.code}</b> gefunden. Stimmt der Code? Ist der Raum beim Gastgeber noch offen?`, 'wait');
+      else this.netLine(`Suche Raum <b>${net.code}</b> …`, 'wait');
+    }
+  }
+
+  // Leiste links oben im Online-Spiel: mit wem, Raumcode, Zustand der Verbindung
+  netBar() {
+    const net = this.app.net;
+    if (!net || this.app.screen !== 'game' || !net.game) return '';
+    const st = net.status, peer = net.peerName;
+    const txt = { offline: 'Keine Verbindung …', search: `Warte auf ${peer} …`, lost: `${peer} ist nicht erreichbar …`, ok: `Online mit ${peer}` }[st];
+    return `<div class="sbar frame net ${st}" title="Raum ${net.code}">${ic('taube')}<i class="ndot"></i><span>${txt}</span><b class="ncode">${net.code}</b></div>`;
+  }
+
+  // Online: Leiste und (vor dem Abgleich) der Hinweis in der Mitte
+  netUpdate() {
+    const app = this.app, net = app.net, game = app.screen === 'game';
+    const bar = this.root.querySelector('#status .net'), html = this.netBar();
+    if (bar && bar.outerHTML !== html) { if (html) bar.outerHTML = html; else bar.remove(); }
+    else if (!bar && html) this.$('status').insertAdjacentHTML('beforeend', html);
+    const box = this.$('netbox');
+    const show = !!net && game && !!net.game && !net.synced && app.g === net.game;
+    box.classList.toggle('hidden', !show);
+    if (!show) { box.innerHTML = ''; delete box.dataset.html; return; }
+    const st = net.status, peer = net.peerName;
+    const text = st === 'offline' ? 'Keine Verbindung zum Internet. Ich versuche es weiter …'
+      : st === 'ok' ? 'Der Spielstand wird abgeglichen …'
+      : `Warte auf <b>${peer}</b>. Sobald ${peer} die Online-Partie auch öffnet, geht es weiter.`;
+    const inner = `<div class="mtitle">Raum ${net.code}</div><div class="mtext">${text}</div>`;
+    if (box.dataset.html === inner) return;
+    box.dataset.html = inner;
+    box.innerHTML = `<div class="nbox frame"><div class="npig">${img(pigeonUrl(0), 'f0')}${img(pigeonUrl(1), 'f1')}</div>
+      <div class="ncol">${inner}<div class="mbtns">${plankBtn('tomenu', 84, 22, 'wood', '<span>Hauptmenü</span>', 8)}</div></div></div>`;
   }
 
   winner(i, name) {
@@ -1035,10 +1170,14 @@ export class Hud {
         <div class="mbtns"><button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button></div>`);
       return;
     }
-    const bot = G.isBot(g, i);
+    const bot = G.isBot(g, i), net = this.app.net;
+    const btns = !net ? '<button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button>'
+      : net.role === 'host' ? '<button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="netagain">Noch eine Partie</button>'
+      : '<button class="btn" data-act="tomenu">Hauptmenü</button>';
     this.openModal(`
       <div class="win">${img(crestUrl(i, bot ? G.botLevel(g) : null), 'bigcrest')}<div class="mtitle">${name} wird Herzog von Kronental!</div>
-      <div class="mtext">${ro.tal ? `${ic('ruhm')} ${G.fame(g, i)} Ruhm` : `${ic('krone')} ${G.vp(g, i)} Siegpunkte`}${bot ? '. Beim nächsten Mal klappt es!' : ''}</div></div>
-      <div class="mbtns"><button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button></div>`);
+      <div class="mtext">${ro.tal ? `${ic('ruhm')} ${G.fame(g, i)} Ruhm` : `${ic('krone')} ${G.vp(g, i)} Siegpunkte`}${bot ? '. Beim nächsten Mal klappt es!' : net && i === net.seat ? '. Glückwunsch!' : ''}</div>
+      ${net && net.role === 'guest' ? `<div class="note">${g.players[0].name} kann eine neue Partie im selben Raum beginnen.</div>` : ''}</div>
+      <div class="mbtns">${btns}</div>`);
   }
 }

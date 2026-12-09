@@ -151,6 +151,7 @@ function dragonPortrait() {
 }
 export const buildIconUrl = k => url('b' + k, () => (k === 'castle' || k === 'clear' ? X.buildIcon(k) : S.buildIcon(k)));
 export const dragonHeadUrl = s => url('dh' + s, () => X.dragonHead(s));
+export const pigeonUrl = f => url('pig' + f, () => X.pigeonBig(f));
 export const cardBackUrl = () => url('back', () => S.cardBack());
 export const sunUrl = () => url('sun', () => S.bigSun());
 export const moonUrl = () => url('moon', () => S.bigMoon());

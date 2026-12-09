@@ -156,7 +156,7 @@ Erste Ideen, angelehnt an die Original-Ereignisse, aber gemütlicher:
 - **Läuft im Browser:** auf dem iPad (Safari), aber auch auf PC und Handy. Keine Installation, kein App Store.
 - **Als „App“ auf dem iPad:** über „Zum Home-Bildschirm hinzufügen“ startet das Spiel im Vollbild mit eigenem Symbol (PWA).
 - **Technik:** JavaScript mit **Vite**. Die Welt wird auf ein Canvas gezeichnet (512 × 384 Pixel, scharf hochskaliert), die Oberfläche ist HTML darüber. Seit v0.2 ohne Phaser, weil die ganze Lichtung auf einen Bildschirm passt und kein Verschieben oder Zoomen nötig ist.
-- **Raumcode-Mehrspieler:** Verbindung direkt zwischen den beiden Geräten (WebRTC, z. B. mit PeerJS). Der Host erzeugt einen kurzen Raumcode, der andere gibt ihn ein. Das Gerät des Hosts verwaltet das Spiel, ein eigener Server ist dafür nicht nötig.
+- **Raumcode-Mehrspieler:** seit 12l eingebaut, über kostenlose öffentliche Vermittlungsdienste (MQTT) statt WebRTC. Der Gastgeber erzeugt einen kurzen Raumcode, der andere gibt ihn ein. Ein eigener Server ist nicht nötig.
 - **Veröffentlichen:** kostenlos als Webseite (z. B. GitHub Pages oder Netlify). Dafür brauchst du später einmalig ein kostenloses Konto, ich erkläre die Schritte.
 - **Grafiken:** zuerst Platzhalter oder freie Asset-Packs, später eigene Pixel-Art.
 
@@ -249,7 +249,7 @@ Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
 
 **Ergebnis der Simulation** (`npm run sim`): 1000 von 1000 Partien enden, im Mittel nach etwa 60 Tagen (also rund 30 Züge pro Spieler). Für echte Spieler ist auch ein Patt bei den Vorteilen praktisch ausgeschlossen, weil Rittermacht (Stärke gesamt 7) und Handelsmacht (gesamt 5) ungerade sind und so nie unentschieden ausgehen, wenn alles gebaut ist.
 
-**Noch nicht drin:** Online mit Raumcode, Handel zwischen den Spielern (passt am besten zum Online-Modus), Sound.
+**Noch nicht drin:** Handel zwischen den Spielern (passt am besten zum Online-Modus), Sound. (Online mit Raumcode: seit 12l.)
 
 ---
 
@@ -430,6 +430,30 @@ Der Nutzer hat eine Liste mit allen Karten, Kosten und Funktionen geschickt. Kos
 **Allein im Tal und Gemeinsam:** Bischof (1 bzw. 2 Rohstoffe), Kräuterhexe (bis zu 3 leere Landschaften +1) und Händler (1 Rohstoff) spielt man normal aus. Bürgerkrieg und Konflikt bleiben dort wie vorher (1 Rohstoff abgeben, wer nicht sicher ist). Bei Bürgerkrieg schützen 3 Ritterstärke oder eine Kirche.
 
 Geprüft mit `npm run cards` (237 Prüfungen) und im Browser.
+
+## 12l. Online mit Raumcode (Dezember 2026)
+
+Zwei Spieler spielen auf zwei Geräten gegeneinander, auch in verschiedenen WLANs oder im Mobilfunknetz.
+
+**Bedienung**
+- Online ist ein **Gegner im klassischen Spiel**: „Spielen“ → „Klassisch“ → „Neues Spiel“, unter „Gegner“ neben Mensch und den Computer-Gegnern **„Online“** wählen, Landschaft aussuchen, „Los geht's“. Alternativ direkt „Spielen“ → **„Online“**. Dort steht der eigene Name (für den Mitspieler), dazu „Raum erstellen“, „Raum beitreten“ und „Fortsetzen“, wenn es eine gespeicherte Online-Partie gibt.
+- **Raum erstellen:** Das Spiel zeigt einen **Raumcode aus 4 Buchstaben** (ohne I und O, damit man sie gut vorlesen kann). Der Gastgeber sucht hier auch die Landschaft aus. Gespielt wird **Klassisch**, mit den Siegpunkten aus den Einstellungen des Gastgebers.
+- **Raum beitreten:** Code eingeben, „Beitreten“. Sobald sich die Geräte gefunden haben, beginnt die Partie. Der Gastgeber fängt an.
+- Kein Weitergeben des Geräts: Jeder sieht nur seine eigenen Handkarten. Ist der andere am Zug, steht unten rechts „Anna ist am Zug“. Man kann sich dann in Ruhe sein Fürstentum ansehen oder über den Pfeil rechts zuschauen, was der andere baut. Was er baut oder ausspielt, erscheint als kurze Meldung.
+- Bricht der andere seinen Tag an, zeigt der Herold auf beiden Geräten Ereignis und Ernte (die Ernte trifft ja beide). Zu Beginn des eigenen Zugs erzählt der Herold zuerst, was der andere getan hat (wie beim Computer-Gegner).
+- Links oben zeigt eine kleine Leiste mit Brieftaube, mit wem man spielt, den Raumcode und die Verbindung: grüner Punkt = verbunden, gelb = warten, rot = unterbrochen.
+- Am Ende kann der Gastgeber „Noch eine Partie“ im selben Raum beginnen.
+
+**Verbindung abgebrochen**
+- Der Spieler am Zug kann ohne Verbindung einfach weiterspielen. Sobald die Verbindung wieder da ist (die App verbindet sich von selbst neu, auch wenn sie auf dem iPad kurz im Hintergrund war), gleichen die Geräte den Stand ab.
+- Beide Geräte speichern die Partie. Wird die App geschlossen: „Fortsetzen“ (im Startbild oder unter „Online“) öffnet denselben Raum wieder. Gespielt wird erst, wenn sich das andere Gerät gemeldet hat und die Stände abgeglichen sind; bis dahin steht in der Mitte „Warte auf Anna“.
+- Ist das Gast-Gerät länger als 20 Sekunden weg, darf ein anderes Gerät mit dem Code seinen Platz übernehmen (z. B. wenn der Gast das Gerät wechselt). Sonst ist der Raum voll.
+
+**Technik (für später)**
+- Die Seite liegt ohne eigenen Server auf GitHub Pages. Für die Verbindung nutzen wir **kostenlose öffentliche MQTT-Vermittlungsdienste** (EMQX und HiveMQ, gleichzeitig, falls einer ausfällt), ohne Konto und ohne Schlüssel. Beide Geräte abonnieren das Thema `kronental/v1/<Raumcode>`. *Entscheidung:* MQTT statt WebRTC/PeerJS, weil eine direkte Verbindung zwischen zwei Geräten in verschiedenen Netzen (besonders im Mobilfunk) oft ohne Umleitungs-Server scheitert. Die Nachrichten laufen über den Dienst; sie enthalten nur den Spielstand und die Spielernamen. Der kleine MQTT-Teil ist selbst geschrieben (`src/net/mqtt.js`), keine neue Abhängigkeit.
+- Es rechnet immer nur das Gerät des Spielers, der am Zug ist (mit den unveränderten Regeln aus `src/logic/game.js`). Nach jeder Änderung schickt es den ganzen Spielstand (wenige KB) mit einer laufenden Nummer. Beide Geräte melden sich alle 3 Sekunden mit ihrer Nummer; wer einen älteren Stand hat, bekommt den neueren. *Entscheidung:* Statt dass der Gastgeber alles rechnet und der Gast nur Aktionen schickt, rechnet der Spieler am Zug selbst. So läuft der Zug flüssig mit allen Animationen, und man kann auch bei kurzer Unterbrechung weiterspielen. Da immer nur einer am Zug ist und Auswahlen des anderen (`picks`) bis zu seinem Zug warten, gibt es keine Überschneidungen.
+- Spielstand: neuer Platz `online` mit `g.online` (Raumcode, Geräte-Kennungen, laufende Nummer, Protokoll des Zugs für den Herold, letzter Tag). Der Aufbau der anderen Spielstände bleibt gleich.
+- Zum Testen auf einem Rechner: zwei Tabs mit `?platz=a` und `?platz=b` in der Adresse (eigener Speicher je Tab).
 
 ---
 

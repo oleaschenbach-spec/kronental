@@ -7,6 +7,8 @@ import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js
 import { cloudWall, iconUrl } from './ui/uiart.js';
 import { setArtVersions } from './pixel/sprites.js';
 import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES, slotOf } from './settings.js';
+import { NetPlay, newGid, cleanName } from './net/netplay.js';
+import { cleanCode, CODE_LEN, deviceId } from './net/online.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg' };
@@ -22,7 +24,7 @@ export const PRESETS = [
 const ZOOM_MAX = 3; // stärkste Vergrößerung des Spielfelds
 
 // Name jedes Spielstand-Platzes (Klassisch, Experimentell, Allein im Tal)
-export const SLOT_NAME = { classic: 'Klassisch', exp: 'Experimentell', solo: 'Allein im Tal' };
+export const SLOT_NAME = { classic: 'Klassisch', exp: 'Experimentell', solo: 'Allein im Tal', online: 'Online' };
 
 // Was eine Aktionskarte des Computers für den Menschen bedeutet (für die Zusammenfassung)
 const ACTION_NOTE = {
@@ -44,6 +46,7 @@ export class App {
     this.busy = true;      // während Animationen (und im Startbild) keine Eingabe auf der Karte
     this.lastHerald = null;
     this.zoom = { z: 1, x: 0, y: 0 }; // Vergrößerung und Verschiebung des Spielfelds (in Bildschirm-Pixeln)
+    this.net = null; // Online-Partie (src/net/netplay.js), sonst null
     this.hud = new Hud(this);
 
     this.fit();
@@ -52,7 +55,8 @@ export class App {
     const loop = t => { this.world.frame(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
     // Wird die App auf dem iPad weggewischt, sofort speichern
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); });
+    // Kommt sie zurück, verbindet sich eine Online-Partie sofort neu
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); else this.net?.wake(); });
     addEventListener('pagehide', () => this.saveNow());
 
     this.showTitle(false);
@@ -62,6 +66,7 @@ export class App {
   // Im Hintergrund eine zufällige Spielszene: zwei Computer-Spieler haben ein paar Tage gespielt.
   showTitle(newScene = true) {
     this.saveNow();
+    this.netLeave();
     this.screen = 'title';
     this.botRunning = null;
     if (newScene) this.g = randomScenario();
@@ -128,27 +133,39 @@ export class App {
     const [a, b] = s.players.map(p => p.name), slot = slotOf(s), solo = G.isSolo(s);
     const day = G.showDays(s) ? `Tag ${Math.max(1, s.day)}` : '';
     const who = solo ? a : G.botLevel(s) ? `${a} gegen ${b}` : `${a} & ${b}`;
+    if (s.online) return { mode: slot, modeName: SLOT_NAME[slot], day: '', code: s.online.code, names: `${a} gegen ${b}`, pair: who, sub: `Raum ${s.online.code} · ${a} gegen ${b}` };
     return { mode: slot, modeName: SLOT_NAME[slot], day, names: solo ? a : `${a} gegen ${b}`, pair: who, sub: [day, who].filter(Boolean).join(' · ') };
   }
 
   startGame(g, resume) {
+    // Gespeicherte Online-Partie: erst wieder mit dem Raum verbinden
+    if (g.online && !this.net && !this.netResume(g)) return;
     this.hud.closeModal();
+    if (this.net) this.netStarting = true;
     this.hud.clouds(() => {
+      // Online kann während der Wolken schon ein neuerer Spielstand angekommen sein
+      if (this.net) g = this.net.game;
       this.screen = 'game';
       this.g = g;
       this.world.ambient = false;
       this.placeWorld(g, this.world.setShift(0, this.shiftFor(g)));
       this.hud.hideTitle();
-      this.viewIdx = G.isBot(g, g.current) ? 0 : g.current;
-      this.mode = null; this.targets = []; this.lastHerald = null;
+      this.viewIdx = this.net ? this.net.seat : G.isBot(g, g.current) ? 0 : g.current;
+      this.mode = null; this.targets = []; this.lastHerald = null; this.netActive = false;
       this.refresh();
       this.homeZoom();
-    }, () => (resume ? this.resume() : this.beginTurn()));
+    }, () => {
+      this.netStarting = false;
+      if (this.net && this.g !== this.net.game) { this.g = this.net.game; this.refresh(); }
+      if (resume) this.resume(); else this.beginTurn();
+    });
   }
 
   // Gespeichertes Spiel dort fortsetzen, wo es aufgehört hat
   resume() {
     const g = this.g, hud = this.hud;
+    if (this.net && !this.netMine()) { this.netSettle(); return; }
+    if (this.net) this.netActive = true;
     if (g.phase === 'start' || G.isBot(g, g.current)) { this.beginTurn(); return; }
     this.viewIdx = g.current;
     this.busy = true;
@@ -178,7 +195,7 @@ export class App {
     const name = value.replace(/[<>&"]/g, '').trim().slice(0, 12);
     this.settings.names[i] = name || DEFAULT_NAMES[i];
     saveSettings(this.settings);
-    if (this.screen === 'game') { this.g.players[i].name = this.settings.names[i]; this.refresh(); }
+    if (this.screen === 'game' && !this.net) { this.g.players[i].name = this.settings.names[i]; this.refresh(); }
   }
 
   setOption(k, v) {
@@ -356,24 +373,30 @@ export class App {
 
   // Nur ein Mensch am Gerät (gegen den Computer): kein Weitergeben
   // (Auch allein im Tal gibt es kein Weitergeben.)
-  solo() { return !!G.botLevel(this.g) || G.isSolo(this.g); }
-  // Aus wessen Sicht stehen Meldungen da („Du“)? Gegen den Computer immer der Mensch.
-  viewer() { return this.solo() ? 0 : this.g.current; }
+  // (Online hat jeder sein eigenes Gerät: auch kein Weitergeben.)
+  solo() { return !!this.net || !!G.botLevel(this.g) || G.isSolo(this.g); }
+  // Aus wessen Sicht stehen Meldungen da („Du“)? Gegen den Computer immer der Mensch, online der eigene Platz.
+  viewer() { return this.net ? this.net.seat : this.solo() ? 0 : this.g.current; }
+  // Wessen Handkarten und Vorrat zeigt die Oberfläche? Online immer die eigenen, sonst die des Spielers am Zug.
+  seat() { return this.net && this.screen === 'game' ? this.net.seat : this.g.current; }
+  // Darf dieses Gerät gerade spielen? (Online nur im eigenen Zug und nach dem Abgleich)
+  myTurn() { return !this.net || this.screen !== 'game' || this.netMine(); }
+  netMine() { const n = this.net; return !!n && n.synced && n.owner && this.g === n.game && this.g.current === n.seat; }
 
   canAct() {
     const g = this.g;
     return g.phase === 'action' && this.viewIdx === g.current && !g.pendingLand.length && !g.scoutPick
-      && !g.players[g.current].picks.length && g.winner === null && !this.busy;
+      && !g.players[g.current].picks.length && g.winner === null && !this.busy && this.myTurn();
   }
 
   canDraw() {
     const g = this.g;
-    return g.phase === 'draw' && this.viewIdx === g.current && !this.busy && G.needsDraw(g);
+    return g.phase === 'draw' && this.viewIdx === g.current && !this.busy && G.needsDraw(g) && this.myTurn();
   }
 
   refresh(opts = {}) {
     const g = this.g, ro = G.rules(g);
-    if (this.screen === 'game' && this.settings.test) G.fillAll(g);
+    if (this.screen === 'game' && this.settings.test && !this.net) G.fillAll(g);
     this.world.setTheme(this.themeFor(g));
     // Bausteine: Jahreszeit färbt die Welt, im wachsenden Tal ist sie größer
     this.world.setSeason(this.screen === 'game' ? G.seasonOf(g) : -1);
@@ -381,7 +404,11 @@ export class App {
     this.world.setTal(ro.tal && this.screen === 'game' ? G.talBlocks(g.players[this.viewIdx]) : null);
     this.world.setGrid(g.players[this.viewIdx].grid, { targets: this.targets, ...opts });
     this.hud.update();
-    if (this.screen === 'game') this.queueSave();
+    if (this.screen === 'game') {
+      this.queueSave();
+      // Online: Änderungen im eigenen Zug gleich an das andere Gerät schicken
+      if (this.net && !this.netSyncQueued) { this.netSyncQueued = true; setTimeout(() => { this.netSyncQueued = false; this.net?.sync(); }, 0); }
+    }
   }
 
   // ---------- Knöpfe der Oberfläche ----------
@@ -392,7 +419,7 @@ export class App {
       case 'card': this.chooseBuild({ kind: 'card', idx: +d.idx }); break;
       case 'zoomreset': this.homeZoom(); break;
       case 'cancel': this.hud.tip = null; this.setMode(null); break;
-      case 'view': if (G.isSolo(g)) break; this.switchView(this.viewIdx === g.current ? 1 - g.current : g.current); break;
+      case 'view': { if (G.isSolo(g)) break; const me = this.seat(); this.switchView(this.viewIdx === me ? 1 - me : me); break; }
       case 'end': this.requestEnd(); break;
       // Nachziehen aus der offenen Auslage
       case 'mpick': {
@@ -418,7 +445,8 @@ export class App {
       case 'tradeDo': {
         const { give, get } = hud.trade;
         const rate = G.tradeRate(g, g.current, give);
-        if (G.bankTrade(g, give, get)) {
+        if (this.canAct() && G.bankTrade(g, give, get)) {
+          this.netLog({ t: 'trade' });
           hud.toast(`Getauscht: ${rate} ${ic(give)} gegen 1 ${ic(get)}`);
           hud.trade = { give: null, get: null };
           this.refresh();
@@ -430,6 +458,7 @@ export class App {
       case 'aplay': hud.closeModal(); this.playAction(+d.idx); break;
       // Eigene Auswahl: Rohstoff aussuchen / wegnehmen, Wanderhändler, Spion
       case 'pres': {
+        if (!this.myTurn()) break;
         const pk = g.players[g.current].picks[0];
         if (G.resolvePick(g, g.current, d.r)) {
           if (pk?.kind === 'search' && !g.players[g.current].picks.includes(pk)) hud.toast(`Neue Handkarte: <b>${CARDS[pk.card].name}</b>`);
@@ -437,9 +466,10 @@ export class App {
         }
         break;
       }
-      case 'pskip': G.skipPick(g, g.current); this.runPicks(); break;
+      case 'pskip': if (this.myTurn()) { G.skipPick(g, g.current); this.runPicks(); } break;
       // Karte aus der Auslage nehmen (Ruine) oder dem Partner geben (Bote)
       case 'pidx': {
+        if (!this.myTurn()) break;
         const pk = g.players[g.current].picks[0], op = g.players[1 - g.current];
         const id = pk?.kind === 'card' ? g.market[+d.idx] : pk?.kind === 'discard' ? op.hand[+d.idx] : g.players[g.current].hand[+d.idx];
         if (G.resolvePick(g, g.current, +d.idx)) {
@@ -454,11 +484,13 @@ export class App {
       }
       // Karte aus dem Stapel aussuchen (Stapel durchsuchen, Baumeister)
       case 'pid':
+        if (!this.myTurn()) break;
         if (G.resolvePick(g, g.current, d.id)) { if (g.players[g.current].hand.includes(d.id) && !g.players[g.current].picks.some(p => p.kind === 'search')) hud.toast(`Neue Handkarte: <b>${CARDS[d.id].name}</b>`); this.refresh(); }
         this.runPicks();
         break;
       // Ausbau des Gegners zurück auf seine Hand (Feuerteufel, Schwarzer Ritter, Bürgerkrieg)
       case 'pkey': {
+        if (!this.myTurn()) break;
         const pk = g.players[g.current].picks[0];
         const q = pk && g.players[pk.who], id = q?.grid[d.k]?.id;
         if (id && G.resolvePick(g, g.current, d.k)) { hud.toast(`${q.name} nimmt <b>${CARDS[id].name}</b> zurück auf die Hand.`); this.refresh(); }
@@ -488,10 +520,12 @@ export class App {
         if (pr) { this.settings.rules = G.normRules(pr.rules); saveSettings(this.settings); hud.setupModal(); }
         break;
       }
-      case 'setupgo': { const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break; }
+      // Klassisch mit Gegner „Online“: weiter zu Raum erstellen / beitreten
+      case 'setupgo': if (this.pmode === 'classic' && this.settings.classicOpp === 'online') { this.netLeave(); this.onlineBack = 'tnew'; hud.onlineModal(this.savedInfo('online')); break; }
+      { const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break; }
       // Klassisch: Gegner wählen; allein im Tal: Bausteine wählen
       case 'cmap': if ([1, 2, 3].includes(+d.v)) { this.settings.cmap = +d.v; saveSettings(this.settings); hud.classicSetupModal(); } break;
-      case 'copp': if (['human', 'easy', 'medium', 'hard'].includes(d.v)) { this.settings.classicOpp = d.v; saveSettings(this.settings); hud.classicSetupModal(); } break;
+      case 'copp': if (['human', 'easy', 'medium', 'hard', 'online'].includes(d.v)) { this.settings.classicOpp = d.v; saveSettings(this.settings); hud.classicSetupModal(); } break;
       case 'solorule': {
         const v = JSON.parse(d.v);
         this.settings.solo = { ...this.settings.solo, [d.k]: v }; saveSettings(this.settings);
@@ -500,12 +534,14 @@ export class App {
       case 'sgive': hud.swapSel.give = d.r; if (hud.swapSel.get === d.r) hud.swapSel.get = null; this.runPicks(); break;
       case 'sget': hud.swapSel.get = d.r; this.runPicks(); break;
       case 'sdo': {
+        if (!this.myTurn()) break;
         const { give, get } = hud.swapSel;
         if (G.resolvePick(g, g.current, { give, get })) { hud.toast(`Getauscht: 1 ${ic(give)} gegen 1 ${ic(get)}`); hud.swapSel = { give: null, get: null }; this.refresh(); }
         this.runPicks();
         break;
       }
       case 'pspy': {
+        if (!this.myTurn()) break;
         const id = g.players[1 - g.current].hand[+d.idx];
         if (G.resolvePick(g, g.current, +d.idx)) { hud.toast(`Der Spion bringt dir <b>${CARDS[id].name}</b>.`); this.refresh(); }
         this.runPicks();
@@ -513,7 +549,7 @@ export class App {
       }
       // Kundschafter: Landschaft für die neue Siedlung aussuchen
       case 'scout':
-        if (G.scoutTake(g, d.r)) {
+        if (this.myTurn() && G.scoutTake(g, d.r)) {
           if (g.scoutPick) hud.scoutModal();
           else { hud.closeModal(); this.placePendingLands(); }
         }
@@ -522,9 +558,9 @@ export class App {
       case 'market': if (this.canAct()) { this.setMode(null); hud.marketModal(); } break;
       case 'mswap': if (this.canAct() && G.canSwap(g, g.current)) hud.marketModal(+d.mi); break;
       case 'mswapdo': {
-        const got = G.swapCard(g, +d.idx, +d.mi);
+        const got = this.canAct() && G.swapCard(g, +d.idx, +d.mi);
         hud.closeModal();
-        if (got) { hud.toast(`Getauscht: <b>${CARDS[got].name}</b> ist jetzt auf deiner Hand.`); this.refresh(); }
+        if (got) { this.netLog({ t: 'swap' }); hud.toast(`Getauscht: <b>${CARDS[got].name}</b> ist jetzt auf deiner Hand.`); this.refresh(); }
         break;
       }
       // Startbild und Menüs
@@ -539,6 +575,26 @@ export class App {
         break;
       case 'tnewok': this.newGame(this.pmode); break;
       case 'tplay': hud.playModal(); break;
+      // Online: Raum erstellen, beitreten, fortsetzen
+      case 'ponline': this.netLeave(); this.onlineBack = 'tplay'; hud.onlineModal(this.savedInfo('online')); break;
+      case 'nhost':
+        this.netLeave();
+        this.net = new NetPlay(this, { role: 'host' });
+        hud.hostModal();
+        break;
+      case 'njoin': this.netLeave(); hud.joinModal(); break;
+      case 'njoindo': {
+        const code = cleanCode(document.querySelector('#modal input[data-code]')?.value);
+        if (code.length !== CODE_LEN) { hud.netLine('Der Raumcode hat 4 Buchstaben.', 'bad'); break; }
+        this.netLeave();
+        this.net = new NetPlay(this, { role: 'guest', code });
+        hud.joinModal(code);
+        break;
+      }
+      case 'ncancel': this.netLeave(); hud.onlineModal(this.savedInfo('online')); break;
+      case 'ncont': { const s = loadGame('online'); if (s) this.startGame(s, true); else hud.onlineModal(null); break; }
+      case 'ncmap': if ([1, 2, 3].includes(+d.v) && this.net && !this.net.game) { this.settings.cmap = +d.v; saveSettings(this.settings); hud.hostModal(); } break;
+      case 'netagain': this.netRematch(); break;
       case 'pclassic': case 'pexp': case 'psolo': this.pmode = act === 'pexp' ? 'exp' : act === 'psolo' ? 'solo' : 'classic'; hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
       case 'pmode': hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
       case 'tomenu': this.saveNow(); hud.closeModal(); hud.clouds(() => this.showTitle(true)); break;
@@ -562,6 +618,7 @@ export class App {
       case 'back': if (this.screen === 'game') hud.menuModal(); else hud.closeModal(); break;
       case 'close': hud.closeModal(); break;
       case 'newgame': {
+        if (this.net) { this.netRematch(); break; }
         const slot = slotOf(g);
         this.pmode = slot;
         if (slot === 'exp') hud.setupModal(); else this.newGame(slot);
@@ -577,6 +634,7 @@ export class App {
   // ---------- Bauen ----------
   chooseBuild(mode) {
     const g = this.g, hud = this.hud;
+    if (this.net && !this.myTurn() && !this.busy) { hud.toast(this.net.synced ? `${g.players[g.current].name} ist am Zug.` : 'Warte auf den Abgleich mit dem anderen Gerät.'); return; }
     if (this.viewIdx !== g.current || this.busy) return;
     if (g.pendingLand.length) { hud.toast('Lege zuerst die neue Landschaft.'); return; }
     if (g.phase === 'draw') { hud.toast('Ziehe zuerst deine Karten nach.'); return; }
@@ -653,9 +711,11 @@ export class App {
     }
     if (!this.targets.some(([a, b]) => a === x && b === y)) { hud.toast('Tippe auf ein leuchtendes Feld.'); return; }
     if (this.mode.kind === 'stars') {
+      const sid = g.players[g.current].hand[this.mode.idx];
       const r = G.playAction(g, g.current, this.mode.idx, [x, y]);
       this.mode = null; this.targets = [];
       if (!r.ok) { hud.toast(r.msg); this.refresh(); return; }
+      this.netLog({ t: 'action', id: sid });
       this.refresh();
       this.world.sparkle(x, y);
       hud.toast(r.msg);
@@ -663,8 +723,10 @@ export class App {
     }
     const kind = this.mode.kind;
     const cardName = kind === 'card' ? G.cardOf(g, g.current, this.mode.idx).name : null;
+    const cardId = kind === 'card' ? g.players[g.current].hand[this.mode.idx] : null;
     const r = G.build(g, g.current, this.mode, x, y);
     if (!r.ok) { hud.toast(r.msg); return; }
+    if (kind !== 'land') this.netLog({ t: 'build', kind, id: cardId, x, y, found: r.found ? { title: r.found.title } : undefined });
     const k = G.key(x, y);
     const cell = g.players[g.current].grid[k];
     this.mode = null;
@@ -741,8 +803,10 @@ export class App {
     if (!this.canAct() || !c) return;
     if (!G.canPlayAction(g, g.current, idx)) { hud.toast(G.actionBlocker(g, g.current, idx)); return; }
     if (c.action === 'stars') { this.setMode({ kind: 'stars', idx }); return; }
+    const aid = me.hand[idx];
     const r = G.playAction(g, g.current, idx);
     if (!r.ok) { hud.toast(r.msg); return; }
+    this.netLog({ t: 'action', id: aid });
     hud.flash(c.action === 'fire' ? 'rgba(240,110,40,0.4)' : c.action === 'raid' || c.action === 'duel' ? 'rgba(200,40,30,0.3)' : 'rgba(255,226,122,0.35)');
     if (c.action === 'raid' || c.action === 'duel') hud.shake(false);
     this.refresh();
@@ -760,6 +824,8 @@ export class App {
   // Offene Auswahlen des Spielers am Zug nacheinander abfragen
   runPicks() {
     const g = this.g, hud = this.hud;
+    // Online wählt jeder nur in seinem eigenen Zug
+    if (!this.myTurn()) { hud.closeModal(); this.refresh(); if (this.net) this.netSettle(); return; }
     const o = G.pickOptions(g, g.current);
     if (!o) {
       hud.closeModal();
@@ -797,8 +863,9 @@ export class App {
 
   checkWinner() {
     const g = this.g;
-    if (g.winner !== null && !this.winShownFor?.has(g)) {
+    if (g.winner !== null && !this.winShownFor?.has(g) && !(g.online && this.netWinGid === g.online.gid)) {
       (this.winShownFor ||= new WeakSet()).add(g);
+      if (g.online) this.netWinGid = g.online.gid;
       this.mode = null; this.targets = [];
       this.refresh();
       setTimeout(() => this.hud.winner(g.winner, g.players[g.winner]?.name), 700);
@@ -809,15 +876,22 @@ export class App {
   beginTurn() {
     const g = this.g, hud = this.hud;
     if (G.isBot(g, g.current)) { this.botTurn(); return; }
+    // Online: Ist der andere am Zug, schaut dieses Gerät nur zu
+    if (this.net && !this.netMine()) { this.netSettle(); return; }
+    if (this.net) this.netActive = true;
     this.viewIdx = g.current;
     this.mode = null; this.targets = []; hud.tip = null;
     this.busy = true;
     this.refresh();
     const go = () => hud.dayAnim(G.showDays(g) ? g.day + 1 : null, () => {
+      // Online: Was der andere in seinem Zug getan hat, erzählt der Herold zuerst
+      let netLog = null;
+      if (this.net) { netLog = g.online.log || []; g.online.log = []; }
       const r = G.startTurn(g);
+      if (this.net) { g.online.day = { n: g.day, by: g.current, r }; this.netShownDay = g.day; }
       this.refresh();
       this.eventFx(r.ev.type);
-      this.showDay(r);
+      this.showDay(r, { netLog: g.day > 1 ? netLog : null });
     });
     if (this.solo()) go(); else hud.handoff(g.current, g.players[g.current].name, go);
   }
@@ -918,6 +992,10 @@ export class App {
         onShow: n.type === 'drache' ? () => { hud.dragonFly(); hud.shake(true); hud.flash('rgba(240,90,30,0.45)'); } : null,
       })),
     ];
+    if (o.netLog) {
+      const name = g.players[1 - me].name;
+      pages.unshift({ kind: 'zug', icon: 'taube', title: `Der Zug von ${name}`, lines: this.botSummary(o.netLog, name) });
+    }
     if (o.bot) {
       const lv = G.botLevel(g), name = g.players[1 - me].name;
       pages.push({ kind: 'bot', portrait: `bot-${lv}`, speaker: name, icon: 'bot', title: `Der Zug von ${name}`, lines: this.botSummary(o.bot, name) });
@@ -995,6 +1073,8 @@ export class App {
     if (g.winner === G.TEAM_LOST) return 'Die Unruhe war zu groß';
     if (g.winner !== null) return `${g.players[g.winner].name} hat gewonnen`;
     if (this.botRunning) return `${this.botRunning} ist am Zug`;
+    if (this.net && !this.net.synced) return 'Warte auf den Abgleich';
+    if (this.net && g.current !== this.net.seat) return `${me.name} ist am Zug`;
     if (this.viewIdx !== g.current) return 'Nur ansehen – tippe auf „Zurück“';
     if (g.scoutPick) return 'Wähle deine neuen Landschaften';
     if (g.pendingLand.length) return 'Lege die neue Landschaft';
@@ -1014,11 +1094,139 @@ export class App {
     return 'Beende deinen Zug';
   }
 
+  // ---------- Online (zwei Geräte, Raumcode; Ablauf in src/net/netplay.js) ----------
+  // Gespeicherte Online-Partie fortsetzen: wieder mit dem Raum verbinden.
+  // Gespielt wird erst nach dem Abgleich mit dem anderen Gerät.
+  netResume(g) {
+    const seat = g.online.ids.indexOf(deviceId());
+    if (seat < 0) { this.hud.toast('Diese Online-Partie gehört zu einem anderen Gerät.'); return false; }
+    this.netLeave();
+    this.net = new NetPlay(this, { role: seat === 0 ? 'host' : 'guest', code: g.online.code, g });
+    this.netShownDay = g.online.day?.n ?? 0;
+    return true;
+  }
+
+  netLeave() {
+    if (!this.net) return;
+    this.saveNow();
+    this.net.leave();
+    this.net = null;
+    this.netActive = false;
+    this.netStarting = false;
+    this.hud.netUpdate();
+  }
+
+  // Gastgeber: Der Gast hat sich gemeldet, die Partie beginnt (Klassisch, Landschaft und Siegpunkte des Gastgebers)
+  netCreateGame(guestId, guestName) {
+    const s = this.settings, net = this.net;
+    const g = G.createGame({ names: [cleanName(s.names[0]) || DEFAULT_NAMES[0], guestName], winVp: s.winVp, mode: 'classic', rules: { opp: 'human' }, cmap: s.cmap });
+    g.online = { code: net.code, ids: [net.id, guestId], seq: 1, gid: newGid(), log: [], day: null };
+    net.start(g);
+    net.seen();
+    this.netShownDay = 0;
+    this.startGame(g, false);
+  }
+
+  // Gastgeber: Revanche im selben Raum
+  netRematch() {
+    const net = this.net, old = this.g;
+    if (!net || net.role !== 'host' || this.screen !== 'game' || old.winner === null) return;
+    const g = G.createGame({ names: old.players.map(p => p.name), winVp: old.winVp, mode: old.mode, rules: { opp: 'human' }, cmap: old.cmap });
+    g.online = { ...old.online, seq: old.online.seq + 1, gid: newGid(), log: [], day: null };
+    net.start(g);
+    this.netShownDay = 0;
+    this.startGame(g, false);
+  }
+
+  // Neuer Spielstand vom anderen Gerät
+  netAdopt(g2) {
+    const hud = this.hud, net = this.net;
+    if (this.screen !== 'game') { if (!this.netStarting) { this.netShownDay = 0; this.startGame(g2, true); } return; }
+    // Die Wolken ziehen gerade: startGame nimmt danach den neuesten Stand (net.game)
+    if (this.netStarting) { if (this.screen === 'game' && this.g.online?.gid === g2.online.gid) { this.g = g2; this.refresh(); } return; }
+    const old = this.g;
+    if (old.online?.gid !== g2.online.gid) { this.netShownDay = 0; this.startGame(g2, true); return; } // Revanche
+    const vi = this.viewIdx, before = new Set(Object.keys(old.players[vi].grid));
+    // Was der andere gerade getan hat, als kurze Meldung
+    if (g2.current !== net.seat && old.online.day?.n === g2.online.day?.n) {
+      const name = g2.players[1 - net.seat].name;
+      (g2.online.log || []).slice((old.online.log || []).length).forEach(e => hud.toast(this.botSummary([e], name)[0]));
+    }
+    this.g = g2;
+    if (g2.current === net.seat) { this.netActive = false; hud.closeModal(); }
+    this.mode = null; this.targets = [];
+    // Neues im angesehenen Fürstentum erscheint mit einer kleinen Bewegung
+    const grid = g2.players[vi].grid, added = Object.keys(grid).filter(k => !before.has(k));
+    const pop = added.find(k => grid[k].type !== 'road' && grid[k].type !== 'land');
+    this.refresh(pop ? { hide: pop } : {});
+    if (pop) this.world.popCell(pop, grid[pop]);
+    added.filter(k => grid[k].type === 'road').forEach(k => { const [x, y] = k.split(',').map(Number), p = this.world.cellPos(x, y); this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10); });
+    if (hud.tileAt) hud.hideTileInfo();
+    this.netSettle();
+  }
+
+  // Was als Nächstes passiert: Herold für den Tag des anderen, eigener Zug oder Zuschauen
+  netSettle() {
+    const net = this.net, hud = this.hud, g = this.g;
+    if (!net || this.screen !== 'game' || this.netStarting || g !== net.game) return;
+    hud.netUpdate();
+    if (hud.heraldOpen()) return;
+    if (!net.synced) { this.netWait(); return; }
+    const d = g.online.day;
+    if (d && d.by !== net.seat && d.n !== this.netShownDay && d.r) {
+      // Der neue Tag des anderen: Ereignis und Ernte treffen beide
+      this.netShownDay = d.n;
+      this.busy = true;
+      this.refresh();
+      this.eventFx(d.r.ev.type);
+      this.showDay(d.r, { viewer: net.seat, done: () => { this.busy = false; this.refresh(); this.netSettle(); } });
+      return;
+    }
+    if (g.winner !== null) { this.busy = false; this.refresh(); this.checkWinner(); return; }
+    if (this.netMine()) { if (!this.netActive) this.resume(); }
+    else this.netWait();
+  }
+
+  // Der andere ist am Zug (oder die Verbindung wird erst abgeglichen): zuschauen
+  netWait() {
+    this.netActive = false;
+    this.mode = null; this.targets = []; this.hud.tip = null;
+    this.busy = false;
+    this.hud.hideOverlay();
+    if (![0, 1].includes(this.viewIdx)) this.viewIdx = this.net.seat;
+    this.refresh();
+  }
+
+  // Verbindung hat sich geändert (st: neuer Zustand, was: vorheriger)
+  netChanged(st, was) {
+    const net = this.net, hud = this.hud;
+    if (!net) return;
+    hud.netUpdate();
+    if (this.screen !== 'game') { hud.netLobbyUpdate(); return; }
+    if (st === 'lost' && was === 'ok') hud.toast(`Die Verbindung zu ${net.peerName} ist unterbrochen.`);
+    if (st === 'ok' && was === 'lost') hud.toast(`${net.peerName} ist wieder da.`);
+    if (st) this.refresh();
+  }
+
+  netFull() {
+    this.netLeave();
+    this.hud.joinModal(null, 'In diesem Raum spielen schon zwei. Stimmt der Code?');
+  }
+
+  netPeerLeft() {
+    if (this.screen === 'game') this.hud.toast(`${this.net.peerName} hat die Partie verlassen. Sie bleibt gespeichert.`);
+  }
+
+  // Was im eigenen Zug passiert ist, für den Herold des anderen (wie beim Computer-Gegner)
+  netLog(e) {
+    if (this.net && this.g.online) (this.g.online.log ||= []).push(e);
+  }
+
   // slot: 'classic', 'exp' oder 'solo' (allein im Tal, Spielart Experimentell ohne Gegner)
   newGame(slot = 'classic') {
     clearGame(slot);
     const s = this.settings;
-    const rules = slot === 'classic' ? { opp: s.classicOpp }
+    const rules = slot === 'classic' ? { opp: s.classicOpp === 'online' ? 'human' : s.classicOpp }
       : slot === 'solo' ? { ...s.solo, opp: 'solo', end: 'endless', tal: true }
       : s.rules;
     this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode: slot === 'classic' ? 'classic' : 'exp', rules, cmap: s.cmap }), false);

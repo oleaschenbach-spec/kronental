@@ -305,7 +305,7 @@ export function botPortrait(level) {
 }
 
 // ---------- Neue Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
-export const EXTRA_ICONS = new Set(['bluete', 'blatt', 'drache', 'burg', 'axt', 'geschenk', 'ruhm', 'unruhe', 'titel', 'bot']);
+export const EXTRA_ICONS = new Set(['bluete', 'blatt', 'drache', 'burg', 'axt', 'geschenk', 'ruhm', 'unruhe', 'titel', 'bot', 'taube']);
 export function icon(name, size = 9) {
   return sprite(size + 2, size + 2, g => {
     const o = 1;
@@ -362,6 +362,17 @@ export function icon(name, size = 9) {
         for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (Math.hypot(x - 2, y - 2) <= 2.4) px(g, x + y < 3 ? '#ffe680' : '#f4c22a', o + 2 + x, o + 4 + y);
         px(g, '#c08a10', o + 4, o + 6, 1, 1);
         break;
+      case 'taube': {
+        // Brieftaube (Online-Spiel): fliegt nach rechts, Flügel oben
+        fillPoly(g, [[o + 1.5, o + 5], [o + 4, o + 0], [o + 5.5, o + 0.5], [o + 5.5, o + 4.5]], (x, y) => (y < o + 2 ? '#ffffff' : '#e4e8f0'));
+        px(g, '#aab4c8', o + 5, o + 1, 1, 3);
+        for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (((x - 4) / 3.4) ** 2 + ((y - 5.4) / 1.7) ** 2 <= 1) px(g, y < 5 ? '#f4f2ee' : '#c8cfdc', o + x, o + y);
+        px(g, '#9aa4ba', o, o + 5, 1, 2); px(g, '#9aa4ba', o + 1, o + 6, 1, 1);
+        px(g, '#c4ccdc', o + 6, o + 3, 2, 2); px(g, '#7fb8a8', o + 6, o + 5, 2, 1);
+        px(g, '#20180f', o + 7, o + 3, 1, 1); px(g, '#f0a020', o + 8, o + 4, 1, 1);
+        px(g, '#fff6d8', o + 4, o + 7, 2, 1); px(g, '#d8463a', o + 4, o + 7, 1, 1);
+        break;
+      }
       case 'bot':
         // kleines Zahnrad-Krone: Computer-Gegner
         px(g, '#f4c22a', o + 1, o + 3, 7, 4); px(g, '#c08a10', o + 1, o + 6, 7, 1);
@@ -450,3 +461,42 @@ export function seasonPal(s) {
   return { grass: PAL.grass, water: PAL.water, flowers: 1 };
 }
 export { OUT };
+
+// Große Brieftaube mit Brief im Schnabel (Online: Raum erstellen, Verbinden), 34 × 26, fliegt nach rechts.
+// frame 0: Flügel oben, 1: Flügel unten
+export function pigeonBig(frame = 0) {
+  return sprite(34, 26, o => {
+    const up = frame % 2 === 0;
+    const wing = (far) => {
+      const tipY = up ? 1 : 22, mid = up ? 6 : 17;
+      const pts = up
+        ? [[11, 12], [14, tipY + (far ? 2 : 0)], [18 + (far ? -1 : 0), tipY], [21, mid], [20, 12]]
+        : [[11, 12], [20, 12], [21, mid], [17, tipY - (far ? 2 : 0)], [13, tipY - 3]];
+      fillPoly(o, pts, (x, y) => (far ? '#c4ccdc' : (up ? y < 5 : y > 18) ? '#9aa4ba' : (x + y) % 5 === 0 ? '#e8ecf4' : '#ffffff'));
+      // Federn an der Kante
+      for (let k = 0; k < 3; k++) px(o, far ? '#aab4c8' : '#c4ccdc', 13 + k * 2, up ? tipY + 2 + k : tipY - 2 - k, 1, 2);
+    };
+    wing(true);
+    // Schwanz
+    fillPoly(o, [[1, 12], [8, 13], [8, 16], [2, 17]], (x, y) => (y > 15 ? '#8a94aa' : '#aab4c8'));
+    px(o, '#e8ecf4', 2, 13, 4, 1);
+    // Körper
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 34; x++) {
+      const d = ((x - 15) / 9.5) ** 2 + ((y - 14.5) / 4.6) ** 2;
+      if (d <= 1) px(o, y < 13 ? '#f4f2ee' : y < 16 ? '#e2e6ee' : '#c8cfdc', x, y);
+    }
+    // Hals mit grünem Schimmer und Kopf
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 34; x++) {
+      if (((x - 24) / 3.4) ** 2 + ((y - 12) / 3.6) ** 2 <= 1) px(o, y > 12 ? '#7fb8a8' : '#a8d4c4', x, y);
+      if (((x - 26) / 3.1) ** 2 + ((y - 8.5) / 2.9) ** 2 <= 1) px(o, y < 8 ? '#d4dae6' : '#bcc4d4', x, y);
+    }
+    px(o, '#20180f', 27, 7, 1, 1); px(o, '#ffffff', 27, 6, 1, 1);
+    px(o, '#f0a020', 29, 8, 2, 1); px(o, '#c87810', 29, 9, 1, 1);
+    // Brief im Schnabel mit rotem Siegel
+    px(o, '#fff6d8', 29, 9, 5, 4); px(o, '#e8d8a8', 29, 12, 5, 1); px(o, '#c8b480', 29, 9, 5, 1);
+    px(o, '#d8463a', 31, 10, 2, 2); px(o, '#f2765e', 31, 10, 1, 1);
+    // Füße
+    px(o, '#f0a020', 14, 19, 1, 2); px(o, '#f0a020', 17, 19, 1, 2);
+    wing(false);
+  });
+}

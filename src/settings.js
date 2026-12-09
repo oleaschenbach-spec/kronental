@@ -1,7 +1,11 @@
 // Einstellungen und Spielstand. Beides liegt im Speicher des Browsers (localStorage)
 // und bleibt erhalten, wenn die App auf dem iPad geschlossen wird.
-const KEY_SETTINGS = 'kronental.settings';
-const KEY_SAVE = 'kronental.save';
+// Zum Testen mit zwei Tabs auf einem Rechner: „?platz=b“ in der Adresse gibt dem Tab einen eigenen
+// Speicher (eigene Einstellungen, eigener Spielstand, eigene Geräte-Kennung für Online).
+const PLATZ = (() => { try { return (new URLSearchParams(location.search).get('platz') || '').replace(/[^a-z0-9]/gi, '').slice(0, 8); } catch { return ''; } })();
+export const storeKey = k => (PLATZ ? `${k}@${PLATZ}` : k);
+const KEY_SETTINGS = storeKey('kronental.settings');
+const KEY_SAVE = storeKey('kronental.save');
 const SAVE_VERSION = 2; // erhöhen, wenn sich der Aufbau des Spielstands ändert (alte Stände werden dann verworfen)
 
 export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
@@ -11,7 +15,7 @@ export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
 // cwall: Design der Wolkendecke beim Spielerwechsel (1–3, siehe src/pixel/clouds.js)
 // rules: zuletzt gewählte Bausteine für „Experimentell“ (siehe normRules in src/logic/game.js)
 // showBot: Züge des Computer-Gegners Schritt für Schritt zeigen
-// classicOpp: Gegner im klassischen Spiel ('human' oder Computer 'easy' / 'medium' / 'hard')
+// classicOpp: Gegner im klassischen Spiel ('human', Computer 'easy' / 'medium' / 'hard' oder 'online' = zwei Geräte mit Raumcode)
 // solo: Bausteine für „Allein im Tal“ (Jahreszeiten, Burgen, Drache)
 export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, cmap: 1, cwall: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
   classicOpp: 'human', solo: { seasons: true, castles: true, dragon: 'off' } };
@@ -24,7 +28,7 @@ export function loadSettings() {
     if (![1, 2, 3].includes(s.cmap)) s.cmap = DEFAULTS.cmap;
     if (![1, 2, 3].includes(s.cwall)) s.cwall = DEFAULTS.cwall;
     if (!s.rules || typeof s.rules !== 'object') s.rules = { ...DEFAULTS.rules };
-    if (!['human', 'easy', 'medium', 'hard'].includes(s.classicOpp)) s.classicOpp = 'human';
+    if (!['human', 'easy', 'medium', 'hard', 'online'].includes(s.classicOpp)) s.classicOpp = 'human';
     if (!s.solo || typeof s.solo !== 'object') s.solo = { ...DEFAULTS.solo };
     delete s.design; // früher: Auswahl zwischen drei Kartendesigns (jetzt immer „Wappen“)
     s.art = Object.fromEntries(Object.entries(s.art && typeof s.art === 'object' ? s.art : {}).filter(([, v]) => [1, 2, 3].includes(v)));
@@ -38,10 +42,11 @@ export function saveSettings(s) {
   try { localStorage.setItem(KEY_SETTINGS, JSON.stringify(s)); } catch { /* Speicher voll oder gesperrt */ }
 }
 
-// Ein Spielstand je Platz: 'classic', 'exp' und 'solo' (allein im Tal; Spielart „Experimentell“ ohne Gegner).
+// Ein Spielstand je Platz: 'classic', 'exp', 'solo' (allein im Tal; Spielart „Experimentell“ ohne Gegner)
+// und 'online' (Partie über einen Raumcode, g.online, siehe src/net/netplay.js).
 // Früher gab es nur einen (freie Fläche = heute „Experimentell“).
-export const SLOTS = ['classic', 'exp', 'solo'];
-export const slotOf = g => (g.mode === 'exp' && g.opts?.opp === 'solo' ? 'solo' : g.mode || 'classic');
+export const SLOTS = ['classic', 'exp', 'solo', 'online'];
+export const slotOf = g => (g.online ? 'online' : g.mode === 'exp' && g.opts?.opp === 'solo' ? 'solo' : g.mode || 'classic');
 const saveKey = mode => `${KEY_SAVE}.${mode}`;
 function migrateOldSave() {
   try {
@@ -63,7 +68,10 @@ function readSave(mode) {
     const ok = g && Array.isArray(g.players) && g.players.length === 2 && g.players.every(p => p.grid && p.stacks && Array.isArray(p.hand))
       && Array.isArray(g.market) && Array.isArray(g.deck) && g.winner === null;
     if (!ok) return null;
-    g.mode = mode === 'classic' ? 'classic' : 'exp';
+    if (mode === 'online') {
+      if (!g.online || typeof g.online.code !== 'string' || !Array.isArray(g.online.ids)) return null;
+      g.mode = g.mode === 'exp' ? 'exp' : 'classic';
+    } else g.mode = mode === 'classic' ? 'classic' : 'exp';
     // Ältere Spielstände: woran Verdoppler und Lager grenzen, hängt an der Spielart
     g.players.forEach(p => { if (p.classic === undefined) p.classic = g.mode === 'classic'; });
     return { g, t: d.t || 0 };
