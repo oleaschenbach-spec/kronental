@@ -29,6 +29,10 @@ function resolvePicks(g, i, rand) {
       const get = G.RES.filter(r => r !== give && G.capacity(g.players[i], r) > 0).sort((a, b) => t[a] - t[b])[0];
       if (!give || !get) { G.skipPick(g, i); continue; }
       G.resolvePick(g, i, { give, get });
+    } else if (o.kind === 'lose') {
+      // Abgeben: von dem Rohstoff, von dem er am meisten hat
+      const t = G.totals(g.players[i]);
+      G.resolvePick(g, i, o.options.slice().sort((a, b) => t[b] - t[a])[0]);
     } else G.resolvePick(g, i, pick(o.options, rand));
   }
 }
@@ -59,11 +63,11 @@ export function playTurn(g, { rand = Math.random, onAction, onSwap, check } = {}
       if (c.color === 'yellow') {
         if (!G.canPlayAction(g, i, idx)) continue;
         const id = p.hand[idx];
-        const arg = id === 'sterndeuterin' ? G.actionTargets(g, i)[0] : undefined;
+        const arg = id === 'alchimist' ? G.actionTargets(g, i)[0] : undefined;
         if (G.playAction(g, i, idx, arg).ok) { onAction?.(id); resolvePicks(g, i, rand); acted = true; }
         continue;
       }
-      if (!G.canAfford(p, c.cost)) continue;
+      if (!G.canAfford(p, G.cardCost(p, p.hand[idx]))) continue;
       const t = G.validTargets(g, i, { kind: 'card', idx });
       if (t.length) { G.build(g, i, { kind: 'card', idx }, ...pick(t, rand)); acted = true; }
     }
@@ -79,12 +83,15 @@ export function playTurn(g, { rand = Math.random, onAction, onSwap, check } = {}
     }
     check?.(g);
   }
-  if (p.hand.length && rand() < 0.3) {
-    const si = g.cardStacks.findIndex(s => s.length);
-    if (si >= 0 && G.swapCard(g, 0, si)) onSwap?.();
+  if (p.hand.length && g.market.length && rand() < 0.3) {
+    if (G.swapCard(g, 0, Math.floor(rand() * g.market.length))) onSwap?.();
   }
+  // Nachziehen aus der Auslage: lieber Karten, die er bezahlen kann
   let guard = 0;
-  while (G.needsDraw(g) && guard++ < 10) G.drawFrom(g, g.cardStacks.findIndex(s => s.length));
+  while (G.needsDraw(g) && guard++ < 10) {
+    const ok = g.market.map((id, k) => [id, k]).filter(([id]) => G.canAfford(p, G.cardCost(p, id)));
+    G.drawFrom(g, ok.length && rand() < 0.7 ? pick(ok, rand)[1] : Math.floor(rand() * g.market.length));
+  }
   check?.(g);
   if (g.winner === null) G.endTurn(g);
 }

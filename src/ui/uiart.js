@@ -4,10 +4,11 @@ import * as S from '../pixel/sprites.js';
 import * as T from '../pixel/title.js';
 import { cellArt } from '../render/world.js';
 import { landSprite } from '../pixel/lands.js';
+import * as K from '../pixel/cards.js';
 
 // Landschaften sehen überall aus wie im Spiel (Entwurf 1)
 const LAND_RES = { wald: 'holz', huegel: 'lehm', weide: 'wolle', acker: 'getreide', gebirge: 'erz', gold: 'gold' };
-const artOf = kind => (LAND_RES[kind] ? landSprite(1, LAND_RES[kind]) : cellArt(kind));
+const artOf = (kind, v) => (LAND_RES[kind] ? landSprite(1, LAND_RES[kind]) : cellArt(kind, v));
 
 const cache = {};
 const url = (k, make) => (cache[k] ||= make().toDataURL());
@@ -55,19 +56,71 @@ export function roundButtonUrl(ic) {
   }));
 }
 
-// Kleines Bild eines Feldes auf Gras (für Handkarten und Hinweise)
-export function cardArtUrl(kind, w = 50, h = 30) {
-  return url(`art${kind}${w}x${h}`, () => {
-    const [c, g] = cv(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(g, vnoise(x + 300, y, 9) + bayer(x, y) * 0.25 > 0.6 ? S.PAL.grass[0] : S.PAL.grass[1], x, y);
-    for (let i = 0; i < 14; i++) {
-      const hh = hash(i, kind.length * 7 + w);
-      const x = hh % (w - 2), y = (hh >>> 6) % (h - 2) + 2;
-      px(g, S.PAL.grass[2], x, y); px(g, S.PAL.grass[2], x + 1, y - 1); px(g, S.PAL.grass[2], x + 2, y);
+// Kleines Bild eines Feldes (für Karten und Hinweise). style: 'a' auf Gras mit Büschen,
+// 'c' im Medaillon mit Goldrand (Kartenbild, siehe pixel/cards.js)
+// v: Bildversion des Objekts (1–3, siehe pixel/variants.js); ohne Angabe die gewählte
+export function cardArtUrl(kind, w = 50, h = 30, style = 'a', v = S.artVersion(kind)) {
+  return url(`art${kind}${w}x${h}${style}${v}`, () => {
+    const seed = kind.length * 13 + kind.charCodeAt(0);
+    let c, g;
+    if (style === 'c') { c = K.medallionBack(w, h, seed); g = c.getContext('2d'); }
+    else {
+      [c, g] = cv(w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(g, vnoise(x + 300, y, 9) + bayer(x, y) * 0.25 > 0.6 ? S.PAL.grass[0] : S.PAL.grass[1], x, y);
+      for (let i = 0; i < 14; i++) {
+        const hh = hash(i, kind.length * 7 + w);
+        const x = hh % (w - 2), y = (hh >>> 6) % (h - 2) + 2;
+        px(g, S.PAL.grass[2], x, y); px(g, S.PAL.grass[2], x + 1, y - 1); px(g, S.PAL.grass[2], x + 2, y);
+      }
     }
-    g.drawImage(artOf(kind), Math.round((w - S.CELL_W) / 2), h - (S.CELL_OY + S.CELL + 1) + Math.max(0, Math.round((h - 30) / 2)));
+    // Das Bild wird nach seinem tatsächlichen Umriss mittig gesetzt; ist es zu hoch, steht es unten auf.
+    const art = artOf(kind, v), bb = bounds(art);
+    const bw = bb.x1 - bb.x0 + 1, bh = bb.y1 - bb.y0 + 1;
+    const pad = style === 'c' ? 4 : 2;
+    const dx = Math.round((w - bw) / 2) - bb.x0;
+    const dy = bh <= h - pad ? Math.round((h - bh) / 2) - bb.y0 : h - 1 - (style === 'c' ? 2 : 0) - bb.y1;
+    // Breite Bilder bekommen links und rechts etwas Grün (Büsche, Blumen, Steine)
+    const room = Math.floor((w - bw) / 2) - (style === 'c' ? 3 : 0);
+    if (room >= 9) {
+      const deco = sprite(w, h, o => {
+        for (const side of [0, 1]) {
+          const hh = hash(seed, side * 7 + 3);
+          const x = side ? w - 1 - Math.min(room - 2, 4 + (hh % 3)) - (style === 'c' ? 3 : 0) : Math.min(room - 2, 4 + (hh % 3)) + (style === 'c' ? 3 : 0);
+          const y = h - 3 - (hh >>> 3) % 5 - (style === 'c' ? 3 : 0);
+          const t = (hh >>> 7) % 4;
+          if (t === 0) S.bush(o, x, y, S.PAL.leaf, 2);
+          else if (t === 1 && room >= 12) S.treeRound(o, x, y, 3);
+          else if (t === 2) S.rock(o, x, y, 1);
+          else { px(o, '#ffd84a', x, y - 2, 1, 1); px(o, '#f2765e', x - 2, y - 1, 1, 1); px(o, '#ffffff', x + 2, y - 1, 1, 1); px(o, '#3c9234', x, y - 1, 1, 2); }
+        }
+      });
+      g.drawImage(deco, 0, 0);
+    }
+    g.drawImage(art, dx, dy);
+    if (style === 'c') K.medallionMask(c);
     return c;
   });
+}
+
+// Rahmen und Schmuck des Kartendesigns „Wappen“
+export const cardFrameUrl = (color, w, h) => url(`frame${color}${w}x${h}`, () => K.royal(w, h, color));
+export const plaqueUrl = (w, h = 11) => url(`plq${w}x${h}`, () => K.plaque(w, h));
+export const pennantUrl = color => url('pen' + color, () => K.pennant(color));
+export const feltUrl = (w, h) => url(`felt${w}x${h}`, () => K.felt(w, h));
+
+// Umriss der sichtbaren Pixel eines Bildes (für das Zentrieren der Kartenbilder)
+const bbCache = new WeakMap();
+function bounds(cnv) {
+  if (bbCache.has(cnv)) return bbCache.get(cnv);
+  const { width: w, height: h } = cnv;
+  const d = cnv.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (d[(y * w + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  const r = x0 > x1 ? { x0: 0, y0: 0, x1: w - 1, y1: h - 1 } : { x0, y0, x1, y1 };
+  bbCache.set(cnv, r);
+  return r;
 }
 
 export const crestUrl = i => url('crest' + i, () => (i === 0 ? S.crest('#3e64d0', '#2a46a0') : S.crest('#d8463a', '#a83028')));

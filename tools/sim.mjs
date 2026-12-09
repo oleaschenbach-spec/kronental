@@ -13,7 +13,7 @@ function check(g) {
     if (c.type === 'land' && !(c.stock >= 0 && c.stock <= 3)) throw new Error('stock ' + c.stock);
   }
   const cards = g.players.reduce((s, p) => s + p.hand.length + Object.values(p.grid).filter(c => c.type === 'building').length, 0)
-    + g.cardStacks.reduce((s, x) => s + x.length, 0) + (g.discard ? g.discard.length : 0);
+    + g.deck.length + g.market.length;
   if (cards !== DECK.length) throw new Error(`Karten verloren: ${cards} statt ${DECK.length}`);
 }
 
@@ -27,7 +27,7 @@ for (let n = 0; n < GAMES; n++) {
       stats.stuck++;
       if (stats.stuck <= 3) {
         const desc = i => { const p = g.players[i]; const c = Object.values(p.grid); return `Plätze: Siedl ${G.validTargets(g, i, { kind: 'settlement' }).length} Str ${G.validTargets(g, i, { kind: 'road' }).length} Rohst ${JSON.stringify(G.totals(p))} | VP ${G.vp(g, i)} S${c.filter(x => x.type === 'settlement').length} C${c.filter(x => x.type === 'city').length} B[${c.filter(x => x.type === 'building').map(x => x.id).join(',')}] hand[${p.hand.join(',')}] str${G.strength(p)} tr${G.tradePoints(p)}`; };
-        console.log('HÄNGT', JSON.stringify(g.players.map(p => p.stacks)), 'stapel', g.cardStacks.map(s => s.length).join('/'), '\n  ', desc(0), '\n  ', desc(1));
+        console.log('HÄNGT', JSON.stringify(g.players.map(p => p.stacks)), 'stapel', g.deck.length, 'auslage', g.market.length, '\n  ', desc(0), '\n  ', desc(1));
       }
     } else stats.days.push(g.day);
   } catch (e) { stats.errors++; if (stats.errors < 4) console.log('FEHLER', e.stack); }

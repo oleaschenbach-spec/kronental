@@ -48,7 +48,8 @@ function shadow(ctx, x, y, w) {
 
 const cache = {};
 const cached = (k, make) => (cache[k] ||= make());
-export const cellArt = kind => cached('cell' + kind, () => S.cellSprite(kind));
+// v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
+export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => S.cellSprite(kind, v));
 
 function treeSprite(type, v) {
   return cached(`t${type}${v}`, () => sprite(36, 46, g => {
@@ -507,6 +508,21 @@ export class World {
           ctx.fillRect(bx + (ax ? 4 : 0), by, 1, 5);
         }
       }
+    }
+
+    // Angetipptes Feld (Info-Fenster): goldener Rahmen, dazugehörige Felder leuchten leicht
+    if (this.focus) {
+      for (const [cx, cy] of this.focus.rel || []) {
+        const { x, y } = this.cellPos(cx, cy);
+        ctx.fillStyle = 'rgba(255,236,140,0.28)';
+        ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
+      }
+      const { x, y } = this.cellPos(...this.focus.cell);
+      const a = 0.75 + 0.25 * Math.sin(t / 300);
+      ctx.fillStyle = '#20180f';
+      ctx.fillRect(x - 1, y - 1, C + 2, 1); ctx.fillRect(x - 1, y + C, C + 2, 1); ctx.fillRect(x - 1, y, 1, C); ctx.fillRect(x + C, y, 1, C);
+      ctx.fillStyle = `rgba(255,216,74,${a})`;
+      ctx.fillRect(x, y, C, 1); ctx.fillRect(x, y + C - 1, C, 1); ctx.fillRect(x, y + 1, 1, C - 2); ctx.fillRect(x + C - 1, y + 1, 1, C - 2);
     }
 
     // Neu gebautes Feld springt hervor

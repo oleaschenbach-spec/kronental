@@ -271,6 +271,36 @@ Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
 
 ---
 
+## 12f. Basis-Karten, offene Auslage, Info-Fenster (Dezember 2026)
+
+**Karten:** Alle Karten der Basis-Version aus der Kartenliste des Nutzers (Kosten und Werte wie dort, 61 Karten im Stapel). Erweiterungen (Handel & Wandel, Wissenschaft & Fortschritt, Zauberer & Drachen, auch die Zitadelle) kommen später. Personen und besondere Bauwerke haben eigene Namen (z. B. Knappe Till, Ritterin Rosamund, Recke Brandolf, Königsstatue). Jede Karte hat ein eigenes Pixel-Bild.
+
+| Art | Karten | Besonderheiten |
+|-----|--------|----------------|
+| Grün (Siedlung oder Stadt) | Befestigtes Lager (3), 5 Verdoppler, 6 Handelsflotten, Kloster (2), Schmiede, 8 Ritter | Lager schützt Landschaften daneben vor Räubern und Feuer. Flotte: ihr Rohstoff 2:1 (Gold 1:1). Schmiede: Ritter 1 Erz billiger. |
+| Rot (nur Stadt) | Badhaus, Bibliothek, Kirche, Rathaus, Wasserversorgung (je 2), Königsstatue, Hafen, Handelskontor, Händlerzunft, Markt, Münzgießerei | Badhaus schützt vor Seuche, Kirche vor Bürgerkrieg, Wasserversorgung vor dem Feuerteufel. Hafen: einmal pro Zug 1:1. Rathaus: 2× pro Zug tauschen. Münzgießerei verdoppelt Gold. |
+| Gelb (Aktion, kostenlos) | Alchimist, Bischof, Feuerteufel, Händler, Kräuterhexe, Kundschafter (je 2), Schwarzer Ritter, Spion (je 3), Karawane, Raubzug | Danach kommt die Karte unter den Stapel. |
+
+- **Ereigniskarten (10):** Baumeister, Bürgerkrieg, Ertragreiches Jahr (2), Fortschritt (2), Jahreswechsel, Konflikt, Seuche (2).
+- **Bank:** 3:1, Gold 2:1, mit Flotte 2:1, mit Hafen einmal pro Zug 1:1.
+- **Rittermacht und Handelsmacht:** mehr als der Gegner und mindestens 3 (keine Stadt mehr nötig).
+
+**Offene Auslage statt Nachziehstapel:** 5 Karten liegen immer offen. Am Zugende sucht man sich daraus Karten bis zum Handkartenlimit aus, die Lücke füllt sich sofort vom verdeckten Stapel. Für 1 Gold gibt es einmal pro Zug 5 neue Karten. Karte tauschen: eine Handkarte gegen eine Karte der Auslage (runder Knopf oben rechts, dort sieht man die Auslage auch während des Zugs). Das Durchsuchen der Stapel gegen 2 Rohstoffe entfällt.
+
+**Info-Fenster:** Antippen eines gebauten Felds (mit der Maus: darüberfahren) zeigt die Karte mit allen Werten und einer Erklärung. Dazu passende Felder leuchten (z. B. die Wälder, die ein Sägewerk verdoppelt). Landschaften zeigen Vorrat, Verdoppler und Schutz, Orte die freien Ausbauplätze.
+
+**Kartendesign „Wappen“ (entschieden):** Karte in der Kartenfarbe mit Goldrahmen, Werte als Wimpel, Bild im Medaillon, Name auf goldenem Schild. Auslage auf grünem Spieltisch-Filz, Info-Fenster königsblau mit Goldrand. (Holztafel und Pergament wurden verglichen und sind wieder entfernt.)
+
+**Drei Bildversionen pro Objekt** (Einstellungen → Kartenbilder → „Alle Karten ansehen“): Jedes Gebäude und jede Figur der 43 Basis-Karten gibt es in drei Versionen, gezeichnet in `src/pixel/variants.js`:
+- **Version 1:** wie bisher
+- **Version 2:** andere Bauweise oder andere Szene (z. B. Wachturm, Wassermühle, Kogge, Doppelturm-Kirche, Ritter zu Pferd)
+- **Version 3:** lebendige Szene mit Leuten und Tieren (z. B. Holzfäller, Schafschur, Mönche im Garten, Hochzeit vor der Kirche)
+In der Übersicht stehen die drei Versionen jeder Karte nebeneinander; Antippen wählt die Version für diese Karte (gilt für Karte und Spielfeld, wird auf dem Gerät gespeichert). Noch zu entscheiden: welche Version pro Karte endgültig bleibt.
+
+**Simulation:** 200 Partien, etwa 99 % enden, im Mittel nach rund 51 Tagen.
+
+---
+
 ## 13. Offene Fragen (für die nächste Runde)
 
 1. ~~Koop oder gegeneinander?~~ → **gegeneinander** (entschieden)

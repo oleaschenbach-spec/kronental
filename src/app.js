@@ -5,6 +5,7 @@ import { CARDS } from './data/cards.js';
 import { World, MAP_W, MAP_H, C, OX, OY } from './render/world.js';
 import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
 import { cloudWall, iconUrl } from './ui/uiart.js';
+import { setArtVersions } from './pixel/sprites.js';
 import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES } from './settings.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
@@ -15,6 +16,7 @@ export class App {
     this.canvas = document.getElementById('world');
     this.world = new World(this.canvas);
     this.settings = loadSettings();
+    setArtVersions(this.settings.art);
     this.screen = 'title';  // 'title' = Startbild, 'game' = laufendes Spiel
     this.g = randomScenario();
     this.viewIdx = 0;
@@ -47,6 +49,7 @@ export class App {
     this.viewIdx = size(1) > size(0) ? 1 : 0;
     this.mode = null; this.targets = []; this.lastHerald = null;
     this.busy = true;
+    this.hud.hideTileInfo();
     this.hud.closeModal();
     this.hud.hideOverlay();
     this.world.ambient = true;
@@ -179,9 +182,24 @@ export class App {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { down = null; return; }
       down = null;
       const cell = this.world.cellAt(e.clientX / this.s, e.clientY / this.s);
-      if (cell) this.onTile(...cell);
-      else if (this.mode) this.hud.toast('Tippe auf ein leuchtendes Feld.');
+      if (cell) this.onTile(...cell, e.pointerType === 'mouse');
+      else { this.hud.hideTileInfo(); if (this.mode) this.hud.toast('Tippe auf ein leuchtendes Feld.'); }
     });
+    // Mit der Maus: Info-Fenster erscheint beim Darüberfahren (auf dem iPad durch Antippen)
+    this.canvas.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !this.canInspect()) return;
+      const cell = this.world.cellAt(e.clientX / this.s, e.clientY / this.s);
+      const k = cell && G.key(...cell);
+      if (k === this.hud.tileAt) return;
+      if (cell && this.g.players[this.viewIdx].grid[k]) this.hud.tileInfo(...cell);
+      else if (this.hud.tileAt) this.hud.hideTileInfo();
+    });
+    this.canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.hud.hideTileInfo(); });
+  }
+
+  // Info-Fenster nur im laufenden Spiel und wenn gerade nichts gebaut wird
+  canInspect() {
+    return this.screen === 'game' && !this.mode && !this.busy && !this.hud.heraldOpen();
   }
 
   canAct() {
@@ -210,12 +228,15 @@ export class App {
       case 'cancel': this.hud.tip = null; this.setMode(null); break;
       case 'view': this.switchView(this.viewIdx === g.current ? 1 - g.current : g.current); break;
       case 'end': this.requestEnd(); break;
-      case 'draw': if (this.canDraw() && G.drawFrom(g, +d.si)) this.afterDraw(); break;
-      case 'search': if (this.canDraw()) hud.searchModal(+d.si); break;
-      case 'pick':
-        if (!this.canDraw()) { hud.closeModal(); break; }
-        if (G.searchTake(g, +d.si, +d.idx)) { hud.closeModal(); this.refresh(); this.afterDraw(); }
-        else hud.toast('Du brauchst mindestens 2 Rohstoffe.');
+      // Nachziehen aus der offenen Auslage
+      case 'mpick': {
+        if (!this.canDraw()) break;
+        const id = G.drawFrom(g, +d.mi);
+        if (id) { hud.toast(`Neue Handkarte: <b>${CARDS[id].name}</b>`); this.afterDraw(); }
+        break;
+      }
+      case 'mrefresh':
+        if (this.canDraw() && G.refreshMarket(g)) { hud.toast(`Für 1 ${ic('gold')} liegen 5 neue Karten aus.`); this.refresh(); }
         break;
       case 'trade':
         if (!this.canAct()) return;
@@ -227,8 +248,9 @@ export class App {
       case 'tget': hud.trade.get = d.r; hud.tradeModal(); break;
       case 'tradeDo': {
         const { give, get } = hud.trade;
+        const rate = G.tradeRate(g, g.current, give);
         if (G.bankTrade(g, give, get)) {
-          hud.toast(`Getauscht: 3 ${ic(give)} gegen 1 ${ic(get)}`);
+          hud.toast(`Getauscht: ${rate} ${ic(give)} gegen 1 ${ic(get)}`);
           hud.trade = { give: null, get: null };
           this.refresh();
           hud.tradeModal();
@@ -254,20 +276,20 @@ export class App {
         this.runPicks();
         break;
       }
-      // Späher: Landschaft für die neue Siedlung aussuchen
+      // Kundschafter: Landschaft für die neue Siedlung aussuchen
       case 'scout':
         if (G.scoutTake(g, d.r)) {
           if (g.scoutPick) hud.scoutModal();
           else { hud.closeModal(); this.placePendingLands(); }
         }
         break;
-      // Karte tauschen: erst die Handkarte, dann der Stapel
-      case 'swap': if (this.canAct() && G.canSwap(g, g.current)) { this.setMode(null); hud.swapModal(); } break;
-      case 'swpick': hud.swapModal(+d.idx); break;
-      case 'swstack': {
-        const got = G.swapCard(g, +d.idx, +d.si);
+      // Auslage ansehen, Karte tauschen: erst die Karte der Auslage, dann die Handkarte
+      case 'market': if (this.canAct()) { this.setMode(null); hud.marketModal(); } break;
+      case 'mswap': if (this.canAct() && G.canSwap(g, g.current)) hud.marketModal(+d.mi); break;
+      case 'mswapdo': {
+        const got = G.swapCard(g, +d.idx, +d.mi);
         hud.closeModal();
-        if (got) { hud.toast(`Neue Karte: <b>${CARDS[got].name}</b>`); this.refresh(); }
+        if (got) { hud.toast(`Getauscht: <b>${CARDS[got].name}</b> ist jetzt auf deiner Hand.`); this.refresh(); }
         break;
       }
       // Startbild und Menüs
@@ -275,9 +297,21 @@ export class App {
       case 'tnew': { const info = this.savedInfo(); if (info) hud.confirmNewModal(info); else this.newGame(); break; }
       case 'tnewok': this.newGame(); break;
       case 'tomenu': this.saveNow(); hud.closeModal(); hud.clouds(() => this.showTitle(true)); break;
-      case 'menu': if (!this.busy || this.canDraw()) { this.setMode(null); hud.menuModal(); } break;
+      case 'menu': if (!this.busy || this.canDraw()) { this.setMode(null); hud.hideTileInfo(); hud.menuModal(); } break;
       case 'rules': hud.helpModal(); break;
       case 'settings': hud.settingsModal(); break;
+      case 'gallery': hud.galleryModal(d.mode); break;
+      case 'gart': case 'gartall': {
+        // Bildversion wählen: für eine Karte oder für alle
+        const v = +d.v;
+        if (![1, 2, 3].includes(v)) break;
+        const art = { ...this.settings.art };
+        if (act === 'gart') art[d.id] = v; else for (const id of Object.keys(CARDS)) art[id] = v;
+        this.settings.art = art; saveSettings(this.settings); setArtVersions(art);
+        hud.gscroll = document.querySelector('#modal .gallery')?.scrollTop || 0;
+        if (this.screen === 'game') this.refresh();
+        hud.galleryModal(); break;
+      }
       case 'set': this.setOption(d.k, d.v); break;
       // Zurück aus Regeln/Einstellungen: im Spiel zum Menü, im Startbild zum Startbild
       case 'back': if (this.screen === 'game') hud.menuModal(); else hud.closeModal(); break;
@@ -324,6 +358,7 @@ export class App {
 
   setMode(mode) {
     const g = this.g, hud = this.hud;
+    if (mode) hud.hideTileInfo();
     this.mode = mode;
     this.targets = [];
     if (mode) {
@@ -351,10 +386,15 @@ export class App {
     this.refresh();
   }
 
-  onTile(x, y) {
+  onTile(x, y, mouse = false) {
     const g = this.g, hud = this.hud;
     if (this.busy) return;
-    if (!this.mode) { this.cellInfo(x, y); return; }
+    if (!this.mode) {
+      // Antippen zeigt das Info-Fenster, nochmal Antippen schließt es (mit der Maus bleibt es offen)
+      if (hud.tileAt === G.key(x, y) && !mouse) hud.hideTileInfo();
+      else if (this.canInspect()) hud.tileInfo(x, y);
+      return;
+    }
     if (!this.targets.some(([a, b]) => a === x && b === y)) { hud.toast('Tippe auf ein leuchtendes Feld.'); return; }
     if (this.mode.kind === 'stars') {
       const r = G.playAction(g, g.current, this.mode.idx, [x, y]);
@@ -362,7 +402,7 @@ export class App {
       if (!r.ok) { hud.toast(r.msg); this.refresh(); return; }
       this.refresh();
       this.world.sparkle(x, y);
-      hud.toast('Die Sterndeuterin hat gesprochen: Am nächsten Morgen erntet diese Landschaft.');
+      hud.toast(r.msg);
       return;
     }
     const kind = this.mode.kind;
@@ -383,7 +423,7 @@ export class App {
       this.world.popCell(k, cell);
     }
     if (kind === 'settlement' && g.scoutPick) {
-      hud.toast('Neue Siedlung! Dein Späher zeigt dir die Landschaften.');
+      hud.toast('Neue Siedlung! Dein Kundschafter zeigt dir die Landschaften.');
       setTimeout(() => hud.scoutModal(), 450);
     } else if (kind === 'settlement') hud.toast(g.pendingLand.length ? 'Neue Siedlung! Lege jetzt die neuen Landschaften daneben.' : 'Neue Siedlung! (Es gibt keine neuen Landschaften mehr.)');
     if (kind === 'city') hud.toast('Aus der Siedlung wird eine Stadt!');
@@ -401,7 +441,7 @@ export class App {
     if (refresh) this.refresh();
   }
 
-  // Aktionskarte ausspielen: Sterndeuterin braucht noch ein Feld, die anderen wirken sofort
+  // Aktionskarte ausspielen: Der Alchimist braucht noch ein Feld, die anderen wirken sofort
   playAction(idx) {
     const g = this.g, hud = this.hud, me = g.players[g.current];
     const c = CARDS[me.hand[idx]];
@@ -410,8 +450,9 @@ export class App {
     if (c.action === 'stars') { this.setMode({ kind: 'stars', idx }); return; }
     const r = G.playAction(g, g.current, idx);
     if (!r.ok) { hud.toast(r.msg); return; }
-    if (c.action === 'scout') hud.toast('Dein Späher zieht los: Bei deiner nächsten Siedlung wählst du die Landschaften.');
-    hud.flash('rgba(255,226,122,0.35)');
+    if (r.msg) hud.toast(r.msg);
+    hud.flash(c.action === 'fire' ? 'rgba(240,110,40,0.4)' : c.action === 'raid' || c.action === 'duel' ? 'rgba(200,40,30,0.3)' : 'rgba(255,226,122,0.35)');
+    if (c.action === 'raid' || c.action === 'duel') hud.shake(false);
     this.refresh();
     this.runPicks();
   }
@@ -439,19 +480,6 @@ export class App {
       if (t.length) { this.mode = m; this.targets = t; return true; }
     }
     return false;
-  }
-
-  // Ohne Baumodus: Tippen auf ein Feld zeigt, was dort ist
-  cellInfo(x, y) {
-    const c = this.g.players[this.viewIdx].grid[G.key(x, y)];
-    if (!c) return;
-    let txt = '';
-    if (c.type === 'land') txt = `<b>${G.LAND_NAME[c.res]}</b>: ${c.stock} von 3 ${ic(c.res)}`;
-    else if (c.type === 'settlement') txt = '<b>Siedlung</b>: 1 Siegpunkt, 2 Ausbauplätze';
-    else if (c.type === 'city') txt = '<b>Stadt</b>: 2 Siegpunkte, 4 Ausbauplätze';
-    else if (c.type === 'road') txt = '<b>Straße</b>';
-    else if (c.type === 'building') { const card = CARDS[c.id]; txt = `<b>${card.name}</b>: ${card.text}`; }
-    this.hud.toast(txt);
   }
 
   checkWinner() {
@@ -502,7 +530,7 @@ export class App {
       { kind: r.ev.type, icon: r.ev.icon, title: r.ev.title, text: r.ev.text, lines: r.ev.lines },
       {
         kind: 'ernte', icon: 'getreide', title: 'Die Ernte des Tages',
-        text: r.fixed ? `Die Sterndeuterin von ${r.fixed.by === me ? 'dir' : g.players[r.fixed.by].name} hat diese Ernte bestimmt.` : '',
+        text: r.fixed ? `Der Alchimist von ${r.fixed.by === me ? 'dir' : g.players[r.fixed.by].name} hat diese Ernte bestimmt.` : '',
         html: `<div class="harvest"><div><span class="who">Du</span>${ernte(me)}</div><div><span class="who">${g.players[1 - me].name}</span>${ernte(1 - me)}</div></div>`,
         onShow: () => this.showProduction(r),
       },
@@ -533,7 +561,7 @@ export class App {
     if (G.needsDraw(g)) {
       g.phase = 'draw';
       this.refresh();
-      this.hud.toast('Ziehe Karten nach: tippe auf einen Stapel.');
+      this.hud.toast('Such dir Karten aus der Auslage aus.');
     } else this.finishTurn();
   }
 
@@ -545,6 +573,7 @@ export class App {
   // Wolken ziehen zu, der nächste Spieler ist dran (seine Karten erst nach dem Weitergeben sichtbar)
   finishTurn() {
     this.mode = null; this.targets = []; this.hud.tip = null;
+    this.hud.hideTileInfo();
     this.busy = true;
     this.hud.update();
     this.hud.clouds(() => {
@@ -557,6 +586,7 @@ export class App {
     const g = this.g;
     if (g.pendingLand.length || this.busy) return;
     this.mode = null; this.targets = []; this.hud.tip = null;
+    this.hud.hideTileInfo();
     this.busy = true;
     this.hud.update();
     this.hud.clouds(() => {
@@ -576,15 +606,15 @@ export class App {
     if (g.pendingLand.length) return 'Lege die neue Landschaft';
     if (me.picks.length && g.phase === 'action') return 'Triff deine Auswahl';
     if (this.mode) return 'Tippe ein leuchtendes Feld';
-    if (g.phase === 'draw') return 'Ziehe Karten nach';
+    if (g.phase === 'draw') return 'Wähle neue Karten';
     if (g.phase !== 'action') return 'Ein neuer Tag beginnt';
     const can = k => me.stacks[k] > 0 && G.canAfford(me, G.COST[k]) && G.validTargets(g, g.current, { kind: k }).length > 0;
     if (can('city')) return 'Baue eine Stadt (+1 Punkt)';
-    if (can('settlement')) return me.scout ? 'Baue eine Siedlung (Späher wartet)' : 'Baue eine Siedlung (+1 Punkt)';
-    if (me.hand.some((id, i) => CARDS[id].color !== 'yellow' && G.canAfford(me, CARDS[id].cost) && G.validTargets(g, g.current, { kind: 'card', idx: i }).length)) return 'Lege eine Handkarte aus';
+    if (can('settlement')) return me.scout ? 'Baue eine Siedlung (Kundschafter wartet)' : 'Baue eine Siedlung (+1 Punkt)';
+    if (me.hand.some((id, i) => CARDS[id].color !== 'yellow' && G.canAfford(me, G.cardCost(me, id)) && G.validTargets(g, g.current, { kind: 'card', idx: i }).length)) return 'Lege eine Handkarte aus';
     if (me.hand.some((id, i) => CARDS[id].color === 'yellow' && G.canPlayAction(g, g.current, i))) return 'Spiele eine Aktionskarte';
     if (can('road')) return 'Baue eine Straße';
-    if (Object.values(G.totals(me)).some(n => n >= 3)) return 'Tausche 3:1 mit der Bank';
+    if (G.RES.some(r => G.totals(me)[r] >= G.tradeRate(g, g.current, r))) return 'Tausche mit der Bank';
     return 'Beende deinen Zug';
   }
 

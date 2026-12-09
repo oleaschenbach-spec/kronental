@@ -2,6 +2,15 @@
 // Alle Funktionen zeichnen mit Ankerpunkt unten (Fußpunkt) und ohne Umriss;
 // der dunkle Umriss kommt beim Zusammensetzen dazu (siehe sprite()).
 import { px, rng, hash, sprite, cv, OUT } from './core.js';
+import { VARIANTS } from './variants.js';
+
+// Bildversion je Objekt (1 = wie bisher, 2 und 3 siehe variants.js), aus den Einstellungen
+const ART = {};
+export function setArtVersions(map = {}) {
+  for (const k of Object.keys(ART)) delete ART[k];
+  for (const [k, v] of Object.entries(map)) if (v === 2 || v === 3) ART[k] = v;
+}
+export const artVersion = kind => ART[kind] || 1;
 
 export const PAL = {
   grass: ['#5bb838', '#64c23e', '#479a2b', '#7ed650'],
@@ -191,6 +200,14 @@ export function figure(ctx, x, y, o = {}) {
     // spitzer Hut, die Spitze knickt leicht nach rechts
     [2, 2, 1, 1, 0, 0].forEach((h, i) => px(ctx, o.hatC, x - h + (i > 3 ? 1 : 0), y - 15 - i, h * 2 + 1, 1));
     px(ctx, '#ffd84a', x, y - 17, 1, 1);
+  } else if (o.hat === 'mitre') {
+    // Bischofsmütze: hoch, weiß mit Goldstreifen
+    px(ctx, '#f6f2e8', x - 2, y - 18, 5, 4); px(ctx, '#f6f2e8', x - 1, y - 19, 3, 1); px(ctx, '#f6f2e8', x, y - 20, 1, 1);
+    px(ctx, '#d8d0c0', x + 1, y - 18, 2, 4); px(ctx, '#e0b030', x, y - 19, 1, 5); px(ctx, '#e0b030', x - 2, y - 15, 5, 1);
+  } else if (o.horns) {
+    px(ctx, o.hair || '#2a1a10', x - 1, y - 14, 3, 1);
+    px(ctx, '#f4e4c4', x - 2, y - 15, 1, 2); px(ctx, '#f4e4c4', x - 3, y - 16, 1, 1);
+    px(ctx, '#f4e4c4', x + 2, y - 15, 1, 2); px(ctx, '#f4e4c4', x + 3, y - 16, 1, 1);
   } else if (o.hat === 'cap') {
     px(ctx, o.hatC, x - 2, y - 15, 5, 2); px(ctx, o.hatC, x + 2, y - 14, 2, 1);
     if (o.feather) { px(ctx, o.feather, x - 2, y - 17, 1, 2); px(ctx, o.feather, x - 3, y - 18, 1, 1); }
@@ -462,6 +479,180 @@ export function cloud(ctx, cx, cy, s, seed = 1) {
   }
 }
 
+
+// ---------- Weitere Bausteine für die Basis-Karten ----------
+export function horse(ctx, x, y, body = '#9a6838', dark = '#6e4422', mane = '#3a2414') {
+  for (const lx of [-4, -2, 3, 5]) { px(ctx, dark, x + lx, y - 3, 1, 3); px(ctx, '#2a1a10', x + lx, y - 1, 1, 1); }
+  px(ctx, body, x - 5, y - 7, 11, 4); px(ctx, dark, x - 5, y - 4, 11, 1); px(ctx, 'rgba(255,255,255,0.22)', x - 4, y - 7, 7, 1);
+  px(ctx, body, x + 4, y - 10, 3, 4); px(ctx, body, x + 6, y - 12, 4, 3); px(ctx, dark, x + 9, y - 11, 1, 2);
+  px(ctx, body, x + 6, y - 13, 1, 1); px(ctx, '#2a1a10', x + 7, y - 11, 1, 1);
+  px(ctx, mane, x + 3, y - 11, 2, 5); px(ctx, mane, x + 5, y - 13, 1, 2);
+  px(ctx, mane, x - 6, y - 7, 1, 4); px(ctx, mane, x - 7, y - 5, 1, 2);
+}
+// Ritter zu Pferd (Blick nach rechts), Lanze mit Wimpel
+export function rider(ctx, x, y, armor = '#c8ccd6', col = '#3e64d0', o = {}) {
+  horse(ctx, x, y, o.horse, o.horseD, o.mane);
+  px(ctx, col, x - 5, y - 8, 9, 2); px(ctx, '#ffd84a', x - 5, y - 7, 9, 1); // Schabracke
+  px(ctx, armor, x - 2, y - 13, 4, 5); px(ctx, col, x - 1, y - 13, 2, 5);
+  px(ctx, armor, x - 2, y - 16, 4, 3); px(ctx, '#20180f', x - 1, y - 15, 3, 1);
+  px(ctx, o.plume || '#e04a3a', x - 1, y - 18, 2, 2);
+  px(ctx, col, x - 5, y - 13, 3, 4); px(ctx, '#ffd84a', x - 4, y - 12, 1, 2);
+  for (let t = 0; t < 12; t++) px(ctx, '#8a5a32', x + 2 + t, y - 11 - Math.round(t * 0.55), 1, 1);
+  px(ctx, '#e6eaf2', x + 14, y - 18, 1, 2);
+  px(ctx, o.pennant || col, x + 11, y - 18, 3, 2);
+}
+function cauldron(ctx, x, y) {
+  px(ctx, '#f08a20', x - 3, y - 1, 7, 1); px(ctx, '#ffd84a', x - 1, y - 1, 3, 1);
+  for (let i = 0; i < 5; i++) { const half = i === 0 || i === 4 ? 3 : 4; px(ctx, '#3a3a44', x - half, y - 6 + i, half * 2 + 1, 1); }
+  px(ctx, '#5a5a66', x - 3, y - 5, 2, 2);
+  px(ctx, '#6ae04a', x - 3, y - 7, 7, 1); px(ctx, '#b6ff8a', x - 1, y - 8, 2, 1); px(ctx, '#b6ff8a', x + 2, y - 10, 1, 1); px(ctx, '#8af06a', x - 2, y - 11, 1, 1);
+}
+function flask(ctx, x, y, col) {
+  px(ctx, '#e4f4ff', x, y - 6, 1, 2); px(ctx, '#e4f4ff', x - 1, y - 4, 3, 1); px(ctx, col, x - 1, y - 3, 3, 3); px(ctx, '#ffffff', x - 1, y - 3, 1, 1);
+}
+function flames(ctx, x, y, s = 1) {
+  const F = ['#a8200e', '#e04a1a', '#f08a20', '#ffd84a'];
+  for (let i = 0; i < 4; i++) {
+    const h = Math.round((7 - i * 1.5) * s), w = Math.round((3 - i * 0.6) * s);
+    for (let j = 0; j < h; j++) { const ww = Math.max(0, Math.round(w * (1 - j / h))); px(ctx, F[i], x - ww, y - j - 1, ww * 2 + 1, 1); }
+  }
+}
+function donkey(ctx, x, y) {
+  horse(ctx, x, y, '#9a969e', '#6a666e', '#4a464e');
+  px(ctx, '#4a464e', x + 6, y - 15, 1, 3); px(ctx, '#4a464e', x + 8, y - 14, 1, 2); // lange Ohren
+  px(ctx, '#e8d8b0', x - 4, y - 10, 4, 4); px(ctx, '#c8b48a', x - 1, y - 10, 1, 4); px(ctx, '#d8463a', x - 3, y - 11, 2, 1);
+  px(ctx, PAL.wood[0], x + 1, y - 10, 3, 3); px(ctx, PAL.wood[2], x + 1, y - 9, 3, 1);
+}
+function basket(ctx, x, y) {
+  px(ctx, '#8a5a32', x, y - 3, 6, 3); px(ctx, '#b07a44', x, y - 3, 6, 1); px(ctx, '#6e4422', x + 1, y - 6, 1, 3); px(ctx, '#6e4422', x + 4, y - 6, 1, 3); px(ctx, '#6e4422', x + 1, y - 6, 4, 1);
+  px(ctx, '#58b23e', x + 1, y - 4, 2, 1); px(ctx, '#8ad65a', x + 3, y - 5, 1, 2); px(ctx, '#b47ee2', x + 4, y - 4, 1, 1);
+}
+function mushroom(ctx, x, y) {
+  px(ctx, '#f4e4c4', x, y - 2, 1, 2); px(ctx, '#d8463a', x - 1, y - 4, 3, 2); px(ctx, '#ffffff', x, y - 4, 1, 1);
+}
+function crozier(ctx, x, y) {
+  px(ctx, '#c08a10', x, y - 16, 1, 16); px(ctx, '#ffd84a', x, y - 16, 1, 6);
+  px(ctx, '#ffd84a', x + 1, y - 18, 2, 1); px(ctx, '#ffd84a', x + 3, y - 17, 1, 2); px(ctx, '#c08a10', x + 2, y - 15, 1, 1);
+}
+function ship(ctx, x, y, sail) {
+  for (let i = 0; i < 4; i++) { const half = 7 - i; px(ctx, i === 0 ? PAL.wood[0] : PAL.wood[1], x - half, y - 4 + i, half * 2 + 1, 1); }
+  px(ctx, PAL.wood[2], x - 6, y - 2, 13, 1); px(ctx, '#ffd84a', x - 4, y - 3, 1, 1); px(ctx, '#ffd84a', x + 2, y - 3, 1, 1);
+  px(ctx, PAL.wood[2], x, y - 17, 1, 13);
+  px(ctx, '#f6f0e0', x - 5, y - 15, 11, 8); px(ctx, '#d8d0bc', x + 4, y - 15, 2, 8); px(ctx, '#ffffff', x - 5, y - 15, 3, 1);
+  px(ctx, sail, x - 5, y - 12, 11, 3); px(ctx, sail, x + 1, y - 19, 3, 2);
+}
+function crane(ctx, x, y) {
+  px(ctx, PAL.wood[2], x, y - 18, 2, 18); px(ctx, PAL.wood[1], x, y - 18, 1, 18);
+  for (let t = 0; t < 9; t++) px(ctx, PAL.wood[2], x - t, y - 18 + Math.round(t * 0.2), 1, 1);
+  px(ctx, '#3a3a3a', x - 8, y - 16, 1, 6);
+  px(ctx, PAL.wood[0], x - 10, y - 10, 5, 4); px(ctx, PAL.wood[2], x - 10, y - 8, 5, 1);
+  px(ctx, PAL.wood[2], x - 2, y - 3, 6, 3);
+}
+function pierH(ctx, x0, x1, y) {
+  for (let x = x0; x <= x1; x += 2) { px(ctx, PAL.wood[0], x, y - 3, 2, 3); px(ctx, PAL.wood[2], x + 1, y - 3, 1, 3); }
+  px(ctx, PAL.wood[2], x0, y, x1 - x0 + 2, 1);
+}
+function coin(ctx, x, y, r = 3) {
+  for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) {
+    const d = Math.hypot(xx, yy);
+    if (d <= r + 0.3) px(ctx, d > r - 0.8 ? '#c08a10' : xx + yy < -1 ? '#ffe680' : '#f4c22a', x + xx, y + yy);
+  }
+  px(ctx, '#c08a10', x, y - 1, 1, 3);
+}
+function chest(ctx, x, y) {
+  px(ctx, PAL.wood[1], x, y - 5, 8, 5); px(ctx, PAL.wood[0], x, y - 5, 8, 1); px(ctx, '#c08a10', x, y - 3, 8, 1); px(ctx, '#ffd84a', x + 3, y - 4, 2, 2);
+  px(ctx, '#f4c22a', x + 1, y - 7, 6, 2); px(ctx, '#ffe680', x + 2, y - 7, 2, 1);
+}
+function steam(ctx, x, y) {
+  px(ctx, '#ffffff', x, y, 2, 1); px(ctx, '#ffffff', x + 1, y - 2, 2, 1); px(ctx, '#eef4fa', x, y - 4, 2, 1); px(ctx, '#eef4fa', x + 1, y - 6, 1, 1);
+}
+function dummy(ctx, x, y) {
+  px(ctx, PAL.wood[2], x, y - 10, 1, 10); px(ctx, PAL.wood[2], x - 3, y - 8, 7, 1);
+  px(ctx, '#e4b22c', x - 1, y - 9, 3, 5); px(ctx, '#f6d65a', x - 1, y - 12, 3, 3); px(ctx, '#d8463a', x - 1, y - 7, 3, 1);
+}
+function banner(ctx, x, y, col, col2 = '#ffd84a') {
+  px(ctx, '#5a3a22', x, y - 18, 1, 18); px(ctx, '#ffd84a', x, y - 19, 1, 1);
+  px(ctx, col, x + 1, y - 17, 5, 8); px(ctx, col, x + 1, y - 9, 2, 1); px(ctx, col, x + 4, y - 9, 2, 1);
+  px(ctx, col2, x + 2, y - 15, 3, 1); px(ctx, col2, x + 3, y - 14, 1, 3);
+}
+function knightCamp(ctx, X, Y, col, colD, o = {}) {
+  tent(ctx, X + 7, Y + 16, col, colD);
+  if (o.mounted) rider(ctx, X + 13, Y + 24, o.armor, col, o);
+  else knight(ctx, X + 17, Y + 23, col);
+}
+// Kirche mit hohem Turm (größer als die Kapelle)
+function church(ctx, x, y) {
+  const S = PAL.stone, R = PAL.roofs.slate;
+  bricks(ctx, x, y - 9, 14, 9, S[0], S[1], S[1]);
+  for (let i = 0; i < 6; i++) { const ins = Math.max(0, 2 - i); px(ctx, i % 3 === 2 ? R[2] : R[1], x - 1 + ins, y - 15 + i, 16 - ins * 2, 1); px(ctx, R[0], x - 1 + ins, y - 15 + i, 5, 1); }
+  px(ctx, R[3], x - 1, y - 10, 16, 1);
+  for (const wx of [x + 2, x + 9]) { px(ctx, '#3a2a1a', wx, y - 7, 3, 4); px(ctx, '#7aa8e8', wx + 1, y - 6, 1, 3); px(ctx, '#e04a3a', wx + 1, y - 7, 1, 1); }
+  bricks(ctx, x + 13, y - 24, 7, 24, S[0], S[1], S[2]);
+  px(ctx, '#5a3418', x + 15, y - 6, 3, 6); px(ctx, '#8a5428', x + 16, y - 5, 1, 5);
+  px(ctx, '#2a1e14', x + 15, y - 20, 3, 4); px(ctx, '#ffd84a', x + 16, y - 19, 1, 2);
+  cone(ctx, x + 16, y - 24, 4, 9, R);
+  px(ctx, '#ffd84a', x + 16, y - 37, 1, 4); px(ctx, '#ffd84a', x + 15, y - 36, 3, 1);
+}
+function library(ctx, x, y) {
+  const S = PAL.stone, R = PAL.roofs.purple;
+  bricks(ctx, x, y - 11, 22, 11, S[0], S[1], S[1]);
+  for (const wx of [x + 2, x + 7, x + 14, x + 18]) { px(ctx, '#3a2a1a', wx, y - 9, 3, 6); px(ctx, PAL.glass, wx + 1, y - 8, 1, 5); px(ctx, '#3a2a1a', wx + 1, y - 10, 1, 1); }
+  px(ctx, '#5a3418', x + 10, y - 7, 3, 7); px(ctx, '#8a5428', x + 11, y - 6, 1, 6);
+  for (let i = 0; i < 7; i++) { const ins = Math.max(0, 3 - i); px(ctx, i % 3 === 2 ? R[2] : R[1], x - 1 + ins, y - 18 + i, 24 - ins * 2, 1); px(ctx, R[0], x - 1 + ins, y - 18 + i, 8, 1); }
+  px(ctx, R[3], x - 1, y - 12, 24, 1);
+  // Buch über der Tür
+  px(ctx, '#8a2e24', x + 9, y - 16, 5, 4); px(ctx, '#c8453a', x + 9, y - 16, 2, 4); px(ctx, '#f4e4c4', x + 11, y - 16, 1, 4); px(ctx, '#ffd84a', x + 9, y - 14, 1, 1);
+}
+function bathhouse(ctx, x, y) {
+  const [wl, wd] = PAL.wall, R = PAL.roofs.blue;
+  px(ctx, wl, x, y - 8, 18, 8); px(ctx, wd, x + 16, y - 8, 2, 8);
+  for (const bx of [x, x + 6, x + 12, x + 17]) px(ctx, PAL.beam, bx, y - 8, 1, 8);
+  px(ctx, '#5a3418', x + 8, y - 6, 3, 6); px(ctx, '#7aa8e8', x + 2, y - 6, 3, 3); px(ctx, '#7aa8e8', x + 13, y - 6, 3, 3);
+  // Kuppeldach
+  for (let i = 0; i < 6; i++) {
+    const half = Math.round(Math.sqrt(1 - ((5 - i) / 6) ** 2) * 10);
+    px(ctx, i % 3 === 2 ? R[2] : R[1], x + 9 - half, y - 14 + i, half * 2, 1); px(ctx, R[0], x + 9 - half, y - 14 + i, Math.max(1, Math.round(half * 0.7)), 1);
+  }
+  px(ctx, R[3], x - 1, y - 9, 20, 1); px(ctx, '#ffd84a', x + 8, y - 16, 2, 2);
+}
+function statue(ctx, x, y) {
+  const S = PAL.stone;
+  px(ctx, S[1], x - 6, y - 4, 13, 4); px(ctx, S[0], x - 6, y - 4, 13, 1); px(ctx, S[2], x + 5, y - 4, 2, 4);
+  px(ctx, S[1], x - 4, y - 8, 9, 4); px(ctx, S[0], x - 4, y - 8, 9, 1); px(ctx, S[2], x + 3, y - 8, 2, 4);
+  px(ctx, '#c08a10', x - 1, y - 7, 3, 2);
+  const G = ['#a8700e', '#e0a020', '#f4c22a', '#ffe680'];
+  px(ctx, G[1], x - 3, y - 18, 7, 10); px(ctx, G[0], x + 2, y - 18, 2, 10); px(ctx, G[2], x - 3, y - 18, 2, 10);
+  px(ctx, G[1], x - 5, y - 17, 2, 6); px(ctx, G[0], x + 4, y - 17, 2, 4);
+  px(ctx, G[2], x - 2, y - 22, 4, 4); px(ctx, G[0], x + 1, y - 22, 1, 4);
+  px(ctx, G[3], x - 2, y - 24, 4, 2); px(ctx, G[3], x - 2, y - 25, 1, 1); px(ctx, G[3], x, y - 25, 1, 1); px(ctx, G[3], x + 1, y - 25, 1, 1);
+  px(ctx, '#e8343a', x, y - 24, 1, 1);
+  px(ctx, G[0], x + 6, y - 24, 1, 10); px(ctx, G[3], x + 5, y - 26, 3, 2);
+  px(ctx, G[3], x - 2, y - 16, 1, 4);
+}
+function aqueduct(ctx, x, y, w = 22) {
+  const S = PAL.stone;
+  bricks(ctx, x, y - 12, w, 12, S[0], S[1], S[2]);
+  for (let ax = x + 2; ax + 4 <= x + w; ax += 7) {
+    px(ctx, '#3a5a2a', ax, y - 7, 4, 7); px(ctx, '#3a5a2a', ax + 1, y - 8, 2, 1);
+    px(ctx, PAL.grass[2], ax, y - 2, 4, 2);
+  }
+  px(ctx, PAL.water[0], x, y - 14, w, 2); px(ctx, PAL.water[2], x + 3, y - 14, 4, 1); px(ctx, PAL.water[2], x + 12, y - 14, 2, 1);
+  px(ctx, S[2], x, y - 12, w, 1);
+  px(ctx, PAL.water[1], x + w, y - 14, 1, 2); px(ctx, PAL.water[0], x + w, y - 12, 1, 4); px(ctx, PAL.water[2], x + w, y - 8, 1, 1);
+}
+function well(ctx, x, y) {
+  const S = PAL.stone;
+  px(ctx, S[1], x - 4, y - 4, 9, 4); px(ctx, S[0], x - 4, y - 4, 9, 1); px(ctx, S[2], x + 3, y - 4, 2, 4);
+  px(ctx, PAL.water[0], x - 3, y - 5, 7, 1); px(ctx, PAL.water[2], x - 2, y - 5, 2, 1);
+  px(ctx, PAL.wood[2], x - 4, y - 11, 1, 7); px(ctx, PAL.wood[2], x + 4, y - 11, 1, 7);
+  for (let i = 0; i < 3; i++) px(ctx, PAL.roofs.red[i === 2 ? 2 : 1], x - 5 + i, y - 12 - i, 11 - i * 2, 1);
+  px(ctx, PAL.wood[1], x, y - 9, 2, 2);
+}
+function guildSign(ctx, x, y) {
+  px(ctx, PAL.wood[2], x, y - 3, 6, 1); px(ctx, '#3a3a3a', x + 1, y - 2, 1, 2); px(ctx, '#3a3a3a', x + 4, y - 2, 1, 2);
+  px(ctx, PAL.wood[0], x, y, 6, 4); px(ctx, PAL.wood[2], x, y + 3, 6, 1);
+}
+
 // ---------- Zellen des Fürstentums (24x24, mit Platz nach oben) ----------
 export const CELL = 24;
 export const CELL_W = 36, CELL_H = 54, CELL_OX = 6, CELL_OY = 28; // Zelle beginnt bei (6, 28) im Sprite
@@ -479,10 +670,17 @@ function patch(ctx, x0, y0, x1, y1, rad, fn) {
 
 const ROOF_OF = { saegewerk: 'brown', weberei: 'purple', ziegelei: 'red', giesserei: 'slate', handelshaus: 'blue', rathaus: 'blue' };
 
-export function cellSprite(kind) {
+export function cellSprite(kind, v = 1) {
   const [c, g] = cv(CELL_W, CELL_H);
   const X = CELL_OX, Y = CELL_OY;
   const R = rng(kind.length * 97 + 13);
+  // andere Bildversion (2 oder 3) dieses Objekts, falls gezeichnet
+  const alt = v > 1 ? VARIANTS[v]?.[kind] : null;
+  if (alt) {
+    if (alt.ground) alt.ground(g, X, Y);
+    g.drawImage(sprite(CELL_W, CELL_H, o => alt.obj(o, X, Y)), 0, 0);
+    return c;
+  }
   // Boden der Zelle (ohne Umriss)
   switch (kind) {
     case 'acker':
@@ -509,6 +707,15 @@ export function cellSprite(kind) {
         if ((y === 3 || y === 7) && (x + y) % 5 < 2) return PAL.water[2];
         return y < 2 ? PAL.water[1] : PAL.water[0];
       });
+      break;
+    case 'flotte_holz': case 'flotte_lehm': case 'flotte_wolle': case 'flotte_getreide': case 'flotte_erz': case 'flotte_gold':
+      patch(g, X, Y + 3, X + 23, Y + 20, 5, (x, y, edge) => (edge ? PAL.sand[1] : (y === 6 || y === 12) && (x + y) % 6 < 2 ? PAL.water[2] : y < 3 ? PAL.water[1] : PAL.water[0]));
+      break;
+    case 'hafen':
+      patch(g, X, Y + 1, X + 23, Y + 19, 4, (x, y, edge) => (edge ? PAL.sand[1] : (y === 5 || y === 10) && (x * 2 + y) % 7 < 2 ? PAL.water[2] : y < 3 ? PAL.water[1] : PAL.water[0]));
+      break;
+    case 'badhaus':
+      patch(g, X + 2, Y + 15, X + 21, Y + 23, 2, (x, y, edge) => (edge ? PAL.stone[1] : y === 2 && x % 4 < 2 ? PAL.water[2] : PAL.water[1]));
       break;
     case 'settlement': case 'city':
       patch(g, X + 2, Y + 12, X + 21, Y + 23, 5, (x, y, edge) => (edge ? PAL.sand[2] : hash(x, y) % 8 === 0 ? PAL.sand[1] : PAL.sand[0]));
@@ -565,7 +772,69 @@ export function cellSprite(kind) {
         anvil(o, X + 15, Y + 22); px(o, '#ffd84a', X + 15, Y + 17, 3, 1); px(o, '#ffe680', X + 15, Y + 17, 1, 1);
         nugget(o, X + 19, Y + 24); nugget(o, X + 14, Y + 25);
         break;
-      case 'spaeher':
+      // Basis-Karten (Dezember 2026)
+      case 'flotte_holz': case 'flotte_lehm': case 'flotte_wolle': case 'flotte_getreide': case 'flotte_erz': case 'flotte_gold': {
+        const res = kind.slice(7);
+        const sail = { holz: '#4f9a3a', lehm: '#c84a32', wolle: '#8a50c8', getreide: '#e4b22c', erz: '#555c6e', gold: '#f4c22a' }[res];
+        ship(o, X + 7, Y + 17, sail);
+        pierH(o, X + 11, X + 23, Y + 25);
+        const cargo = { holz: () => logs(o, X + 14, Y + 22), lehm: () => brickstack(o, X + 14, Y + 22), wolle: () => woolbale(o, X + 13, Y + 22),
+          getreide: () => sacks(o, X + 15, Y + 22), erz: () => { rock(o, X + 16, Y + 22, 2); rock(o, X + 20, Y + 22, 1); }, gold: () => chest(o, X + 14, Y + 22) }[res];
+        cargo();
+        break;
+      }
+      case 'schmiede':
+        house(o, X + 1, Y + 16, PAL.roofs.slate, { w: 12 }); kiln(o, X + 18, Y + 15); anvil(o, X + 15, Y + 24);
+        px(o, '#c8ccd6', X + 4, Y + 22, 1, 3); px(o, '#c8ccd6', X + 7, Y + 22, 1, 3); px(o, PAL.wood[2], X + 3, Y + 25, 6, 1);
+        break;
+      case 'till': tent(o, X + 5, Y + 15, '#9a7a4a', '#6e5430'); knight(o, X + 12, Y + 25, '#9a7a4a'); dummy(o, X + 21, Y + 23); break;
+      case 'bertold': knightCamp(o, X, Y, '#2f8a5a', '#1e6a40'); break;
+      case 'walburga': knightCamp(o, X, Y, '#e08a20', '#b06810'); banner(o, X + 1, Y + 25, '#e08a20'); break;
+      case 'rosamund': tent(o, X + 7, Y + 16, '#e070a0', '#b04e7a'); knight(o, X + 17, Y + 23, '#e070a0');
+        bush(o, X + 3, Y + 25, ['#2a6e2a', '#3c9234', '#e070a0', '#ffb0d0'], 2);
+        break;
+      case 'eckhard': flag(o, X, Y + 10, '#3e64d0'); haystack(o, X + 2, Y + 25); rider(o, X + 11, Y + 25, '#c8ccd6', '#3e64d0', { horse: '#e8e4dc', horseD: '#b8b4ac', mane: '#8a8680' }); break;
+      case 'brandolf': banner(o, X - 2, Y + 25, '#a83028');
+        rider(o, X + 11, Y + 25, '#ffd84a', '#a83028', { horse: '#3a3a44', horseD: '#24242c', mane: '#16161c', plume: '#ffffff', pennant: '#ffd84a' }); break;
+      case 'badhaus': bathhouse(o, X + 3, Y + 14); steam(o, X + 4, Y + 3); steam(o, X + 18, Y + 4); break;
+      case 'bibliothek': library(o, X + 1, Y + 21); break;
+      case 'denkmal': statue(o, X + 12, Y + 22); bush(o, X + 3, Y + 24, PAL.leaf, 2); bush(o, X + 21, Y + 24, PAL.leaf, 2); break;
+      case 'hafen': ship(o, X + 8, Y + 16, '#3e64d0'); pierH(o, X, X + 23, Y + 24); crane(o, X + 21, Y + 22); barrel(o, X + 1, Y + 22); crates(o, X + 9, Y + 27); break;
+      case 'zunft': house(o, X, Y + 20, PAL.roofs.blue, { w: 18, wh: 9, rh: 9 }); guildSign(o, X + 18, Y + 12); coin(o, X + 21, Y + 14, 2); crates(o, X + 13, Y + 26); barrel(o, X + 1, Y + 25); break;
+      case 'kirche': church(o, X + 1, Y + 22); break;
+      case 'muenze': house(o, X + 1, Y + 18, PAL.roofs.red, { w: 14 }); coin(o, X + 19, Y + 9, 3); chest(o, X + 14, Y + 25); nugget(o, X + 3, Y + 24); break;
+      case 'wasser': aqueduct(o, X, Y + 17, 16); well(o, X + 19, Y + 25); break;
+      case 'alchimist':
+        figure(o, X + 7, Y + 22, { robe: '#6a3a8a', robeD: '#4a2468', hat: 'pointed', hatC: '#6a3a8a', belt: '#ffd84a' });
+        cauldron(o, X + 16, Y + 23); flask(o, X + 21, Y + 16, '#e04a8a');
+        break;
+      case 'bischof':
+        figure(o, X + 10, Y + 23, { robe: '#f0ece0', robeD: '#c8c0b0', hat: 'mitre', belt: '#c8453a' });
+        crozier(o, X + 15, Y + 23);
+        break;
+      case 'feuerteufel':
+        flames(o, X + 4, Y + 24, 1.2); flames(o, X + 19, Y + 24, 1);
+        figure(o, X + 11, Y + 22, { robe: '#c8301e', robeD: '#8a1c10', horns: true, hair: '#4a1008' });
+        px(o, '#ffd84a', X + 11, Y + 10, 1, 1); px(o, '#ffd84a', X + 12, Y + 10, 1, 1);
+        break;
+      case 'karawane':
+        donkey(o, X + 8, Y + 23);
+        figure(o, X + 19, Y + 23, { robe: '#d8a040', robeD: '#a87420', hat: 'cap', hatC: '#c8453a', belt: '#6a3e1e' });
+        break;
+      case 'kraeuterhexe':
+        figure(o, X + 9, Y + 22, { robe: '#3e7a3a', robeD: '#2a5a28', hat: 'pointed', hatC: '#2a3a2a', belt: '#b47ee2' });
+        basket(o, X + 14, Y + 24); mushroom(o, X + 3, Y + 25); mushroom(o, X + 21, Y + 23);
+        break;
+      case 'raubzug':
+        figure(o, X + 7, Y + 22, { robe: '#3a4a32', robeD: '#2a3824', hood: '#3a4a32', shadowFace: true });
+        figure(o, X + 16, Y + 24, { robe: '#4a3a2a', robeD: '#34281c', hood: '#4a3a2a', shadowFace: true });
+        px(o, '#e8d8b0', X + 19, Y + 13, 4, 5); px(o, '#c8b48a', X + 21, Y + 13, 2, 5); px(o, '#a8946a', X + 20, Y + 12, 2, 1);
+        px(o, '#c8ccd6', X + 3, Y + 15, 1, 3); px(o, '#c08a10', X + 2, Y + 18, 3, 1);
+        break;
+      case 'schwarzritter':
+        rider(o, X + 10, Y + 25, '#6a6a78', '#3a2a4a', { horse: '#2a2a30', horseD: '#18181c', mane: '#0e0e12', plume: '#8a50c8', pennant: '#8a50c8' });
+        break;
+      case 'kundschafter':
         pine(o, X + 19, Y + 22, 13);
         rock(o, X + 9, Y + 24, 3);
         figure(o, X + 9, Y + 19, { robe: '#5a8a3a', robeD: '#3e6a28', hat: 'cap', hatC: '#3e6a28', feather: '#e04a3a', belt: '#6a3e1e' });
@@ -738,6 +1007,49 @@ export function icon(name, size = 9) {
         // drei Holzleisten (Menü)
         for (const y of [1, 4, 7]) { px(g, '#fff4d6', o, o + y, 9, 1); px(g, '#d8c296', o, o + y + 1, 9, 1); }
         break;
+      case 'schild':
+        // Wappenschild (Schutz)
+        for (let y = 0; y < 9; y++) {
+          const half = y < 5 ? 4 : 4 - (y - 4);
+          if (half <= 0) { px(g, '#a8b0c0', o + 4, o + y, 1, 1); continue; }
+          px(g, '#a8b0c0', o + 4 - half, o + y, half * 2 + 1, 1); px(g, '#d6dae4', o + 4 - half, o + y, half, 1);
+        }
+        px(g, '#3e64d0', o + 3, o + 2, 3, 3); px(g, '#6c92f2', o + 3, o + 2, 1, 1);
+        break;
+      case 'hammer':
+        for (let i = 0; i < 6; i++) px(g, '#8a5a32', o + 1 + i, o + 8 - i, 1, 1);
+        px(g, '#8e929e', o + 4, o, 5, 3); px(g, '#c4c8d2', o + 4, o, 5, 1); px(g, '#62666f', o + 8, o, 1, 3);
+        break;
+      case 'kampf':
+        // zwei gekreuzte Schwerter
+        for (let i = 0; i < 7; i++) { px(g, '#d6dae4', o + 1 + i, o + i, 1, 1); px(g, '#d6dae4', o + 7 - i, o + i, 1, 1); }
+        px(g, '#c08a10', o, o + 6, 3, 1); px(g, '#c08a10', o + 6, o + 6, 3, 1); px(g, '#6e4422', o, o + 8, 1, 1); px(g, '#6e4422', o + 8, o + 8, 1, 1);
+        break;
+      case 'schnee':
+        for (let i = 0; i < 9; i++) { px(g, '#e4f4ff', o + 4, o + i, 1, 1); px(g, '#e4f4ff', o + i, o + 4, 1, 1); }
+        for (let i = 1; i < 8; i++) { px(g, '#a8d0f0', o + i, o + i, 1, 1); px(g, '#a8d0f0', o + 8 - i, o + i, 1, 1); }
+        px(g, '#ffffff', o + 4, o + 4, 1, 1);
+        break;
+      case 'seuche':
+        // grüne Giftwolke mit Fläschchen
+        for (let y = 0; y < 5; y++) for (let x = 0; x < 9; x++) {
+          if (Math.hypot(x - 3, y - 2.5) <= 2.4 || Math.hypot(x - 6, y - 2) <= 2.2) px(g, y > 2 ? '#6a9a3a' : '#9ad06a', o + x, o + y);
+        }
+        px(g, '#e4f4ff', o + 4, o + 5, 1, 1); px(g, '#7ac84a', o + 3, o + 6, 3, 3); px(g, '#b6ff8a', o + 3, o + 6, 1, 1);
+        break;
+      case 'fortschritt':
+        // Schriftrolle mit Feder
+        px(g, '#f4e4c4', o + 1, o + 2, 7, 6); px(g, '#d8c296', o + 1, o + 7, 7, 1); px(g, '#c8a068', o, o + 1, 9, 1); px(g, '#c8a068', o, o + 8, 9, 1);
+        px(g, '#8a6a4a', o + 2, o + 4, 4, 1); px(g, '#8a6a4a', o + 2, o + 6, 3, 1);
+        px(g, '#3e64d0', o + 7, o, 2, 1); px(g, '#3e64d0', o + 6, o + 1, 2, 1); px(g, '#2a1a10', o + 5, o + 3, 1, 1);
+        break;
+      case 'auslage':
+        // drei aufgefächerte Karten (offene Auslage)
+        px(g, '#2a6e2a', o, o + 2, 4, 6); px(g, '#4f9a3a', o + 1, o + 3, 2, 4);
+        px(g, '#a83028', o + 2, o + 1, 4, 7); px(g, '#c8453a', o + 3, o + 2, 2, 5);
+        px(g, '#b8860e', o + 5, o, 4, 8); px(g, '#ffd84a', o + 6, o + 1, 2, 6);
+        px(g, '#fff4d6', o + 6, o + 2, 1, 1);
+        break;
     }
   });
 }
@@ -850,3 +1162,9 @@ export function herald() {
 }
 
 export { OUT };
+
+// Bausteine auch für die weiteren Bildversionen (variants.js)
+export {
+  patch, bricks, crenel, hedge, crystalTable, handcart, spyglass, cauldron, flask, flames, donkey, basket, mushroom,
+  crozier, ship, crane, pierH, coin, chest, steam, dummy, banner, church, library, bathhouse, statue, aqueduct, well, guildSign,
+};

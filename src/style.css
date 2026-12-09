@@ -96,39 +96,76 @@ html, body {
 #quest .check { flex: none; width: 6px; height: 6px; background: #f4dcaa; border: 1px solid #20180f; }
 
 /* Handkarten */
-#hand { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); display: flex; align-items: flex-end; transition: transform .2s ease-out; }
+#hand { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); display: flex; align-items: flex-end; transition: transform .2s ease-out; }
 #ui #hand > * + * { margin-left: var(--ml, 4px); }
 #ui #hand > .handinfo { margin-left: 4px; }
 #ui .card:hover, #ui .card.sel { z-index: 2; }
+#hand .card { margin-bottom: 0; }
 #hand.low { transform: translateX(-50%) translateY(58px); }
-#ui .card { position: relative; width: 68px; text-align: left; background: #f4dcaa; border: 1px solid #20180f; box-shadow: inset 0 0 0 1px #fff0c8, 0 1px 0 #20180f, 0 3px 0 rgba(0,0,0,.25); padding-bottom: 10px; transition: transform .12s; }
-#ui .card:hover:not(.dim) { transform: translateY(-3px); }
-#ui .card.sel { transform: translateY(-8px); box-shadow: inset 0 0 0 1px #fff0c8, 0 0 0 1px #ffd84a, 0 0 0 2px #20180f, 0 5px 0 rgba(0,0,0,.3); }
+/* ---------- Karten (68 × 96) ---------- */
+.card { position: relative; display: flex; flex-direction: column; flex: none; width: 68px; height: 96px; text-align: left; box-sizing: border-box; background-repeat: no-repeat; transition: transform .12s; }
+#ui button.card { padding: 0; }
+#ui button.card:hover:not(.dim) { transform: translateY(-3px); }
+#ui .card.sel { transform: translateY(-8px); }
 #ui .card.dim .cart, #ui .card.dim .ctext { opacity: .55; }
-.card .cname { color: #fff; font-weight: 600; font-size: 7px; text-align: center; padding: 2px 1px; border-bottom: 1px solid #20180f; text-shadow: 0 1px 0 rgba(0,0,0,.45); white-space: nowrap; overflow: hidden; }
-.card.green .cname { background: #4f9a3a; box-shadow: inset 0 1px 0 #7ac85a; }
-.card.red .cname { background: #c8453a; box-shadow: inset 0 1px 0 #f0705a; }
-.card.yellow .cname { background: #c8941a; box-shadow: inset 0 1px 0 #f0c450; }
-.card.yellow .ctext em { color: #8a5a00; }
-.card .ccost .free { font-size: 6px; color: #3a2414; padding: 1px; }
-.card .cart { margin: 3px 3px 2px; border: 1px solid #20180f; }
-.card .ctext { font-size: 6px; line-height: 1.15; padding: 0 3px; height: 21px; overflow: hidden; color: #3a2414; }
-.card .ctext em { font-style: normal; color: #a02818; }
-.card .ccost { display: flex; gap: 1px; padding: 2px 2px 0; flex-wrap: wrap; }
+.card .cname { display: flex; align-items: center; justify-content: center; gap: 1px; flex: none; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; }
+.card .cname img.ctype { width: 9px; height: 9px; margin-left: -1px; }
+.card .cart { position: relative; flex: none; }
+.card .bdgs { position: absolute; display: flex; gap: 1px; }
+.card .bdg { display: inline-flex; align-items: center; box-sizing: border-box; }
+.card .bdg b { font-size: 7px; font-weight: 600; }
+.card .ctext { flex: none; font-size: 6px; line-height: 1.2; overflow: hidden; color: #3a2414; }
+.card .ccost { display: flex; gap: 1px; flex-wrap: wrap; min-height: 10px; }
 .card .ccost .slot { height: 10px; padding-right: 1px; }
 .card .ccost .slot b { min-width: 5px; }
+.card .ccost .free { font-size: 6px; color: #8a5a00; padding: 2px 1px 0; font-weight: 600; }
+
+/* Kartendesign „Wappen“: Kartenfarbe mit Goldrahmen */
+.card.d-c { filter: drop-shadow(0 2px 0 rgba(32,24,15,.35)); }
+#ui .card.d-c.sel { filter: drop-shadow(1px 0 0 #fff6c0) drop-shadow(-1px 0 0 #fff6c0) drop-shadow(0 1px 0 #fff6c0) drop-shadow(0 -1px 0 #fff6c0) drop-shadow(0 4px 0 rgba(32,24,15,.35)); }
+.d-c .cart { margin: 4px 4px 0; }
+.d-c .bdgs { left: 4px; right: 4px; top: -1px; justify-content: space-between; }
+.d-c .bdg { width: 13px; height: 21px; flex-direction: column; justify-content: flex-start; padding-top: 2px; background-repeat: no-repeat; }
+.d-c .bdg b { font-size: 6px; line-height: 7px; color: #3a2414; }
+.d-c .bdg.shield { height: 16px; }
+.d-c .cname { height: 11px; margin: 2px 3px 0; padding: 0 3px; background-repeat: no-repeat; color: #4a2c04; text-shadow: 0 1px 0 #fff0a0; }
+.d-c .ctext { margin: 3px 5px 0; padding: 0 2px; height: 22px; background: #fff4d6; box-shadow: 0 0 0 1px #20180f, inset 0 0 0 1px #f4c22a; text-align: center; }
+.d-c .ccost { justify-content: center; padding: 2px 2px 0; flex-wrap: nowrap; }
+.d-c .ccost .free { color: #ffe680; text-shadow: 0 1px 0 #20180f; }
 .handinfo { position: relative !important; align-self: flex-end; margin-bottom: 14px; padding: 2px 3px; font-size: 7px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; }
 
-/* Nachziehstapel */
-#stacks { left: 50%; bottom: 84px; transform: translateX(-50%); padding: 5px 7px; text-align: center; }
-#stacks .ttl { color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; margin-bottom: 4px; }
-#stacks .row { display: flex; gap: 10px; justify-content: center; }
-#stacks .stk { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-#stacks .cardback { position: relative; display: block; box-shadow: 1px 1px 0 #20180f, 2px 2px 0 #2a46a0, 3px 3px 0 #20180f; }
-#stacks .cardback:active:not(:disabled) { transform: translateY(1px); }
-#stacks .cardback:disabled { opacity: .35; }
-#stacks .cardback i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 7px; font-weight: 600; background: #3a2414; color: #fff4d6; border: 1px solid #20180f; padding: 0 2px; }
-#stacks .hint { font-size: 6px; color: #3a2414; margin-top: 4px; }
+/* Offene Auslage (beim Nachziehen am Zugende) */
+#market { left: 50%; bottom: 100px; transform: translateX(-50%); padding: 5px 7px 4px; text-align: center; animation: pop2 .2s ease-out; }
+#market .ttl { display: flex; align-items: center; justify-content: center; gap: 3px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; margin-bottom: 5px; }
+#market .ttl b { color: #fff8a0; }
+#market .row { display: flex; gap: 4px; justify-content: center; }
+#market .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 5px; }
+#market .deck { display: flex; align-items: center; gap: 2px; font-size: 6px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; }
+#market .deck b { font-size: 7px; }
+#ui img.mini { width: 9px; height: 12px; }
+#ui img.mini.inl { display: inline-block; vertical-align: -3px; }
+@keyframes pop2 { from { opacity: 0; margin-bottom: -6px; } }
+
+/* Info-Fenster zu einem Feld */
+#tileinfo { position: absolute; pointer-events: none !important; animation: tipin .15s ease-out; }
+#tileinfo .tiwrap { position: relative; display: flex; gap: 4px; padding: 4px; align-items: flex-start; }
+#tileinfo .tibox { width: 112px; background: #f4dcaa; border: 1px solid #20180f; box-shadow: inset 0 0 0 1px #fff0c8; }
+#tileinfo .tihead { color: #fff; font-weight: 600; font-size: 7px; padding: 2px 4px; border-bottom: 1px solid #20180f; text-shadow: 0 1px 0 rgba(0,0,0,.5); }
+#tileinfo .tihead.green, #tileinfo .tihead.land { background: #4f9a3a; }
+#tileinfo .tihead.red { background: #c8453a; }
+#tileinfo .tihead.yellow { background: #c8941a; }
+#tileinfo .titext { font-size: 6px; line-height: 1.35; color: #3a2414; padding: 3px 4px 4px; }
+#tileinfo .titext b { color: #20180f; }
+#tileinfo .tiline { display: flex; gap: 2px; align-items: flex-start; margin-top: 3px; padding-top: 2px; border-top: 1px dashed #c8a068; }
+#tileinfo .tiline img { flex: none; margin-top: -2px; }
+#tileinfo .tiline.warn { color: #a02818; font-weight: 600; }
+#tileinfo img.inl { display: inline-block; vertical-align: -3px; }
+#tileinfo .tiland { position: relative; border: 1px solid #20180f; background: #5bb838; }
+#tileinfo .tiland img.road { margin: 10px 16px; }
+#tileinfo .pips { position: absolute; right: 2px; bottom: 2px; display: flex; gap: 1px; padding: 1px; background: #5a3a22; border: 1px solid #20180f; }
+#tileinfo .pips i { width: 3px; height: 3px; background: #2e2016; }
+#tileinfo .pips i.on { background: #ffd84a; box-shadow: inset 1px 1px 0 #fff6c0; }
+@keyframes tipin { from { opacity: 0; transform: translateY(2px); } }
 
 /* Zug beenden */
 #endturn { right: 4px; bottom: 6px; padding: 4px 7px 4px 4px; display: flex !important; align-items: center; gap: 3px; color: #fff4d6 !important; font-weight: 600; text-shadow: 0 1px 0 #20180f; }
@@ -174,6 +211,7 @@ html, body {
 #modal .rrow { display: flex; gap: 3px; }
 #modal .rbox { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 34px; padding: 3px 0; background: #f4dcaa; border: 1px solid #20180f; box-shadow: inset 0 -1px 0 #d8b47a; }
 #modal .rbox b { font-size: 7px; }
+#modal .rbox i { font-style: normal; font-size: 6px; color: #6a4a2a; }
 #modal .rbox.sel { background: #fff2b0; box-shadow: inset 0 0 0 1px #ffd84a, 0 0 0 1px #ffd84a; }
 #modal .rbox:disabled { opacity: .4; }
 #modal .mbtns { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
@@ -218,6 +256,11 @@ html, body {
 }
 #modal.narrow { width: 160px; }
 #modal.wide { width: 292px; }
+#modal.xwide { width: 372px; }
+#modal .cards { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; padding: 2px 0; }
+#modal .aw .card { flex: none; }
+#modal .free2 { margin-top: 4px; font-size: 6px; color: #8a5a00; }
+#modal .note img { display: inline-block; }
 /* Überschrift als rotes Stoffband */
 #modal .mhead { display: flex; justify-content: center; margin: -1px 0 5px; }
 #ui .rib { height: 21px; flex: none; display: flex; justify-content: center; align-items: flex-start; gap: 3px; background-repeat: no-repeat; }
@@ -279,7 +322,7 @@ html, body {
 
 /* Startbild: zufällige Spielszene im Hintergrund, goldener Schriftzug oben, Holzbretter unten */
 #ui.intitle > #top, #ui.intitle > #clock, #ui.intitle > #rbtns, #ui.intitle > #buildbar, #ui.intitle > #buildtip,
-#ui.intitle > #viewtab, #ui.intitle > #viewbanner, #ui.intitle > #quest, #ui.intitle > #hand, #ui.intitle > #stacks,
+#ui.intitle > #viewtab, #ui.intitle > #viewbanner, #ui.intitle > #quest, #ui.intitle > #hand, #ui.intitle > #market, #ui.intitle > #tileinfo,
 #ui.intitle > #endturn, #ui.intitle > #dialog { display: none !important; }
 #title { position: absolute; inset: 0; pointer-events: none !important; }
 #title .tvig { position: absolute; inset: 0; background: radial-gradient(ellipse 72% 68% at 50% 50%, rgba(16,21,14,0) 60%, rgba(16,21,14,.45) 100%); }
@@ -349,3 +392,45 @@ html, body {
 @keyframes fadein { from { opacity: 0; } }
 @keyframes bob { to { transform: translateY(-3px); } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Auslage und Info-Fenster ---------- */
+/* Auslage: Spieltisch mit grünem Filz und Goldkante */
+#ui #market { background: var(--felt) #2f7a42; border: 1px solid #20180f;
+  box-shadow: inset 0 0 0 1px #f4c22a, inset 0 0 0 2px #7a5408, inset 0 0 0 3px #20180f, 0 2px 0 rgba(0,0,0,.35); padding: 7px 9px 6px; }
+#ui #market .ttl { display: inline-flex; padding: 2px 8px; background: #e0a820; border: 1px solid #20180f; color: #4a2c04; text-shadow: 0 1px 0 #fff0a0;
+  box-shadow: inset 0 1px 0 #fff0a0, inset 0 -1px 0 #c08a10; }
+#ui #market .ttl b { color: #8a1c10; }
+#ui #market .deck { color: #e8f4e0; }
+
+/* Info-Fenster: königlich blau mit Goldrand */
+#ui #tileinfo .tiwrap { background: #2a3a6e; border: 1px solid #20180f; box-shadow: inset 0 0 0 1px #f4c22a, inset 0 0 0 2px #7a5408, 0 2px 0 rgba(0,0,0,.35); padding: 5px; }
+#ui #tileinfo .tibox { background: #fff4d6; box-shadow: inset 0 0 0 1px #f4c22a; }
+#ui #tileinfo .tihead { background: #e0a820 !important; color: #4a2c04; text-shadow: 0 1px 0 #fff0a0; }
+
+/* ---------- Einstellungen: Kartenbilder, Kartenübersicht ---------- */
+#modal .srow2 { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 4px; }
+#modal .gallery { max-height: 250px; overflow-y: auto; padding: 0 2px; }
+#modal .ghead { font-size: 8px; font-weight: 600; color: #fff4d6; text-shadow: 0 1px 0 #20180f; margin: 6px 0 3px; padding: 2px 4px; border: 1px solid #20180f; }
+#modal .ghead.green { background: #4f9a3a; }
+#modal .ghead.red { background: #c8453a; }
+#modal .ghead.yellow { background: #c8941a; }
+#modal .ghead small { font-weight: 400; font-size: 6px; }
+#modal .gcard { position: relative; }
+#modal .gcard i { position: absolute; right: -2px; top: -3px; z-index: 3; font-style: normal; font-size: 7px; font-weight: 600; background: #3a2414; color: #fff4d6; border: 1px solid #20180f; padding: 0 2px; }
+#modal .cards { row-gap: 6px; }
+
+/* Kartenübersicht: 3 Bildversionen pro Karte nebeneinander */
+#modal .gtabs { display: flex; justify-content: center; gap: 4px; margin-bottom: 4px; }
+#modal .gtab { font: inherit; font-size: 7px; padding: 3px 7px; background: #e8cc94; color: #4a2c14; border: 1px solid #20180f; box-shadow: inset 0 -1px 0 #c8a068; cursor: pointer; }
+#modal .gtab.sel { background: #fff2b0; box-shadow: inset 0 0 0 1px #ffd84a; font-weight: 600; }
+#modal .gcols, #modal .grow { display: grid; grid-template-columns: repeat(3, 76px); justify-content: center; column-gap: 14px; }
+#modal .gcols { margin: 0 8px 2px 0; }
+#modal .gcol { font: inherit; display: flex; flex-direction: column; align-items: center; padding: 2px 0 3px; background: #f4dcaa; color: #3a2414; border: 1px solid #20180f; box-shadow: inset 0 -1px 0 #d8b47a; cursor: pointer; }
+#modal .gcol b { font-size: 8px; }
+#modal .gcol small { font-size: 5px; color: #6a4a2a; }
+#modal .gallery.cmp { max-height: 232px; }
+#modal .grow { margin: 3px 0 5px; }
+#modal .grow .gcard { display: flex; justify-content: center; padding: 3px 0; font: inherit; background: none; border: none; cursor: pointer; }
+#modal .gnote { font-size: 6px; color: #5a3a1e; text-align: center; margin: 0 0 3px; }
+#modal .grow .gcard.cur { background: rgba(255, 242, 176, .45); box-shadow: inset 0 0 0 1px #ffd84a; }
+#modal .grow .gcard i { right: -6px; top: -1px; }
