@@ -8,6 +8,7 @@ export const TYPE_COL = {
   green: ['#7ac85a', '#4f9a3a', '#2f6a2a', '#1a4218'],
   red: ['#f0705a', '#c8453a', '#8a2a22', '#561612'],
   yellow: ['#f0c450', '#c8941a', '#8a640a', '#523a04'],
+  violet: ['#b47ee2', '#8a50c8', '#5e3296', '#3a1a62'],
 };
 const GOLD = ['#fff0a0', '#f4c22a', '#c08a10', '#7a5408'];
 

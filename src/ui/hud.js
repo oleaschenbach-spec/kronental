@@ -1,13 +1,15 @@
 // Bedienoberfläche aus Holz (HTML über der Pixel-Welt, in logischen Pixeln).
 import * as G from '../logic/game.js';
-import { CARDS, COLOR_NAME, DECK } from '../data/cards.js';
+import { CARDS, COLOR_NAME, DECK, CASTLE_DECK } from '../data/cards.js';
 import {
   iconUrl, clockUrl, handUrl, roundButtonUrl, cardArtUrl, crestUrl, portraitUrl,
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
-  cmapIconUrl,
+  cmapIconUrl, dragonHeadUrl,
 } from './uiart.js';
+import { dragonBig, dragonShadow } from '../pixel/extra.js';
+import { PRESETS } from '../app.js';
 import { kindOf, C } from '../render/world.js';
 import { CMAP_NAMES } from '../render/classicmaps.js';
 import { artVersion } from '../pixel/sprites.js';
@@ -58,11 +60,11 @@ const nameSize = (name, room) => [7, 6].find(sz => textWidth(name, sz) <= room) 
 export function cardFace(id, o = {}) {
   const c = CARDS[id], tag = o.tag || 'button', cost = o.cost || c.cost;
   const kind = kindOf({ type: 'building', id });
-  const city = c.color === 'red' ? ic('stadt', 'ctype') : '';
+  const city = c.color === 'red' ? ic('stadt', 'ctype') : c.color === 'violet' ? ic('burg', 'ctype') : '';
   const costHtml = `<div class="ccost">${Object.keys(cost).length ? costSlots(cost, o.have) : '<span class="free">kostenlos</span>'}</div>`;
   return `<${tag} class="card d-c ${c.color} ${o.cls || ''}" ${o.attrs || ''} style="background-image:url(${cardFrameUrl(c.color, CARD_W, CARD_H)})">
     <div class="cart">${img(cardArtUrl(kind, 60, 42, 'c', o.art))}<div class="bdgs">${badges(c)}</div></div>
-    <div class="cname" style="font-size:${nameSize(c.name, c.color === 'red' ? 46 : 54)}px;background-image:url(${plaqueUrl(62)})">${city}<span>${c.name}</span></div>
+    <div class="cname" style="font-size:${nameSize(c.name, c.color === 'red' || c.color === 'violet' ? 46 : 54)}px;background-image:url(${plaqueUrl(62)})">${city}<span>${c.name}</span></div>
     <div class="ctext">${c.text}</div>${costHtml}
   </${tag}>`;
 }
@@ -70,9 +72,14 @@ export function cardFace(id, o = {}) {
 // Startbild: Knopfspalte links (Querformat) und Unterkante des Schriftzugs, in logischen Pixeln
 export const TITLE_MENU_X = 16, TITLE_MENU_W = 160, TITLE_LOGO_B = 92;
 
-const BUILD = [['road', 'Straße'], ['settlement', 'Siedlung'], ['city', 'Stadt']];
-const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt' };
-const BUILD_GAIN = { road: 'Verbindet dein Fürstentum.', settlement: '+1 Siegpunkt, 2 neue Landschaften.', city: 'Aus einer Siedlung: +1 Siegpunkt.' };
+const BUILD = [['road', 'Straße'], ['settlement', 'Siedlung'], ['city', 'Stadt'], ['castle', 'Burg'], ['clear', 'Roden']];
+const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg', clear: 'Wald' };
+const BUILD_GAIN = {
+  road: 'Verbindet dein Fürstentum.', settlement: '+1 Siegpunkt, 2 neue Landschaften.', city: 'Aus einer Siedlung: +1 Siegpunkt.',
+  castle: 'Aus einer Stadt: +1 Siegpunkt, +1 Ritterstärke, 6 Ausbauplätze.',
+  clear: 'Neues Land (4 × 4 Felder): +2 Straßen, +1 Siedlung. Wer weiß, was im Wald liegt?',
+};
+const DRAGON_NAME = { cozy: 'gemütlich', danger: 'gefährlich' };
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
 
 const TEMPLATE = `
@@ -81,19 +88,22 @@ const TEMPLATE = `
       <div class="portrait"><img id="crest" alt=""></div>
       <div class="pinfo">
         <div class="pname" id="pname"></div>
-        <div class="vp">${ic('krone')}<div class="bar"><div class="fill" id="vpfill"></div><span id="vptext"></span></div></div>
+        <div class="vp"><img id="vpicon" alt=""><div class="bar"><div class="fill" id="vpfill"></div><span id="vptext"></span></div></div>
       </div>
     </div>
     <div id="resbar" class="frame"></div>
     <div id="powers" class="frame"></div>
   </div>
+  <div id="status"></div>
   <div id="clock" data-act="herald" title="Meldung des Tages">
     <div class="face">${img(clockUrl())}${img(handUrl(), 'hand')}</div>
     <div class="plaque frame" id="daytext"></div>
+    <div id="season" class="frame hidden"></div>
   </div>
   <div id="rbtns">
     <button class="rbtn" data-act="trade" id="tradeBtn" title="Handel mit der Bank">${img(roundButtonUrl('handel'))}</button>
     <button class="rbtn" data-act="market" id="marketBtn" title="Auslage ansehen und tauschen">${img(roundButtonUrl('auslage'))}</button>
+    <button class="rbtn hidden" data-act="gift" id="giftBtn" title="Dem Partner 1 Rohstoff schicken">${img(roundButtonUrl('geschenk'))}</button>
     <button class="rbtn" data-act="menu" title="Menü">${img(roundButtonUrl('menue'))}</button>
     <button class="rbtn hidden" data-act="zoomreset" id="zoomBtn" title="Ganzes Spielfeld zeigen">${img(roundButtonUrl('lupe'))}</button>
   </div>
@@ -109,6 +119,8 @@ const TEMPLATE = `
   <button id="endturn" class="frame blue" data-act="end">${ic('mond')}<span>Zug beenden</span></button>
   <div id="dialog" class="hidden" data-act="dnext"></div>
   <div id="floats"></div>
+  <div id="dragonfly" class="hidden"></div>
+  <div id="thinking" class="frame hidden"></div>
   <div id="title" class="hidden"></div>
   <div id="toasts"></div>
   <div id="modalwrap" class="hidden"><div id="modal" class="frame"></div></div>
@@ -160,28 +172,63 @@ export class Hud {
     const canAct = app.canAct();
     const mode = app.mode;
 
-    // Spieler oben links
-    this.$('crest').src = crestUrl(vi);
+    const ro = G.rules(g), game = app.screen === 'game';
+    // Spieler oben links: Siegpunkte, im wachsenden Tal Ruhm, gemeinsam die Teampunkte
+    this.$('crest').src = crestUrl(vi, G.isBot(g, vi) ? G.botLevel(g) : null);
     this.$('pname').textContent = viewed.name;
-    const v = G.vp(g, vi);
-    this.$('vpfill').style.width = `${Math.min(100, (v / G.winTarget(g)) * 100)}%`;
-    this.$('vptext').textContent = `${v} / ${G.winTarget(g)}`;
+    const goal = G.goalOf(g), team = ro.coop;
+    const v = team ? G.teamScore(g) : G.scoreOf(g, vi);
+    this.$('vpicon').src = iconUrl(ro.tal ? 'ruhm' : 'krone');
+    this.$('vpfill').style.width = goal ? `${Math.min(100, (v / goal) * 100)}%` : '100%';
+    this.$('vpfill').classList.toggle('gold', !!ro.tal);
+    this.$('vptext').textContent = team ? `Team ${v} / ${goal}` : goal ? `${v} / ${goal}` : `Ruhm ${v}`;
+    if (ro.tal) this.$('player').dataset.act = 'fame'; else delete this.$('player').dataset.act;
+    this.$('player').title = ro.tal ? 'Ruhm und Titel' : '';
     const t = G.totals(viewed);
     this.$('resbar').innerHTML = G.RES.map(r => `<span class="slot" title="${G.RES_NAME[r]}">${ic(r)}<b>${t[r]}</b></span>`).join('');
     this.$('powers').innerHTML =
-      `<span class="slot ${g.knightOwner === vi ? 'owner' : ''}" title="Rittermacht (Stärke)">${ic('schwert')}<b>${G.strength(viewed)}</b></span>` +
-      `<span class="slot ${g.millOwner === vi ? 'owner' : ''}" title="Handelsmacht">${ic('handel')}<b>${G.tradePoints(viewed)}</b></span>`;
+      `<span class="slot ${g.knightOwner === vi || g.team?.knight ? 'owner' : ''}" title="Rittermacht (Stärke)">${ic('schwert')}<b>${G.strength(viewed)}</b></span>` +
+      `<span class="slot ${g.millOwner === vi || g.team?.trade ? 'owner' : ''}" title="Handelsmacht">${ic('handel')}<b>${G.tradePoints(viewed)}</b></span>`;
 
     this.$('daytext').textContent = g.day ? `TAG ${g.day}` : 'TAG 1';
+    // Jahreszeit unter der Uhr: Symbol, Name und 8 Punkte für die Tage
+    const si = game ? G.seasonOf(g) : -1, sb = this.$('season');
+    sb.classList.toggle('hidden', si < 0);
+    if (si >= 0) {
+      const S = G.SEASONS[si], d = G.seasonDay(g);
+      sb.className = `frame s${si}`;
+      sb.innerHTML = `<div class="sname">${ic(S.icon)}<span>${S.name}</span></div><div class="sdots">${Array.from({ length: G.SEASON_LEN }, (_, k) => `<i class="${k < d ? 'on' : ''}"></i>`).join('')}</div><div class="syear">Jahr ${G.yearOf(g)}</div>`;
+    }
+    // Drache und Unruhe links unter dem Spieler
+    let st = '';
+    if (game && g.dragon) {
+      const D = g.dragon, head = D.pos >= G.DRAGON_TRACK - 2 ? 2 : D.pos >= G.DRAGON_TRACK / 2 ? 1 : 0;
+      st += `<button class="sbar frame dragon" data-act="dragoninfo" title="Der Glutwurm">${img(dragonHeadUrl(head), 'dhead')}
+        <span class="pips">${Array.from({ length: G.DRAGON_TRACK }, (_, k) => `<i class="${k < D.pos ? 'on' : ''}"></i>`).join('')}</span>
+        <span class="pow">${ic('schwert')}<b>${G.dragonPower(g)}</b></span></button>`;
+    }
+    if (game && ro.coop) {
+      st += `<button class="sbar frame unrest" data-act="unrestinfo" title="Unruhe im Tal">${ic('unruhe')}
+        <span class="pips">${Array.from({ length: G.UNREST_MAX }, (_, k) => `<i class="${k < g.unrest ? 'on' : ''}"></i>`).join('')}</span>
+        <span class="pow"><b>${g.unrest}/${G.UNREST_MAX}</b></span></button>`;
+    }
+    this.$('status').innerHTML = st;
 
     // Bauleiste
     this.$('buildbar').classList.toggle('off', !own);
-    this.$('buildbar').innerHTML = BUILD.map(([k, name]) => {
-      const ok = canAct && me.stacks[k] > 0 && G.canAfford(me, G.COST[k]);
+    const kinds = BUILD.filter(([k]) => (k !== 'castle' || ro.castles) && (k !== 'clear' || ro.tal));
+    this.$('buildbar').innerHTML = kinds.map(([k, name]) => {
+      const clear = k === 'clear';
+      const ok = canAct && (clear ? G.validTargets(g, cur, { kind: 'clear' }).length > 0 : me.stacks[k] > 0 && G.canAfford(me, G.COST[k]));
       const sel = (mode && mode.kind === k) || (!mode && this.tip === k);
       return `<button class="bslot ${sel ? 'sel' : ''} ${ok ? '' : 'dim'}" data-act="build" data-kind="${k}">
-        ${img(buildIconUrl(k))}<span>${name}</span><i class="left">${me.stacks[k]}</i></button>`;
+        ${img(buildIconUrl(k))}<span>${name}</span>${clear ? '' : `<i class="left">${me.stacks[k]}</i>`}</button>`;
     }).join('');
+    // Mehr als 3 Knöpfe: Leiste mittig halten, Hinweis rechts daneben statt darunter
+    const barH = kinds.length * 33 + 5;
+    this.$('buildbar').style.marginTop = `${-Math.round(barH / 2)}px`;
+    this.$('buildtip').classList.toggle('beside', kinds.length > 3);
+    this.$('buildtip').style.marginTop = kinds.length > 3 ? `${-Math.round(barH / 2)}px` : '';
 
     // Hinweis neben der Bauleiste
     const tip = this.$('buildtip');
@@ -194,7 +241,7 @@ export class Hud {
         <div class="hint">Tippe ein leuchtendes Feld neben der Siedlung.</div>${keepRoad}`;
     } else if (mode && mode.kind === 'card') {
       const c = CARDS[me.hand[mode.idx]];
-      tipHtml = `<div class="ttl">${c.name}</div><div class="hint">Tippe ein leuchtendes Feld neben ${c.color === 'red' ? 'einer Stadt' : 'einer Siedlung oder Stadt'}.</div>${keepRoad}
+      tipHtml = `<div class="ttl">${c.name}</div><div class="hint">Tippe ein leuchtendes Feld neben ${c.color === 'violet' ? 'einer Burg' : c.color === 'red' ? 'einer Stadt oder Burg' : 'einem Ort'}.</div>${keepRoad}
         <button class="btn small" data-act="cancel">Abbrechen</button>`;
     } else if (mode && mode.kind === 'stars') {
       tipHtml = `<div class="ttl">Alchimist</div><div class="hint">Tippe eine deiner Landschaften. Am nächsten Morgen erntet sie, zusammen mit allen, die mit ihr ernten.</div>
@@ -203,8 +250,11 @@ export class Hud {
       const k = mode ? mode.kind : this.tip;
       const tt = G.totals(me);
       const gainTxt = k === 'settlement' && me.scout ? '+1 Siegpunkt. Dein Kundschafter lässt dich die 2 Landschaften wählen.' : BUILD_GAIN[k];
-      tipHtml = `<div class="ttl">${BUILD_NAME[k]} bauen</div><div class="row">${costSlots(G.COST[k], tt)}</div>
-        <div class="hint">${mode ? 'Tippe ein leuchtendes Feld.' : me.stacks[k] ? 'Dir fehlen noch Rohstoffe.' : 'Dein Vorrat ist leer.'}</div>
+      const clear = k === 'clear', cost = clear ? G.cheapestClear(g, cur) : G.COST[k];
+      const why = clear ? (G.clearableBlocks(g, cur).length ? 'Dir fehlen noch Rohstoffe. Weiter draußen kostet es mehr.' : 'Kein Waldstück am Rand deines Tals.')
+        : me.stacks[k] ? 'Dir fehlen noch Rohstoffe.' : 'Dein Vorrat ist leer.';
+      tipHtml = `<div class="ttl">${clear ? 'Wald roden' : `${BUILD_NAME[k]} bauen`}</div><div class="row">${costSlots(cost, tt)}</div>
+        <div class="hint">${mode ? (clear ? 'Tippe ein leuchtendes Waldstück.' : 'Tippe ein leuchtendes Feld.') : why}</div>
         <div class="gain">${gainTxt}</div>
         ${mode ? '<button class="btn small" data-act="cancel">Abbrechen</button>' : ''}`;
     }
@@ -214,7 +264,7 @@ export class Hud {
     // Pfeil zum anderen Fürstentum
     const other = 1 - vi;
     this.$('viewtab').innerHTML = own
-      ? `${ic('wolke')}<span>${g.players[other].name}</span><span class="mini">${ic('krone')}${G.vp(g, other)}</span>${ic('pfeil')}`
+      ? `${ic('wolke')}<span>${g.players[other].name}</span><span class="mini">${ic(ro.tal ? 'ruhm' : 'krone')}${G.scoreOf(g, other)}</span>${ic('pfeil')}`
       : `${ic('pfeilL')}<span>Zurück</span>`;
     this.$('viewtab').disabled = !!g.pendingLand.length || !!app.busy;
     const vb = this.$('viewbanner');
@@ -239,6 +289,7 @@ export class Hud {
     // Beim Platzieren rutschen die Karten nach unten, damit keine Bauplätze verdeckt sind
     const hand = this.$('hand');
     hand.classList.toggle('low', !!mode && app.targets.length > 0);
+    hand.classList.toggle('hidden', !!app.botRunning);
     // Viele Karten schieben sich übereinander, damit sie nebeneinander passen
     const n = me.hand.length;
     const ml = n > 1 ? Math.min(4, Math.floor((310 - 70 * n) / (n - 1))) : 4;
@@ -261,6 +312,28 @@ export class Hud {
     et.disabled = !canAct;
     this.$('tradeBtn').disabled = !canAct;
     this.$('marketBtn').disabled = !canAct;
+    this.$('giftBtn').classList.toggle('hidden', !(game && ro.coop));
+    this.$('giftBtn').disabled = !canAct || !G.canGift(g);
+  }
+
+  // Der Computer ist am Zug (name = null blendet aus)
+  thinking(name, level) {
+    const el = this.$('thinking');
+    el.classList.toggle('hidden', !name);
+    if (name) el.innerHTML = `${img(portraitUrl(`bot-${level}`), 'tport')}<span>${name} ist am Zug</span><span class="dots"><i></i><i></i><i></i></span>`;
+  }
+
+  // Der Drache fliegt über das Tal (beim Angriff)
+  dragonFly() {
+    const el = this.$('dragonfly');
+    this.dragonUrls ||= [dragonBig(0).toDataURL(), dragonBig(1).toDataURL(), dragonShadow().toDataURL()];
+    const [a, b, sh] = this.dragonUrls;
+    el.innerHTML = `<img class="dshadow" src="${sh}" alt=""><div class="dbody"><img class="f1" src="${a}" alt=""><img class="f2" src="${b}" alt=""></div>`;
+    const { w, h } = this.app;
+    el.style.setProperty('--fx', `${w + 20}px`); el.style.setProperty('--fy0', `${Math.round(h * 0.6)}px`); el.style.setProperty('--fy1', `${Math.round(h * 0.05)}px`);
+    el.className = ''; void el.offsetWidth; el.className = 'go';
+    clearTimeout(this.dragonT);
+    this.dragonT = setTimeout(() => { el.className = 'hidden'; el.innerHTML = ''; }, 2700);
   }
 
   // ---------- Kleine Meldungen ----------
@@ -308,7 +381,8 @@ export class Hud {
   handoff(i, name, cb) {
     const o = this.$('overlay');
     o.className = 'handoff';
-    o.innerHTML = `<div class="hbox frame">${img(crestUrl(i), 'bigcrest')}<div class="big">${name} ist am Zug</div><div class="hint">Gerät weitergeben und tippen</div></div>`;
+    const coop = G.rules(this.g).coop;
+    o.innerHTML = `<div class="hbox frame">${img(crestUrl(i), 'bigcrest')}<div class="big">${name} ist am Zug</div><div class="hint">${coop ? 'Gemeinsam für das Tal: Gerät weitergeben und tippen' : 'Gerät weitergeben und tippen'}</div></div>`;
     o.onclick = () => { o.onclick = null; cb(); };
   }
 
@@ -335,16 +409,16 @@ export class Hud {
     let i = 0;
     const show = () => {
       const p = pages[i];
-      d.className = p.kind === 'raeuber' ? 'evil' : '';
+      d.className = p.kind === 'raeuber' || p.kind === 'drache' ? 'evil' : p.kind === 'bot' ? 'bot' : '';
       d.innerHTML = `
         <div class="dtext">
-          <div class="dname">${p.speaker || 'Herold'}</div>
+          <div class="dname">${p.speaker || (p.kind === 'drache' ? 'Der Glutwurm' : 'Herold')}</div>
           <div class="dtitle">${p.icon ? ic(p.icon) : ''}<span>${p.title}</span></div>
           ${p.text ? `<div class="dline">${p.text}</div>` : ''}
           ${(p.lines || []).map(l => `<div class="dline small">${l}</div>`).join('')}
           ${p.html || ''}
         </div>
-        <div class="dport">${img(portraitUrl(p.kind === 'raeuber' ? 'raeuber' : 'herold'))}</div>
+        <div class="dport">${img(portraitUrl(p.portrait || (p.kind === 'raeuber' ? 'raeuber' : p.kind === 'drache' ? 'drache' : 'herold')))}</div>
         <div class="dnext">${i < pages.length - 1 ? 'Weiter' : 'Los geht\'s'} ${ic('pfeil', 'tiny')}</div>`;
       p.onShow?.();
     };
@@ -405,7 +479,7 @@ export class Hud {
     const can = G.canPlayAction(g, g.current, idx);
     this.openModal(`
       <div class="mtitle">${ic('karte')} ${c.name}</div>
-      <div class="aw">${cardFace(id, { tag: 'div', cls: 'still' })}<div class="mtext">${c.info}<div class="free2">Aktionskarten kosten nichts. Danach kommt die Karte unter den Stapel.</div></div></div>
+      <div class="aw">${cardFace(id, { tag: 'div', cls: 'still' })}<div class="mtext">${G.actionInfo(g, id)}<div class="free2">Aktionskarten kosten nichts. Danach kommt die Karte unter den Stapel.</div></div></div>
       ${can ? '' : `<div class="warn">${G.actionBlocker(g, g.current, idx)}</div>`}
       <div class="mbtns"><button class="btn" data-act="close">Abbrechen</button><button class="btn blue" data-act="aplay" data-idx="${idx}" ${can ? '' : 'disabled'}>Ausspielen</button></div>`);
   }
@@ -433,13 +507,85 @@ export class Hud {
         <div class="lbl">Ich gebe 1×</div>${row('sgive', t, give, r => o.options.includes(r))}
         <div class="lbl">Ich bekomme 1×</div>${row('sget', t, get, r => G.capacity(me, r) > 0 && r !== give)}
         <div class="mbtns"><button class="btn" data-act="pskip">Fertig</button><button class="btn blue" data-act="sdo" ${give && get && give !== get ? '' : 'disabled'}>Tauschen</button></div>`;
+    } else if (o.kind === 'fill') {
+      body = `<div class="mtext">Welche Landschaft soll sofort <b>voll</b> werden? Such dir eine Sorte aus.</div>
+        <div class="lbl">Deine Rohstoffe</div>${row('pres', t, null, r => o.options.includes(r))}
+        <div class="note">Ausgegraut: diese Landschaften sind schon voll.</div>`;
+    } else if (o.kind === 'card') {
+      body = `<div class="mtext">Such dir eine Karte aus der Auslage aus. Sie kommt auf deine Hand.</div>
+        <div class="cards">${g.market.map((id, i) => cardFace(id, { cost: G.cardCost(me, id), have: t, attrs: `data-act="pidx" data-idx="${i}"` })).join('')}</div>`;
+    } else if (o.kind === 'gift') {
+      body = `<div class="mtext">Welche Handkarte soll der Bote zu ${op.name} bringen?</div>
+        <div class="cards">${me.hand.map((id, i) => cardFace(id, { cost: G.cardCost(me, id), have: t, attrs: `data-act="pidx" data-idx="${i}"` })).join('')}</div>`;
     } else if (o.kind === 'spy') {
       body = `<div class="mtext">Das sind die Handkarten von ${op.name}. Nimm dir eine davon.</div>
         <div class="cards">${op.hand.map((id, i) => cardFace(id, { attrs: `data-act="pspy" data-idx="${i}"` })).join('')}</div>`;
     }
-    const icon = { gain: 'sonne', steal: 'handel', swap: 'handel', spy: 'lupe', lose: 'kampf' }[o.kind];
-    this.openModal(`<div class="mtitle">${ic(icon)} ${o.why}</div>${body}`, o.kind === 'spy' ? 'xwide' : '');
+    const icon = { gain: 'sonne', steal: 'handel', swap: 'handel', spy: 'lupe', lose: 'kampf', fill: 'trank', card: 'auslage', gift: 'geschenk' }[o.kind];
+    this.openModal(`<div class="mtitle">${ic(icon)} ${o.why}</div>${body}`, ['spy', 'card', 'gift'].includes(o.kind) ? 'xwide' : '');
   }
+
+  // Gemeinsam: dem Partner 1 Rohstoff schicken (einmal pro Zug)
+  giftModal() {
+    const g = this.g, me = g.players[g.current], op = g.players[1 - g.current], t = G.totals(me);
+    this.openModal(`
+      <div class="mtitle">${ic('geschenk')} Geschenk an ${op.name}</div>
+      <div class="mtext">Schick deinem Partner <b>1 Rohstoff</b>. Das geht einmal in jedem Zug.</div>
+      <div class="lbl">Deine Rohstoffe</div><div class="rrow">${G.RES.map(r =>
+        `<button class="rbox" data-act="giftdo" data-r="${r}" ${G.canGift(g, r) ? '' : 'disabled'}>${ic(r)}<b>${t[r]}</b></button>`).join('')}</div>
+      <div class="note">Ausgegraut: Du hast keinen, oder bei ${op.name} ist kein Platz mehr.</div>
+      <div class="mbtns"><button class="btn" data-act="close">Abbrechen</button></div>`);
+  }
+
+  // Ruhm und Titel (wachsendes Tal)
+  fameModal() {
+    const g = this.g, P = g.players;
+    const row = i => `<div class="frow">${img(crestUrl(i, G.isBot(g, i) ? G.botLevel(g) : null), 'fcrest')}<b>${P[i].name}</b>
+      <span>${ic('krone', 'inl')} ${G.vp(g, i)} Punkte</span><span>${ic('titel', 'inl')} ${G.titleCount(g, i)} Titel</span><span>${ic('ruhm', 'inl')} ${P[i].fame || 0} aus Funden</span><span class="ftot">= ${G.fame(g, i)} Ruhm</span></div>`;
+    const ro = G.rules(g);
+    const titles = G.TITLES.filter(t => !t.need || (t.need === 'dragon' ? !!g.dragon : ro[t.need])).map(t => {
+      const o = g.titles[t.id];
+      const who = o === undefined ? '<i>noch frei</i>' : o === 'both' ? '<b>beide</b>' : `<b>${P[o].name}</b>`;
+      return `<div class="tcell ${o === undefined ? '' : 'got'}">${ic(t.icon)}<span><b>${t.name}</b><small>${t.text}</small></span><em>${who}</em></div>`;
+    }).join('');
+    const goal = G.goalOf(g);
+    this.openModal(`
+      ${head('Ruhm und Titel', 'ruhm')}
+      <div class="mtext">${goal ? `Wer zuerst <b>${goal} Ruhm</b> hat, gewinnt.` : 'Das Tal hat kein Ende: Sammle so viel Ruhm, wie du magst.'} Ruhm = Siegpunkte + Titel + Funde (Riesenbaum, besiegte Räuberlager).</div>
+      ${row(0)}${row(1)}
+      <div class="tgrid">${titles}</div>
+      <div class="mbtns"><button class="btn" data-act="close">Schließen</button></div>`, 'wide');
+  }
+
+  // Der Glutwurm: Erklärung der Drachenleiste
+  dragonModal() {
+    const g = this.g, D = g.dragon, P = g.players, ro = G.rules(g);
+    const left = G.DRAGON_TRACK - D.pos;
+    this.openModal(`
+      ${head('Der Glutwurm', 'drache')}
+      <div class="mtext">Jeden Tag kommt der Drache ein Stück näher. In <b>${left} Tag${left === 1 ? '' : 'en'}</b> greift er an, mit Stärke <b>${G.dragonPower(g)}</b>.
+        Wer mindestens so viel Ritterstärke ${ic('schwert', 'inl')} hat, wehrt ihn ab und sucht sich 1 Rohstoff aus. Sonst brennt er eine volle Landschaft leer${ro.dragon === 'danger' ? ' und ein Gebäude nieder' : ''}.
+        Nach jedem Angriff wird er stärker (${DRAGON_NAME[ro.dragon]}).</div>
+      ${ro.coop ? '' : '<div class="note">Wer ihn abwehrt und stärker ist als der andere, bekommt eine Drachenschuppe. 3 Schuppen sind 1 Siegpunkt.</div>'}
+      <div class="drows">${[0, 1].map(i => `<div class="frow">${img(crestUrl(i, G.isBot(g, i) ? G.botLevel(g) : null), 'fcrest')}<b>${P[i].name}</b><span>${ic('schwert', 'inl')} Stärke ${G.strength(P[i])}</span><span>${D.repelled[i]}× abgewehrt</span>${ro.coop ? '' : `<span>${D.scales[i]} Schuppen</span>`}</div>`).join('')}</div>
+      <div class="mbtns"><button class="btn" data-act="close">Schließen</button></div>`);
+  }
+
+  // Gemeinsam: Unruhe im Tal
+  unrestModal() {
+    const g = this.g;
+    this.openModal(`
+      ${head('Gemeinsam für das Tal', 'unruhe')}
+      <div class="mtext">Ihr spielt zusammen. Erreicht ihr <b>${G.teamGoal(g)} Punkte</b> zusammen (jetzt ${G.teamScore(g)}), habt ihr gewonnen. Steigt die Unruhe auf <b>${G.UNREST_MAX}</b> (jetzt ${g.unrest}), habt ihr verloren.</div>
+      <div class="help">
+        <p>${ic('unruhe')}<span>Die Unruhe steigt bei Seuche und Bürgerkrieg (wenn jemand ungeschützt ist), wenn Räuber reiche Beute machen (3 oder mehr) und für jeden, der den Drachen nicht abwehren kann.</span></p>
+        <p>${ic('kampf')}<span>Sie sinkt, wenn ihr Raubzug, Schwarzer Ritter oder Feuerteufel ausspielt, und wenn ihr den Drachen beide abwehrt.</span></p>
+        <p>${ic('geschenk')}<span>Einmal pro Zug darfst du deinem Partner 1 Rohstoff schicken (runder Knopf oben rechts). Der Spion wird zum Boten und bringt eine Handkarte.</span></p>
+        <p>${ic('schwert')}<span>Rittermacht und Handelsmacht zählt ihr zusammen: Ab je 6 bringen sie dem Team 1 Punkt.</span></p>
+      </div>
+      <div class="mbtns"><button class="btn" data-act="close">Schließen</button></div>`);
+  }
+
 
   // Kundschafter: Landschaften für die neue Siedlung aussuchen
   scoutModal() {
@@ -476,7 +622,7 @@ export class Hud {
   // ---------- Info-Fenster zu einem Feld (Antippen, mit der Maus: darüberfahren) ----------
   tileInfo(x, y) {
     const app = this.app, g = this.g, p = g.players[app.viewIdx], c = p.grid[G.key(x, y)];
-    if (!c) { this.hideTileInfo(); return false; }
+    if (!c && !(G.rules(g).tal && !G.inArea(g, p, x, y))) { this.hideTileInfo(); return false; }
     const near = G.neighbors(p, x, y);
     let side = '', main = '', rel = [];
     const box = (headCls, title, body) => `<div class="tibox"><div class="tihead ${headCls}">${title}</div><div class="titext">${body}</div></div>`;
@@ -505,16 +651,37 @@ export class Hud {
       side = box('land', G.LAND_NAME[c.res], `Bringt <b>${G.RES_NAME[c.res]}</b> ${ic(c.res, 'inl')}. Hier liegen <b>${c.stock} von 3</b>.
         ${c.stock >= 3 ? '<div class="tiline warn">Voll: Weitere Ernte geht verloren.</div>' : ''}
         ${lines.map(e => `<div class="tiline">${ic('haken')}<span>${e}</span></div>`).join('')}`);
-    } else if (c.type === 'settlement' || c.type === 'city') {
-      const city = c.type === 'city', free = G.freeSlots(p, x, y), max = city ? 4 : 2;
+    } else if (!c) {
+      // Wildnis im wachsenden Tal: was das Roden hier kostet
+      const [bx, by] = G.blockOf(x, y), ring = G.ringOf(bx, by), k = G.bkey(bx, by);
+      const camp = p.camps.includes(k), inside = ring >= 1 && ring <= G.RINGS;
+      const open = inside && G.clearableBlocks(g, app.viewIdx).some(b => b.k === k);
+      main = `<div class="tiland">${img(buildIconUrl('clear'), 'road')}</div>`;
+      side = camp
+        ? box('red', 'Räuberlager', 'Räuber haben sich hier eingenistet. Ab Ritterstärke 3 vertreibst du sie: +1 Ruhm, 2 Rohstoffe, und das Gebiet ist frei.')
+        : !inside ? box('land', 'Tiefer Wald', 'Bis hierher reicht das Tal nicht.')
+        : box('land', `Wildnis, Ring ${ring}`, `Roden kostet <span class="row">${costSlots(G.clearCost(ring), G.totals(p))}</span>
+          <div class="tiline">${ic(open ? 'haken' : 'axt')}<span>${open ? 'Liegt am Rand deines Tals: Hier kannst du roden.' : 'Rode zuerst das Gebiet davor.'}</span></div>`);
+    } else if (c.type === 'tree') {
+      main = `<div class="tiland">${img(cardArtUrl('tree', 52, 40))}</div>`;
+      side = box('land', 'Riesenbaum', `${ic('ruhm', 'inl')} <b>+1 Ruhm</b><br>Ein uralter Baum. Er darf nicht gefällt werden.`);
+    } else if (c.type === 'settlement' || c.type === 'city' || c.type === 'castle') {
+      const city = c.type === 'city', castle = c.type === 'castle', free = G.freeSlots(p, x, y), max = G.slotMax(c);
+      const pts = castle ? 3 : city ? 2 : 1;
       rel = near.filter(o => o.c.type === 'building').map(o => [o.x, o.y]);
       main = `<div class="tiland">${img(cardArtUrl(c.type, 52, 40))}</div>`;
-      side = box(city ? 'red' : 'land', city ? 'Stadt' : 'Siedlung',
-        `${ic('krone', 'inl')} <b>${city ? 2 : 1} Siegpunkt${city ? 'e' : ''}</b><br>Ausbauplätze: <b>${free} von ${max} frei</b>.
-        <div class="tiline">${ic('karte')}<span>${city ? 'Grüne und rote Karten passen hierher.' : 'Grüne Karten passen hierher. Als Stadt (3 Erz, 2 Getreide) auch rote.'}</span></div>`);
+      const fits = castle ? 'Grüne, rote und violette Karten passen hierher. Die Burg zählt 1 Ritterstärke.'
+        : city ? (G.rules(g).castles ? 'Grüne und rote Karten passen hierher. Als Burg (3 Erz, 2 Lehm, 1 Gold) auch violette.' : 'Grüne und rote Karten passen hierher.')
+        : 'Grüne Karten passen hierher. Als Stadt (3 Erz, 2 Getreide) auch rote.';
+      side = box(castle ? 'violet' : city ? 'red' : 'land', castle ? 'Burg' : city ? 'Stadt' : 'Siedlung',
+        `${ic('krone', 'inl')} <b>${pts} Siegpunkt${pts > 1 ? 'e' : ''}</b><br>Ausbauplätze: <b>${free} von ${max} frei</b>.
+        <div class="tiline">${ic('karte')}<span>${fits}</span></div>`);
     } else if (c.type === 'road') {
       main = `<div class="tiland">${img(buildIconUrl('road'), 'road')}</div>`;
       side = box('land', 'Straße', 'Verbindet dein Fürstentum. Neben einer Straße kannst du eine neue Siedlung bauen.');
+    }
+    if (c && c.type === 'land' && G.seasonOf(g) === 3 && (c.res === 'wolle' || (c.res === 'getreide' && !G.hasKitchen(p, x, y)))) {
+      side = side.replace(/<\/div><\/div>$/, `<div class="tiline warn">${ic('schnee')}<span>Ruht im Winter.</span></div></div></div>`);
     }
     const el = this.$('tileinfo');
     el.innerHTML = `<div class="tiwrap frame">${main}${side}</div>`;
@@ -598,14 +765,14 @@ export class Hud {
   modeModal(mode, info) {
     const W = 168, exp = mode === 'exp';
     const about = exp
-      ? 'Freie Fläche: Du baust Straßen und Siedlungen in alle Richtungen, auch nach oben und unten. Hier probieren wir neue Ideen aus.'
+      ? 'Freie Fläche: Du baust in alle Richtungen. Im Baukasten wählst du dazu Bausteine: Computer-Gegner, Jahreszeiten, Burgen, wachsendes Tal, Drache und gemeinsames Spiel.'
       : 'Wie in den Regeln: Siedlungen und Straßen liegen in einer Reihe, du baust nach links und rechts. Landschaften liegen schräg darüber und darunter, Ausbauten direkt über und unter dem Ort.';
     this.openModal(`
       ${head(exp ? 'Experimentell' : 'Klassisch', exp ? 'trank' : 'krone')}
       <div class="mtext">${about}</div>
       <div class="mlist">
         ${info ? plankBtn('pcont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>Tag ${info.day} · ${info.pair}</small></span>`, 14, 'big') : ''}
-        ${plankBtn('tnew', W, 30, info ? 'wood' : 'royal', `${medal(exp ? 'trank' : 'krone')}<span>Neues Spiel<small>2 Spieler, ein Gerät</small></span>`, 15, 'big')}
+        ${plankBtn('tnew', W, 30, info ? 'wood' : 'royal', `${medal(exp ? 'trank' : 'krone')}<span>Neues Spiel<small>${exp ? 'Bausteine wählen' : '2 Spieler, ein Gerät'}</small></span>`, 15, 'big')}
       </div>
       <div class="mbtns">${plankBtn('tplay', 72, 22, 'wood', '<span>Zurück</span>', 16)}</div>`, 'narrow');
   }
@@ -615,7 +782,41 @@ export class Hud {
     this.openModal(`
       ${head('Neues Spiel beginnen?', 'krone')}
       <div class="mtext">Dein gespeichertes Spiel (${info.modeName}, Tag ${info.day}, ${info.names}) wird dabei ersetzt.</div>
-      <div class="mbtns">${plankBtn('pmode', 76, 22, 'wood', '<span>Abbrechen</span>', 8)}${plankBtn('tnewok', 84, 22, 'royal', '<span>Neues Spiel</span>', 9)}</div>`);
+      <div class="mbtns">${plankBtn(this.app.pmode === 'exp' ? 'tnew' : 'pmode', 76, 22, 'wood', '<span>Abbrechen</span>', 8)}${plankBtn('tnewok', 84, 22, 'royal', '<span>Neues Spiel</span>', 9)}</div>`);
+  }
+
+  // Baukasten für „Experimentell“: fertige Zusammenstellungen oder einzelne Bausteine
+  setupModal() {
+    const r = G.normRules(this.set.rules);
+    const same = pr => JSON.stringify(G.normRules(pr.rules)) === JSON.stringify(r);
+    const tile = (k, v, label, sub, icon) => `<button class="vtile ${r[k] === v ? 'sel' : ''}" data-act="rule" data-k="${k}" data-v='${JSON.stringify(v)}'>${icon}<b>${label}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
+    const sw = (k, label, sub, icon) => `<button class="srow" data-act="rule" data-k="${k}" data-v="${!r[k]}">
+      ${ic(icon)}<span>${label}<small>${sub}</small></span><i class="sw ${r[k] ? 'on' : ''}"><b>${r[k] ? 'An' : 'Aus'}</b></i></button>`;
+    const opp = ['human', 'easy', 'medium', 'hard'].map(o => o === 'human'
+      ? tile('opp', 'human', 'Mensch', '2 Spieler', img(crestUrl(1), 'otile'))
+      : tile('opp', o, G.BOTS[o].title, G.BOTS[o].name, img(portraitUrl(`bot-${o}`), 'otile'))).join('');
+    const end = [['vp', 'Siegpunkte', `${this.set.winVp} Punkte`, 'krone'], ['fame', 'Ruhm 30', 'großes Tal', 'ruhm'], ['endless', 'Endlos', 'kein Ende', 'titel']]
+      .map(([v, l, sub, i]) => tile('end', v, l, sub, ic(i))).join('');
+    const dragon = [['off', 'Aus'], ['cozy', 'Gemütlich'], ['danger', 'Gefährlich']].map(([v, l]) => tile('dragon', v, l, '', ic(v === 'off' ? 'haken' : 'drache'))).join('');
+    const bot = r.opp !== 'human' ? `<div class="snote">${G.BOTS[r.opp].text}</div>` : '';
+    this.openModal(`
+      ${head('Baukasten', 'trank')}
+      <div class="presets">${PRESETS.map(pr => `<button class="ptile ${same(pr) ? 'sel' : ''}" data-act="preset" data-id="${pr.id}">${ic(pr.icon)}<b>${pr.name}</b><span>${pr.text}</span></button>`).join('')}</div>
+      <div class="sgrid">
+        <div class="spanel"><div class="shead">Gegner</div><div class="vtiles opp">${opp}</div>${bot}</div>
+        <div class="spanel"><div class="shead">Ziel</div><div class="vtiles">${end}</div></div>
+      </div>
+      <div class="sgrid">
+        <div class="spanel">
+          ${sw('seasons', 'Jahreszeiten', 'Frühling bis Winter, jede bringt etwas anderes', 'blatt')}
+          ${sw('castles', 'Burgen', 'Aus der Stadt wird eine Burg, mit violetten Karten', 'burg')}
+          ${sw('tal', 'Wachsendes Tal', 'Wald roden, Funde, Titel, mehr Platz', 'axt')}
+          ${sw('coop', 'Gemeinsam', 'Zu zweit gegen Drache und Unruhe', 'geschenk')}
+        </div>
+        <div class="spanel"><div class="shead">Drache</div><div class="vtiles">${dragon}</div>
+          ${r.coop ? '<div class="snote">Gemeinsam ist der Drache immer dabei.</div>' : ''}</div>
+      </div>
+      <div class="mbtns">${plankBtn('pmode', 72, 22, 'wood', '<span>Zurück</span>', 17)}${plankBtn('setupgo', 96, 22, 'royal', `${ic('pfeil')}<span>Los geht's</span>`, 18)}</div>`, 'wide setup');
   }
 
   // Menü während des Spiels
@@ -670,6 +871,7 @@ export class Hud {
         ${sw('fast', 'Schnelle Übergänge', 'Nacht und Wolken ziehen schneller vorbei')}
         ${sw('hints', 'Tipps anzeigen', 'Hinweise unten links im Spiel')}
         ${sw('shake', 'Wackeln bei Räubern', 'Der Bildschirm bebt bei einem Überfall')}
+        ${sw('showBot', 'Computer-Züge zeigen', 'Du siehst, was der Computer-Gegner baut')}
         ${sw('test', 'Testmodus: unendlich Rohstoffe', 'Alle Landschaften beider Spieler sind immer voll')}
       </div>
       <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>`, 'wide');
@@ -681,11 +883,11 @@ export class Hud {
     if (mode) this.gmode = mode;
     const cmp = (this.gmode || 'cmp') === 'cmp';
     const count = {};
-    DECK.forEach(id => { count[id] = (count[id] || 0) + 1; });
+    [...DECK, ...CASTLE_DECK].forEach(id => { count[id] = (count[id] || 0) + 1; });
     const n = id => count[id] > 1 ? `<i>${count[id]}×</i>` : '';
     const group = (color, title) => {
       const ids = Object.keys(CARDS).filter(id => CARDS[id].color === color && count[id]);
-      const body = cmp
+      const body = cmp && color !== 'violet'
         ? ids.map(id => `<div class="grow">${ART_VERSIONS.map(v => `<button class="gcard ${artVersion(id) === v ? 'cur' : ''}" data-act="gart" data-id="${id}" data-v="${v}">${cardFace(id, { tag: 'div', cls: 'still', art: v })}${v === 3 ? n(id) : ''}</button>`).join('')}</div>`).join('')
         : `<div class="cards">${ids.map(id => `<div class="gcard">${cardFace(id, { tag: 'div', cls: 'still' })}${n(id)}</div>`).join('')}</div>`;
       return `<div class="ghead ${color}">${title} <small>${ids.reduce((s, id) => s + count[id], 0)} Karten</small></div>${body}`;
@@ -702,6 +904,7 @@ export class Hud {
         ${group('green', 'Grüne Ausbauten · an Siedlung oder Stadt')}
         ${group('red', 'Rote Ausbauten · nur an einer Stadt')}
         ${group('yellow', 'Gelbe Aktionskarten · kostenlos')}
+        ${group('violet', 'Violette Burgausbauten · nur an einer Burg (Experimentell)')}
       </div>
       <div class="mbtns">${plankBtn('settings', 72, 22, 'royal', '<span>Zurück</span>', 13)}</div>`, 'xwide');
     if (cmp && this.gscroll) { this.root.querySelector('#modal .gallery').scrollTop = this.gscroll; this.gscroll = 0; }
@@ -724,14 +927,26 @@ export class Hud {
         <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Das Befestigte Lager schützt die Landschaften daneben.</span></p>
         <p>${ic('schwert')}<span>Die größte Rittermacht und die größte Handelsmacht ${ic('handel', 'inl')} bringen je 1 Punkt (jeweils mindestens 3).</span></p>
         <p>${ic('handel')}<span>Handel mit der Bank: 3 gleiche gegen 1 beliebigen, Gold 2:1. Handelsflotten tauschen ihren Rohstoff 2:1.</span></p>
+        <p>${ic('trank')}<span><b>Experimentell</b> gibt es Bausteine: <b>Computer-Gegner</b> (leicht, mittel, schwer), <b>Jahreszeiten</b> (jede lässt eine Landschaft doppelt ernten, im Winter ruhen Äcker und Weiden), <b>Burgen</b> (aus einer Stadt, 3 Punkte, 6 Plätze, violette Karten), <b>wachsendes Tal</b> (Wald roden, Funde, Titel und Ruhm), den <b>Drachen</b> (alle 10 Tage ein Angriff, Ritterstärke wehrt ihn ab) und <b>Gemeinsam</b> (zu zweit gegen die Unruhe).</span></p>
       </div>
       <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Zurück</span>', 11)}</div>`);
   }
 
   winner(i, name) {
+    const g = this.g, ro = G.rules(g);
+    if (i === G.TEAM_WIN || i === G.TEAM_LOST) {
+      const won = i === G.TEAM_WIN;
+      this.openModal(`
+        <div class="win"><div class="crests">${img(crestUrl(0), 'bigcrest')}${img(crestUrl(1), 'bigcrest')}</div>
+        <div class="mtitle">${won ? 'Gemeinsam geschafft: Das Tal blüht!' : 'Die Unruhe ist zu groß geworden'}</div>
+        <div class="mtext">${won ? `${ic('krone')} ${G.teamScore(g)} von ${G.teamGoal(g)} Punkten, nach ${g.day} Tagen.` : `${ic('unruhe')} Das Volk hat sich erhoben. Ihr hattet ${G.teamScore(g)} von ${G.teamGoal(g)} Punkten. Versucht es noch einmal!`}</div></div>
+        <div class="mbtns"><button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button></div>`);
+      return;
+    }
+    const bot = G.isBot(g, i);
     this.openModal(`
-      <div class="win">${img(crestUrl(i), 'bigcrest')}<div class="mtitle">${name} wird Herzog von Kronental!</div>
-      <div class="mtext">${ic('krone')} ${G.vp(this.g, i)} Siegpunkte</div></div>
+      <div class="win">${img(crestUrl(i, bot ? G.botLevel(g) : null), 'bigcrest')}<div class="mtitle">${name} wird Herzog von Kronental!</div>
+      <div class="mtext">${ro.tal ? `${ic('ruhm')} ${G.fame(g, i)} Ruhm` : `${ic('krone')} ${G.vp(g, i)} Siegpunkte`}${bot ? '. Beim nächsten Mal klappt es!' : ''}</div></div>
       <div class="mbtns"><button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button></div>`);
   }
 }

@@ -86,7 +86,7 @@ for (const run of RUNS) runOne(run);
 for (const duel of DUELS) {
   const s = runOne({ name: `Stufen: ${duel.name}`, mode: 'exp', rules: { seasons: true, castles: true }, games: GAMES / 2, levels: duel.levels, flip: true, duel: true });
   const share = s.wins[0] / Math.max(1, s.wins[0] + s.wins[1]);
-  console.log(`${duel.levels[0]} gewinnt ${(share * 100).toFixed(0)} % (Ziel: mindestens ${duel.min * 100} %)`);
+  console.log(`${duel.levels[0]} gewinnt ${(share * 100).toFixed(0)} % (Ziel: mindestens ${Math.round(duel.min * 100)} %)`);
   if (share < duel.min) failed = true;
 }
 if (failed) {

@@ -439,3 +439,82 @@ html, body {
 #modal .gnote { font-size: 6px; color: #5a3a1e; text-align: center; margin: 0 0 3px; }
 #modal .grow .gcard.cur { background: rgba(255, 242, 176, .45); box-shadow: inset 0 0 0 1px #ffd84a; }
 #modal .grow .gcard i { right: -6px; top: -1px; }
+
+/* ---------- Bausteine der Spielart „Experimentell“ ---------- */
+/* Burgausbau (violette Karten) */
+#tileinfo .tihead.violet, #modal .ghead.violet { background: #8a50c8; }
+#modal .pick.violet .pname { background: #8a50c8; }
+#player[data-act] { cursor: pointer; }
+#player .vp img { width: 11px; height: 11px; }
+#player .fill.gold { background: #f4c22a; box-shadow: inset 0 1px 0 #ffe680, inset 0 -1px 0 #c08a10; }
+/* Drache und Unruhe links unter dem Spieler */
+#status { position: absolute; left: 4px; top: 36px; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+#status .sbar { position: relative !important; display: flex !important; align-items: center; gap: 3px; padding: 2px 4px 2px 3px; pointer-events: auto; }
+#status .sbar:active { transform: translateY(1px); }
+#status .dhead { width: 18px; height: 14px; }
+#status .pips { display: flex; gap: 1px; }
+#status .pips i { width: 5px; height: 6px; background: #3a1e14; border: 1px solid #20180f; }
+#status .dragon .pips i.on { background: #f08a20; box-shadow: inset 0 1px 0 #ffd84a; }
+#status .unrest .pips i.on { background: #d8463a; box-shadow: inset 0 1px 0 #f2765e; }
+#status .pow { display: flex; align-items: center; gap: 1px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; font-size: 7px; }
+/* Jahreszeit unter der Uhr */
+#season { position: relative; margin: 2px auto 0; width: 46px; padding: 2px 2px 3px; text-align: center; color: #fff4d6; text-shadow: 0 1px 0 #20180f; font-weight: 600; font-size: 6px; }
+#season .sname { display: flex; align-items: center; justify-content: center; gap: 1px; }
+#season .sdots { display: flex; justify-content: center; gap: 1px; margin-top: 2px; }
+#season .sdots i { width: 3px; height: 3px; background: #3a1e14; border: 1px solid #20180f; }
+#season.s0 .sdots i.on { background: #ffb0d0; }
+#season.s1 .sdots i.on { background: #ffd84a; }
+#season.s2 .sdots i.on { background: #f08a20; }
+#season.s3 .sdots i.on { background: #e4f4ff; }
+#season .syear { font-size: 5px; font-weight: 400; margin-top: 1px; }
+/* Bauleiste mit Burg und Roden: Hinweis rechts daneben */
+#buildbar { margin-top: -72px; }
+#buildtip.beside { left: 42px; }
+/* Der Computer ist am Zug */
+#thinking { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); display: flex !important; align-items: center; gap: 4px; padding: 3px 6px 3px 3px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; pointer-events: none; }
+#thinking .tport { width: 18px; height: 18px; border: 1px solid #20180f; }
+#thinking .dots { display: flex; gap: 2px; }
+#thinking .dots i { width: 2px; height: 2px; background: #fff4d6; animation: tdot 1s infinite; }
+#thinking .dots i:nth-child(2) { animation-delay: .2s; }
+#thinking .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes tdot { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+#dialog.bot { background: #eef4e0; }
+/* Der Drache fliegt über den Bildschirm */
+#dragonfly { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+#dragonfly.hidden { display: none; }
+#dragonfly img { position: absolute; image-rendering: pixelated; width: 152px; height: 92px; }
+#dragonfly .dbody { position: absolute; left: 0; top: 0; width: 152px; height: 92px; }
+#dragonfly .dbody .f1 { animation: flap .32s steps(1) infinite; }
+#dragonfly .dbody .f2 { animation: flap .32s steps(1) infinite reverse; opacity: 0; }
+@keyframes flap { 0% { opacity: 1; } 50% { opacity: 0; } }
+#dragonfly.go .dbody { animation: dfly 2.6s ease-in-out forwards; }
+#dragonfly.go .dshadow { animation: dshadow 2.6s ease-in-out forwards; }
+@keyframes dfly { from { transform: translate(-170px, var(--fy0)); } to { transform: translate(var(--fx), var(--fy1)); } }
+@keyframes dshadow { from { transform: translate(-130px, calc(var(--fy0) + 70px)); } to { transform: translate(calc(var(--fx) + 40px), calc(var(--fy1) + 90px)); } }
+/* Baukasten */
+#modal.setup { width: 340px; }
+#modal .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-bottom: 5px; }
+#modal .ptile { display: flex !important; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px; background: #e8cc98; border: 1px solid #20180f; box-shadow: inset 0 1px 0 #fff0c8, inset 0 -1px 0 #c8a068; }
+#modal .ptile b { font-size: 7px; color: #3a2414; }
+#modal .ptile span { font-size: 5px; color: #8a6a4a; text-align: center; line-height: 1.15; }
+#modal .ptile.sel { background: #ffe680; box-shadow: inset 0 1px 0 #fffbe6, inset 0 -1px 0 #e0a020, 0 0 0 1px #ffd84a; }
+#modal .ptile:active { transform: translateY(1px); }
+#modal.setup .vtile b { font-size: 7px; line-height: 8px; }
+#modal.setup .vtile span { font-size: 5px; }
+#modal .vtiles.opp .vtile { padding: 2px 0; }
+#modal .vtile img.otile { width: 18px; height: 18px; border: 1px solid #20180f; }
+#modal.setup .srow { justify-content: flex-start; gap: 4px; }
+#modal.setup .srow > span { flex: 1; }
+/* Ruhm, Titel, Drache */
+#modal .frow { display: flex; align-items: center; gap: 4px; font-size: 6px; color: #3a2414; background: #f4dcaa; border: 1px solid #20180f; padding: 2px 4px; margin-bottom: 2px; }
+#modal .frow b { font-size: 7px; min-width: 50px; }
+#modal .frow span { display: flex; align-items: center; gap: 1px; }
+#modal .frow .ftot { margin-left: auto; font-weight: 600; color: #a8700e; font-size: 7px; }
+#modal .fcrest { width: 14px; height: 16px; }
+#modal .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 4px; max-height: 120px; overflow-y: auto; }
+#modal .tcell { display: flex; align-items: center; gap: 3px; padding: 2px 3px; background: #e8cc98; border: 1px solid #20180f; opacity: .7; }
+#modal .tcell.got { background: #ffe680; opacity: 1; }
+#modal .tcell span { display: flex; flex-direction: column; font-size: 6px; flex: 1; }
+#modal .tcell small { font-size: 5px; color: #8a6a4a; }
+#modal .tcell em { font-style: normal; font-size: 6px; }
+#modal .win .crests { display: flex; gap: 6px; }

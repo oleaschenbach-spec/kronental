@@ -1,6 +1,6 @@
 // Steuerung: verbindet Spiellogik, Welt und Oberfläche (Zugablauf, Bauen, Eingabe).
 import * as G from './logic/game.js';
-import { randomScenario } from './logic/bot.js';
+import { randomScenario, playTurn } from './logic/bot.js';
 import { CARDS } from './data/cards.js';
 import { World, MAP_W, MAP_H, C, OX, OY } from './render/world.js';
 import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
@@ -9,8 +9,23 @@ import { setArtVersions } from './pixel/sprites.js';
 import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES } from './settings.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
-const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt' };
+const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg' };
+// Symbol zu jedem Fund beim Roden (wachsendes Tal)
+const FIND_ICON = { leer: 'axt', ruine: 'karte', quelle: 'trank', schatz: 'gold', lager: 'raeuber', hain: 'gold', baum: 'holz' };
+// Fertige Zusammenstellungen der Bausteine (siehe EXPERIMENTELL.md)
+export const PRESETS = [
+  { id: 'abend', name: 'Ein Abend', text: '2 Spieler, Jahreszeiten, Burgen', icon: 'krone', rules: { opp: 'human', seasons: true, castles: true } },
+  { id: 'allein', name: 'Allein im Tal', text: 'gegen den Computer', icon: 'bot', rules: { opp: 'medium', seasons: true, castles: true } },
+  { id: 'gross', name: 'Großes Tal', text: 'roden, Ruhm 30', icon: 'axt', rules: { end: 'fame', tal: true, seasons: true, castles: true } },
+  { id: 'ewig', name: 'Ewiges Tal', text: 'ohne Ende', icon: 'ruhm', rules: { end: 'endless', tal: true, seasons: true, castles: true } },
+];
 const ZOOM_MAX = 3; // stärkste Vergrößerung des Spielfelds
+
+// Was eine Aktionskarte des Computers für den Menschen bedeutet (für die Zusammenfassung)
+const ACTION_NOTE = {
+  stars: ' und bestimmt die nächste Ernte', spy: ' und nimmt dir eine Handkarte weg', raid: ' gegen dich',
+  fire: ' gegen dich', duel: ' und fordert dich zum Duell', bishop: '', caravan: '', herbs: '', swap: '', scout: '',
+};
 
 export class App {
   constructor() {
@@ -45,6 +60,7 @@ export class App {
   showTitle(newScene = true) {
     this.saveNow();
     this.screen = 'title';
+    this.botRunning = null;
     if (newScene) this.g = randomScenario();
     const g = this.g;
     const size = i => Object.keys(g.players[i].grid).length;
@@ -116,29 +132,30 @@ export class App {
       this.g = g;
       this.world.ambient = false;
       this.placeWorld(g, this.world.setShift(0, this.shiftFor(g)));
-      this.setZoom(1, 0, 0);
       this.hud.hideTitle();
-      this.viewIdx = g.current;
+      this.viewIdx = G.isBot(g, g.current) ? 0 : g.current;
       this.mode = null; this.targets = []; this.lastHerald = null;
       this.refresh();
+      this.homeZoom();
     }, () => (resume ? this.resume() : this.beginTurn()));
   }
 
   // Gespeichertes Spiel dort fortsetzen, wo es aufgehört hat
   resume() {
     const g = this.g, hud = this.hud;
-    if (g.phase === 'start') { this.beginTurn(); return; }
+    if (g.phase === 'start' || G.isBot(g, g.current)) { this.beginTurn(); return; }
     this.viewIdx = g.current;
     this.busy = true;
     this.refresh();
-    hud.handoff(g.current, g.players[g.current].name, () => {
+    const go = () => {
       hud.hideOverlay();
       this.busy = false;
       this.refresh();
       if (g.scoutPick) hud.scoutModal();
       else if (g.pendingLand.length) this.placePendingLands();
       else if (g.phase === 'action') this.runPicks();
-    });
+    };
+    if (this.solo()) go(); else hud.handoff(g.current, g.players[g.current].name, go);
   }
 
   // Speichern: kurz nach jeder Änderung, sofort beim Schließen der App
@@ -177,15 +194,14 @@ export class App {
     const w = Math.ceil(innerWidth / s), h = Math.ceil(innerHeight / s);
     if (this.s === s && this.w === w && this.h === h) return;
     this.s = s; this.w = w; this.h = h;
-    this.setZoom(1, 0, 0);
-    this.canvas.style.width = `${w * s}px`;
-    this.canvas.style.height = `${h * s}px`;
     const ui = document.getElementById('ui');
     ui.style.width = `${w}px`;
     ui.style.height = `${h}px`;
     ui.style.transform = `scale(${s})`;
     if (this.screen === 'title' && this.hud.titleShown) this.titleLayout = this.layoutTitle(!!this.savedInfo());
     this.world.resize(w, h);
+    this.sizeCanvas();
+    this.homeZoom();
     if (this.screen === 'title' && this.hud.titleShown) this.hud.placeTitle(this.titleLayout);
     this.hud.setCloudImages(cloudWall(Math.ceil(w / 2) + 30, h, 1), cloudWall(Math.ceil(w / 2) + 30, h, -1));
     this.refresh();
@@ -193,25 +209,50 @@ export class App {
 
   // ---------- Zoomen ----------
   // Das Spielfeld wird als Ganzes vergrößert und verschoben (scharf, weil die Pixel nur größer werden).
+  // Im wachsenden Tal ist die Welt größer als der Bildschirm: Man kann sie verschieben und
+  // auch verkleinern, bis das ganze Tal zu sehen ist.
   canZoom() { return this.screen === 'game'; }
+  canPan() { return this.zoom.z > 1 || this.world.big; }
+  // Die Bildfläche ist so groß wie die Welt (normal: wie der Bildschirm)
+  sizeCanvas() {
+    const W = (this.world.W || this.w) * this.s, H = (this.world.H || this.h) * this.s;
+    this.canvas.style.width = `${W}px`;
+    this.canvas.style.height = `${H}px`;
+  }
+  zoomMin() {
+    if (!this.world.big) return 1;
+    const VW = this.w * this.s, VH = this.h * this.s, cw = this.world.W * this.s, ch = this.world.H * this.s;
+    return Math.min(1, Math.max(VW / cw, VH / ch));
+  }
+  clampZ(z) { return Math.max(this.zoomMin(), Math.min(ZOOM_MAX, z)); }
+  // Ausgangsansicht: die Lichtung in der Mitte, nicht vergrößert
+  homeZoom() {
+    if (!this.world.big) { this.setZoom(1, 0, 0); return; }
+    const VW = this.w * this.s, VH = this.h * this.s;
+    this.setZoom(1, -(this.world.W * this.s - VW) / 2, -(this.world.H * this.s - VH) / 2);
+  }
   setZoom(z, x, y) {
-    const W = this.w * this.s, H = this.h * this.s;
-    z = Math.max(1, Math.min(ZOOM_MAX, z));
-    if (z < 1.02) { z = 1; x = 0; y = 0; }
-    x = Math.round(Math.max(W - W * z, Math.min(0, x)));
-    y = Math.round(Math.max(H - H * z, Math.min(0, y)));
+    const VW = this.w * this.s, VH = this.h * this.s;
+    const cw = (this.world.W || this.w) * this.s, ch = (this.world.H || this.h) * this.s;
+    const big = this.world.big;
+    z = this.clampZ(z);
+    if (!big && z < 1.02) { z = 1; x = 0; y = 0; }
+    const fitAxis = (v, V, size) => (size * z <= V ? (V - size * z) / 2 : Math.max(V - size * z, Math.min(0, v)));
+    x = Math.round(fitAxis(x, VW, cw));
+    y = Math.round(fitAxis(y, VH, ch));
     const was = this.zoom || {};
     this.zoom = { z, x, y };
-    this.canvas.style.transform = z === 1 ? '' : `translate(${x}px, ${y}px) scale(${z})`;
+    this.canvas.style.transform = z === 1 && !x && !y ? '' : `translate(${x}px, ${y}px) scale(${z})`;
     if (this.hud) {
-      this.hud.zoomed(z > 1);
+      const hx = -Math.round((cw - VW) / 2), hy = -Math.round((ch - VH) / 2);
+      this.hud.zoomed(big ? z !== 1 || Math.abs(x - hx) > 4 || Math.abs(y - hy) > 4 : z > 1);
       if (this.hud.tileAt && (was.z !== z || was.x !== x || was.y !== y)) this.hud.hideTileInfo();
     }
   }
   // Um einen Punkt auf dem Bildschirm herum vergrößern (der Punkt bleibt, wo er ist)
   zoomAt(cx, cy, nz, from = this.zoom) {
     const wx = (cx - from.x) / from.z, wy = (cy - from.y) / from.z;
-    nz = Math.max(1, Math.min(ZOOM_MAX, nz));
+    nz = this.clampZ(nz);
     this.setZoom(nz, cx - wx * nz, cy - wy * nz);
   }
   // Bildschirm-Punkt (Browser-Pixel) -> Punkt in der Welt (logische Pixel) und zurück (logische Pixel der Oberfläche)
@@ -246,10 +287,10 @@ export class App {
           const now = pinchState(), f = pinch.from;
           const nz = f.z * now.d / pinch.d;
           const wx = (pinch.mx - f.x) / f.z, wy = (pinch.my - f.y) / f.z;
-          this.setZoom(nz, now.mx - wx * Math.max(1, Math.min(ZOOM_MAX, nz)), now.my - wy * Math.max(1, Math.min(ZOOM_MAX, nz)));
+          this.setZoom(nz, now.mx - wx * this.clampZ(nz), now.my - wy * this.clampZ(nz));
           return;
         }
-        if (pan && this.zoom.z > 1 && this.canZoom()) {
+        if (pan && this.canPan() && this.canZoom()) {
           if (!pan.on && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) pan.on = true;
           if (pan.on) { this.setZoom(this.zoom.z, pan.zx + e.clientX - pan.x, pan.zy + e.clientY - pan.y); return; }
         }
@@ -260,7 +301,7 @@ export class App {
       const cell = this.world.cellAt(...this.toWorld(e.clientX, e.clientY));
       const k = cell && G.key(...cell);
       if (k === this.hud.tileAt) return;
-      if (cell && this.g.players[this.viewIdx].grid[k]) this.hud.tileInfo(...cell);
+      if (cell && (this.g.players[this.viewIdx].grid[k] || !this.world.inArea(...cell))) this.hud.tileInfo(...cell);
       else if (this.hud.tileAt) this.hud.hideTileInfo();
     });
     const lift = e => {
@@ -299,6 +340,11 @@ export class App {
     return this.screen === 'game' && !this.mode && !this.busy && !this.hud.heraldOpen();
   }
 
+  // Nur ein Mensch am Gerät (gegen den Computer): kein Weitergeben
+  solo() { return !!G.botLevel(this.g); }
+  // Aus wessen Sicht stehen Meldungen da („Du“)? Gegen den Computer immer der Mensch.
+  viewer() { return this.solo() ? 0 : this.g.current; }
+
   canAct() {
     const g = this.g;
     return g.phase === 'action' && this.viewIdx === g.current && !g.pendingLand.length && !g.scoutPick
@@ -311,9 +357,14 @@ export class App {
   }
 
   refresh(opts = {}) {
-    if (this.screen === 'game' && this.settings.test) G.fillAll(this.g);
-    this.world.setTheme(this.themeFor(this.g));
-    this.world.setGrid(this.g.players[this.viewIdx].grid, { targets: this.targets, ...opts });
+    const g = this.g, ro = G.rules(g);
+    if (this.screen === 'game' && this.settings.test) G.fillAll(g);
+    this.world.setTheme(this.themeFor(g));
+    // Bausteine: Jahreszeit färbt die Welt, im wachsenden Tal ist sie größer
+    this.world.setSeason(this.screen === 'game' ? G.seasonOf(g) : -1);
+    if (this.world.setBig(this.screen === 'game' && ro.tal)) { this.world.resize(this.w, this.h); this.sizeCanvas(); this.homeZoom(); }
+    this.world.setTal(ro.tal && this.screen === 'game' ? G.talBlocks(g.players[this.viewIdx]) : null);
+    this.world.setGrid(g.players[this.viewIdx].grid, { targets: this.targets, ...opts });
     this.hud.update();
     if (this.screen === 'game') this.queueSave();
   }
@@ -324,7 +375,7 @@ export class App {
     switch (act) {
       case 'build': this.chooseBuild({ kind: d.kind }); break;
       case 'card': this.chooseBuild({ kind: 'card', idx: +d.idx }); break;
-      case 'zoomreset': this.setZoom(1, 0, 0); break;
+      case 'zoomreset': this.homeZoom(); break;
       case 'cancel': this.hud.tip = null; this.setMode(null); break;
       case 'view': this.switchView(this.viewIdx === g.current ? 1 - g.current : g.current); break;
       case 'end': this.requestEnd(); break;
@@ -362,6 +413,38 @@ export class App {
       // Eigene Auswahl: Rohstoff aussuchen / wegnehmen, Wanderhändler, Spion
       case 'pres': if (G.resolvePick(g, g.current, d.r)) { this.refresh(); this.runPicks(); } break;
       case 'pskip': G.skipPick(g, g.current); this.runPicks(); break;
+      // Karte aus der Auslage nehmen (Ruine) oder dem Partner geben (Bote)
+      case 'pidx': {
+        const pk = g.players[g.current].picks[0];
+        const id = pk?.kind === 'card' ? g.market[+d.idx] : g.players[g.current].hand[+d.idx];
+        if (G.resolvePick(g, g.current, +d.idx)) { hud.toast(pk.kind === 'card' ? `Neue Handkarte: <b>${CARDS[id].name}</b>` : `Der Bote bringt <b>${CARDS[id].name}</b> zu ${g.players[1 - g.current].name}.`); this.refresh(); }
+        this.runPicks();
+        break;
+      }
+      // Gemeinsam: dem Partner 1 Rohstoff schicken
+      case 'gift': if (this.canAct() && G.canGift(g)) { this.setMode(null); hud.giftModal(); } break;
+      case 'giftdo':
+        if (G.giftRes(g, d.r)) { hud.closeModal(); hud.toast(`Du schickst ${g.players[1 - g.current].name} 1 ${ic(d.r)}.`); this.refresh(); }
+        break;
+      case 'fame': if (this.screen === 'game' && G.rules(g).tal) hud.fameModal(); break;
+      case 'dragoninfo': if (this.screen === 'game' && g.dragon) hud.dragonModal(); break;
+      case 'unrestinfo': if (this.screen === 'game' && G.rules(g).coop) hud.unrestModal(); break;
+      // Baukasten (Experimentell): Bausteine wählen, dann neues Spiel
+      case 'rule': {
+        const r = { ...this.settings.rules, [d.k]: JSON.parse(d.v) };
+        // Wer ein Ziel im Tal wählt, bekommt das wachsende Tal dazu; wer es abschaltet, spielt um Siegpunkte
+        if (d.k === 'tal' && !r.tal) r.end = 'vp';
+        if (d.k === 'coop' && r.coop) r.opp = 'human';
+        if (d.k === 'opp' && r.opp !== 'human') r.coop = false;
+        this.settings.rules = G.normRules(r); saveSettings(this.settings);
+        hud.setupModal(); break;
+      }
+      case 'preset': {
+        const pr = PRESETS.find(x => x.id === d.id);
+        if (pr) { this.settings.rules = G.normRules(pr.rules); saveSettings(this.settings); hud.setupModal(); }
+        break;
+      }
+      case 'setupgo': { const info = this.savedInfo('exp'); if (info) hud.confirmNewModal(info); else this.newGame('exp'); break; }
       case 'sgive': hud.swapSel.give = d.r; if (hud.swapSel.get === d.r) hud.swapSel.get = null; this.runPicks(); break;
       case 'sget': hud.swapSel.get = d.r; this.runPicks(); break;
       case 'sdo': {
@@ -397,7 +480,10 @@ export class App {
       // Im Fenster der Spielart (this.pmode): eigenes „Fortsetzen“ und „Neues Spiel“.
       case 'tcont': { const s = loadGame(); if (s) this.startGame(s, true); else this.showTitle(false); break; }
       case 'pcont': { const s = loadGame(this.pmode); if (s) this.startGame(s, true); else this.showTitle(false); break; }
-      case 'tnew': { const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break; }
+      case 'tnew': {
+        if (this.pmode === 'exp') { hud.setupModal(); break; }
+        const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break;
+      }
       case 'tnewok': this.newGame(this.pmode); break;
       case 'tplay': hud.playModal(); break;
       case 'pclassic': case 'pexp': this.pmode = act === 'pexp' ? 'exp' : 'classic'; hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
@@ -422,7 +508,7 @@ export class App {
       // Zurück aus Regeln/Einstellungen: im Spiel zum Menü, im Startbild zum Startbild
       case 'back': if (this.screen === 'game') hud.menuModal(); else hud.closeModal(); break;
       case 'close': hud.closeModal(); break;
-      case 'newgame': this.newGame(g.mode); break;
+      case 'newgame': if (g.mode === 'exp') { this.pmode = 'exp'; hud.setupModal(); } else this.newGame(g.mode); break;
       case 'herald':
         if (this.lastHerald && !hud.heraldOpen() && !this.busy) hud.herald(this.lastHerald);
         break;
@@ -447,7 +533,7 @@ export class App {
     }
     const same = this.mode && this.mode.kind === mode.kind && this.mode.idx === mode.idx;
     if (same || (!this.mode && mode.kind !== 'card' && hud.tip === mode.kind)) { hud.tip = null; this.setMode(null); return; }
-    if (mode.kind !== 'card' && !me.stacks[mode.kind]) {
+    if (mode.kind !== 'card' && mode.kind !== 'clear' && !me.stacks[mode.kind]) {
       hud.tip = mode.kind; this.setMode(null);
       hud.toast(`Du hast keine ${BUILD_NAME[mode.kind]} mehr im Vorrat.`);
       return;
@@ -460,6 +546,8 @@ export class App {
     }
     hud.tip = null;
     this.setMode(mode);
+    // Im großen Tal liegen die Rodungsplätze oft außerhalb des Bildes: ganz herauszoomen
+    if (mode.kind === 'clear' && this.mode) this.setZoom(this.zoomMin(), this.zoom.x, this.zoom.y);
   }
 
   setMode(mode) {
@@ -479,11 +567,15 @@ export class App {
           hud.toast(keepRoad ? 'Kein Platz für diese Landschaft: Das letzte freie Feld bleibt für deine nächste Straße.' : 'Kein Platz mehr für diese Landschaft.');
           return this.setMode(g.pendingLand.length ? { kind: 'land' } : null);
         }
-        const red = mode.kind === 'card' && G.cardOf(g, g.current, mode.idx).color === 'red';
+        const col = mode.kind === 'card' && G.cardOf(g, g.current, mode.idx).color;
         hud.toast(keepRoad ? 'Das letzte freie Feld bleibt für deine nächste <b>Straße</b>. Baue zuerst eine Straße.'
           : mode.kind === 'card'
-          ? (red ? 'Rote Karten kommen nur an eine <b>Stadt</b>. Baue zuerst eine Stadt.' : 'Kein freier Platz. Eine Siedlung hat 2 Plätze, eine Stadt 4.')
+          ? (col === 'red' ? 'Rote Karten kommen an eine <b>Stadt</b> oder <b>Burg</b>. Baue zuerst eine Stadt.'
+            : col === 'violet' ? 'Burgausbauten kommen nur an eine <b>Burg</b>. Baue zuerst eine Burg.'
+            : 'Kein freier Platz. Eine Siedlung hat 2 Plätze, eine Stadt 4, eine Burg 6.')
           : mode.kind === 'city' ? 'Du hast keine Siedlung, die du ausbauen kannst.'
+          : mode.kind === 'castle' ? 'Du hast keine Stadt, die du zur Burg ausbauen kannst.'
+          : mode.kind === 'clear' ? 'Kein Waldstück, das du gerade roden kannst.'
           : mode.kind === 'settlement' ? 'Kein Bauplatz. Eine Siedlung braucht eine Straße und Abstand zu anderen Orten.'
           : 'Hier ist kein Platz für eine Straße.');
         this.mode = null;
@@ -519,6 +611,7 @@ export class App {
     const cell = g.players[g.current].grid[k];
     this.mode = null;
     this.targets = [];
+    if (kind === 'clear') { this.showFind(r.found); return; }
     if (!g.scoutPick) this.placePendingLands(false);
     if (cell.type === 'road') {
       this.refresh();
@@ -533,8 +626,44 @@ export class App {
       setTimeout(() => hud.scoutModal(), 450);
     } else if (kind === 'settlement') hud.toast(g.pendingLand.length ? 'Neue Siedlung! Lege jetzt die neuen Landschaften daneben.' : 'Neue Siedlung! (Es gibt keine neuen Landschaften mehr.)');
     if (kind === 'city') hud.toast('Aus der Siedlung wird eine Stadt!');
+    if (kind === 'castle') { hud.toast('Aus der Stadt wird eine Burg!'); hud.flash('rgba(200,160,255,0.35)'); }
+    this.announceTitles();
     if (kind === 'card') hud.toast(`${cardName} ist gebaut.`);
     this.checkWinner();
+  }
+
+  // Wachsendes Tal: Was lag im gerodeten Gebiet?
+  showFind(f) {
+    const g = this.g, hud = this.hud;
+    this.busy = true;
+    this.refresh();
+    const [bx, by] = f.block.split(',').map(Number);
+    for (let j = 0; j < G.BLOCK; j++) for (let i = 0; i < G.BLOCK; i++) {
+      const p = this.world.cellPos(bx * G.BLOCK + i, by * G.BLOCK + j);
+      if ((i + j) % 2 === 0) this.world.dust(p.x + 12, p.y + 14, '#6a9a3a', 4);
+    }
+    if (f.cell) setTimeout(() => this.world.sparkle(...f.cell), 300);
+    const lines = [];
+    if (f.find === 'lager') lines.push(f.beaten ? 'Deine Ritter sind stark genug und vertreiben sie sofort!' : 'Sobald du Ritterstärke 3 hast, vertreibst du sie.');
+    if (f.lane) lines.push('Die Holzfäller haben einen Weg hinein angelegt.');
+    if (f.find !== 'lager' || f.beaten) lines.push('Dein Vorrat wächst: +2 Straßen, +1 Siedlung.');
+    hud.herald([{ kind: f.find === 'lager' ? 'raeuber' : 'fund', icon: FIND_ICON[f.find], title: f.title, text: f.text, lines }], () => {
+      this.busy = false;
+      this.refresh();
+      this.announceTitles();
+      this.checkWinner();
+      if (g.winner === null) this.runPicks();
+    });
+  }
+
+  // Neue Titel im wachsenden Tal verkünden
+  announceTitles() {
+    const g = this.g;
+    while (g.newTitles?.length) {
+      const t = g.newTitles.shift(), T = G.titleById(t.id);
+      const who = t.who === 'both' ? 'beide' : g.players[t.who].name;
+      this.hud.toast(`${ic(T.icon)} Titel <b>${T.name}</b> für ${who} (+1 Ruhm)`);
+    }
   }
 
   // Neue Landschaften der Reihe nach legen lassen (ohne Platz gehen sie zurück in den Stapel)
@@ -569,7 +698,8 @@ export class App {
     const o = G.pickOptions(g, g.current);
     if (!o) { hud.closeModal(); this.refresh(); return; }
     if (!o.options.length) {
-      hud.toast(o.kind === 'spy' ? 'Der Spion findet keine Karte.' : o.kind === 'steal' ? `${o.why}: Es gibt nichts zu holen.` : `${o.why}: Deine Landschaften sind schon voll.`);
+      hud.toast(o.kind === 'spy' ? 'Der Spion findet keine Karte.' : o.kind === 'steal' ? `${o.why}: Es gibt nichts zu holen.`
+        : o.kind === 'card' ? `${o.why}: Die Auslage ist leer.` : o.kind === 'gift' ? 'Du hast keine Handkarte für den Boten.' : `${o.why}: Deine Landschaften sind schon voll.`);
       G.skipPick(g, g.current);
       return this.runPicks();
     }
@@ -593,25 +723,84 @@ export class App {
     if (g.winner !== null) {
       this.mode = null; this.targets = [];
       this.refresh();
-      setTimeout(() => this.hud.winner(g.winner, g.players[g.winner].name), 700);
+      setTimeout(() => this.hud.winner(g.winner, g.players[g.winner]?.name), 700);
     }
   }
 
   // ---------- Ablauf eines Zuges ----------
   beginTurn() {
     const g = this.g, hud = this.hud;
+    if (G.isBot(g, g.current)) { this.botTurn(); return; }
     this.viewIdx = g.current;
     this.mode = null; this.targets = []; hud.tip = null;
     this.busy = true;
     this.refresh();
-    hud.handoff(g.current, g.players[g.current].name, () => {
-      hud.dayAnim(g.day + 1, () => {
-        const r = G.startTurn(g);
-        this.refresh();
-        this.eventFx(r.ev.type);
-        this.showDay(r);
-      });
+    const go = () => hud.dayAnim(g.day + 1, () => {
+      const r = G.startTurn(g);
+      this.refresh();
+      this.eventFx(r.ev.type);
+      this.showDay(r);
     });
+    if (this.solo()) go(); else hud.handoff(g.current, g.players[g.current].name, go);
+  }
+
+  // Zug des Computers: Er spielt den ganzen Zug auf einmal, danach sieht man, was er gebaut hat
+  // (Einstellung „Computer-Züge zeigen“: in seinem Fürstentum, ein Bau nach dem anderen).
+  botTurn() {
+    const g = this.g, hud = this.hud, i = g.current, show = this.settings.showBot;
+    this.mode = null; this.targets = []; hud.tip = null;
+    this.busy = true;
+    this.botRunning = g.players[i].name;
+    this.viewIdx = show ? i : 0;
+    this.refresh();
+    hud.dayAnim(g.day + 1, () => {
+      const log = [];
+      hud.thinking(g.players[i].name, G.botLevel(g));
+      const r = playTurn(g, { log });
+      const steps = show ? log.filter(e => e.t === 'build' || e.t === 'land') : [];
+      this.refresh(steps.length ? { hide: G.key(steps[0].x, steps[0].y) } : {});
+      this.eventFx(r.ev.type);
+      const gap = this.settings.fast ? 260 : 450;
+      steps.forEach((e, k) => setTimeout(() => {
+        const key = G.key(e.x, e.y), c = g.players[i].grid[key];
+        if (k) this.refresh({ hide: c && c.type !== 'road' ? key : null });
+        const p = this.world.cellPos(e.x, e.y);
+        if (!c) return;
+        if (e.kind === 'clear') { this.world.sparkle(e.x, e.y); this.world.dust(p.x + 12, p.y + 14, '#6a9a3a', 12); }
+        else if (c.type === 'road') this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10);
+        else this.world.popCell(key, c);
+      }, k * gap));
+      setTimeout(() => {
+        hud.thinking(null);
+        this.refresh();
+        this.showDay(r, { viewer: 0, bot: log, done: () => {
+          this.botRunning = null;
+          if (g.winner !== null) { this.checkWinner(); return; }
+          if (this.viewIdx !== g.current) hud.clouds(() => { this.viewIdx = g.current; this.refresh(); }, () => this.beginTurn());
+          else this.beginTurn();
+        } });
+      }, steps.length * gap + 300);
+    });
+  }
+
+  // Was der Computer in seinem Zug gemacht hat, in Sätzen für den Herold
+  botSummary(log, name) {
+    const g = this.g, out = [];
+    const count = (t, f = () => true) => log.filter(e => e.t === t && f(e)).length;
+    const n = k => count('build', e => e.kind === k);
+    const plural = (k, a, b) => (k === 1 ? `eine ${a}` : `${k} ${b}`);
+    if (n('castle')) out.push(`baut ${n('castle') === 1 ? 'eine Burg' : `${n('castle')} Burgen`}`);
+    if (n('city')) out.push(`baut ${plural(n('city'), 'Stadt', 'Städte')}`);
+    if (n('settlement')) out.push(`gründet ${plural(n('settlement'), 'Siedlung', 'Siedlungen')}`);
+    if (n('road')) out.push(`baut ${plural(n('road'), 'Straße', 'Straßen')}`);
+    const cards = log.filter(e => e.t === 'build' && e.kind === 'card').map(e => `<b>${CARDS[e.id].name}</b>`);
+    if (cards.length) out.push(`baut ${cards.join(', ')}`);
+    log.filter(e => e.t === 'build' && e.kind === 'clear').forEach(e => out.push(`rodet ein Waldstück (${e.found.title})`));
+    log.filter(e => e.t === 'action').forEach(e => out.push(`spielt <b>${CARDS[e.id].name}</b>${ACTION_NOTE[CARDS[e.id].action] || ''}`));
+    if (count('trade')) out.push(`handelt ${count('trade') === 1 ? 'einmal' : `${count('trade')}-mal`} mit der Bank`);
+    if (count('swap')) out.push('tauscht eine Karte mit der Auslage');
+    if (!out.length) return [`${name} spart und baut heute nichts.`];
+    return out.map(t => `${name} ${t}.`);
   }
 
   eventFx(type) {
@@ -623,31 +812,46 @@ export class App {
     else hud.flash('rgba(200,224,255,0.45)');
   }
 
-  // Herold: erst das Ereignis, dann die Ernte
-  showDay(r) {
+  // Herold: Jahreszeit, Ereignis, Ernte, dann Erntefest, Drache, Räuberlager;
+  // nach einem Zug des Computers zuletzt, was er getan hat.
+  // o.viewer: wer „Du“ ist, o.bot: Protokoll des Computer-Zugs, o.done: danach
+  showDay(r, o = {}) {
     const g = this.g, hud = this.hud;
-    const me = g.current;
+    const me = o.viewer ?? this.viewer();
     const ernte = i => {
-      const got = r.produced.filter(o => o.p === i);
+      const got = r.produced.filter(x => x.p === i);
       if (!got.length) return '<span class="none">heute keine Ernte</span>';
-      return got.map(o => (o.gained > 0 ? slot(o.res, `+${o.gained}`) : slot(o.res, 'voll', 'full'))).join('');
+      return got.map(x => (x.frozen ? slot(x.res, 'ruht', 'full') : x.gained > 0 ? slot(x.res, `+${x.gained}`) : slot(x.res, 'voll', 'full'))).join('');
     };
+    const frozen = r.produced.some(x => x.frozen);
+    const seasonFx = ['rgba(255,190,220,0.5)', 'rgba(255,236,160,0.55)', 'rgba(240,150,60,0.45)', 'rgba(230,240,255,0.7)'];
     const pages = [
+      ...r.pre.map(p => ({ kind: 'season', icon: p.icon, title: p.title, text: p.text, lines: p.lines, onShow: () => hud.flash(seasonFx[p.season]) })),
       { kind: r.ev.type, icon: r.ev.icon, title: r.ev.title, text: r.ev.text, lines: r.ev.lines },
       {
         kind: 'ernte', icon: 'getreide', title: 'Die Ernte des Tages',
-        text: r.fixed ? `Der Alchimist von ${r.fixed.by === me ? 'dir' : g.players[r.fixed.by].name} hat diese Ernte bestimmt.` : '',
+        text: (r.fixed ? `Der Alchimist von ${r.fixed.by === me ? 'dir' : g.players[r.fixed.by].name} hat diese Ernte bestimmt.` : '')
+          + (frozen ? ' Im Winter ruhen Äcker und Weiden (eine Burgküche hält Äcker warm).' : ''),
         html: `<div class="harvest"><div><span class="who">Du</span>${ernte(me)}</div><div><span class="who">${g.players[1 - me].name}</span>${ernte(1 - me)}</div></div>`,
         onShow: () => this.showProduction(r),
       },
+      ...r.notes.map(n => ({
+        kind: n.type, icon: n.icon, title: n.title, text: n.text, lines: n.lines,
+        onShow: n.type === 'drache' ? () => { hud.dragonFly(); hud.shake(true); hud.flash('rgba(240,90,30,0.45)'); } : null,
+      })),
     ];
+    if (o.bot) {
+      const lv = G.botLevel(g), name = g.players[1 - me].name;
+      pages.push({ kind: 'bot', portrait: `bot-${lv}`, speaker: name, icon: 'bot', title: `Der Zug von ${name}`, lines: this.botSummary(o.bot, name) });
+    }
     this.lastHerald = pages.map(p => ({ ...p, onShow: null }));
-    hud.herald(pages, () => {
+    hud.herald(pages, o.done || (() => {
       this.busy = false;
       this.refresh();
+      this.announceTitles();
       this.checkWinner();
       if (g.winner === null) this.runPicks();
-    });
+    }));
   }
 
   showProduction(r) {
@@ -683,7 +887,10 @@ export class App {
     this.busy = true;
     this.hud.update();
     this.hud.clouds(() => {
-      G.endTurn(this.g);
+      const g = this.g;
+      G.endTurn(g);
+      // Gegen den Computer: gleich in sein Fürstentum schauen (Einstellung „Computer-Züge zeigen“)
+      if (G.isBot(g, g.current) && this.settings.showBot) { this.viewIdx = g.current; this.refresh(); }
       this.beginTurn();
     });
   }
@@ -706,7 +913,10 @@ export class App {
   hint() {
     const g = this.g;
     const me = g.players[g.current];
+    if (g.winner === G.TEAM_WIN) return 'Gemeinsam geschafft!';
+    if (g.winner === G.TEAM_LOST) return 'Die Unruhe war zu groß';
     if (g.winner !== null) return `${g.players[g.winner].name} hat gewonnen`;
+    if (this.botRunning) return `${this.botRunning} ist am Zug`;
     if (this.viewIdx !== g.current) return 'Nur ansehen – tippe auf „Zurück“';
     if (g.scoutPick) return 'Wähle deine neuen Landschaften';
     if (g.pendingLand.length) return 'Lege die neue Landschaft';
@@ -715,11 +925,13 @@ export class App {
     if (g.phase === 'draw') return 'Wähle neue Karten';
     if (g.phase !== 'action') return 'Ein neuer Tag beginnt';
     const can = k => me.stacks[k] > 0 && G.canAfford(me, G.COST[k]) && G.validTargets(g, g.current, { kind: k }).length > 0;
+    if (can('castle')) return 'Baue eine Burg (+1 Punkt)';
     if (can('city')) return 'Baue eine Stadt (+1 Punkt)';
     if (can('settlement')) return me.scout ? 'Baue eine Siedlung (Kundschafter wartet)' : 'Baue eine Siedlung (+1 Punkt)';
     if (me.hand.some((id, i) => CARDS[id].color !== 'yellow' && G.canAfford(me, G.cardCost(me, id)) && G.validTargets(g, g.current, { kind: 'card', idx: i }).length)) return 'Lege eine Handkarte aus';
     if (me.hand.some((id, i) => CARDS[id].color === 'yellow' && G.canPlayAction(g, g.current, i))) return 'Spiele eine Aktionskarte';
     if (can('road')) return 'Baue eine Straße';
+    if (G.rules(g).tal && G.validTargets(g, g.current, { kind: 'clear' }).length) return 'Rode ein Waldstück';
     if (G.RES.some(r => G.totals(me)[r] >= G.tradeRate(g, g.current, r))) return 'Tausche mit der Bank';
     return 'Beende deinen Zug';
   }
@@ -727,6 +939,6 @@ export class App {
   newGame(mode = 'classic') {
     clearGame(mode);
     const s = this.settings;
-    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode }), false);
+    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode, rules: s.rules }), false);
   }
 }

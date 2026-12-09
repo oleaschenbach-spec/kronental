@@ -6,6 +6,7 @@ import { cellArt } from '../render/world.js';
 import { landSprite } from '../pixel/lands.js';
 import * as K from '../pixel/cards.js';
 import { cmapIcon } from '../render/classicmaps.js';
+import * as X from '../pixel/extra.js';
 
 // Landschaften sehen überall aus wie im Spiel (Entwurf 1)
 const LAND_RES = { wald: 'holz', huegel: 'lehm', weide: 'wolle', acker: 'getreide', gebirge: 'erz', gold: 'gold' };
@@ -16,7 +17,8 @@ const url = (k, make) => (cache[k] ||= make().toDataURL());
 // Vorschaubild eines Hintergrunds für den klassischen Modus
 export const cmapIconUrl = n => url('cmap' + n, () => cmapIcon(n));
 
-export const iconUrl = name => url('i' + name, () => S.icon(name));
+const anyIcon = name => (X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
+export const iconUrl = name => url('i' + name, () => anyIcon(name));
 
 export function clockUrl() {
   return url('clock', () => sprite(44, 44, g => {
@@ -55,7 +57,7 @@ export function roundButtonUrl(ic) {
       if (d > 9.3) continue;
       px(g, d > 7.6 ? ((x + y) < 18 ? '#ffe27a' : '#c8861a') : '#3a5a8a', x, y);
     }
-    g.drawImage(S.icon(ic), 4, 4);
+    g.drawImage(anyIcon(ic), 4, 4);
   }));
 }
 
@@ -126,9 +128,20 @@ function bounds(cnv) {
   return r;
 }
 
-export const crestUrl = i => url('crest' + i, () => (i === 0 ? S.crest('#3e64d0', '#2a46a0') : S.crest('#d8463a', '#a83028')));
-export const portraitUrl = kind => url('por' + kind, () => (kind === 'raeuber' ? S.robber() : S.herald()));
-export const buildIconUrl = k => url('b' + k, () => S.buildIcon(k));
+// Wappen: Spieler 1 blau, Spieler 2 rot; ein Computer-Gegner hat sein eigenes (bot: 'easy' / 'medium' / 'hard')
+export const crestUrl = (i, bot) => url('crest' + i + (bot || ''), () => (bot ? S.crest(...X.BOT_COLORS[bot]) : i === 0 ? S.crest('#3e64d0', '#2a46a0') : S.crest('#d8463a', '#a83028')));
+// Porträts im Herold-Fenster: Herold, Räuber, Computer-Gegner ('bot-easy' usw.), Drache
+export const portraitUrl = kind => url('por' + kind, () => (kind === 'raeuber' ? S.robber() : kind.startsWith('bot-') ? X.botPortrait(kind.slice(4)) : kind === 'drache' ? dragonPortrait() : S.herald()));
+function dragonPortrait() {
+  const [c, g] = cv(30, 30);
+  px(g, '#f0c0a0', 0, 0, 30, 30);
+  for (let y = 0; y < 30; y += 2) px(g, '#f6d0b4', 0, y, 30, 1);
+  const h = X.dragonHead(2);
+  g.save(); g.scale(1.6, 1.6); g.drawImage(h, 0, 4); g.restore();
+  return c;
+}
+export const buildIconUrl = k => url('b' + k, () => (k === 'castle' || k === 'clear' ? X.buildIcon(k) : S.buildIcon(k)));
+export const dragonHeadUrl = s => url('dh' + s, () => X.dragonHead(s));
 export const cardBackUrl = () => url('back', () => S.cardBack());
 export const sunUrl = () => url('sun', () => S.bigSun());
 export const moonUrl = () => url('moon', () => S.bigMoon());

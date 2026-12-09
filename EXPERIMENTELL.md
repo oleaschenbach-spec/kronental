@@ -1,12 +1,26 @@
 # Kronental – Konzept für die Spielart „Experimentell“
 
-Stand: Dezember 2026. Das ist ein **Plan**, noch nichts davon ist im Spiel. Was fertig gebaut ist, kommt danach in [KONZEPT.md](KONZEPT.md).
+Stand: Dezember 2026. **Alle sieben Schritte sind gebaut** (siehe Abschnitt 0 und [KONZEPT.md](KONZEPT.md), Abschnitt 12h). Der Text unten ist der ursprüngliche Plan; wo das Spiel davon abweicht, steht es in Abschnitt 0.
 
 **Gewählt hat der Nutzer:**
 - **Jetzt:** Computer-Gegner, Jahreszeiten, Burgen, das wachsende Tal (endlos)
 - **Später:** der Drache und der Gemeinsam-Modus
 
 Heute ist „Experimentell“ die freie Fläche (bauen in alle Richtungen), sonst gelten die normalen Regeln. Alles hier gilt nur für „Experimentell“. „Klassisch“ bleibt, wie es ist.
+
+---
+
+## 0. Was gebaut ist und wo es vom Plan abweicht
+
+Gebaut: Baukasten-Fenster mit den 4 fertigen Zusammenstellungen, Computer leicht/mittel/schwer, Jahreszeiten, Burgen mit 5 violetten Karten, wachsendes Tal mit Roden, Funden, Titeln und Ruhm, der Drache (gemütlich und gefährlich) und der Gemeinsam-Modus.
+
+Abweichungen (meist, weil die Simulation es so verlangt hat):
+- **Roden:** Ein Gebiet darf man roden, wenn es an die Lichtung oder an ein schon gerodetes Gebiet grenzt (nicht an eine eigene Straße). Führt noch kein Weg hinein, legen die Holzfäller kostenlos einen Weg an. Sonst blieben Spieler ohne Straße am Rand stecken.
+- **Übersichtskarte:** gibt es nicht. Stattdessen kann man im großen Tal so weit herauszoomen, dass das ganze Tal zu sehen ist. Beim Antippen von „Roden“ zoomt das Spiel von selbst heraus.
+- **Chronik, Rehe, Vogelschwärme, Baumstümpfe:** noch nicht gebaut. Titel und Ruhm sieht man durch Antippen der Punkteleiste oben links.
+- **Drache:** Die Leiste steht links oben unter dem Spieler. Der Drache fliegt beim Angriff über den Bildschirm (sitzt nicht auf einem Gipfel). Ein niedergebranntes Gebäude verschwindet einfach, der Platz ist wieder frei.
+- **Unruhe (Gemeinsam):** +1 für jeden, den der Drache besiegt (statt +2); Seuche und Bürgerkrieg je +1, wenn mindestens einer ungeschützt ist (nicht pro Spieler); Räuber +1 nur bei reicher Beute (3 oder mehr Rohstoffe). Der Feuerteufel senkt die Unruhe ebenfalls, der Bischof schenkt 2 Rohstoffe. Mit diesen Werten gewinnen zwei mittlere Computer-Spieler etwa 4 von 10 Partien.
+- **Geschenk:** ohne fahrenden Karren, nur eine Meldung. Der Handelsvorteil lässt jeden 1 Rohstoff gegen einen anderen tauschen.
 
 ---
 
@@ -301,15 +315,15 @@ Sie sinkt um 1, wenn ihr beide einen Drachenangriff abwehrt.
 
 Jeder Schritt ist für sich spielbar und wird mit der Simulation geprüft, bevor der nächste kommt. Nach jedem Schritt kannst du ausprobieren und sagen, was dir gefällt.
 
-| Schritt | Was | Warum an dieser Stelle |
-|---|---|---|
-| 1 | **Baukasten-Fenster und Computer-Gegner** (leicht und mittel) | Allein spielen geht sofort. Der Baukasten ist das Gerüst für alles Weitere. |
-| 2 | **Jahreszeiten** (erst die Regeln, dann die Grafik) | Verändert das Spiel am stärksten, mit wenig neuen Regeln. |
-| 3 | **Burgen** mit den 5 Burg-Ausbauten | Mehr zu tun spät im Spiel. Braucht man für lange Partien im großen Tal. |
-| 4 | **Wachsendes Tal** mit Roden, Funden, Titeln und Übersichtskarte | Der größte Umbau, darum erst, wenn der Rest läuft. |
-| 5 | **Computer schwer** und Feinschliff | Wenn alle Regeln stehen, lernt der Computer sie richtig. |
-| 6 | **Drache** | Spannung für lange Partien. |
-| 7 | **Gemeinsam-Modus** | Baut auf dem Drachen auf. |
+| Schritt | Was | Warum an dieser Stelle | Stand |
+|---|---|---|---|
+| 1 | **Baukasten-Fenster und Computer-Gegner** (leicht und mittel) | Allein spielen geht sofort. Der Baukasten ist das Gerüst für alles Weitere. | gebaut |
+| 2 | **Jahreszeiten** (erst die Regeln, dann die Grafik) | Verändert das Spiel am stärksten, mit wenig neuen Regeln. | gebaut |
+| 3 | **Burgen** mit den 5 Burg-Ausbauten | Mehr zu tun spät im Spiel. Braucht man für lange Partien im großen Tal. | gebaut |
+| 4 | **Wachsendes Tal** mit Roden, Funden, Titeln und Übersichtskarte | Der größte Umbau, darum erst, wenn der Rest läuft. | gebaut (ohne Übersichtskarte) |
+| 5 | **Computer schwer** und Feinschliff | Wenn alle Regeln stehen, lernt der Computer sie richtig. | gebaut |
+| 6 | **Drache** | Spannung für lange Partien. | gebaut |
+| 7 | **Gemeinsam-Modus** | Baut auf dem Drachen auf. | gebaut |
 
 ---
 

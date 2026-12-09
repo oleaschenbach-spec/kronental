@@ -7,8 +7,9 @@
 import { cv, px, hash, vnoise, bayer, sprite, hexRgb } from '../pixel/core.js';
 import * as S from '../pixel/sprites.js';
 import { landSprite } from '../pixel/lands.js';
-import { GRID, key } from '../logic/game.js';
+import { GRID, key, TAL_MIN, TAL_MAX, BLOCK } from '../logic/game.js';
 import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
+import * as XA from '../pixel/extra.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -16,7 +17,7 @@ export const OX = 112, OY = 48;          // linke obere Ecke der Lichtung (Karte
 const N = GRID;
 
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
-const PATHY = new Set(['road', 'settlement', 'city']);
+const PATHY = new Set(['road', 'settlement', 'city', 'castle']);
 
 export function kindOf(c) {
   if (c.type === 'land') return LAND_KIND[c.res];
@@ -49,11 +50,16 @@ function shadow(ctx, x, y, w) {
 
 const cache = {};
 const cached = (k, make) => (cache[k] ||= make());
+// Jahreszeit der Welt (0–3, -1 = keine): färbt Bäume, Felder und Gebäude (siehe pixel/extra.js)
+let SEASON = -1;
+const seasonal = (k, make) => (SEASON < 0 || SEASON === 1 ? cached(k, make) : cached(`${k}~s${SEASON}`, () => XA.seasonize(cached(k, make), SEASON)));
+// Wachsendes Tal: so groß ist die Welt (Kartenkoordinaten), damit alle drei Ringe hineinpassen
+export const BIG_W = 1008, BIG_H = 1008;
 // v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
-export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => S.cellSprite(kind, v));
+export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : S.cellSprite(kind, v)));
 
 function treeSprite(type, v) {
-  return cached(`t${type}${v}`, () => sprite(36, 46, g => {
+  return seasonal(`t${type}${v}`, () => sprite(36, 46, g => {
     if (type === 'pine') S.pine(g, 18, 43, 15 + v * 2);
     else if (type === 'autumn') S.treeRound(g, 18, 43, 5 + v, S.PAL.leafAutumn);
     else if (type === 'abush') S.bush(g, 18, 43, S.PAL.leafAutumn, 3 + v);
@@ -83,6 +89,34 @@ export class World {
     this.groundKey = null;
     this.sceneKey = null;
     this.theme = 'free'; // 'free' = freie Fläche (Experimentell), 1–4 = Hintergründe für Klassisch (classicmaps.js)
+    this.season = -1;    // Jahreszeit (Experimentell, Baustein „Jahreszeiten“)
+    this.big = false;    // wachsendes Tal: die Welt ist größer als der Bildschirm
+    this.tal = null;     // wachsendes Tal: { blocks, cleared } des angezeigten Spielers
+  }
+
+  // Jahreszeit setzen; ändert sich etwas, wird alles neu gezeichnet
+  setSeason(s) {
+    if (s === this.season) return;
+    this.season = s; SEASON = s;
+    this.cloudArt = null;
+    if (this.W) this.resize(this.vw, this.vh);
+  }
+  // Wachsendes Tal an/aus (die Welt wird groß, siehe BIG_W)
+  setBig(on) {
+    if (on === this.big) return false;
+    this.big = on;
+    return true;
+  }
+  // Gebiete des wachsenden Tals (aus game.talBlocks)
+  setTal(blocks) {
+    if (!blocks) { this.tal = null; return; }
+    const cleared = new Set(blocks.filter(b => b.state === 'clear').map(b => b.k));
+    this.tal = { blocks, cleared, key: blocks.map(b => b.k + b.state[0]).join(';') };
+  }
+  // Liegt das Feld im bebaubaren Bereich (Lichtung oder gerodet)?
+  inArea(x, y) {
+    if (x >= 0 && y >= 0 && x < N && y < N) return true;
+    return !!this.tal && this.tal.cleared.has(`${Math.floor(x / BLOCK)},${Math.floor(y / BLOCK)}`);
   }
 
   // Hintergrund wechseln; danach wird alles neu gezeichnet
@@ -100,8 +134,10 @@ export class World {
     return true;
   }
 
-  // Bildschirmgröße in logischen Pixeln
+  // Bildschirmgröße in logischen Pixeln (im wachsenden Tal ist die Welt größer, siehe BIG_W)
   resize(w, h) {
+    this.vw = w; this.vh = h;
+    if (this.big) { w = Math.max(w, BIG_W); h = Math.max(h, BIG_H); }
     this.W = w; this.H = h;
     this.canvas.width = w; this.canvas.height = h;
     this.ctx.imageSmoothingEnabled = false;
@@ -117,6 +153,7 @@ export class World {
   }
 
   setGrid(grid, { targets = [], hide = null } = {}) {
+    if (this.big && !this.tal) this.tal = { blocks: [], cleared: new Set(), key: '' };
     this.grid = grid;
     this.targets = targets;
     this.hide = hide;
@@ -127,7 +164,8 @@ export class World {
   // ---------- Umrechnung ----------
   cellAt(lx, ly) {
     const cx = Math.floor((lx - this.ex - OX) / C), cy = Math.floor((ly - this.ey - OY) / C);
-    return cx >= 0 && cy >= 0 && cx < N && cy < N ? [cx, cy] : null;
+    const [lo, hi] = this.big ? [TAL_MIN, TAL_MAX] : [0, N];
+    return cx >= lo && cy >= lo && cx < hi && cy < hi ? [cx, cy] : null;
   }
   cellPos(cx, cy) { return { x: this.ex + OX + cx * C, y: this.ey + OY + cy * C }; }
 
@@ -138,8 +176,10 @@ export class World {
     if (this.T) return this.buildBaseClassic();
     const img = new ImageData(W, H);
     const d = img.data, kind = new Uint8Array(W * H);
-    const G = S.PAL.grass.map(hexRgb), WA = S.PAL.water.map(hexRgb), SA = S.PAL.sand.map(hexRgb);
-    const EDGE = hexRgb('#2e6a22');
+    const sp = XA.seasonPal(this.season);
+    const G = sp.grass.map(hexRgb), WA = sp.water.map(hexRgb), SA = S.PAL.sand.map(hexRgb);
+    const EDGE = hexRgb(this.season === 3 ? '#a8bccc' : '#2e6a22');
+    const big = this.big;
     const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
     const water = (x, y) => {
       if (y % 5 === 0 && hash(x >> 2, y) % 6 === 0) return WA[2];
@@ -147,7 +187,7 @@ export class World {
     };
     for (let cy = 0; cy < H; cy++) {
       const y = cy - ey;
-      const sx = shoreX(y), rv = rx(y);   // nur einmal pro Zeile berechnen
+      const sx = big ? 1e9 : shoreX(y), rv = big ? -1e9 : rx(y);   // nur einmal pro Zeile berechnen
       for (let cx = 0; cx < W; cx++) {
         const x = cx - ex;
         const i = (cy * W + cx) * 4, k = cy * W + cx;
@@ -203,7 +243,8 @@ export class World {
     const img = new ImageData(new Uint8ClampedArray(this.base.data), W, H);
     const d = img.data;
     const kind = this.kind = new Uint8Array(this.base.kind);
-    const SA = S.PAL.sand.map(hexRgb), PSH = hexRgb('#4c9e2e');
+    const sp = XA.seasonPal(this.season);
+    const SA = (this.season === 3 ? ['#e2dccc', '#cfc6b2', '#b8ae98'] : S.PAL.sand).map(hexRgb), PSH = hexRgb(this.season === 3 ? '#c8d6e6' : this.season === 2 ? '#8a9a34' : '#4c9e2e');
     const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; };
 
     // Wege: Abstand zum nächsten Wegstück, nur rund um die Wege berechnet
@@ -219,7 +260,7 @@ export class World {
       }
     }
     if (this.T) segs.push(...this.T.paths({ X0: -ex - 12, X1: W - ex + 12, Y0: -ey - 12, Y1: H - ey + 12 }));
-    else segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]);
+    else if (!this.big) segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]);
     const pv = new Float32Array(W * H).fill(99);
     const touched = [];
     for (const [x1, y1, x2, y2, r] of segs) {
@@ -250,20 +291,20 @@ export class World {
       if (h % 3) continue;
       const x = gx + (h % 5), y = gy + ((h >>> 4) % 5);
       if (!isGrass(x, y) || !isGrass(x + 2, y)) continue;
-      const c = (h >>> 8) % 4 === 0 ? S.PAL.grass[3] : S.PAL.grass[2];
+      const c = (h >>> 8) % 4 === 0 ? sp.grass[3] : sp.grass[2];
       px(ctx, c, x, y); px(ctx, c, x + 1, y - 1); px(ctx, c, x + 2, y);
     }
     const FL = [['#ffffff', '#ffd84a'], ['#ffd84a', '#f08a20'], ['#ff7aa8', '#ffffff'], ['#8ab8ff', '#ffffff'], ['#ff5a4a', '#ffd84a']];
     const f0 = (-ex % 11 + 11) % 11, f1 = (-ey % 11 + 11) % 11;
     for (let gy = f1 + 2; gy < H; gy += 11) for (let gx = f0 + 2; gx < W; gx += 11) {
       const h = hash((gx - ex) * 3, (gy - ey) * 7);
-      if (h % 4) continue;
+      if (h % 4 || (h >>> 13) % 100 >= sp.flowers * 100) continue;
       const x = gx + (h % 7), y = gy + ((h >>> 5) % 7);
       if (!isGrass(x - 1, y) || !isGrass(x + 1, y) || !isGrass(x, y - 1) || !isGrass(x, y + 1)) continue;
       const cell = this.cellAt(x, y);
       if (cell && grid[key(...cell)]) continue;
       const [p, c] = FL[(h >>> 9) % FL.length];
-      px(ctx, p, x - 1, y); px(ctx, p, x + 1, y); px(ctx, p, x, y - 1); px(ctx, S.PAL.grass[2], x, y + 1); px(ctx, c, x, y);
+      px(ctx, p, x - 1, y); px(ctx, p, x + 1, y); px(ctx, p, x, y - 1); px(ctx, sp.grass[2], x, y + 1); px(ctx, c, x, y);
     }
     this.ground = gc;
   }
@@ -277,6 +318,7 @@ export class World {
     const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
     const X0 = -ex - 20, X1 = this.W - ex + 20, Y0 = -ey - 6, Y1 = this.H - ey + 46;
     if (this.T) this.T.outer({ X0, X1, Y0, Y1 }, add, o => list.push(o));
+    else if (this.big) this.outerTal(add, { X0, X1, Y0, Y1 });
     else this.outerFree(list, add, { X0, X1, Y0, Y1 });
     list.sort((a, b) => a.y - b.y);
 
@@ -296,6 +338,21 @@ export class World {
     fg.setTransform(1, 0, 0, 1, 0, 0);
     this.drawEdgeClouds(fg);
     this.frontLayer = fc;
+  }
+
+  // Wachsendes Tal: hinter dem dritten Ring Berge und dichter Wald
+  outerTal(add, { X0, X1, Y0, Y1 }) {
+    const L = OX + TAL_MIN * C - 4, R = OX + TAL_MAX * C + 4, T = OY + TAL_MIN * C - 4, B = OY + TAL_MAX * C + 10;
+    const sx = Math.floor(X0 / 10) * 10, sy = Math.floor(Y0 / 10) * 10;
+    for (let gy = sy; gy < Y1; gy += 10) for (let gx = sx; gx < X1; gx += 10) {
+      const h = hash(gx, gy + 555);
+      const x = gx + (h % 7) - 3, y = gy + ((h >>> 3) % 7) - 3;
+      if (x > L && x < R && y > T && y < B) continue;
+      const far = Math.max(L - x, x - R, T - y, y - B);
+      const n = vnoise(x, y, 40);
+      if (y < T && far > 30 && n > 0.45) add(x, y, 'peak', (h >>> 9) % 3);
+      else add(x, y, n < 0.5 ? 'pine' : 'tree', (h >>> 12) % 3, 6);
+    }
   }
 
   // Freie Fläche (Experimentell): Berge oben links, Wald, Fluss mit Brücke, Meer rechts
@@ -342,7 +399,7 @@ export class World {
   rebuild() {
     if (!this.scene) return;
     // Nichts geändert? Dann bleibt das fertige Bild stehen.
-    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide;
+    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '');
     if (sk === this.sceneKey) return;
     this.sceneKey = sk;
     this.drawGround();
@@ -359,12 +416,15 @@ export class World {
 
     // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen).
     // Klassisch ist die Lichtung nur das Band der Zeilen 3 bis 9, der Rest gehört zur Landschaft.
-    const [r0, r1] = this.T ? [3, 9] : [0, N - 1];
-    for (let cy = r0; cy <= r1; cy++) for (let cx = 0; cx < N; cx++) {
+    const [r0, r1] = this.T ? [3, 9] : this.big ? [TAL_MIN, TAL_MAX - 1] : [0, N - 1];
+    const [c0, c1] = this.big ? [TAL_MIN, TAL_MAX - 1] : [0, N - 1];
+    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
       const k = key(cx, cy);
       if (grid[k] || this.targetSet.has(k)) continue;
+      if (this.big && !this.inArea(cx, cy)) continue;
       const h = hash(cx * 7 + 3, cy * 13 + 5);
-      const border = cx === 0 || cy === r0 || cx === N - 1 || cy === r1;
+      const border = this.big ? [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !this.inArea(cx + a, cy + b))
+        : cx === 0 || cy === r0 || cx === N - 1 || cy === r1;
       const x = OX + cx * C + 6 + (h % 12), y = OY + cy * C + 10 + ((h >>> 4) % 12);
       if (border && h % 3 === 0) add(x, y, h % 2 ? 'tree' : 'pine', (h >>> 6) % 2, 6);
       else if (h % 5 === 0) add(x, y, 'bush', (h >>> 6) % 2);
@@ -394,16 +454,66 @@ export class World {
       list.push({ y, draw: ctx => ctx.drawImage(villager((h >>> 8) % 4), x - 6, y - 12) });
     }
 
+    if (this.big && this.tal) this.addWild(list, add);
+
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.draw(g);
+    if (this.big && this.tal) this.drawFog(g);
     g.restore();
     g.drawImage(this.frontLayer, 0, 0);
   }
 
+  // Wachsendes Tal: dichter Wald auf allen ungerodeten Gebieten, Räuberlager
+  addWild(list, add) {
+    for (const b of this.tal.blocks) {
+      if (b.state === 'clear') continue;
+      const x0 = OX + b.bx * BLOCK * C, y0 = OY + b.by * BLOCK * C, S4 = BLOCK * C;
+      if (b.state === 'camp') {
+        const art = cached('camp', () => XA.robberCamp(S4 - 8, S4 - 14));
+        list.push({ y: y0 + S4 - 8, draw: g => g.drawImage(art, x0 + 4, y0 + 8) });
+        for (const [dx, dy] of [[4, 10], [S4 - 6, 12], [6, S4 - 2], [S4 - 8, S4]]) add(x0 + dx, y0 + dy, 'pine', 1, 6);
+        continue;
+      }
+      for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
+        const h = hash(b.bx * 97 + i * 7, b.by * 89 + j * 11);
+        const x = x0 + 6 + i * 10 + (h % 5) - 2, y = y0 + 12 + j * 10 + ((h >>> 4) % 5) - 2;
+        const t = (h >>> 9) % 10;
+        add(x, y, t < 4 ? 'pine' : t < 8 ? 'tree' : t < 9 ? 'autumn' : 'bush', (h >>> 13) % 3, t < 8 ? 6 : 0);
+      }
+    }
+  }
+  // Nebelschleier über der Wildnis (je weiter draußen, desto dichter)
+  drawFog(g) {
+    const k = [this.tal.key, this.season, this.W, this.H, this.ex, this.ey].join('|');
+    if (this.fogKey !== k) {
+      this.fogKey = k;
+      const [c, f] = cv(this.W, this.H);
+      const fogCol = this.season === 3 ? [236, 242, 250] : [232, 240, 236];
+      const img = f.createImageData(this.W, this.H), d = img.data;
+      // in 2 × 2 Pixeln (passt zur Pixel-Art und geht schneller); je weiter vom Fürstentum, desto dichter
+      for (let Y = 0; Y < this.H; Y += 2) for (let X = 0; X < this.W; X += 2) {
+        const cx = (X - this.ex - OX) / C, cy = (Y - this.ey - OY) / C;
+        if (this.inArea(Math.floor(cx), Math.floor(cy))) continue;
+        const dist = Math.max(0, -cx, cx - N, -cy, cy - N);
+        const n = vnoise(X, Y, 30) + bayer(X >> 1, Y >> 1) * 0.2;
+        const a = Math.max(0, Math.min(0.62, 0.04 + dist * 0.022 + (n - 0.5) * 0.4));
+        if (a < 0.06) continue;
+        for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+          if (X + ox >= this.W || Y + oy >= this.H) continue;
+          const i = ((Y + oy) * this.W + X + ox) * 4;
+          d[i] = fogCol[0]; d[i + 1] = fogCol[1]; d[i + 2] = fogCol[2]; d[i + 3] = Math.round(a * 255);
+        }
+      }
+      f.putImageData(img, 0, 0);
+      this.fogLayer = c;
+    }
+    g.drawImage(this.fogLayer, -this.ex, -this.ey);
+  }
+
   // Bild für ein Feld. Landschaften kommen aus Entwurf 1 (lands.js); landArt kann sie ersetzen (Vergleichsseite).
   artFor(c) {
-    if (c.type !== 'land') return cellArt(kindOf(c));
-    return this.landArt ? this.landArt(c.res) : landSprite(1, c.res);
+    if (c.type !== 'land') { const k = kindOf(c), v = S.artVersion(k); return seasonal(`cell${k}_${v}`, () => cellArt(k, v)); }
+    return this.landArt ? this.landArt(c.res) : seasonal(`land${c.res}`, () => landSprite(1, c.res));
   }
 
   // Goldene Punkte: so viele Rohstoffe liegen auf der Landschaft (0 bis 3)
@@ -529,12 +639,30 @@ export class World {
     }
   }
 
+  // Jahreszeit im Spiel: Blüten im Frühling, Laub im Herbst, Schnee im Winter
+  drawSeasonFx(ctx, sec) {
+    const { W, H } = this, s = this.season;
+    const n = s === 3 ? Math.round(W * H / 5000) : Math.round(W * H / 14000);
+    const COL = s === 0 ? [['#ffb0d0', '#ffffff'], ['#ffffff', '#ffd0e4']] : s === 2 ? [['#f2c23a', '#b0700c'], ['#dc6a1e', '#8a4a10'], ['#f08a4a', '#a8401c']] : [['#ffffff', '#e4eef8']];
+    for (let i = 0; i < n; i++) {
+      const h = hash(i, 777 + s);
+      const sp = s === 3 ? 9 + (h >>> 5) % 8 : 6 + (h >>> 5) % 6;
+      const x = Math.round(((h % (W + 40)) + sec * sp * (s === 3 ? 0.3 : 0.8)) % (W + 40) - 20 + Math.sin(sec * 1.1 + i) * 6);
+      const y = Math.round((((h >>> 10) % (H + 40)) + sec * (s === 3 ? sp : sp * 1.6)) % (H + 40) - 20);
+      const [a, b] = COL[i % COL.length];
+      if (s === 3) { px(ctx, a, x, y, (h >>> 3) % 3 === 0 ? 2 : 1, (h >>> 3) % 3 === 0 ? 2 : 1); continue; }
+      if (Math.sin(sec * 3 + i * 1.7) > 0) { px(ctx, a, x, y, 2, 1); px(ctx, b, x + 1, y + 1, 1, 1); }
+      else { px(ctx, a, x, y, 1, 2); px(ctx, b, x + 1, y, 1, 1); }
+    }
+  }
+
   // Ein Bild pro Bildschirm-Aktualisierung
   frame(t) {
     const ctx = this.ctx;
     if (!this.scene) return;
     ctx.drawImage(this.scene, 0, 0);
     if (this.ambient) this.drawAmbient(ctx, t);
+    else if (this.season === 0 || this.season === 2 || this.season === 3) this.drawSeasonFx(ctx, t / 1000);
 
     // Leuchtende Bauplätze (pulsieren sanft)
     if (this.targets.length) {
