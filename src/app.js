@@ -108,8 +108,8 @@ export class App {
     return { side, cx, moved: this.world.setShift(dx, dy) };
   }
 
-  // Hintergrund: Klassisch der gewählte (Einstellungen), Experimentell die freie Fläche
-  themeFor(g) { return g.mode === 'exp' ? 'free' : this.settings.cmap; }
+  // Hintergrund: Klassisch die vor dem Start gewählte Landschaft (g.cmap), Experimentell die freie Fläche
+  themeFor(g) { return g.mode === 'exp' ? 'free' : [1, 2, 3].includes(g.cmap) ? g.cmap : 1; }
   // Klassisch liegt das Dorf eine Reihe höher, damit unter ihm Fluss, Strand oder See zu sehen sind
   shiftFor(g) { return g.mode === 'exp' ? 0 : -C; }
   // Hintergrund und Verschiebung zusammen setzen, damit nur einmal neu gezeichnet wird
@@ -453,6 +453,7 @@ export class App {
       }
       case 'setupgo': { const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break; }
       // Klassisch: Gegner wählen; allein im Tal: Bausteine wählen
+      case 'cmap': if ([1, 2, 3].includes(+d.v)) { this.settings.cmap = +d.v; saveSettings(this.settings); hud.classicSetupModal(); } break;
       case 'copp': if (['human', 'easy', 'medium', 'hard'].includes(d.v)) { this.settings.classicOpp = d.v; saveSettings(this.settings); hud.classicSetupModal(); } break;
       case 'solorule': {
         const v = JSON.parse(d.v);
@@ -963,6 +964,6 @@ export class App {
     const rules = slot === 'classic' ? { opp: s.classicOpp }
       : slot === 'solo' ? { ...s.solo, opp: 'solo', end: 'endless', tal: true }
       : s.rules;
-    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode: slot === 'classic' ? 'classic' : 'exp', rules }), false);
+    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode: slot === 'classic' ? 'classic' : 'exp', rules, cmap: s.cmap }), false);
   }
 }

@@ -6,12 +6,12 @@ import {
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
-  cmapIconUrl, dragonHeadUrl,
+  cmapPreviewUrl, dragonHeadUrl,
 } from './uiart.js';
 import { dragonBig, dragonShadow } from '../pixel/extra.js';
 import { PRESETS } from '../app.js';
 import { kindOf, C } from '../render/world.js';
-import { CMAP_NAMES } from '../render/classicmaps.js';
+import { CMAP_NAMES, CMAP_TEXT } from '../render/classicmaps.js';
 import { artVersion } from '../pixel/sprites.js';
 
 const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
@@ -775,7 +775,7 @@ export class Hud {
     const W = 168;
     const M = {
       classic: { title: 'Klassisch', icon: 'krone', sub: 'gegen Mensch oder Computer',
-        about: 'Wie in den Regeln: Siedlungen und Straßen liegen in einer Reihe, du baust nach links und rechts. Landschaften liegen schräg darüber und darunter, Ausbauten direkt über und unter dem Ort. Du spielst gegen einen zweiten Menschen am selben Gerät oder gegen den Computer.' },
+        about: 'Wie in den Regeln: Siedlungen und Straßen liegen in einer Reihe, du baust nach links und rechts. Landschaften liegen schräg darüber und darunter, Ausbauten direkt über und unter dem Ort. Du spielst gegen einen zweiten Menschen am selben Gerät oder gegen den Computer. Vor dem Start suchst du dir eine Landschaft aus.' },
       exp: { title: 'Experimentell', icon: 'trank', sub: 'Bausteine wählen',
         about: 'Freie Fläche: Du baust in alle Richtungen. Im Baukasten wählst du dazu Bausteine: Computer-Gegner, Jahreszeiten, Burgen, wachsendes Tal, Drache und gemeinsames Spiel.' },
       solo: { title: 'Allein im Tal', icon: 'axt', sub: 'Jahreszeiten, Burgen, Drache',
@@ -801,7 +801,8 @@ export class Hud {
 
   // Klassisch: gegen wen? Ein zweiter Mensch am selben Gerät oder einer der drei Computer-Gegner
   classicSetupModal() {
-    const cur = this.set.classicOpp;
+    const cur = this.set.classicOpp, map = this.set.cmap;
+    const maptile = n => `<button class="maptile ${map === n ? 'sel' : ''}" data-act="cmap" data-v="${n}">${img(cmapPreviewUrl(n))}<b>${CMAP_NAMES[n]}</b><small>${CMAP_TEXT[n]}</small></button>`;
     const tile = (o, label, sub, pic) => `<button class="vtile ${cur === o ? 'sel' : ''}" data-act="copp" data-v="${o}">${pic}<b>${label}</b><span>${sub}</span></button>`;
     const opp = ['human', 'easy', 'medium', 'hard'].map(o => o === 'human'
       ? tile('human', 'Mensch', '2 Spieler', img(crestUrl(1), 'otile'))
@@ -810,6 +811,7 @@ export class Hud {
       ${head('Klassisch: Neues Spiel', 'krone')}
       <div class="spanel"><div class="shead">Gegner</div><div class="vtiles opp">${opp}</div>
         <div class="snote">${cur === 'human' ? 'Ihr spielt zu zweit an einem Gerät und gebt es nach jedem Zug weiter.' : G.BOTS[cur].text}</div></div>
+      <div class="spanel"><div class="shead">Landschaft</div><div class="maps3">${[1, 2, 3].map(maptile).join('')}</div></div>
       <div class="mbtns">${plankBtn('pmode', 72, 22, 'wood', '<span>Zurück</span>', 17)}${plankBtn('setupgo', 96, 22, 'royal', `${ic('pfeil')}<span>Los geht's</span>`, 18)}</div>`, 'setup');
   }
 
@@ -904,16 +906,9 @@ export class Hud {
           ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="snote">Gilt ab dem nächsten Spiel (jetzt ${G.winTarget(this.g)}).</div>` : ''}
         </div>
       </div>
-      <div class="sgrid">
-        <div class="spanel">
-          <div class="shead">Kartenbilder</div>
-          <div class="snote">Jedes Gebäude und jede Figur gibt es in 3 Versionen.</div>
-          <div class="srow2">${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
-        </div>
-        <div class="spanel">
-          <div class="shead">Landschaft im klassischen Spiel</div>
-          <div class="vtiles maps">${[1, 2, 3, 4].map(v => `<button class="vtile ${s.cmap === v ? 'sel' : ''}" data-act="set" data-k="cmap" data-v="${v}">${img(cmapIconUrl(v), 'mapic')}<span>${CMAP_NAMES[v]}</span></button>`).join('')}</div>
-        </div>
+      <div class="spanel">
+        <div class="shead">Kartenbilder</div>
+        <div class="srow2"><span class="snote">Jedes Gebäude und jede Figur gibt es in 3 Versionen. In der Übersicht siehst du sie nebeneinander und tippst die an, die dir gefällt.</span>${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
       </div>
       <div class="spanel">
         <div class="shead">Spielgefühl</div>

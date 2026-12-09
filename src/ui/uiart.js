@@ -5,8 +5,9 @@ import * as T from '../pixel/title.js';
 import { cellArt } from '../render/world.js';
 import { landSprite } from '../pixel/lands.js';
 import * as K from '../pixel/cards.js';
-import { cmapIcon } from '../render/classicmaps.js';
 import * as X from '../pixel/extra.js';
+import { World, C } from '../render/world.js';
+import { createGame } from '../logic/game.js';
 
 // Landschaften sehen überall aus wie im Spiel (Entwurf 1)
 const LAND_RES = { wald: 'holz', huegel: 'lehm', weide: 'wolle', acker: 'getreide', gebirge: 'erz', gold: 'gold' };
@@ -14,8 +15,15 @@ const artOf = (kind, v) => (LAND_RES[kind] ? landSprite(1, LAND_RES[kind]) : cel
 
 const cache = {};
 const url = (k, make) => (cache[k] ||= make().toDataURL());
-// Vorschaubild eines Hintergrunds für den klassischen Modus
-export const cmapIconUrl = n => url('cmap' + n, () => cmapIcon(n));
+// Vorschaubild einer Landschaft im klassischen Spiel: die ganze Karte mit einem Fürstentum wie beim Start
+export const cmapPreviewUrl = n => url('cprev' + n, () => {
+  const w = new World(document.createElement('canvas'));
+  w.theme = n;
+  w.setShift(0, -C);
+  w.resize(512, 384);
+  w.setGrid(createGame({ mode: 'classic', cmap: n }).players[0].grid);
+  return w.scene;
+});
 
 const anyIcon = name => (X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
 export const iconUrl = name => url('i' + name, () => anyIcon(name));
