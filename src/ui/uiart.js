@@ -6,6 +6,7 @@ import { cellArt } from '../render/world.js';
 import { landSprite } from '../pixel/lands.js';
 import * as K from '../pixel/cards.js';
 import * as X from '../pixel/extra.js';
+import { cloudWallArt, cloudWallPreview } from '../pixel/clouds.js';
 import { World, C } from '../render/world.js';
 import { createGame } from '../logic/game.js';
 
@@ -179,19 +180,6 @@ export function textWidth(text, size = 9, weight = 600) {
   return Math.ceil(measureCtx.measureText(text).width);
 }
 
-// Wolkenwand für den Wechsel zwischen den Fürstentümern (eine Hälfte; side = 1 links, -1 rechts)
-export function cloudWall(w, h, side) {
-  const [c, g] = cv(w, h);
-  const edge = side > 0 ? w - 26 : 26;
-  g.fillStyle = '#ffffff';
-  if (side > 0) g.fillRect(0, 0, edge, h); else g.fillRect(edge, 0, w - edge, h);
-  for (let y = -10, i = 0; y < h + 20; y += 22, i++) {
-    S.cloud(g, edge + side * (4 + (i % 3) * 5), y, 16 + (i % 2) * 5, 40 + i * 7 + (side > 0 ? 0 : 100));
-  }
-  // weiche Schatten in der Fläche
-  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
-    const inner = side > 0 ? x < edge - 2 : x > edge + 2;
-    if (inner && vnoise(x, y, 30) > 0.68 && (x + y) % 4 === 0) px(g, '#e8f0fa', x, y, 2, 2);
-  }
-  return c.toDataURL();
-}
+// Wolkendecke für den Wechsel zwischen den Fürstentümern (eine Hälfte; side = 1 links, -1 rechts; design 1–3)
+export const cloudWall = (w, h, side, design = 1) => cloudWallArt(w, h, side, design).toDataURL();
+export const cloudPreviewUrl = n => url('cwall' + n, () => cloudWallPreview(n));

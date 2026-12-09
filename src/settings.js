@@ -8,11 +8,12 @@ export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
 // art: gewählte Bildversion (1–3) je Karte, z. B. { saegewerk: 2 }; fehlt eine Karte, gilt der Standard (DEFAULT_ART in src/pixel/sprites.js)
 // test: Testmodus, alle Landschaften beider Spieler sind immer voll (unendlich Rohstoffe)
 // cmap: zuletzt gewählte Landschaft für ein neues klassisches Spiel (1–3, siehe src/render/classicmaps.js)
+// cwall: Design der Wolkendecke beim Spielerwechsel (1–3, siehe src/pixel/clouds.js)
 // rules: zuletzt gewählte Bausteine für „Experimentell“ (siehe normRules in src/logic/game.js)
 // showBot: Züge des Computer-Gegners Schritt für Schritt zeigen
 // classicOpp: Gegner im klassischen Spiel ('human' oder Computer 'easy' / 'medium' / 'hard')
 // solo: Bausteine für „Allein im Tal“ (Jahreszeiten, Burgen, Drache)
-export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, cmap: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
+export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, cmap: 1, cwall: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
   classicOpp: 'human', solo: { seasons: true, castles: true, dragon: 'off' } };
 
 export function loadSettings() {
@@ -21,6 +22,7 @@ export function loadSettings() {
     s.names = [0, 1].map(i => (typeof s.names?.[i] === 'string' && s.names[i].trim()) || DEFAULT_NAMES[i]);
     if (![10, 12, 15].includes(s.winVp)) s.winVp = DEFAULTS.winVp;
     if (![1, 2, 3].includes(s.cmap)) s.cmap = DEFAULTS.cmap;
+    if (![1, 2, 3].includes(s.cwall)) s.cwall = DEFAULTS.cwall;
     if (!s.rules || typeof s.rules !== 'object') s.rules = { ...DEFAULTS.rules };
     if (!['human', 'easy', 'medium', 'hard'].includes(s.classicOpp)) s.classicOpp = 'human';
     if (!s.solo || typeof s.solo !== 'object') s.solo = { ...DEFAULTS.solo };

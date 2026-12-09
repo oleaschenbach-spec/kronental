@@ -323,6 +323,11 @@ Im Startbild: **„Spielen“ → Klassisch oder Experimentell**, danach jeweils
 - **Ausbauten** liegen direkt über und unter ihrem Ort: Siedlung 2 Plätze (1 oben, 1 unten), Stadt 4 Plätze (je 2 übereinander, erst der innere, dann der äußere).
 - Start wie bisher: Siedlung – Straße – Siedlung mit 6 Landschaften. Auf dem 12 Felder breiten Raster passen so alle 5 Siedlungen.
 
+**Wolken beim Spielerwechsel** (Einstellungen, `src/pixel/clouds.js`, `settings.cwall`): drei Designs für die Wolkendecke, die sich beim Wechsel zuzieht. Wer eins antippt, sieht die Wolken gleich einmal zu- und aufgehen.
+- **Watte:** weiße Haufenwolken am hellen Tag
+- **Abendrot:** pfirsichfarben, die Oberkanten leuchten golden, violette Schatten
+- **Märchen:** blasse Wolken mit Kringeln und goldenen Sternen
+
 **Landschaft im klassischen Spiel** (`src/render/classicmaps.js`): Im Fenster „Klassisch: Neues Spiel“ wählt man unter dem Gegner auch die Landschaft (drei Vorschaubilder), dann „Los geht's“. Die zuletzt gewählte ist beim nächsten Mal vorausgewählt (`settings.cmap`). Die Wahl steht im Spielstand (`g.cmap`, 1–3), „Fortsetzen“ spielt also in derselben Landschaft weiter. Alte Spielstände ohne Wahl bekommen das Flusstal. Das Dorf liegt in einem breiten Band, der Weg läuft links und rechts aus dem Bild, und das Dorf ist eine Reihe höher gerückt, damit darunter etwas zu sehen ist.
 - **Flusstal:** Fluss unter dem Dorf, dahinter Herbstwald, oben Wald und Berge, ein Seitenweg mit Brücke
 - **Küste:** Sandstrand und Meer unter dem Dorf, Steg mit Ruderboot, Segelschiffe, oben Kiefernwald und Felsen

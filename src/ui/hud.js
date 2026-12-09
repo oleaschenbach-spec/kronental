@@ -6,13 +6,14 @@ import {
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
-  cmapPreviewUrl, dragonHeadUrl,
+  cmapPreviewUrl, cloudPreviewUrl, dragonHeadUrl,
 } from './uiart.js';
 import { dragonBig, dragonShadow } from '../pixel/extra.js';
 import { PRESETS } from '../app.js';
 import { kindOf, C } from '../render/world.js';
 import { CMAP_NAMES, CMAP_TEXT } from '../render/classicmaps.js';
 import { artVersion } from '../pixel/sprites.js';
+import { CWALL_NAMES } from '../pixel/clouds.js';
 
 const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
 const ic = (name, cls = '') => img(iconUrl(name), cls);
@@ -906,9 +907,16 @@ export class Hud {
           ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="snote">Gilt ab dem nächsten Spiel (jetzt ${G.winTarget(this.g)}).</div>` : ''}
         </div>
       </div>
-      <div class="spanel">
-        <div class="shead">Kartenbilder</div>
-        <div class="srow2"><span class="snote">Jedes Gebäude und jede Figur gibt es in 3 Versionen. In der Übersicht siehst du sie nebeneinander und tippst die an, die dir gefällt.</span>${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
+      <div class="sgrid">
+        <div class="spanel">
+          <div class="shead">Kartenbilder</div>
+          <div class="snote">Jedes Gebäude und jede Figur gibt es in 3 Versionen.</div>
+          <div class="srow2">${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
+        </div>
+        <div class="spanel">
+          <div class="shead">Wolken beim Spielerwechsel</div>
+          <div class="vtiles clouds">${[1, 2, 3].map(v => `<button class="vtile ${s.cwall === v ? 'sel' : ''}" data-act="set" data-k="cwall" data-v="${v}">${img(cloudPreviewUrl(v), 'cwic')}<span>${CWALL_NAMES[v]}</span></button>`).join('')}</div>
+        </div>
       </div>
       <div class="spanel">
         <div class="shead">Spielgefühl</div>

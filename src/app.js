@@ -186,6 +186,14 @@ export class App {
     saveSettings(this.settings);
     this.hud.settingsModal();
     if (this.screen === 'game') this.refresh();
+    // Neue Wolkendecke gleich einmal zeigen
+    if (k === 'cwall') { this.applyClouds(); this.hud.clouds(() => {}); }
+  }
+  // Wolkendecke im gewählten Design für die aktuelle Bildschirmgröße
+  applyClouds() {
+    const w = this.world.W, h = this.world.H;
+    const half = Math.ceil(w / 2) + 30, d = this.settings.cwall;
+    this.hud.setCloudImages(cloudWall(half, h, 1, d), cloudWall(half, h, -1, d));
   }
 
   // ---------- Bildschirmgröße ----------
@@ -209,7 +217,7 @@ export class App {
     this.sizeCanvas();
     this.homeZoom();
     if (this.screen === 'title' && this.hud.titleShown) this.hud.placeTitle(this.titleLayout);
-    this.hud.setCloudImages(cloudWall(Math.ceil(w / 2) + 30, h, 1), cloudWall(Math.ceil(w / 2) + 30, h, -1));
+    this.applyClouds();
     this.refresh();
   }
 
