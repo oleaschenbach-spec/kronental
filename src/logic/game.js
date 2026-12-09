@@ -1,6 +1,6 @@
 // Spiellogik ohne Grafik. Alles, was hier passiert, kann später der Host
 // für beide Spieler ausführen (Online-Modus).
-import { CARDS, DECK, EVENTS, EVENT_DECK } from '../data/cards.js';
+import { CARDS, DECK, CASTLE_DECK, EVENTS, EVENT_DECK } from '../data/cards.js';
 
 export const GRID = 12;
 export const WIN_VP = 12;
@@ -11,9 +11,11 @@ export const COST = {
   road: { lehm: 2, holz: 1 },
   settlement: { holz: 1, wolle: 1, lehm: 1, getreide: 1 },
   city: { erz: 3, getreide: 2 },
+  castle: { erz: 3, lehm: 2, gold: 1 },
 };
 // Vorrat pro Spieler. (Früher teilten sich beide einen Vorrat; war er leer, kam oft keiner mehr auf 12 Punkte.)
-export const SUPPLY = { road: 10, settlement: 5, city: 4 };
+// Burgen gibt es nur mit dem Baustein „Burgen“ (sonst 0 im Vorrat).
+export const SUPPLY = { road: 10, settlement: 5, city: 4, castle: 2 };
 // Stapel der neuen Landschaften: genug für 2 Landschaften je Siedlung beider Spieler
 const LAND_STACK = ['holz', 'lehm', 'wolle', 'getreide', 'erz'].flatMap(r => [r, r, r, r]).concat(['gold', 'gold']);
 
@@ -27,6 +29,94 @@ export const MODES = ['classic', 'exp'];
 export const MODE_NAME = { classic: 'Klassisch', exp: 'Experimentell' };
 export const ROW = 6; // Klassisch: die Reihe mit Siedlungen, Städten und Straßen
 const classic = g => g.mode !== 'exp';
+
+// ---------- Bausteine (nur Experimentell, siehe EXPERIMENTELL.md) ----------
+// opp: Gegner ('human' oder Computer 'easy' / 'medium' / 'hard')
+// end: Spielende ('vp' = Siegpunkte, 'fame' = Ruhm-Ziel 30, 'endless' = nie)
+// seasons, castles, tal: Jahreszeiten, Burgen, wachsendes Tal
+// dragon: 'off' / 'cozy' (gemütlich) / 'danger' (gefährlich); coop: gemeinsam gegen das Tal
+export const NO_RULES = { opp: 'human', end: 'vp', seasons: false, castles: false, tal: false, dragon: 'off', coop: false };
+export const OPPONENTS = ['human', 'easy', 'medium', 'hard'];
+export const BOTS = {
+  easy: { name: 'Müllerin Grete', title: 'Leicht', text: 'Baut, was sie bezahlen kann. Gut zum Lernen.' },
+  medium: { name: 'Kaufherr Anselm', title: 'Mittel', text: 'Spart klug, mag Handel und Flotten.' },
+  hard: { name: 'Herzog Raban', title: 'Schwer', text: 'Kämpft um jeden Vorteil.' },
+};
+export const FAME_GOAL = 30;
+export function normRules(r = {}) {
+  const o = { ...NO_RULES };
+  if (r && typeof r === 'object') {
+    if (OPPONENTS.includes(r.opp)) o.opp = r.opp;
+    if (['vp', 'fame', 'endless'].includes(r.end)) o.end = r.end;
+    for (const k of ['seasons', 'castles', 'tal', 'coop']) o[k] = !!r[k];
+    if (['off', 'cozy', 'danger'].includes(r.dragon)) o.dragon = r.dragon;
+  }
+  if (o.end !== 'vp') o.tal = true;            // Ruhm und endlos gibt es nur im wachsenden Tal
+  if (o.coop) { o.opp = 'human'; if (o.dragon === 'off') o.dragon = 'cozy'; } // gemeinsam: zwei Menschen, mit Drache
+  return o;
+}
+export const rules = g => g.opts || NO_RULES;
+const R = rules;
+// Ist dieser Spieler der Computer?
+export const isBot = (g, i) => i === 1 && OPPONENTS.includes(R(g).opp) && R(g).opp !== 'human';
+export const botLevel = g => (R(g).opp === 'human' ? null : R(g).opp);
+
+// ---------- Jahreszeiten ----------
+export const SEASON_LEN = 8, YEAR = 32;
+export const SEASONS = [
+  { id: 'fruehling', name: 'Frühling', boost: 'wolle', icon: 'bluete', text: 'Lämmer kommen zur Welt: Weiden ernten doppelt.' },
+  { id: 'sommer', name: 'Sommer', boost: 'gold', icon: 'sonne', text: 'Niedriges Wasser: Goldflüsse ernten doppelt. Turniersieger bekommen 2 Rohstoffe.' },
+  { id: 'herbst', name: 'Herbst', boost: 'getreide', icon: 'blatt', text: 'Erntezeit: Äcker ernten doppelt. Am letzten Herbsttag ist Erntefest.' },
+  { id: 'winter', name: 'Winter', boost: 'holz', icon: 'schnee', text: 'Holzschlag: Wälder ernten doppelt. Äcker und Weiden ruhen, Räuber kommen schon ab 6 Rohstoffen.' },
+];
+// Jahreszeit eines Tages (0–3), -1 ohne Jahreszeiten. Vor dem ersten Tag gilt Tag 1.
+export const seasonOf = (g, day = g.day) => (R(g).seasons ? Math.floor(((Math.max(1, day) - 1) % YEAR) / SEASON_LEN) : -1);
+export const yearOf = (g, day = g.day) => Math.floor((Math.max(1, day) - 1) / YEAR) + 1;
+// Tag innerhalb der Jahreszeit (1–8)
+export const seasonDay = (g, day = g.day) => ((Math.max(1, day) - 1) % SEASON_LEN) + 1;
+const WINTER = 3;
+
+// ---------- Wachsendes Tal ----------
+// Rund um die Lichtung (12 × 12) liegen Gebiete aus 4 × 4 Feldern in drei Ringen.
+export const BLOCK = 4, RINGS = 3;
+export const TAL_MIN = -BLOCK * RINGS, TAL_MAX = GRID + BLOCK * RINGS; // Felder -12 … 23
+export const blockOf = (x, y) => [Math.floor(x / BLOCK), Math.floor(y / BLOCK)];
+export const bkey = (bx, by) => `${bx},${by}`;
+export const ringOf = (bx, by) => Math.max(0, -bx, bx - 2, -by, by - 2);
+export const CLEAR_COST = [null, { holz: 2, getreide: 1 }, { holz: 3, getreide: 1, erz: 1 }, { holz: 3, getreide: 2, erz: 1 }];
+export const FINDS = {
+  leer: { n: 6, title: 'Stille Lichtung', text: 'Nur freies Land, ein schöner Platz zum Bauen.' },
+  ruine: { n: 3, title: 'Alte Ruine', text: 'Zwischen den Steinen liegt eine Karte. Such dir eine aus der Auslage aus.' },
+  quelle: { n: 2, title: 'Quelle', text: 'Frisches Wasser! Eine Landschaft deiner Wahl wird sofort voll.' },
+  schatz: { n: 2, title: 'Vergessener Schatz', text: 'Eine alte Truhe: Such dir 2 Rohstoffe aus.' },
+  lager: { n: 2, title: 'Räuberlager', text: 'Räuber hausen hier. Ab Ritterstärke 3 vertreibst du sie (+1 Ruhm, 2 Rohstoffe), dann ist das Gebiet frei.' },
+  hain: { n: 1, title: 'Heiliger Hain', text: 'Ein glitzernder Goldfluss liegt schon da.' },
+  baum: { n: 1, title: 'Riesenbaum', text: 'Ein uralter Baum: +1 Ruhm. Er darf nicht gefällt werden.' },
+};
+const FIND_STACK = Object.entries(FINDS).flatMap(([id, f]) => Array(f.n).fill(id));
+
+// Titel im wachsenden Tal: wer etwas zuerst schafft (bringen je 1 Ruhm)
+export const TITLES = [
+  { id: 'entdecker', name: 'Entdecker', text: '4 Gebiete gerodet', icon: 'lupe', test: (g, p) => p.cleared.length >= 4 },
+  { id: 'grossentdecker', name: 'Großer Entdecker', text: '10 Gebiete gerodet', icon: 'lupe', test: (g, p) => p.cleared.length >= 10 },
+  { id: 'waelder', name: 'Herr der Wälder', text: '5 Wälder', icon: 'holz', test: (g, p) => lands(p, 'holz').length >= 5 },
+  { id: 'kornkammer', name: 'Kornkammer', text: '5 Äcker', icon: 'getreide', test: (g, p) => lands(p, 'getreide').length >= 5 },
+  { id: 'burgherr', name: 'Erster Burgherr', text: 'die erste Burg', icon: 'burg', need: 'castles', test: (g, p) => castleCount(p) >= 1 },
+  { id: 'burgenkoenig', name: 'Burgenkönig', text: '3 Burgen', icon: 'burg', need: 'castles', test: (g, p) => castleCount(p) >= 3 },
+  { id: 'raeuberschreck', name: 'Räuberschreck', text: '2 Räuberlager besiegt', icon: 'raeuber', test: (g, p) => (p.campsBeaten || 0) >= 2 },
+  { id: 'reich', name: 'Reichster Fürst', text: '20 Rohstoffe auf einmal', icon: 'gold', test: (g, p) => totalStock(p) >= 20 },
+  { id: 'baumeister', name: 'Baumeister', text: '15 Ausbauten', icon: 'hammer', test: (g, p) => buildings(p).length >= 15 },
+  { id: 'drachentoeter', name: 'Drachentöter', text: '5 Drachenangriffe abgewehrt', icon: 'drache', need: 'dragon', test: (g, p, i) => (g.dragon?.repelled[i] || 0) >= 5 },
+  { id: 'altesgeschlecht', name: 'Altes Geschlecht', text: '5 Jahre überstanden', icon: 'krone', need: 'seasons', both: true, test: g => g.day > 5 * YEAR },
+];
+
+// ---------- Drache ----------
+export const DRAGON_TRACK = 10;
+export const dragonPower = g => (R(g).dragon === 'cozy' ? 2 + Math.floor(g.dragon.attacks / 2) : 3 + g.dragon.attacks);
+
+// ---------- Gemeinsam ----------
+export const UNREST_MAX = 10;
+export const teamGoal = g => (R(g).tal ? 50 : winTarget(g) * 2);
 
 export const key = (x, y) => `${x},${y}`;
 const d6 = () => 1 + Math.floor(Math.random() * 6);
@@ -46,6 +136,9 @@ export function cellsOf(p) {
     return { x, y, c };
   });
 }
+const TOWN = new Set(['settlement', 'city', 'castle']);
+const PATHY = new Set(['road', 'settlement', 'city', 'castle']);
+export const isTown = c => !!c && TOWN.has(c.type);
 const at = (p, x, y) => p.grid[key(x, y)];
 const around = (x, y, dirs) => dirs.map(([dx, dy]) => [x + dx, y + dy]);
 const lands = (p, res) => cellsOf(p).filter(o => o.c.type === 'land' && (!res || o.c.res === res));
@@ -55,6 +148,8 @@ const has = (p, prop) => buildings(p).some(o => CARDS[o.c.id][prop]);
 // Schutz vor einem Ereignis durch ein Gebäude (Badhaus, Kirche, Wasserversorgung)
 export const shielded = (p, ev) => buildings(p).some(o => CARDS[o.c.id].shield === ev);
 const fleetOf = (p, res) => buildings(p).some(o => CARDS[o.c.id].fleet === res);
+const castleCount = p => cellsOf(p).filter(o => o.c.type === 'castle').length;
+export const castles = castleCount;
 
 export function totals(p) {
   const t = Object.fromEntries(RES.map(r => [r, 0]));
@@ -72,9 +167,10 @@ export const canAfford = (p, cost) => {
   return Object.entries(cost).every(([r, n]) => t[r] >= n);
 };
 export const handLimit = p => 3 + cardStat(p, 'hand');
-export const strength = p => cardStat(p, 'strength');
+// Ritterstärke: Ritter und Turnierplatz zählen, jede Burg hat eine eigene Burgwache (+1)
+export const strength = p => cardStat(p, 'strength') + castleCount(p);
 export const tradePoints = p => cardStat(p, 'trade');
-const cityCount = p => cellsOf(p).filter(o => o.c.type === 'city').length;
+const cityCount = p => cellsOf(p).filter(o => o.c.type === 'city' || o.c.type === 'castle').length;
 // Mindestwert für Rittermacht und Handelsmacht
 export const POWER_MIN = 3;
 
@@ -101,17 +197,19 @@ function gain(p, res, n = 1) {
   }
   return got;
 }
-const isBoosted = (p, x, y, res) =>
-  around(x, y, N8).some(([a, b]) => { const c = at(p, a, b); return c && c.type === 'building' && CARDS[c.id].boost === res; });
+const nearCard = (p, x, y, prop, val = true) =>
+  around(x, y, N8).some(([a, b]) => { const c = at(p, a, b); return c && c.type === 'building' && (val === true ? !!CARDS[c.id][prop] : CARDS[c.id][prop] === val); });
+const isBoosted = (p, x, y, res) => nearCard(p, x, y, 'boost', res);
 export const isBoostedAt = (p, x, y, res) => isBoosted(p, x, y, res);
-export const isProtected = (p, x, y) =>
-  around(x, y, N8).some(([a, b]) => { const c = at(p, a, b); return c && c.type === 'building' && CARDS[c.id].protect; });
+export const isProtected = (p, x, y) => nearCard(p, x, y, 'protect');
+export const hasKitchen = (p, x, y) => nearCard(p, x, y, 'kitchen');
 
-// Ausbauplätze eines Ortes: die 8 Nachbarfelder. Eine Stadt hat zusätzlich je ein Feld
-// über und unter ihren Ausbauten (so passen wirklich 4 Karten an eine Stadt).
+// Ausbauplätze eines Ortes: die 8 Nachbarfelder. Eine Stadt oder Burg hat zusätzlich je ein Feld
+// über und unter ihren Ausbauten (so passen wirklich 4 bzw. 6 Karten daran).
 function slotCells(p, x, y) {
   const cells = around(x, y, N8);
-  if (at(p, x, y).type === 'city') cells.push([x, y - 2], [x, y + 2]);
+  const t = at(p, x, y).type;
+  if (t === 'city' || t === 'castle') cells.push([x, y - 2], [x, y + 2]);
   return cells;
 }
 function inSlots(p, t, x, y, cls) {
@@ -119,17 +217,17 @@ function inSlots(p, t, x, y, cls) {
   if (cls && x !== t.x) return false;
   if (cls && Math.abs(y - t.y) === 1) return true;
   if (!cls && Math.abs(x - t.x) <= 1 && Math.abs(y - t.y) <= 1) return true;
-  if (t.c.type !== 'city' || x !== t.x || Math.abs(y - t.y) !== 2) return false;
+  // Das Feld über bzw. unter einem Ausbau (nur Stadt und Burg)
+  if ((t.c.type !== 'city' && t.c.type !== 'castle') || x !== t.x || Math.abs(y - t.y) !== 2) return false;
   const mid = at(p, x, (y + t.y) / 2);
   return !!mid && mid.type === 'building';
 }
-// Felder rund um ein Feld (für das Info-Fenster)
 export const neighbors = (p, x, y) => around(x, y, N8).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => o.c);
+export const slotMax = c => (c.type === 'castle' ? 6 : c.type === 'city' ? 4 : 2);
 export function freeSlots(p, x, y) {
   const c = at(p, x, y);
-  const max = c.type === 'city' ? 4 : 2;
   const used = slotCells(p, x, y).filter(([a, b]) => { const d = at(p, a, b); return d && d.type === 'building'; }).length;
-  return max - used;
+  return slotMax(c) - used;
 }
 
 export function vp(g, i) {
@@ -138,19 +236,43 @@ export function vp(g, i) {
   for (const o of cellsOf(p)) {
     if (o.c.type === 'settlement') v += 1;
     if (o.c.type === 'city') v += 2;
+    if (o.c.type === 'castle') v += 3;
     if (o.c.type === 'building') v += CARDS[o.c.id].vp || 0;
   }
   if (g.knightOwner === i) v++;
   if (g.millOwner === i) v++;
+  if (g.dragon) v += Math.floor(g.dragon.scales[i] / 3); // 3 Drachenschuppen = 1 Siegpunkt
   return v;
+}
+// Titel eines Spielers (Anzahl)
+export const titleCount = (g, i) => Object.values(g.titles || {}).filter(o => o === i || o === 'both').length;
+// Ruhm im wachsenden Tal: Siegpunkte + Titel + Ruhm aus Funden
+export const fame = (g, i) => vp(g, i) + titleCount(g, i) + (g.players[i].fame || 0);
+// Gemeinsam: Punkte des Teams (Siegpunkte beider, im wachsenden Tal Ruhm) und Teamvorteile
+export function teamScore(g) {
+  const f = R(g).tal ? fame : vp;
+  return f(g, 0) + f(g, 1) + (g.team?.knight ? 1 : 0) + (g.team?.trade ? 1 : 0);
+}
+// Was oben in der Leiste steht: Siegpunkte, Ruhm oder Teampunkte
+export function scoreOf(g, i) { return R(g).tal ? fame(g, i) : vp(g, i); }
+export function goalOf(g) {
+  if (R(g).coop) return teamGoal(g);
+  if (R(g).end === 'fame') return FAME_GOAL;
+  if (R(g).end === 'endless') return null;
+  return winTarget(g);
 }
 
 // ---------- Neues Spiel ----------
-// opts.names: Namen der beiden Spieler, opts.winVp: Siegpunkte zum Gewinnen (Einstellungen)
+// opts.names: Namen der beiden Spieler, opts.winVp: Siegpunkte zum Gewinnen (Einstellungen),
+// opts.mode: Spielart, opts.rules: Bausteine (nur Experimentell)
 export function createGame(opts = {}) {
-  const names = opts.names || ['Spieler 1', 'Spieler 2'];
+  const mode = MODES.includes(opts.mode) ? opts.mode : 'classic';
+  const ro = mode === 'exp' ? normRules(opts.rules) : { ...NO_RULES };
+  const names = [...(opts.names || ['Spieler 1', 'Spieler 2'])];
+  if (ro.opp !== 'human') names[1] = BOTS[ro.opp].name;
   // Verdeckter Stapel und offene Auslage (5 Karten), aus der man am Zugende nachzieht
-  const deck = shuffle([...DECK]);
+  const deck = shuffle([...DECK, ...(ro.castles ? CASTLE_DECK : [])]);
+  const cardTotal = deck.length;
   const landStack = shuffle([...LAND_STACK]).map(res => ({ res, num: d6() }));
 
   const players = names.map((name, i) => {
@@ -165,48 +287,75 @@ export function createGame(opts = {}) {
     });
     // picks: offene Auswahlen (z. B. „such dir einen Rohstoff aus“), die der Spieler selbst trifft,
     // sobald er am Zug ist. scout: Späher wartet auf die nächste Siedlung.
-    return { name, grid, hand: deck.splice(0, 3), stacks: { ...SUPPLY }, picks: [], scout: false };
+    const p = { name, grid, hand: deck.splice(0, 3), stacks: { ...SUPPLY, castle: ro.castles ? SUPPLY.castle : 0 }, picks: [], scout: false };
+    if (ro.tal) Object.assign(p, { cleared: [], camps: [], finds: shuffle([...FIND_STACK]), fame: 0, campsBeaten: 0 });
+    return p;
   });
 
-  return {
-    mode: MODES.includes(opts.mode) ? opts.mode : 'classic',
+  const g = {
+    mode,
     players, current: 0, day: 0, phase: 'start', winVp: opts.winVp || WIN_VP,
     landStack, deck, market: deck.splice(0, MARKET), eventDeck: shuffle([...EVENT_DECK]),
     knightOwner: null, millOwner: null, winner: null,
     pendingLand: [], pendingAt: null, scoutPick: 0,
     nextRoll: null, nextRollBy: null,
-    swaps: 0, harborUsed: false, refreshed: false, // pro Zug: Kartentausch, Hafen, neue Auslage
+    swaps: 0, harborUsed: false, refreshed: false, gifted: false, // pro Zug: Kartentausch, Hafen, neue Auslage, Geschenk
+    opts: ro, cardTotal, titles: {}, newTitles: [],
   };
+  if (ro.dragon !== 'off') g.dragon = { pos: 0, attacks: 0, repelled: [0, 0], scales: [0, 0] };
+  if (ro.coop) { g.unrest = 0; g.team = { knight: false, trade: false }; }
+  return g;
 }
 
 // Auslage wieder auf 5 Karten auffüllen
 function refill(g) {
-  while (g.market.length < MARKET && g.deck.length) g.market.push(g.deck.shift());
+  while (g.market.length < MARKET && (g.deck.length || refillDeck(g))) g.market.push(g.deck.shift());
+}
+// Wachsendes Tal: Ist der Kartenstapel leer, kommt ein frischer Satz Karten dazu (Königsstatue nicht).
+function refillDeck(g) {
+  if (!R(g).tal || g.deck.length) return false;
+  const set = [...DECK, ...(R(g).castles ? CASTLE_DECK : [])].filter(id => id !== 'denkmal');
+  g.deck.push(...shuffle(set));
+  g.cardTotal = (g.cardTotal || 0) + set.length;
+  return true;
 }
 
-// Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold (Lager schützen)
-function robbers(p) {
+// Räuber: Wer mehr als 7 Rohstoffe hat (im Winter mehr als 5), verliert alle Wolle und alles Gold (Lager schützen)
+export const robberLimit = g => (seasonOf(g) === WINTER ? 5 : 7);
+function robbers(g, p) {
   const free = lands(p).filter(o => !isProtected(p, o.x, o.y));
   const cnt = free.reduce((s, o) => s + o.c.stock, 0);
-  if (cnt <= 7) return { lost: 0, line: `${p.name} ist sicher (${cnt} Rohstoffe).` };
+  const lim = robberLimit(g);
+  if (cnt <= lim) return { lost: 0, line: `${p.name} ist sicher (${cnt} Rohstoffe).` };
   let lost = 0;
   free.filter(o => o.c.res === 'wolle' || o.c.res === 'gold').forEach(o => { lost += o.c.stock; o.c.stock = 0; });
   return { lost, line: `${p.name} hatte ${cnt} Rohstoffe und verliert ${lost} Wolle/Gold.` };
 }
+const coop = g => R(g).coop;
+const unrest = (g, n) => { if (coop(g)) g.unrest = Math.max(0, g.unrest + n); };
 
 // ---------- Neuer Tag: versteckte Würfel ----------
 function applyEvent(g, face) {
   const P = g.players;
   const lines = [];
+  const s = seasonOf(g);
   switch (face) {
     case 1: {
-      if (g.day <= 4) {
+      const grace = R(g).seasons ? SEASON_LEN : 4; // Schonzeit: mit Jahreszeiten der ganze erste Frühling
+      if (g.day <= grace) {
         return { type: 'raeuber', icon: 'raeuber', title: 'Räuber gesichtet', text: 'Die Räuber trauen sich noch nicht ins Tal (Schonzeit).', lines };
       }
-      P.forEach(p => lines.push(robbers(p).line));
-      return { type: 'raeuber', icon: 'raeuber', title: 'Räuberüberfall!', text: 'Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold.', lines };
+      // Gemeinsam: Die Unruhe wächst, wenn die Räuber reiche Beute machen (3 oder mehr)
+      const hit = P.map(p => robbers(g, p)).map(r => { lines.push(r.line); return r.lost >= 3; });
+      if (coop(g)) { if (hit.some(Boolean)) unrest(g, 1); lines.push(`Unruhe im Tal: ${g.unrest} von ${UNREST_MAX}.`); }
+      return { type: 'raeuber', icon: 'raeuber', title: 'Räuberüberfall!', text: `Wer mehr als ${robberLimit(g)} Rohstoffe hat, verliert alle Wolle und alles Gold.`, lines };
     }
     case 2: {
+      if (coop(g)) {
+        P.forEach(p => p.picks.push({ kind: 'swap', n: 1, why: 'Handelsvorteil' }));
+        lines.push('Ihr helft euch aus: Jeder tauscht 1 Rohstoff gegen einen anderen.');
+        return { type: 'handel', icon: 'handel', title: 'Handelsvorteil', text: 'Gemeinsam handelt es sich leichter.', lines };
+      }
       const o = g.millOwner;
       if (o === null) lines.push('Niemand hat die Handelsmacht.');
       else {
@@ -222,13 +371,16 @@ function applyEvent(g, face) {
     case 4: {
       const a = cardStat(P[0], 'tourney'), b = cardStat(P[1], 'tourney');
       const who = a > b ? [0] : b > a ? [1] : [0, 1];
-      who.forEach(i => P[i].picks.push({ kind: 'gain', n: 1, why: 'Ritterturnier' }));
-      lines.push(a === b ? `Gleichstand (${a}:${b}): beide suchen sich 1 Rohstoff aus.` : `${P[who[0]].name} gewinnt (${a}:${b}) und sucht sich 1 Rohstoff aus.`);
-      return { type: 'turnier', icon: 'turnier', title: 'Ritterturnier', text: 'Wer die meisten Turnierpunkte hat, sucht sich einen Rohstoff aus.', lines };
+      const n = s === 1 ? 2 : 1; // Sommer: Turniersaison
+      who.forEach(i => P[i].picks.push({ kind: 'gain', n, why: 'Ritterturnier' }));
+      const what = `${n} Rohstoff${n > 1 ? 'e' : ''}`;
+      lines.push(a === b ? `Gleichstand (${a}:${b}): beide suchen sich ${what} aus.` : `${P[who[0]].name} gewinnt (${a}:${b}) und sucht sich ${what} aus.`);
+      return { type: 'turnier', icon: 'turnier', title: 'Ritterturnier', text: `Wer die meisten Turnierpunkte hat, sucht sich ${what} aus.`, lines };
     }
     default: {
       if (!g.eventDeck.length) g.eventDeck = shuffle([...EVENT_DECK]);
       const id = g.eventDeck.pop(), e = EVENTS[id];
+      let text = e.text, hurt = false;
       switch (id) {
         case 'baumeister':
           P.forEach(p => {
@@ -239,13 +391,28 @@ function applyEvent(g, face) {
           break;
         case 'buergerkrieg':
           P.forEach((p, i) => {
-            if (g.knightOwner === i) lines.push(`${p.name} ist sicher (Rittermacht).`);
+            const safeKnights = coop(g) ? strength(p) >= 3 : g.knightOwner === i;
+            if (safeKnights) lines.push(`${p.name} ist sicher (${coop(g) ? 'Ritterstärke' : 'Rittermacht'}).`);
             else if (shielded(p, 'buergerkrieg')) lines.push(`${p.name} ist sicher (Kirche).`);
-            else if (!totalStock(p)) lines.push(`${p.name} hat nichts abzugeben.`);
-            else { p.picks.push({ kind: 'lose', n: 1, why: e.title }); lines.push(`${p.name} gibt 1 Rohstoff ab.`); }
+            else {
+              hurt = true;
+              if (!totalStock(p)) lines.push(`${p.name} hat nichts abzugeben.`);
+              else { p.picks.push({ kind: 'lose', n: 1, why: e.title }); lines.push(`${p.name} gibt 1 Rohstoff ab.`); }
+            }
           });
+          if (coop(g)) text = 'Jeder gibt 1 Rohstoff ab. Sicher ist, wer eine Kirche oder 3 Ritterstärke hat. Sonst wächst die Unruhe.';
           break;
         case 'ertrag':
+          if (s === WINTER) {
+            // Im Winter ruhen Äcker und Weiden: dann tragen die Wälder mehr
+            P.forEach(p => {
+              let n = 0;
+              lands(p, 'holz').forEach(o => { if (o.c.stock < 3) { o.c.stock++; n++; } });
+              lines.push(`${p.name}: +${n} Holz`);
+            });
+            text = 'Im Winter tragen die Wälder 1 Rohstoff mehr.';
+            break;
+          }
           P.forEach(p => {
             let n = 0;
             lands(p).filter(o => o.c.res === 'getreide' || o.c.res === 'wolle').forEach(o => { if (o.c.stock < 3) { o.c.stock++; n++; } });
@@ -267,58 +434,272 @@ function applyEvent(g, face) {
           lines.push('Fünf neue Karten liegen in der Auslage.');
           break;
         case 'konflikt': {
+          if (coop(g)) {
+            P.forEach(p => {
+              if (strength(p) >= 2 || has(p, 'moat') || !totalStock(p)) lines.push(`${p.name} ist sicher.`);
+              else { p.picks.push({ kind: 'lose', n: 1, why: e.title }); lines.push(`${p.name} gibt 1 Rohstoff ab.`); }
+            });
+            text = 'Fremde Ritter ziehen durchs Tal. Wer weniger als 2 Ritterstärke hat, gibt 1 Rohstoff ab.';
+            break;
+          }
           const a = strength(P[0]), b = strength(P[1]);
           if (a === b) lines.push(`Gleichstand (${a}:${b}): nichts passiert.`);
           else {
             const w = a > b ? 0 : 1;
-            P[w].picks.push({ kind: 'steal', n: 1, why: e.title });
-            lines.push(`${P[w].name} ist stärker (${Math.max(a, b)}:${Math.min(a, b)}) und nimmt sich 1 Rohstoff.`);
+            if (has(P[1 - w], 'moat')) lines.push(`${P[w].name} ist stärker, aber der Burggraben von ${P[1 - w].name} hält stand.`);
+            else {
+              P[w].picks.push({ kind: 'steal', n: 1, why: e.title });
+              lines.push(`${P[w].name} ist stärker (${Math.max(a, b)}:${Math.min(a, b)}) und nimmt sich 1 Rohstoff.`);
+            }
           }
           break;
         }
         case 'seuche':
           P.forEach(p => {
             if (shielded(p, 'seuche')) { lines.push(`${p.name} ist sicher (Badhaus).`); return; }
-            const lost = (take(p, 'wolle') ? 1 : 0) + (take(p, 'getreide') ? 1 : 0);
+            hurt = true;
+            let lost = (take(p, 'wolle') ? 1 : 0) + (take(p, 'getreide') ? 1 : 0);
+            if (s === WINTER) lost += take(p, 'getreide') ? 1 : 0; // im Winter trifft es härter
             lines.push(lost ? `${p.name} verliert ${lost} Rohstoff${lost > 1 ? 'e' : ''}.` : `${p.name} hatte nichts zu verlieren.`);
           });
+          if (s === WINTER) text = 'Jeder verliert 1 Wolle und 2 Getreide (Winter). Ein Badhaus schützt.';
           break;
       }
-      return { type: 'karte', icon: e.icon, title: e.title, text: e.text, lines };
+      if (coop(g) && ['buergerkrieg', 'seuche'].includes(id)) {
+        if (hurt) unrest(g, 1);
+        lines.push(`Unruhe im Tal: ${g.unrest} von ${UNREST_MAX}.`);
+      }
+      return { type: 'karte', icon: e.icon, title: e.title, text, lines };
     }
   }
 }
 
 function produce(g, roll) {
   const out = [];
+  const s = seasonOf(g);
   g.players.forEach((p, i) => lands(p).forEach(o => {
     if (o.c.num !== roll) return;
-    const amount = isBoosted(p, o.x, o.y, o.c.res) ? 2 : 1;
+    let amount = isBoosted(p, o.x, o.y, o.c.res) ? 2 : 1;
+    let frozen = false;
+    if (s >= 0) {
+      if (SEASONS[s].boost === o.c.res) amount = 2;
+      if (s === WINTER && (o.c.res === 'wolle' || (o.c.res === 'getreide' && !hasKitchen(p, o.x, o.y)))) { amount = 0; frozen = true; }
+    }
     const before = o.c.stock;
     o.c.stock = Math.min(3, before + amount);
-    out.push({ p: i, x: o.x, y: o.y, res: o.c.res, gained: o.c.stock - before });
+    out.push({ p: i, x: o.x, y: o.y, res: o.c.res, gained: o.c.stock - before, frozen });
   }));
   return out;
 }
 
 export function startTurn(g) {
   g.day++;
+  const pre = [], notes = [];
+  const s = seasonOf(g);
+  // Eine neue Jahreszeit beginnt
+  if (s >= 0 && seasonDay(g) === 1) {
+    const S = SEASONS[s];
+    pre.push({ type: 'season', season: s, icon: S.icon, title: `${g.day === 1 ? 'Es ist' : 'Der'} ${S.name}${g.day === 1 ? '' : ' beginnt'}`, text: S.text, lines: [`Jahr ${yearOf(g)}`] });
+  }
   const ev = applyEvent(g, d6());
   // Hat ein Alchimist die Ernte bestimmt, gilt ihre Zahl statt des Wurfs
   const fixed = g.nextRoll !== null ? { by: g.nextRollBy } : null;
   const produced = produce(g, g.nextRoll ?? d6());
   g.nextRoll = null; g.nextRollBy = null;
+  // Erntefest am letzten Herbsttag
+  if (s === 2 && seasonDay(g) === SEASON_LEN) {
+    const lines = g.players.map(p => {
+      const n = Math.min(2, lands(p, 'getreide').filter(o => o.c.stock >= 3).length);
+      if (n) p.picks.push({ kind: 'gain', n, why: 'Erntefest' });
+      return n ? `${p.name} hat ${n} volle${n > 1 ? '' : 'n'} Acker und sucht sich ${n} Rohstoff${n > 1 ? 'e' : ''} aus.` : `${p.name} hat keinen vollen Acker.`;
+    });
+    notes.push({ type: 'fest', icon: 'fest', title: 'Erntefest', text: 'Für jeden vollen Acker sucht sich jeder 1 Rohstoff aus (höchstens 2).', lines });
+  }
+  if (g.dragon) { const d = dragonStep(g); if (d) notes.push(d); }
+  if (R(g).tal) g.players.forEach((p, i) => { const n = campCheck(g, i); if (n) notes.push(n); });
   g.phase = 'action';
   updateFigures(g);
+  checkTitles(g);
   checkWin(g);
-  return { ev, produced, fixed };
+  return { ev, produced, fixed, pre, notes, season: s };
 }
+
+// ---------- Drache ----------
+// Jeden Tag rückt der Glutwurm ein Feld weiter. Am Ende der Leiste greift er an.
+function dragonStep(g) {
+  const D = g.dragon;
+  D.pos++;
+  if (D.pos < DRAGON_TRACK) return null;
+  const power = dragonPower(g);
+  D.pos = 0;
+  D.attacks++;
+  const P = g.players, lines = [];
+  const s = P.map(p => strength(p));
+  const ok = s.map(v => v >= power);
+  P.forEach((p, i) => {
+    if (ok[i]) {
+      D.repelled[i]++;
+      p.picks.push({ kind: 'gain', n: 1, why: 'Drache abgewehrt' });
+      lines.push(`${p.name} wehrt ihn ab (Stärke ${s[i]}) und sucht sich 1 Rohstoff aus.`);
+      return;
+    }
+    if (shielded(p, 'feuer')) { lines.push(`${p.name} ist zu schwach (${s[i]}), aber die Wasserversorgung löscht das Feuer.`); }
+    else {
+      const l = lands(p).filter(o => o.c.stock > 0 && !isProtected(p, o.x, o.y)).sort((a, b) => b.c.stock - a.c.stock)[0];
+      if (l) { const n = l.c.stock; l.c.stock = 0; lines.push(`${p.name} ist zu schwach (${s[i]}): Der Drache brennt einen ${LAND_NAME[l.c.res]} leer (−${n}).`); }
+      else lines.push(`${p.name} ist zu schwach (${s[i]}), aber es gibt nichts zu verbrennen.`);
+    }
+    if (R(g).dragon === 'danger') {
+      const b = buildings(p);
+      if (b.length) {
+        const o = b[Math.floor(Math.random() * b.length)];
+        delete p.grid[key(o.x, o.y)];
+        g.deck.push(o.c.id);
+        lines.push(`Er brennt auch ${CARDS[o.c.id].name} nieder.`);
+      }
+    }
+    unrest(g, 1);
+  });
+  if (coop(g)) {
+    if (ok[0] && ok[1]) { unrest(g, -1); lines.push('Ihr habt ihn gemeinsam vertrieben: Die Unruhe sinkt.'); }
+    lines.push(`Unruhe im Tal: ${g.unrest} von ${UNREST_MAX}.`);
+  } else {
+    // Wer ihn abwehrt und dabei stärker ist als der andere, bekommt eine Drachenschuppe (3 = 1 Siegpunkt)
+    const w = ok[0] && s[0] > s[1] ? 0 : ok[1] && s[1] > s[0] ? 1 : null;
+    if (w !== null) { D.scales[w]++; lines.push(`${P[w].name} war am stärksten und bekommt eine Drachenschuppe (${D.scales[w]}; je 3 sind 1 Siegpunkt).`); }
+  }
+  return { type: 'drache', icon: 'drache', title: 'Der Glutwurm greift an!', text: `Seine Stärke ist ${power}. Wer mindestens so viel Ritterstärke hat, wehrt ihn ab.`, lines, power };
+}
+
+// ---------- Wachsendes Tal ----------
+// Liegt ein Feld im bebaubaren Bereich (Lichtung oder gerodetes Gebiet)?
+export function inArea(g, p, x, y) {
+  if (x >= 0 && y >= 0 && x < GRID && y < GRID) return true;
+  if (!R(g).tal) return false;
+  const [bx, by] = blockOf(x, y);
+  return ringOf(bx, by) <= RINGS && p.cleared.includes(bkey(bx, by));
+}
+// Rechteck, in dem Felder liegen können
+export function areaBounds(g, p) {
+  let x0 = 0, y0 = 0, x1 = GRID - 1, y1 = GRID - 1;
+  if (R(g).tal) for (const k of p.cleared) {
+    const [bx, by] = k.split(',').map(Number);
+    x0 = Math.min(x0, bx * BLOCK); y0 = Math.min(y0, by * BLOCK);
+    x1 = Math.max(x1, bx * BLOCK + BLOCK - 1); y1 = Math.max(y1, by * BLOCK + BLOCK - 1);
+  }
+  return { x0, y0, x1, y1 };
+}
+// Alle Gebiete des Tals (für die Grafik): Schlüssel, Ring, Zustand
+export function talBlocks(p) {
+  const out = [];
+  for (let by = -RINGS; by <= 2 + RINGS; by++) for (let bx = -RINGS; bx <= 2 + RINGS; bx++) {
+    const r = ringOf(bx, by);
+    if (!r) continue;
+    const k = bkey(bx, by);
+    out.push({ bx, by, k, ring: r, state: p.cleared.includes(k) ? 'clear' : p.camps.includes(k) ? 'camp' : 'wild' });
+  }
+  return out;
+}
+// Gebiete, die gerodet werden dürfen: wild, höchstens Ring 3, am Rand des eigenen Tals
+// (grenzt an die Lichtung oder an ein schon gerodetes Gebiet)
+export function clearableBlocks(g, i) {
+  const p = g.players[i];
+  if (!R(g).tal) return [];
+  const open = (bx, by) => ringOf(bx, by) === 0 || p.cleared.includes(bkey(bx, by));
+  return talBlocks(p).filter(b => b.state === 'wild' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => open(b.bx + dx, b.by + dy)));
+}
+export const clearCost = ring => CLEAR_COST[ring];
+// Günstigste Rodung, die gerade möglich wäre (für die Bauleiste)
+export function cheapestClear(g, i) {
+  const r = clearableBlocks(g, i).map(b => b.ring).sort((a, b) => a - b)[0];
+  return r ? CLEAR_COST[r] : CLEAR_COST[1];
+}
+const blockCells = (bx, by) => {
+  const out = [];
+  for (let y = 0; y < BLOCK; y++) for (let x = 0; x < BLOCK; x++) out.push([bx * BLOCK + x, by * BLOCK + y]);
+  return out;
+};
+function clearBlock(g, i, bx, by) {
+  const p = g.players[i], k = bkey(bx, by);
+  if (!p.finds.length) p.finds = shuffle([...FIND_STACK]);
+  const find = p.finds.pop();
+  const f = FINDS[find];
+  const res = { find, title: f.title, text: f.text, block: k };
+  if (find === 'lager') {
+    p.camps.push(k);
+    const beaten = campCheck(g, i);
+    if (beaten) res.beaten = true;
+    return res;
+  }
+  const lane = openBlock(g, p, k);
+  if (lane) res.lane = lane;
+  // Mitte des Gebiets für Hain und Riesenbaum
+  const spot = blockCells(bx, by).sort((a, b) => Math.hypot(a[0] - bx * BLOCK - 1.5, a[1] - by * BLOCK - 1.5) - Math.hypot(b[0] - bx * BLOCK - 1.5, b[1] - by * BLOCK - 1.5))
+    .find(([x, y]) => !at(p, x, y));
+  switch (find) {
+    case 'ruine': if (g.market.length) p.picks.push({ kind: 'card', n: 1, why: f.title }); break;
+    case 'quelle': p.picks.push({ kind: 'fill', n: 1, why: f.title }); break;
+    case 'schatz': p.picks.push({ kind: 'gain', n: 2, why: f.title }); break;
+    case 'hain': if (spot) { p.grid[key(...spot)] = { type: 'land', res: 'gold', num: d6(), stock: 1 }; res.cell = spot; } break;
+    case 'baum': if (spot) { p.grid[key(...spot)] = { type: 'tree' }; res.cell = spot; } p.fame = (p.fame || 0) + 1; break;
+  }
+  return res;
+}
+// Gebiet wird frei: Der Vorrat wächst mit. Führt noch kein Weg hinein, lassen die Holzfäller
+// einen Weg zurück (kostenlos, auf dem Feld, das dem Fürstentum am nächsten liegt).
+function openBlock(g, p, k) {
+  if (!p.cleared.includes(k)) p.cleared.push(k);
+  const n = p.cleared.length;
+  p.stacks.road += 2;
+  p.stacks.settlement += 1;
+  if (n % 3 === 0) p.stacks.city += 1;
+  if (n % 6 === 0 && R(g).castles) p.stacks.castle += 1;
+  const [bx, by] = k.split(',').map(Number);
+  const cells = blockCells(bx, by);
+  const path = cellsOf(p).filter(o => PATHY.has(o.c.type));
+  const reached = cells.some(([x, y]) => around(x, y, N4).some(([a, b]) => PATHY.has(at(p, a, b)?.type)));
+  if (!reached && path.length) {
+    const dist = ([x, y]) => Math.min(...path.map(o => Math.abs(o.x - x) + Math.abs(o.y - y)));
+    const spot = cells.filter(([x, y]) => !at(p, x, y)).sort((a, b) => dist(a) - dist(b))[0];
+    if (spot) { p.grid[key(...spot)] = { type: 'road' }; return spot; }
+  }
+  return null;
+}
+// Räuberlager: ab Ritterstärke 3 vertreibt man die Räuber
+function campCheck(g, i) {
+  const p = g.players[i];
+  if (!p.camps?.length || strength(p) < 3) return null;
+  const n = p.camps.length;
+  for (const k of p.camps) openBlock(g, p, k);
+  p.camps = [];
+  p.fame += n;
+  p.campsBeaten += n;
+  p.picks.push({ kind: 'gain', n: 2 * n, why: 'Räuberlager besiegt' });
+  return { type: 'turnier', icon: 'raeuber', title: 'Räuberlager besiegt!', text: `Die Ritter von ${p.name} vertreiben die Räuber. Das Gebiet ist frei.`, lines: [`+${n} Ruhm, ${p.name} sucht sich ${2 * n} Rohstoffe aus.`] };
+}
+
+// ---------- Titel ----------
+function checkTitles(g) {
+  if (!R(g).tal) return;
+  for (const t of TITLES) {
+    if (g.titles[t.id] !== undefined) continue;
+    if (t.need === 'castles' && !R(g).castles) continue;
+    if (t.need === 'dragon' && !g.dragon) continue;
+    if (t.need === 'seasons' && !R(g).seasons) continue;
+    const who = [0, 1].filter(i => t.test(g, g.players[i], i));
+    if (!who.length) continue;
+    // Schaffen es beide gleichzeitig, bekommen ihn beide
+    g.titles[t.id] = t.both || who.length > 1 ? 'both' : who[0];
+    g.newTitles.push({ id: t.id, who: g.titles[t.id] });
+  }
+}
+export const titleById = id => TITLES.find(t => t.id === id);
 
 // ---------- Bauen ----------
 // Der letzte freie Platz für eine Straße bleibt frei: Ausbauten und Landschaften dürfen ihn nicht
 // belegen. Sonst kann man sich zubauen, das Fürstentum wächst nie mehr und die Partie endet nie
 // (von der Simulation gefunden). Ein Feld belegt höchstens einen Straßenplatz, darum reicht es,
-// den letzten zu schützen.
+// den letzten zu schützen. (Im wachsenden Tal kann man sich zwar Platz roden, die Regel gilt trotzdem.)
 export function reservedRoadSpot(g, i) {
   const p = g.players[i];
   if (!p.stacks.road || !p.stacks.settlement) return null;
@@ -339,35 +720,41 @@ export function validTargets(g, i, mode) {
 function targetsRaw(g, i, mode) {
   const p = g.players[i];
   if (mode.kind === 'city') return cellsOf(p).filter(o => o.c.type === 'settlement').map(o => [o.x, o.y]);
+  if (mode.kind === 'castle') return R(g).castles ? cellsOf(p).filter(o => o.c.type === 'city').map(o => [o.x, o.y]) : [];
+  if (mode.kind === 'clear') {
+    // Alle Felder der Gebiete, die man roden darf und bezahlen kann
+    const t = totals(p);
+    return clearableBlocks(g, i).filter(b => Object.entries(CLEAR_COST[b.ring]).every(([r, n]) => t[r] >= n))
+      .flatMap(b => blockCells(b.bx, b.by));
+  }
   const out = [];
-  const towns = cellsOf(p).filter(o => o.c.type === 'settlement' || o.c.type === 'city');
-  for (let x = 0; x < GRID; x++) for (let y = 0; y < GRID; y++) {
-    if (at(p, x, y)) continue;
-    const n4 = around(x, y, N4).map(([a, b]) => at(p, a, b)).filter(Boolean);
-    const n8 = around(x, y, N8).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => o.c);
-    const town = o => o.c.type === 'settlement' || o.c.type === 'city';
+  const towns = cellsOf(p).filter(o => isTown(o.c));
+  const cls = classic(g);
+  const card = mode.kind === 'card' ? CARDS[p.hand[mode.idx]] : null;
+  if (card && card.color === 'yellow') return [];
+  const { x0, y0, x1, y1 } = areaBounds(g, p);
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    if (at(p, x, y) || !inArea(g, p, x, y)) continue;
     let ok = false;
-    const cls = classic(g);
     // Klassisch: Straßen und Siedlungen nur in der einen Reihe, abwechselnd nach links und rechts
     if (cls && (mode.kind === 'road' || mode.kind === 'settlement')) {
       if (y !== ROW) continue;
       const side = [at(p, x - 1, y), at(p, x + 1, y)].filter(Boolean);
-      ok = mode.kind === 'road' ? side.some(c => c.type === 'settlement' || c.type === 'city') : side.some(c => c.type === 'road');
+      ok = mode.kind === 'road' ? side.some(c => isTown(c)) : side.some(c => c.type === 'road');
       if (ok) out.push([x, y]);
       continue;
     }
-    if (mode.kind === 'road') ok = n4.some(c => ['road', 'settlement', 'city'].includes(c.type));
-    else if (mode.kind === 'settlement') ok = n4.some(c => c.type === 'road') && !n8.some(town);
+    const n4 = around(x, y, N4).map(([a, b]) => at(p, a, b)).filter(Boolean);
+    if (mode.kind === 'road') ok = n4.some(c => PATHY.has(c.type));
+    else if (mode.kind === 'settlement') ok = n4.some(c => c.type === 'road') && !around(x, y, N8).some(([a, b]) => isTown(at(p, a, b)));
     else if (mode.kind === 'land') {
       // Wie im Original: Landschaften liegen schräg an der Siedlung (oder notfalls schräg an
       // einem anderen Ort), damit gerade Plätze frei bleiben für Straßen und Ausbauten.
-      const diag = around(x, y, DIAG).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => o.c);
-      if (mode.anywhere || !g.pendingAt) ok = diag.some(town);
+      if (mode.anywhere || !g.pendingAt) ok = around(x, y, DIAG).some(([a, b]) => isTown(at(p, a, b)));
       else ok = Math.abs(x - g.pendingAt[0]) === 1 && Math.abs(y - g.pendingAt[1]) === 1;
-    } else if (mode.kind === 'card') {
-      const card = CARDS[p.hand[mode.idx]];
-      if (card.color === 'yellow') return [];
-      ok = towns.some(t => (t.c.type === 'city' || card.color === 'green') && freeSlots(p, t.x, t.y) > 0 && inSlots(p, t, x, y, cls));
+    } else if (card) {
+      const fits = t => card.color === 'green' || (card.color === 'red' && t.c.type !== 'settlement') || (card.color === 'violet' && t.c.type === 'castle');
+      ok = towns.some(t => fits(t) && freeSlots(p, t.x, t.y) > 0 && inSlots(p, t, x, y, cls));
     }
     if (ok) out.push([x, y]);
   }
@@ -384,23 +771,29 @@ export function cardCost(p, id) {
   if (--cost.erz <= 0) delete cost.erz;
   return cost;
 }
-export function costOf(g, i, mode) {
+// x, y: bei Rodungen das Feld (die Kosten hängen vom Ring ab); ohne Feld die günstigste mögliche
+export function costOf(g, i, mode, x, y) {
   if (mode.kind === 'card') return cardCost(g.players[i], g.players[i].hand[mode.idx]);
+  if (mode.kind === 'clear') return x === undefined ? cheapestClear(g, i) : CLEAR_COST[Math.max(1, ringOf(...blockOf(x, y)))];
   return COST[mode.kind] || {};
 }
 
+// Ergebnis: { ok, msg }, bei Rodungen zusätzlich found (was im Gebiet lag)
 export function build(g, i, mode, x, y) {
   const p = g.players[i];
   if (!validTargets(g, i, mode).some(([a, b]) => a === x && b === y)) return { ok: false, msg: 'Hier geht das nicht.' };
-  const cost = costOf(g, i, mode);
+  const cost = costOf(g, i, mode, x, y);
   if (!canAfford(p, cost)) return { ok: false, msg: 'Dir fehlen Rohstoffe.' };
-  if (['road', 'settlement', 'city'].includes(mode.kind) && !p.stacks[mode.kind]) return { ok: false, msg: 'Dein Vorrat ist leer.' };
+  if (['road', 'settlement', 'city', 'castle'].includes(mode.kind) && !p.stacks[mode.kind]) return { ok: false, msg: 'Dein Vorrat ist leer.' };
   pay(p, cost);
+  let found = null;
   switch (mode.kind) {
     case 'road': p.grid[key(x, y)] = { type: 'road' }; p.stacks.road--; break;
     case 'settlement':
       p.grid[key(x, y)] = { type: 'settlement' }; p.stacks.settlement--;
       g.pendingAt = [x, y];
+      // Wachsendes Tal: Landschaften gehen nie aus
+      if (R(g).tal && g.landStack.length < 2) g.landStack.push(...shuffle([...LAND_STACK]).map(res => ({ res, num: d6() })));
       if (p.scout && g.landStack.length) {
         // Späher: der Spieler sucht sich die beiden Landschaften selbst aus (scoutTake)
         p.scout = false;
@@ -412,6 +805,7 @@ export function build(g, i, mode, x, y) {
       }
       break;
     case 'city': at(p, x, y).type = 'city'; p.stacks.city--; break;
+    case 'castle': at(p, x, y).type = 'castle'; p.stacks.castle--; p.stacks.city++; break; // die Stadt kommt zurück in den Vorrat
     case 'land': {
       const l = g.pendingLand.shift();
       p.grid[key(x, y)] = { type: 'land', res: l.res, num: l.num, stock: 0 };
@@ -419,10 +813,12 @@ export function build(g, i, mode, x, y) {
       break;
     }
     case 'card': p.grid[key(x, y)] = { type: 'building', id: p.hand[mode.idx] }; p.hand.splice(mode.idx, 1); break;
+    case 'clear': found = clearBlock(g, i, ...blockOf(x, y)); break;
   }
   updateFigures(g);
+  checkTitles(g);
   checkWin(g);
-  return { ok: true };
+  return { ok: true, found };
 }
 
 export function discardPendingLand(g) {
@@ -447,6 +843,8 @@ export function scoutTake(g, res) {
 
 // ---------- Eigene Auswahl (Rohstoff aussuchen, wegnehmen, tauschen, Karte nehmen) ----------
 // Jede Auswahl liegt beim Spieler, bis er am Zug ist. options: was gerade erlaubt ist.
+// card: Karte aus der Auslage (Ruine), fill: Landschaft dieser Sorte wird voll (Quelle),
+// gift: Handkarte dem Partner geben (Gemeinsam, Bote)
 export function pickOptions(g, i) {
   const p = g.players[i], op = g.players[1 - i], pk = p.picks[0];
   if (!pk) return null;
@@ -456,6 +854,9 @@ export function pickOptions(g, i) {
   else if (pk.kind === 'swap') { const t = totals(p); options = RES.filter(r => t[r] > 0 && RES.some(s => s !== r && capacity(p, s) > 0)); }
   else if (pk.kind === 'lose') { const t = totals(p); options = RES.filter(r => t[r] > 0); }
   else if (pk.kind === 'spy') options = op.hand.map((_, k) => k);
+  else if (pk.kind === 'card') options = g.market.map((_, k) => k);
+  else if (pk.kind === 'fill') options = RES.filter(r => capacity(p, r) > 0);
+  else if (pk.kind === 'gift') options = p.hand.map((_, k) => k);
   return { ...pk, options };
 }
 export function resolvePick(g, i, choice) {
@@ -473,9 +874,23 @@ export function resolvePick(g, i, choice) {
       break;
     }
     case 'spy': if (op.hand[choice] === undefined) return false; p.hand.push(op.hand.splice(choice, 1)[0]); break;
+    case 'card': {
+      if (g.market[choice] === undefined) return false;
+      p.hand.push(g.market.splice(choice, 1)[0]);
+      refill(g);
+      break;
+    }
+    case 'fill': {
+      if (!o.options.includes(choice)) return false;
+      const l = lands(p, choice).sort((a, b) => a.c.stock - b.c.stock)[0];
+      l.c.stock = 3;
+      break;
+    }
+    case 'gift': if (p.hand[choice] === undefined) return false; op.hand.push(p.hand.splice(choice, 1)[0]); break;
   }
   if (--pk.n <= 0) p.picks.shift();
   updateFigures(g);
+  checkTitles(g);
   return true;
 }
 export const skipPick = (g, i) => { g.players[i].picks.shift(); };
@@ -489,7 +904,7 @@ export function canPlayAction(g, i, idx) {
     case 'swap': return totalStock(p) > 0;
     case 'herbs': return lands(p).some(o => o.c.stock === 0);
     case 'scout': return !p.scout && p.stacks.settlement > 0 && g.landStack.length > 0;
-    case 'spy': return op.hand.length > 0;
+    case 'spy': return coop(g) ? p.hand.length > 1 : op.hand.length > 0;
     case 'bishop': case 'fire': case 'caravan': case 'raid': case 'duel': return true;
   }
   return false;
@@ -503,9 +918,21 @@ export function actionBlocker(g, i, idx) {
     case 'swap': return 'Du hast keine Rohstoffe zum Tauschen.';
     case 'herbs': return 'Keine deiner Landschaften ist leer.';
     case 'scout': return p.scout ? 'Dein Kundschafter ist schon unterwegs.' : !p.stacks.settlement ? 'Du hast keine Siedlung mehr im Vorrat.' : 'Es gibt keine neuen Landschaften mehr.';
-    case 'spy': return 'Dein Gegner hat keine Handkarten.';
+    case 'spy': return coop(g) ? 'Du hast keine andere Karte, die der Bote bringen könnte.' : 'Dein Gegner hat keine Handkarten.';
   }
   return '';
+}
+// Was eine Aktionskarte im Gemeinsam-Modus anders macht (für das Fenster)
+export function actionInfo(g, id) {
+  const c = CARDS[id];
+  if (!coop(g)) return c.info;
+  switch (c.action) {
+    case 'spy': return 'Gemeinsam wird der Spion zum Boten: Du gibst deinem Partner eine deiner Handkarten.';
+    case 'raid': case 'duel': return 'Gemeinsam ziehst du gegen die Räuber im Tal: Die Unruhe sinkt um 1.';
+    case 'fire': return 'Gemeinsam vertreibt das Feuer die Räuber aus dem Wald: Die Unruhe sinkt um 1.';
+    case 'bishop': return 'Gemeinsam segnet der Bischof das Tal: Du suchst dir 2 Rohstoffe aus.';
+  }
+  return c.info;
 }
 // Alchimist: tippbar sind alle eigenen Landschaften
 export const actionTargets = (g, i) => lands(g.players[i]).map(o => [o.x, o.y]);
@@ -522,6 +949,14 @@ export function playAction(g, i, idx, target) {
   pay(p, c.cost);
   p.hand.splice(idx, 1);
   g.deck.push(id);
+  if (coop(g) && ['spy', 'raid', 'duel', 'fire', 'bishop'].includes(c.action)) {
+    if (c.action === 'spy') { p.picks.push({ kind: 'gift', n: 1, why: 'Bote' }); msg = `Welche Karte soll der Bote zu ${op.name} bringen?`; }
+    else if (c.action === 'bishop') { p.picks.push({ kind: 'gain', n: 2, why: c.name }); msg = 'Der Bischof segnet das Tal.'; }
+    else { unrest(g, -1); msg = `Die Räuber fliehen aus dem Tal. Unruhe: ${g.unrest} von ${UNREST_MAX}.`; }
+    updateFigures(g);
+    checkWin(g);
+    return { ok: true, msg };
+  }
   switch (c.action) {
     case 'stars': g.nextRoll = land.num; g.nextRollBy = i; msg = 'Der Alchimist hat gesprochen: Am nächsten Morgen erntet diese Landschaft.'; break;
     case 'swap': p.picks.push({ kind: 'swap', n: 2, why: c.name }); break;
@@ -548,13 +983,15 @@ export function playAction(g, i, idx, target) {
       break;
     }
     case 'raid': {
-      const r = robbers(op);
+      const r = robbers(g, op);
       msg = r.lost ? `Raubzug! ${op.name} verliert ${r.lost} Wolle/Gold.` : r.line.replace('ist sicher', 'ist vor dem Raubzug sicher');
       break;
     }
     case 'duel': {
       const a = strength(p) + 2, b = strength(op);
-      if (a > b) { p.picks.push({ kind: 'steal', n: 1, why: c.name }); msg = `Du gewinnst das Duell (${a}:${b}).`; }
+      if (a > b && has(op, 'moat')) msg = `Du bist stärker (${a}:${b}), aber der Burggraben von ${op.name} hält stand.`;
+      else if (b > a && has(p, 'moat')) msg = `${op.name} ist stärker (${b}:${a}), aber dein Burggraben hält stand.`;
+      else if (a > b) { p.picks.push({ kind: 'steal', n: 1, why: c.name }); msg = `Du gewinnst das Duell (${a}:${b}).`; }
       else if (b > a) { op.picks.push({ kind: 'steal', n: 1, why: c.name }); msg = `${op.name} gewinnt das Duell (${b}:${a}) und nimmt sich in seinem Zug 1 Rohstoff.`; }
       else msg = `Unentschieden (${a}:${b}): Nichts passiert.`;
       break;
@@ -586,6 +1023,18 @@ export function bankTrade(g, give, get) {
   gain(p, get, 1);
   return true;
 }
+// Gemeinsam: einmal pro Zug dem Partner 1 Rohstoff schicken
+export function canGift(g, res) {
+  const p = g.players[g.current], op = g.players[1 - g.current];
+  return coop(g) && !g.gifted && (!res || (totals(p)[res] > 0 && capacity(op, res) > 0));
+}
+export function giftRes(g, res) {
+  if (!canGift(g, res)) return false;
+  take(g.players[g.current], res);
+  gain(g.players[1 - g.current], res);
+  g.gifted = true;
+  return true;
+}
 
 // Am Zugende bis zum Handkartenlimit aus der offenen Auslage nachziehen
 export function needsDraw(g) {
@@ -598,7 +1047,7 @@ export function drawFrom(g, mi) {
   g.market.splice(mi, 1);
   g.players[g.current].hand.push(id);
   // Die Lücke füllt sich an derselben Stelle mit der obersten Karte des Stapels
-  if (g.deck.length) g.market.splice(mi, 0, g.deck.shift());
+  if (g.deck.length || refillDeck(g)) g.market.splice(mi, 0, g.deck.shift());
   return id;
 }
 // Einmal pro Zug: für 1 Gold kommen 5 neue Karten in die Auslage
@@ -634,23 +1083,39 @@ export function swapCard(g, idx, mi) {
 export function endTurn(g) {
   g.current = 1 - g.current;
   g.phase = 'start';
-  g.swaps = 0; g.harborUsed = false; g.refreshed = false;
+  g.swaps = 0; g.harborUsed = false; g.refreshed = false; g.gifted = false;
 }
 
 function updateFigures(g) {
   const [a, b] = g.players;
   const s0 = strength(a), s1 = strength(b);
+  const t0 = tradePoints(a), t1 = tradePoints(b);
+  if (coop(g)) {
+    // Gemeinsam zählen Ritter- und Handelsmacht zusammen (mindestens 6 für je 1 Teampunkt)
+    g.knightOwner = null; g.millOwner = null;
+    g.team = { knight: s0 + s1 >= 6, trade: t0 + t1 >= 6 };
+    return;
+  }
   // Rittermacht und Handelsmacht: mehr als der andere und mindestens 3
   g.knightOwner = s0 > s1 && s0 >= POWER_MIN ? 0 : s1 > s0 && s1 >= POWER_MIN ? 1 : null;
-  const t0 = tradePoints(a), t1 = tradePoints(b);
   g.millOwner = t0 > t1 && t0 >= POWER_MIN ? 0 : t1 > t0 && t1 >= POWER_MIN ? 1 : null;
 }
 
 // Siegpunkte zum Gewinnen (in den Einstellungen wählbar, sonst 12)
 export const winTarget = g => g.winVp || WIN_VP;
 
+// Sieger: 0 oder 1; gemeinsam: -1 = gewonnen, -2 = verloren (Unruhe)
+export const TEAM_WIN = -1, TEAM_LOST = -2;
 function checkWin(g) {
+  const ro = R(g);
+  if (ro.coop) {
+    if (g.unrest >= UNREST_MAX) { g.winner = TEAM_LOST; g.phase = 'over'; }
+    else if (teamScore(g) >= teamGoal(g)) { g.winner = TEAM_WIN; g.phase = 'over'; }
+    return;
+  }
+  if (ro.end === 'endless') return;
   for (let i = 0; i < 2; i++) {
-    if (vp(g, i) >= winTarget(g)) { g.winner = i; g.phase = 'over'; return; }
+    const done = ro.end === 'fame' ? fame(g, i) >= FAME_GOAL : vp(g, i) >= winTarget(g);
+    if (done) { g.winner = i; g.phase = 'over'; return; }
   }
 }

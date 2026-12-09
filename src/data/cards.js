@@ -1,7 +1,8 @@
 // Alle Handkarten der Basis-Version (Kosten und Werte nach der Kartenliste des Nutzers, Dezember 2026).
 // Eigene Namen für alle Personen und besonderen Bauwerke (Ritter, Statue), damit Kronental sein eigenes Spiel bleibt.
 //
-// color: 'green' = Ausbau an Siedlung oder Stadt, 'red' = Ausbau nur an einer Stadt,
+// color: 'green' = Ausbau an Siedlung oder Stadt, 'red' = Ausbau nur an einer Stadt (oder Burg),
+//        'violet' = Burg-Ausbau, nur an einer Burg (Experimentell, Baustein „Burgen“),
 //        'yellow' = Aktionskarte: kostenlos ausspielen, danach kommt sie unter den Stapel.
 // Werte der Ausbauten:
 //   vp       Siegpunkte                  strength / tourney  Ritterstärke / Turnierpunkte
@@ -11,6 +12,8 @@
 //   protect  schützt Landschaften daneben vor Räubern und dem Feuerteufel
 //   shield   schützt das ganze Fürstentum vor einem Ereignis ('seuche', 'buergerkrieg', 'feuer')
 //   smith    Ritter kosten 1 Erz weniger   harbor  einmal pro Zug 1:1 tauschen   swaps  Karten tauschen pro Zug
+//   moat     Burggraben: schützt vor Konflikt und Schwarzem Ritter
+//   kitchen  Burgküche: Äcker daneben ernten auch im Winter (Baustein „Jahreszeiten“)
 
 const fleet = (res, name, word = name) => ({
   name: `${name}-Handelsflotte`, color: 'green', cost: { holz: 1, wolle: 1 }, trade: 1, fleet: res,
@@ -84,6 +87,18 @@ export const CARDS = {
   wasser:     { name: 'Wasserversorgung', color: 'red', cost: { erz: 2, holz: 2, lehm: 2 }, vp: 1, shield: 'feuer',
     text: '1 Siegpunkt. Schützt vor dem Feuerteufel.', info: 'Zählt 1 Siegpunkt. Der Feuerteufel kann deinem Fürstentum nichts mehr anhaben.' },
 
+  // ---------- Violette Burg-Ausbauten (nur an einer Burg, Baustein „Burgen“) ----------
+  bergfried:  { name: 'Bergfried', color: 'violet', cost: { lehm: 2, erz: 1 }, vp: 1,
+    text: '1 Siegpunkt.', info: 'Der hohe Hauptturm der Burg. Zählt 1 Siegpunkt.' },
+  thronsaal:  { name: 'Thronsaal', color: 'violet', cost: { gold: 2, wolle: 1 }, vp: 1, hand: 1,
+    text: '1 Siegpunkt. 1 Handkarte mehr.', info: 'Ein prächtiger Saal mit Thron und Teppichen. Zählt 1 Siegpunkt, und dein Handkartenlimit steigt um 1.' },
+  burggraben: { name: 'Burggraben', color: 'violet', cost: { lehm: 2, holz: 1 }, moat: true,
+    text: 'Schutz vor Konflikt und Schwarzem Ritter.', info: 'Ein tiefer Wassergraben mit Zugbrücke. Bei einem Konflikt und gegen den Schwarzen Ritter verlierst du nichts.' },
+  turnierplatz:{ name: 'Turnierplatz', color: 'violet', cost: { holz: 1, wolle: 1, getreide: 1 }, tourney: 2,
+    text: 'Turnier 2.', info: 'Ein Platz mit Schranken und Tribüne. Zählt 2 Turnierpunkte beim Ritterturnier.' },
+  burgkueche: { name: 'Burgküche', color: 'violet', cost: { getreide: 1, holz: 1 }, kitchen: true,
+    text: 'Äcker daneben ernten auch im Winter.', info: 'Die Burgküche hält Vorräte und Saatgut warm: Mit Jahreszeiten ernten die Äcker direkt daneben (auch schräg) auch im Winter.' },
+
   // ---------- Gelbe Aktionskarten (kostenlos, einmal ausspielen) ----------
   alchimist:  { name: 'Alchimist', color: 'yellow', action: 'stars', cost: {},
     text: 'Du bestimmst die nächste Ernte.',
@@ -123,6 +138,8 @@ const COUNT = {
   alchimist: 2, bischof: 2, feuerteufel: 2, haendler: 2, karawane: 1, kraeuterhexe: 2, kundschafter: 2, raubzug: 1, schwarzritter: 3, spion: 3,
 };
 export const DECK = Object.entries(COUNT).flatMap(([id, n]) => Array(n).fill(id));
+// Burg-Ausbauten: kommen mit dem Baustein „Burgen“ dazu (je 2)
+export const CASTLE_DECK = ['bergfried', 'thronsaal', 'burggraben', 'turnierplatz', 'burgkueche'].flatMap(id => [id, id]);
 
 // Ereigniskarten (kommen beim Ereignis „Ereigniskarte“ dran)
 export const EVENTS = {
@@ -137,4 +154,4 @@ export const EVENTS = {
 export const EVENT_DECK = ['baumeister', 'buergerkrieg', 'ertrag', 'ertrag', 'fortschritt', 'fortschritt', 'jahreswechsel', 'konflikt', 'seuche', 'seuche'];
 
 // Art der Karte für Überschriften und das Info-Fenster
-export const COLOR_NAME = { green: 'Ausbau', red: 'Stadtausbau', yellow: 'Aktion' };
+export const COLOR_NAME = { green: 'Ausbau', red: 'Stadtausbau', violet: 'Burgausbau', yellow: 'Aktion' };
