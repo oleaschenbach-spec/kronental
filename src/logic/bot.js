@@ -44,7 +44,8 @@ function goalOf(g, i) {
 function cardValue(g, i, id, level) {
   const c = CARDS[id], p = g.players[i], op = g.players[1 - i];
   const coop = G.rules(g).coop;
-  if (c.color === 'yellow') return level === 'hard' ? 1.8 : 1.5;
+  // Herzog Raban schätzt Aktionskarten hoch: richtig eingesetzt sind sie stark (in der Simulation gemessen)
+  if (c.color === 'yellow') return level === 'hard' ? 3 : 1.5;
   const towns = Object.values(p.grid).filter(G.isTown);
   if (c.color === 'red' && !towns.some(t => t.type !== 'settlement')) return 0.3;
   if (c.color === 'violet' && !towns.some(t => t.type === 'castle')) return 0.2;
