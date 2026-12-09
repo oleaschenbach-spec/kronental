@@ -2,7 +2,7 @@
 // Nach dem ersten Öffnen läuft Kronental auch ohne Internet.
 // Die Seite selbst kommt immer zuerst aus dem Netz, damit neue Versionen sofort ankommen;
 // Bilder, Schrift und Code kommen aus dem Speicher (ihre Dateinamen ändern sich bei jeder neuen Version).
-const CACHE = 'kronental-1';
+const CACHE = 'kronental-2'; // erhöhen, wenn sich App-Symbole ändern
 
 self.addEventListener('install', e => {
   self.skipWaiting();
