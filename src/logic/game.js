@@ -21,6 +21,12 @@ const N4 = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 const DIAG = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 const N8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 export const MARKET = 5; // so viele Karten liegen offen in der Auslage
+// Spielarten: 'classic' = wie in den Regeln, eine Reihe aus Siedlungen und Straßen, gebaut wird nur
+// nach links und rechts; 'exp' = experimentell, freie Fläche, man baut in alle Richtungen.
+export const MODES = ['classic', 'exp'];
+export const MODE_NAME = { classic: 'Klassisch', exp: 'Experimentell' };
+export const ROW = 6; // Klassisch: die Reihe mit Siedlungen, Städten und Straßen
+const classic = g => g.mode !== 'exp';
 
 export const key = (x, y) => `${x},${y}`;
 const d6 = () => 1 + Math.floor(Math.random() * 6);
@@ -54,6 +60,10 @@ export function totals(p) {
   const t = Object.fromEntries(RES.map(r => [r, 0]));
   for (const o of lands(p)) t[o.c.res] += o.c.stock;
   return t;
+}
+// Testmodus: alle Landschaften beider Spieler auf den Höchstvorrat (3) auffüllen
+export function fillAll(g) {
+  for (const p of g.players) for (const o of lands(p)) o.c.stock = 3;
 }
 export const totalStock = p => Object.values(totals(p)).reduce((a, b) => a + b, 0);
 export const capacity = (p, res) => lands(p, res).reduce((s, o) => s + 3 - o.c.stock, 0);
@@ -104,8 +114,11 @@ function slotCells(p, x, y) {
   if (at(p, x, y).type === 'city') cells.push([x, y - 2], [x, y + 2]);
   return cells;
 }
-function inSlots(p, t, x, y) {
-  if (Math.abs(x - t.x) <= 1 && Math.abs(y - t.y) <= 1) return true;
+function inSlots(p, t, x, y, cls) {
+  // Klassisch: Ausbauten liegen direkt über und unter dem Ort, bei einer Stadt je zwei übereinander
+  if (cls && x !== t.x) return false;
+  if (cls && Math.abs(y - t.y) === 1) return true;
+  if (!cls && Math.abs(x - t.x) <= 1 && Math.abs(y - t.y) <= 1) return true;
   if (t.c.type !== 'city' || x !== t.x || Math.abs(y - t.y) !== 2) return false;
   const mid = at(p, x, (y + t.y) / 2);
   return !!mid && mid.type === 'building';
@@ -156,6 +169,7 @@ export function createGame(opts = {}) {
   });
 
   return {
+    mode: MODES.includes(opts.mode) ? opts.mode : 'classic',
     players, current: 0, day: 0, phase: 'start', winVp: opts.winVp || WIN_VP,
     landStack, deck, market: deck.splice(0, MARKET), eventDeck: shuffle([...EVENT_DECK]),
     knightOwner: null, millOwner: null, winner: null,
@@ -333,6 +347,15 @@ function targetsRaw(g, i, mode) {
     const n8 = around(x, y, N8).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => o.c);
     const town = o => o.c.type === 'settlement' || o.c.type === 'city';
     let ok = false;
+    const cls = classic(g);
+    // Klassisch: Straßen und Siedlungen nur in der einen Reihe, abwechselnd nach links und rechts
+    if (cls && (mode.kind === 'road' || mode.kind === 'settlement')) {
+      if (y !== ROW) continue;
+      const side = [at(p, x - 1, y), at(p, x + 1, y)].filter(Boolean);
+      ok = mode.kind === 'road' ? side.some(c => c.type === 'settlement' || c.type === 'city') : side.some(c => c.type === 'road');
+      if (ok) out.push([x, y]);
+      continue;
+    }
     if (mode.kind === 'road') ok = n4.some(c => ['road', 'settlement', 'city'].includes(c.type));
     else if (mode.kind === 'settlement') ok = n4.some(c => c.type === 'road') && !n8.some(town);
     else if (mode.kind === 'land') {
@@ -344,7 +367,7 @@ function targetsRaw(g, i, mode) {
     } else if (mode.kind === 'card') {
       const card = CARDS[p.hand[mode.idx]];
       if (card.color === 'yellow') return [];
-      ok = towns.some(t => (t.c.type === 'city' || card.color === 'green') && freeSlots(p, t.x, t.y) > 0 && inSlots(p, t, x, y));
+      ok = towns.some(t => (t.c.type === 'city' || card.color === 'green') && freeSlots(p, t.x, t.y) > 0 && inSlots(p, t, x, y, cls));
     }
     if (ok) out.push([x, y]);
   }

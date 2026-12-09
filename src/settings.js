@@ -5,8 +5,9 @@ const KEY_SAVE = 'kronental.save';
 const SAVE_VERSION = 2; // erhöhen, wenn sich der Aufbau des Spielstands ändert (alte Stände werden dann verworfen)
 
 export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
-// art: gewählte Bildversion (1–3) je Karte, z. B. { saegewerk: 2 }; fehlt eine Karte, gilt Version 1
-export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, art: {} };
+// art: gewählte Bildversion (1–3) je Karte, z. B. { saegewerk: 2 }; fehlt eine Karte, gilt der Standard (DEFAULT_ART in src/pixel/sprites.js)
+// test: Testmodus, alle Landschaften beider Spieler sind immer voll (unendlich Rohstoffe)
+export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, art: {} };
 
 export function loadSettings() {
   try {
@@ -25,27 +26,51 @@ export function saveSettings(s) {
   try { localStorage.setItem(KEY_SETTINGS, JSON.stringify(s)); } catch { /* Speicher voll oder gesperrt */ }
 }
 
-// Gespeichertes Spiel laden; null, wenn keins da ist oder es nicht passt
-export function loadGame() {
+// Ein Spielstand je Spielart ('classic', 'exp'). Früher gab es nur einen (freie Fläche = heute „Experimentell“).
+const saveKey = mode => `${KEY_SAVE}.${mode}`;
+function migrateOldSave() {
   try {
-    const d = JSON.parse(localStorage.getItem(KEY_SAVE) || 'null');
+    const old = localStorage.getItem(KEY_SAVE);
+    if (!old) return;
+    const d = JSON.parse(old);
+    if (d && d.v === SAVE_VERSION && d.g && !localStorage.getItem(saveKey('exp'))) {
+      d.g.mode = 'exp';
+      localStorage.setItem(saveKey('exp'), JSON.stringify({ ...d, t: d.t || 1 }));
+    }
+    localStorage.removeItem(KEY_SAVE);
+  } catch { /* egal */ }
+}
+function readSave(mode) {
+  try {
+    const d = JSON.parse(localStorage.getItem(saveKey(mode)) || 'null');
     if (!d || d.v !== SAVE_VERSION) return null;
     const g = d.g;
     const ok = g && Array.isArray(g.players) && g.players.length === 2 && g.players.every(p => p.grid && p.stacks && Array.isArray(p.hand))
       && Array.isArray(g.market) && Array.isArray(g.deck) && g.winner === null;
-    return ok ? g : null;
+    if (!ok) return null;
+    g.mode = mode;
+    return { g, t: d.t || 0 };
   } catch {
     return null;
   }
 }
 
+// Gespeichertes Spiel einer Spielart laden; ohne Angabe das zuletzt gespielte. null, wenn keins da ist.
+export function loadGame(mode) {
+  migrateOldSave();
+  if (mode) return readSave(mode)?.g || null;
+  const all = ['classic', 'exp'].map(readSave).filter(Boolean).sort((a, b) => b.t - a.t);
+  return all[0]?.g || null;
+}
+
 export function saveGame(g) {
   try {
-    if (g.winner !== null) localStorage.removeItem(KEY_SAVE);
-    else localStorage.setItem(KEY_SAVE, JSON.stringify({ v: SAVE_VERSION, g }));
+    const k = saveKey(g.mode || 'classic');
+    if (g.winner !== null) localStorage.removeItem(k);
+    else localStorage.setItem(k, JSON.stringify({ v: SAVE_VERSION, t: Date.now(), g }));
   } catch { /* Speicher voll oder gesperrt */ }
 }
 
-export function clearGame() {
-  try { localStorage.removeItem(KEY_SAVE); } catch { /* egal */ }
+export function clearGame(mode) {
+  try { localStorage.removeItem(saveKey(mode || 'classic')); } catch { /* egal */ }
 }

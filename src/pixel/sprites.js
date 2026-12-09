@@ -5,12 +5,20 @@ import { px, rng, hash, sprite, cv, OUT } from './core.js';
 import { VARIANTS } from './variants.js';
 
 // Bildversion je Objekt (1 = wie bisher, 2 und 3 siehe variants.js), aus den Einstellungen
+// Feste Bildversion je Karte (vom Spieler in der Kartenübersicht ausgesucht); fehlt eine Karte, gilt Version 1
+export const DEFAULT_ART = {
+  giesserei: 2, kloster: 3,
+  till: 2, hilde: 2, bertold: 2, walburga: 3, gunter: 3, rosamund: 3, eckhard: 2, brandolf: 2,
+  badhaus: 2, bibliothek: 2, hafen: 2, handelshaus: 2, zunft: 2, kirche: 2, muenze: 2, wasser: 3,
+  alchimist: 3, feuerteufel: 2, karawane: 3, kraeuterhexe: 3, kundschafter: 2, raubzug: 3,
+};
+// Eigene Auswahl auf diesem Gerät (überschreibt den Standard)
 const ART = {};
 export function setArtVersions(map = {}) {
   for (const k of Object.keys(ART)) delete ART[k];
-  for (const [k, v] of Object.entries(map)) if (v === 2 || v === 3) ART[k] = v;
+  for (const [k, v] of Object.entries(map)) if (v === 1 || v === 2 || v === 3) ART[k] = v;
 }
-export const artVersion = kind => ART[kind] || 1;
+export const artVersion = kind => ART[kind] || DEFAULT_ART[kind] || 1;
 
 export const PAL = {
   grass: ['#5bb838', '#64c23e', '#479a2b', '#7ed650'],
@@ -1037,6 +1045,20 @@ export function icon(name, size = 9) {
         }
         px(g, '#e4f4ff', o + 4, o + 5, 1, 1); px(g, '#7ac84a', o + 3, o + 6, 3, 3); px(g, '#b6ff8a', o + 3, o + 6, 1, 1);
         break;
+      case 'trank': {
+        // Zaubertrank im runden Glaskolben (Experimentell)
+        px(g, '#8a5a2a', o + 3, o, 3, 1); px(g, '#b07a3e', o + 3, o, 2, 1);
+        px(g, '#cfe8f0', o + 3, o + 1, 3, 2); px(g, '#ffffff', o + 3, o + 1, 1, 2);
+        for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) {
+          const d = Math.hypot(x - 4, y - 2.6);
+          if (d > 3.9) continue;
+          const liquid = y >= 2;
+          px(g, d > 3.0 ? '#5e86a0' : liquid ? (x + y < 6 ? '#b07ae0' : '#7a3ec8') : '#cfe8f0', o + x, o + 3 + y);
+        }
+        px(g, '#ffffff', o + 2, o + 4, 1, 1); px(g, '#e4c8ff', o + 3, o + 5, 1, 1); px(g, '#e4c8ff', o + 5, o + 6, 1, 1);
+        px(g, '#7cf0a0', o + 7, o + 1, 1, 1); px(g, '#7cf0a0', o + 8, o, 1, 1);
+        break;
+      }
       case 'fortschritt':
         // Schriftrolle mit Feder
         px(g, '#f4e4c4', o + 1, o + 2, 7, 6); px(g, '#d8c296', o + 1, o + 7, 7, 1); px(g, '#c8a068', o, o + 1, 9, 1); px(g, '#c8a068', o, o + 8, 9, 1);

@@ -64,7 +64,7 @@ Holz (Wald), Lehm (Hügel), Wolle (Weide), Getreide (Acker), Erz (Gebirge), Gold
 
 ## 4. Das Fürstentum (Raster)
 
-- **Entschieden: freie Fläche.** Man kann in alle Richtungen bauen, nicht nur in einer Reihe.
+- **Seit 12g zwei Spielarten:** *Klassisch* wie im Original, eine Reihe, gebaut wird nur nach links und rechts (siehe 12g). *Experimentell* ist die freie Fläche, die hier beschrieben ist: Man kann in alle Richtungen bauen.
 - **Raster von oben gesehen** (seit v0.2, vorher isometrisch), Start: 2 Siedlungen + 1 Straße + 6 Landschaften in der Mitte.
 - Das Gebiet **wächst**, wenn man Straßen und Siedlungen baut: Um neue Gebäude herum lichtet sich der Nebel, und neue Bauplätze werden frei.
 
@@ -263,7 +263,10 @@ Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
 
 ## 12e. Startbild, Menü und Einstellungen (Dezember 2026)
 
-- **Startbild:** Goldener Pixel-Schriftzug „KRONENTAL“ (eigene Buchstaben in `src/pixel/title.js`, mit Krone, rotem Stoffband, Glanz und Funkeln). Im Hintergrund jedes Mal ein **zufälliges Fürstentum**: Zwei Computer-Spieler (`src/logic/bot.js`) spielen dafür 34 bis 52 Tage. Die Landschaft wird so verschoben, dass das Fürstentum frei liegt. Wolkenschatten, Schmetterlinge, Herbstblätter und ab und zu ein Vogelschwarm ziehen über das Tal. Knöpfe als Holzbretter: im Querformat links, im Hochformat unten (Weiterspielen mit Tag und Namen, Neues Spiel, Einstellungen, Regeln).
+- **Startbild:** Goldener Pixel-Schriftzug „KRONENTAL“ (eigene Buchstaben in `src/pixel/title.js`, mit Krone, rotem Stoffband, Glanz und Funkeln). Im Hintergrund jedes Mal ein **zufälliges Fürstentum**: Zwei Computer-Spieler (`src/logic/bot.js`) spielen dafür 34 bis 52 Tage. Die Landschaft wird so verschoben, dass das Fürstentum frei liegt. Wolkenschatten, Schmetterlinge, Herbstblätter und ab und zu ein Vogelschwarm ziehen über das Tal. Knöpfe als Holzbretter: im Querformat links, im Hochformat unten (Fortsetzen mit Tag und Namen, Spielen, Einstellungen, Regeln).
+- **Spielen:** Auswahl der Spielart.
+  - **Klassisch:** das Spiel wie in diesem Konzept beschrieben. Danach „Fortsetzen“ (nur wenn ein Spiel gespeichert ist) oder „Neues Spiel“ (ersetzt nach Rückfrage das gespeicherte).
+  - **Experimentell:** Platz für eine neu gedachte Spielart mit anderen Regeln. Noch leer, zeigt nur einen Hinweis „noch in Arbeit“.
 - **Fenster:** Holzmaserung, goldene Eckbeschläge, Überschrift als rotes Stoffband.
 - **Automatisch speichern:** Das Spiel wird nach jedem Schritt im iPad gespeichert und auch beim Wegwischen der App. „Weiterspielen“ macht genau dort weiter (mit Weitergeben an den Spieler am Zug). Vor einem neuen Spiel fragt das Spiel nach, wenn noch ein gespeichertes da ist.
 - **Menü im Spiel:** runder Knopf mit drei Leisten (oben rechts, ersetzt den Regel-Knopf): Weiterspielen, Regeln, Einstellungen, Hauptmenü.
@@ -289,15 +292,40 @@ Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
 
 **Info-Fenster:** Antippen eines gebauten Felds (mit der Maus: darüberfahren) zeigt die Karte mit allen Werten und einer Erklärung. Dazu passende Felder leuchten (z. B. die Wälder, die ein Sägewerk verdoppelt). Landschaften zeigen Vorrat, Verdoppler und Schutz, Orte die freien Ausbauplätze.
 
+**Zoomen:** Das Spielfeld lässt sich bis zu 3-fach vergrößern: auf dem iPad mit zwei Fingern auseinanderziehen, am Computer mit dem Mausrad. Vergrößert verschiebt man es mit einem Finger (oder der Maus). Der runde Lupen-Knopf oben rechts (nur sichtbar, wenn vergrößert) zeigt wieder das ganze Spielfeld. Antippen von Feldern funktioniert auch vergrößert.
+
+**Testmodus** (Einstellungen → Spielgefühl → „Testmodus: unendlich Rohstoffe“): Alle Landschaften beider Spieler sind immer voll (3), auch direkt nach dem Bezahlen. So lässt sich alles schnell ausprobieren. Im Spiel steht dann oben ein rotes Schild „Testmodus“. Nur zum Testen, nicht für echte Partien.
+
 **Kartendesign „Wappen“ (entschieden):** Karte in der Kartenfarbe mit Goldrahmen, Werte als Wimpel, Bild im Medaillon, Name auf goldenem Schild. Auslage auf grünem Spieltisch-Filz, Info-Fenster königsblau mit Goldrand. (Holztafel und Pergament wurden verglichen und sind wieder entfernt.)
 
 **Drei Bildversionen pro Objekt** (Einstellungen → Kartenbilder → „Alle Karten ansehen“): Jedes Gebäude und jede Figur der 43 Basis-Karten gibt es in drei Versionen, gezeichnet in `src/pixel/variants.js`:
 - **Version 1:** wie bisher
 - **Version 2:** andere Bauweise oder andere Szene (z. B. Wachturm, Wassermühle, Kogge, Doppelturm-Kirche, Ritter zu Pferd)
 - **Version 3:** lebendige Szene mit Leuten und Tieren (z. B. Holzfäller, Schafschur, Mönche im Garten, Hochzeit vor der Kirche)
-In der Übersicht stehen die drei Versionen jeder Karte nebeneinander; Antippen wählt die Version für diese Karte (gilt für Karte und Spielfeld, wird auf dem Gerät gespeichert). Noch zu entscheiden: welche Version pro Karte endgültig bleibt.
+In der Übersicht stehen die drei Versionen jeder Karte nebeneinander; Antippen wählt die Version für diese Karte (gilt für Karte und Spielfeld, wird auf dem Gerät gespeichert); „Standard-Auswahl“ stellt alles zurück.
+
+**Standard-Auswahl (entschieden):** `DEFAULT_ART` in `src/pixel/sprites.js`.
+- Version 2: Eisengießerei, Badhaus, Bibliothek, Hafen, Handelskontor, Händlerzunft, Kirche, Münzgießerei, Feuerteufel, Kundschafter, Knappe Till, Ritterin Hilde, Ritter Bertold, Ritter Eckhard, Recke Brandolf
+- Version 3: Kloster, Wasserversorgung, Alchimist, Karawane, Kräuterhexe, Raubzug, Ritterin Walburga, Ritter Gunter, Ritterin Rosamund
+- alle anderen: Version 1
 
 **Simulation:** 200 Partien, etwa 99 % enden, im Mittel nach rund 51 Tagen.
+
+---
+
+## 12g. Zwei Spielarten: Klassisch und Experimentell (Dezember 2026)
+
+Im Startbild: **„Spielen“ → Klassisch oder Experimentell**, danach jeweils „Fortsetzen“ (wenn ein Spiel dieser Art gespeichert ist) und „Neues Spiel“. „Fortsetzen“ im Startbild setzt das zuletzt gespielte Spiel fort (mit Angabe der Spielart). Jede Spielart hat ihren **eigenen Spielstand** (`kronental.save.classic`, `kronental.save.exp`); der alte einzelne Spielstand wurde zu „Experimentell“.
+
+**Klassisch (wie in den Regeln):**
+- Siedlungen, Städte und Straßen liegen in **einer Reihe** (Zeile 6 des Rasters) und wechseln sich ab: Siedlung – Straße – Siedlung. Gebaut wird **nur nach links und rechts**: Eine Straße kommt neben eine Siedlung oder Stadt, eine Siedlung neben eine Straße.
+- **Landschaften** liegen schräg über und unter den Orten, also in der Zeile darüber und darunter, über und unter den Straßen. Jede neue Siedlung bringt 2 neue Landschaften.
+- **Ausbauten** liegen direkt über und unter ihrem Ort: Siedlung 2 Plätze (1 oben, 1 unten), Stadt 4 Plätze (je 2 übereinander, erst der innere, dann der äußere).
+- Start wie bisher: Siedlung – Straße – Siedlung mit 6 Landschaften. Auf dem 12 Felder breiten Raster passen so alle 5 Siedlungen.
+
+**Experimentell:** die bisherige freie Fläche (Abschnitt 4), man baut in alle Richtungen. Hier kommen künftig neue Ideen hin.
+
+**Technik:** `g.mode` im Spielstand (`'classic'` oder `'exp'`), Regeln in `targetsRaw` in `src/logic/game.js`. Das Startbild zeigt zufällig eine der beiden Spielarten. `npm run sim` spielt 200 Partien **je Spielart** (beide enden zuverlässig, im Mittel nach etwa 50 Tagen).
 
 ---
 

@@ -7,7 +7,8 @@ import {
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
 } from './uiart.js';
-import { kindOf } from '../render/world.js';
+import { kindOf, C } from '../render/world.js';
+import { artVersion } from '../pixel/sprites.js';
 
 const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
 const ic = (name, cls = '') => img(iconUrl(name), cls);
@@ -92,12 +93,14 @@ const TEMPLATE = `
     <button class="rbtn" data-act="trade" id="tradeBtn" title="Handel mit der Bank">${img(roundButtonUrl('handel'))}</button>
     <button class="rbtn" data-act="market" id="marketBtn" title="Auslage ansehen und tauschen">${img(roundButtonUrl('auslage'))}</button>
     <button class="rbtn" data-act="menu" title="Menü">${img(roundButtonUrl('menue'))}</button>
+    <button class="rbtn hidden" data-act="zoomreset" id="zoomBtn" title="Ganzes Spielfeld zeigen">${img(roundButtonUrl('lupe'))}</button>
   </div>
   <div id="buildbar" class="frame"></div>
   <div id="buildtip" class="frame hidden"></div>
   <button id="viewtab" class="frame" data-act="view"></button>
   <div id="viewbanner" class="frame hidden"></div>
   <div id="quest" class="frame"></div>
+  <div id="testtag" class="hidden">Testmodus</div>
   <div id="hand"></div>
   <div id="market" class="frame hidden"></div>
   <div id="tileinfo" class="hidden"></div>
@@ -219,6 +222,7 @@ export class Hud {
     // Aufgabe / Tipp unten links
     this.$('quest').innerHTML = `<span class="check"></span>${app.hint()}`;
     this.$('quest').classList.toggle('hidden', !this.set.hints);
+    this.$('testtag').classList.toggle('hidden', !this.set.test);
 
     // Handkarten des Spielers am Zug
     const limit = G.handLimit(me);
@@ -515,16 +519,18 @@ export class Hud {
     el.className = '';
     // Neben das Feld setzen, mit einer Feldbreite Abstand (so bleiben die Nachbarfelder sichtbar):
     // rechts, sonst links, notfalls direkt daneben; nie aus dem Bild
-    const pos = app.world.cellPos(x, y), W = el.offsetWidth, H = el.offsetHeight;
+    const pos = app.toScreen(app.world.cellPos(x, y)), cw = C * pos.z, W = el.offsetWidth, H = el.offsetHeight;
     const fits = l => l >= 4 && l + W <= app.w - 4;
-    const left = [pos.x + 52, pos.x - 28 - W, pos.x + 28, pos.x - 4 - W].find(fits) ?? Math.max(4, app.w - 4 - W);
-    const top = Math.max(38, Math.min(app.h - H - 4, pos.y + 12 - H / 2));
+    const left = [pos.x + cw + 28, pos.x - 28 - W, pos.x + cw + 4, pos.x - 4 - W].find(fits) ?? Math.max(4, app.w - 4 - W);
+    const top = Math.max(38, Math.min(app.h - H - 4, pos.y + cw / 2 - H / 2));
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     this.tileAt = G.key(x, y);
     app.world.focus = { cell: [x, y], rel };
     return true;
   }
+  // Knopf „Ganzes Spielfeld zeigen“ nur, wenn vergrößert ist
+  zoomed(on) { this.$('zoomBtn')?.classList.toggle('hidden', !on); }
   hideTileInfo() {
     this.$('tileinfo').className = 'hidden';
     this.tileAt = null;
@@ -552,8 +558,8 @@ export class Hud {
         <div class="rib" style="width:${rw + 2 * RIBBON_TAIL + 2}px;background-image:url(${ribbonUrl(rw)})"><span>${sub}</span></div>
       </div>
       <div class="tmenu" style="--mw:${W}px">
-        ${info ? plankBtn('tcont', W, 30, 'royal', `${medal('pfeil')}<span>Weiterspielen<small>Tag ${info.day} · ${info.pair}</small></span>`, 1, 'big') : ''}
-        ${plankBtn('tnew', W, info ? 26 : 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Neues Spiel<small>2 Spieler, ein Gerät</small></span>`, 2, 'big')}
+        ${info ? plankBtn('tcont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>${info.modeName} · Tag ${info.day} · ${info.pair}</small></span>`, 1, 'big') : ''}
+        ${plankBtn('tplay', W, info ? 26 : 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Spielen<small>Klassisch oder Experimentell</small></span>`, 2, 'big')}
         <div class="trow">
           ${plankBtn('settings', (W - 4) / 2, 22, 'wood', `${ic('zahnrad')}<span>Einstellungen</span>`, 3)}
           ${plankBtn('rules', (W - 4) / 2, 22, 'wood', `${ic('buch')}<span>Regeln</span>`, 4)}
@@ -574,12 +580,40 @@ export class Hud {
     this.$('title').innerHTML = '';
   }
 
+  // „Spielen“ im Startbild: Spielart wählen
+  playModal() {
+    const W = 168;
+    this.openModal(`
+      ${head('Spielen', 'krone')}
+      <div class="mlist">
+        ${plankBtn('pclassic', W, 30, 'royal', `${medal('krone')}<span>Klassisch<small>Wie in den Regeln: eine Reihe</small></span>`, 11, 'big')}
+        ${plankBtn('pexp', W, 30, 'wood', `${medal('trank')}<span>Experimentell<small>Freie Fläche, neue Ideen</small></span>`, 12, 'big')}
+      </div>
+      <div class="mbtns">${plankBtn('close', 72, 22, 'wood', '<span>Zurück</span>', 13)}</div>`, 'narrow');
+  }
+
+  // Eine Spielart: gespeichertes Spiel fortsetzen oder neu beginnen
+  modeModal(mode, info) {
+    const W = 168, exp = mode === 'exp';
+    const about = exp
+      ? 'Freie Fläche: Du baust Straßen und Siedlungen in alle Richtungen, auch nach oben und unten. Hier probieren wir neue Ideen aus.'
+      : 'Wie in den Regeln: Siedlungen und Straßen liegen in einer Reihe, du baust nach links und rechts. Landschaften liegen schräg darüber und darunter, Ausbauten direkt über und unter dem Ort.';
+    this.openModal(`
+      ${head(exp ? 'Experimentell' : 'Klassisch', exp ? 'trank' : 'krone')}
+      <div class="mtext">${about}</div>
+      <div class="mlist">
+        ${info ? plankBtn('pcont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>Tag ${info.day} · ${info.pair}</small></span>`, 14, 'big') : ''}
+        ${plankBtn('tnew', W, 30, info ? 'wood' : 'royal', `${medal(exp ? 'trank' : 'krone')}<span>Neues Spiel<small>2 Spieler, ein Gerät</small></span>`, 15, 'big')}
+      </div>
+      <div class="mbtns">${plankBtn('tplay', 72, 22, 'wood', '<span>Zurück</span>', 16)}</div>`, 'narrow');
+  }
+
   // Vor einem neuen Spiel: das gespeicherte geht verloren
   confirmNewModal(info) {
     this.openModal(`
       ${head('Neues Spiel beginnen?', 'krone')}
-      <div class="mtext">Dein gespeichertes Spiel (Tag ${info.day}, ${info.names}) wird dabei ersetzt.</div>
-      <div class="mbtns">${plankBtn('close', 76, 22, 'wood', '<span>Abbrechen</span>', 8)}${plankBtn('tnewok', 84, 22, 'royal', '<span>Neues Spiel</span>', 9)}</div>`);
+      <div class="mtext">Dein gespeichertes Spiel (${info.modeName}, Tag ${info.day}, ${info.names}) wird dabei ersetzt.</div>
+      <div class="mbtns">${plankBtn('pmode', 76, 22, 'wood', '<span>Abbrechen</span>', 8)}${plankBtn('tnewok', 84, 22, 'royal', '<span>Neues Spiel</span>', 9)}</div>`);
   }
 
   // Menü während des Spiels
@@ -627,6 +661,7 @@ export class Hud {
         ${sw('fast', 'Schnelle Übergänge', 'Nacht und Wolken ziehen schneller vorbei')}
         ${sw('hints', 'Tipps anzeigen', 'Hinweise unten links im Spiel')}
         ${sw('shake', 'Wackeln bei Räubern', 'Der Bildschirm bebt bei einem Überfall')}
+        ${sw('test', 'Testmodus: unendlich Rohstoffe', 'Alle Landschaften beider Spieler sind immer voll')}
       </div>
       <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>`, 'wide');
   }
@@ -636,14 +671,13 @@ export class Hud {
   galleryModal(mode) {
     if (mode) this.gmode = mode;
     const cmp = (this.gmode || 'cmp') === 'cmp';
-    const art = this.set.art || {};
     const count = {};
     DECK.forEach(id => { count[id] = (count[id] || 0) + 1; });
     const n = id => count[id] > 1 ? `<i>${count[id]}×</i>` : '';
     const group = (color, title) => {
       const ids = Object.keys(CARDS).filter(id => CARDS[id].color === color && count[id]);
       const body = cmp
-        ? ids.map(id => `<div class="grow">${ART_VERSIONS.map(v => `<button class="gcard ${(art[id] || 1) === v ? 'cur' : ''}" data-act="gart" data-id="${id}" data-v="${v}">${cardFace(id, { tag: 'div', cls: 'still', art: v })}${v === 3 ? n(id) : ''}</button>`).join('')}</div>`).join('')
+        ? ids.map(id => `<div class="grow">${ART_VERSIONS.map(v => `<button class="gcard ${artVersion(id) === v ? 'cur' : ''}" data-act="gart" data-id="${id}" data-v="${v}">${cardFace(id, { tag: 'div', cls: 'still', art: v })}${v === 3 ? n(id) : ''}</button>`).join('')}</div>`).join('')
         : `<div class="cards">${ids.map(id => `<div class="gcard">${cardFace(id, { tag: 'div', cls: 'still' })}${n(id)}</div>`).join('')}</div>`;
       return `<div class="ghead ${color}">${title} <small>${ids.reduce((s, id) => s + count[id], 0)} Karten</small></div>${body}`;
     };
@@ -654,7 +688,7 @@ export class Hud {
         <button class="gtab ${cmp ? '' : 'sel'}" data-act="gallery" data-mode="one">Nur meine Auswahl</button>
       </div>
       ${cmp ? `<div class="gcols">${ART_VERSIONS.map(v => `<button class="gcol" data-act="gartall" data-v="${v}"><b>Version ${v}</b><small>${ART_NOTE[v]}</small></button>`).join('')}</div>
-        <div class="gnote">Tippe ein Bild an, um es für diese Karte zu wählen (gelb umrandet). Oben: alle Karten auf eine Version.</div>` : ''}
+        <div class="gnote">Tippe ein Bild an, um es für diese Karte zu wählen (gelb umrandet). Oben: alle Karten auf eine Version. <button class="greset" data-act="gartall" data-v="0">Standard-Auswahl</button></div>` : ''}
       <div class="gallery ${cmp ? 'cmp' : ''}">
         ${group('green', 'Grüne Ausbauten · an Siedlung oder Stadt')}
         ${group('red', 'Rote Ausbauten · nur an einer Stadt')}
@@ -672,6 +706,7 @@ export class Hud {
         <p>${ic('sonne')}<span>Nach jedem Zug bricht ein <b>neuer Tag</b> an. Ein Teil deiner Landschaften trägt dann Ernte, und der Herold verkündet ein Ereignis. Tippe auf die Uhr, um die Meldung noch einmal zu sehen.</span></p>
         <p>${ic('holz')}<span>Die goldenen Punkte zeigen, wie viele Rohstoffe auf einer Landschaft liegen (höchstens 3).</span></p>
         <p>${img(buildIconUrl('settlement'), 'hicon')}<span>Baue Straßen, Siedlungen (1 Punkt) und Städte (2 Punkte). Jede Siedlung bringt 2 neue Landschaften. Jeder hat 10 Straßen, 5 Siedlungen und 4 Städte im Vorrat.</span></p>
+        <p>${ic('stadt')}<span><b>Klassisch</b> liegen Siedlungen und Straßen in einer Reihe: Du baust nach links und rechts, Landschaften kommen schräg darüber und darunter, Ausbauten direkt über und unter den Ort. <b>Experimentell</b> baust du frei in alle Richtungen.</span></p>
         <p>${ic('karte')}<span>Grüne Karten legst du neben deine Siedlungen (2 Plätze) und Städte (4 Plätze), rote nur an Städte. <b>Gelbe Aktionskarten</b> sind kostenlos: einmal ausspielen, danach kommen sie unter den Stapel.</span></p>
         <p>${ic('auslage')}<span><b>Die Auslage:</b> 5 Karten liegen immer offen. Am Ende deines Zugs suchst du dir daraus Karten bis zu deinem Handkartenlimit (3) aus. Für 1 Gold gibt es einmal pro Zug 5 neue Karten.</span></p>
         <p>${ic('tausch')}<span>Einmal pro Zug darfst du eine Handkarte gegen eine Karte der Auslage tauschen (runder Knopf oben rechts).</span></p>

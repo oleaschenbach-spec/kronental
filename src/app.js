@@ -10,6 +10,7 @@ import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAME
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt' };
+const ZOOM_MAX = 3; // stärkste Vergrößerung des Spielfelds
 
 export class App {
   constructor() {
@@ -24,6 +25,7 @@ export class App {
     this.targets = [];
     this.busy = true;      // während Animationen (und im Startbild) keine Eingabe auf der Karte
     this.lastHerald = null;
+    this.zoom = { z: 1, x: 0, y: 0 }; // Vergrößerung und Verschiebung des Spielfelds (in Bildschirm-Pixeln)
     this.hud = new Hud(this);
 
     this.fit();
@@ -49,6 +51,7 @@ export class App {
     this.viewIdx = size(1) > size(0) ? 1 : 0;
     this.mode = null; this.targets = []; this.lastHerald = null;
     this.busy = true;
+    this.setZoom(1, 0, 0);
     this.hud.hideTileInfo();
     this.hud.closeModal();
     this.hud.hideOverlay();
@@ -87,11 +90,12 @@ export class App {
   }
 
   // Kurzinfo zum gespeicherten Spiel für das Startbild
-  savedInfo() {
-    const s = loadGame();
+  // mode: eine Spielart, sonst das zuletzt gespielte Spiel
+  savedInfo(mode) {
+    const s = loadGame(mode);
     if (!s) return null;
     const [a, b] = s.players.map(p => p.name);
-    return { day: Math.max(1, s.day), names: `${a} gegen ${b}`, pair: `${a} & ${b}` };
+    return { mode: s.mode, modeName: G.MODE_NAME[s.mode], day: Math.max(1, s.day), names: `${a} gegen ${b}`, pair: `${a} & ${b}` };
   }
 
   startGame(g, resume) {
@@ -101,6 +105,7 @@ export class App {
       this.g = g;
       this.world.ambient = false;
       if (this.world.setShift(0, 0)) this.world.resize(this.w, this.h);
+      this.setZoom(1, 0, 0);
       this.hud.hideTitle();
       this.viewIdx = g.current;
       this.mode = null; this.targets = []; this.lastHerald = null;
@@ -161,6 +166,7 @@ export class App {
     const w = Math.ceil(innerWidth / s), h = Math.ceil(innerHeight / s);
     if (this.s === s && this.w === w && this.h === h) return;
     this.s = s; this.w = w; this.h = h;
+    this.setZoom(1, 0, 0);
     this.canvas.style.width = `${w * s}px`;
     this.canvas.style.height = `${h * s}px`;
     const ui = document.getElementById('ui');
@@ -174,27 +180,107 @@ export class App {
     this.refresh();
   }
 
+  // ---------- Zoomen ----------
+  // Das Spielfeld wird als Ganzes vergrößert und verschoben (scharf, weil die Pixel nur größer werden).
+  canZoom() { return this.screen === 'game'; }
+  setZoom(z, x, y) {
+    const W = this.w * this.s, H = this.h * this.s;
+    z = Math.max(1, Math.min(ZOOM_MAX, z));
+    if (z < 1.02) { z = 1; x = 0; y = 0; }
+    x = Math.round(Math.max(W - W * z, Math.min(0, x)));
+    y = Math.round(Math.max(H - H * z, Math.min(0, y)));
+    const was = this.zoom || {};
+    this.zoom = { z, x, y };
+    this.canvas.style.transform = z === 1 ? '' : `translate(${x}px, ${y}px) scale(${z})`;
+    if (this.hud) {
+      this.hud.zoomed(z > 1);
+      if (this.hud.tileAt && (was.z !== z || was.x !== x || was.y !== y)) this.hud.hideTileInfo();
+    }
+  }
+  // Um einen Punkt auf dem Bildschirm herum vergrößern (der Punkt bleibt, wo er ist)
+  zoomAt(cx, cy, nz, from = this.zoom) {
+    const wx = (cx - from.x) / from.z, wy = (cy - from.y) / from.z;
+    nz = Math.max(1, Math.min(ZOOM_MAX, nz));
+    this.setZoom(nz, cx - wx * nz, cy - wy * nz);
+  }
+  // Bildschirm-Punkt (Browser-Pixel) -> Punkt in der Welt (logische Pixel) und zurück (logische Pixel der Oberfläche)
+  toWorld(cx, cy) { const { z, x, y } = this.zoom; return [(cx - x) / (this.s * z), (cy - y) / (this.s * z)]; }
+  toScreen(p) { const { z, x, y } = this.zoom; return { x: p.x * z + x / this.s, y: p.y * z + y / this.s, z }; }
+
   // ---------- Eingabe auf der Karte ----------
+  // Antippen wählt ein Feld. Zwei Finger: zoomen. Ein Finger (oder Maus) ziehen: verschieben,
+  // wenn vergrößert. Mausrad: zoomen.
   setupInput() {
-    let down = null;
-    this.canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
-    this.canvas.addEventListener('pointerup', e => {
-      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { down = null; return; }
-      down = null;
-      const cell = this.world.cellAt(e.clientX / this.s, e.clientY / this.s);
-      if (cell) this.onTile(...cell, e.pointerType === 'mouse');
-      else { this.hud.hideTileInfo(); if (this.mode) this.hud.toast('Tippe auf ein leuchtendes Feld.'); }
+    const cv = this.canvas, pts = new Map();
+    let down = null, pan = null, pinch = null;
+    const pinchState = () => {
+      const [a, b] = [...pts.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, from: { ...this.zoom } };
+    };
+    const startPan = p => ({ x: p.x, y: p.y, zx: this.zoom.x, zy: this.zoom.y, on: false });
+    // iPad: das eigene Zoomen von Safari abschalten, wir zoomen selbst
+    document.addEventListener('gesturestart', e => e.preventDefault());
+
+    cv.addEventListener('pointerdown', e => {
+      const p = { x: e.clientX, y: e.clientY };
+      pts.set(e.pointerId, p);
+      try { cv.setPointerCapture(e.pointerId); } catch { /* egal */ }
+      if (pts.size === 1) { down = p; pan = startPan(p); pinch = null; }
+      else if (pts.size === 2 && this.canZoom()) { down = null; pan = null; pinch = pinchState(); }
     });
-    // Mit der Maus: Info-Fenster erscheint beim Darüberfahren (auf dem iPad durch Antippen)
-    this.canvas.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse' || !this.canInspect()) return;
-      const cell = this.world.cellAt(e.clientX / this.s, e.clientY / this.s);
+    cv.addEventListener('pointermove', e => {
+      if (pts.has(e.pointerId)) {
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinch && pts.size >= 2) {
+          const now = pinchState(), f = pinch.from;
+          const nz = f.z * now.d / pinch.d;
+          const wx = (pinch.mx - f.x) / f.z, wy = (pinch.my - f.y) / f.z;
+          this.setZoom(nz, now.mx - wx * Math.max(1, Math.min(ZOOM_MAX, nz)), now.my - wy * Math.max(1, Math.min(ZOOM_MAX, nz)));
+          return;
+        }
+        if (pan && this.zoom.z > 1 && this.canZoom()) {
+          if (!pan.on && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) pan.on = true;
+          if (pan.on) { this.setZoom(this.zoom.z, pan.zx + e.clientX - pan.x, pan.zy + e.clientY - pan.y); return; }
+        }
+        if (e.pointerType !== 'mouse') return;
+      }
+      // Mit der Maus: Info-Fenster erscheint beim Darüberfahren (auf dem iPad durch Antippen)
+      if (e.pointerType !== 'mouse' || e.buttons || !this.canInspect()) return;
+      const cell = this.world.cellAt(...this.toWorld(e.clientX, e.clientY));
       const k = cell && G.key(...cell);
       if (k === this.hud.tileAt) return;
       if (cell && this.g.players[this.viewIdx].grid[k]) this.hud.tileInfo(...cell);
       else if (this.hud.tileAt) this.hud.hideTileInfo();
     });
-    this.canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.hud.hideTileInfo(); });
+    const lift = e => {
+      if (!pts.has(e.pointerId)) return false;
+      pts.delete(e.pointerId);
+      if (pinch) {
+        // Nach dem Zoomen mit zwei Fingern: der übrige Finger verschiebt, tippt aber nicht
+        if (pts.size < 2) pinch = null;
+        pan = pts.size === 1 ? startPan([...pts.values()][0]) : null;
+        if (pan) pan.on = true;
+        down = null;
+        return false;
+      }
+      return pts.size === 0;
+    };
+    cv.addEventListener('pointerup', e => {
+      if (!lift(e)) return;
+      const tap = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 12 && !(pan && pan.on);
+      down = null; pan = null;
+      if (!tap) return;
+      const cell = this.world.cellAt(...this.toWorld(e.clientX, e.clientY));
+      if (cell) this.onTile(...cell, e.pointerType === 'mouse');
+      else { this.hud.hideTileInfo(); if (this.mode) this.hud.toast('Tippe auf ein leuchtendes Feld.'); }
+    });
+    cv.addEventListener('pointercancel', e => { lift(e); if (!pts.size) { down = null; pan = null; pinch = null; } });
+    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.hud.hideTileInfo(); });
+    cv.addEventListener('wheel', e => {
+      if (!this.canZoom()) return;
+      e.preventDefault();
+      this.zoomAt(e.clientX, e.clientY, this.zoom.z * Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
   }
 
   // Info-Fenster nur im laufenden Spiel und wenn gerade nichts gebaut wird
@@ -214,6 +300,7 @@ export class App {
   }
 
   refresh(opts = {}) {
+    if (this.screen === 'game' && this.settings.test) G.fillAll(this.g);
     this.world.setGrid(this.g.players[this.viewIdx].grid, { targets: this.targets, ...opts });
     this.hud.update();
     if (this.screen === 'game') this.queueSave();
@@ -225,6 +312,7 @@ export class App {
     switch (act) {
       case 'build': this.chooseBuild({ kind: d.kind }); break;
       case 'card': this.chooseBuild({ kind: 'card', idx: +d.idx }); break;
+      case 'zoomreset': this.setZoom(1, 0, 0); break;
       case 'cancel': this.hud.tip = null; this.setMode(null); break;
       case 'view': this.switchView(this.viewIdx === g.current ? 1 - g.current : g.current); break;
       case 'end': this.requestEnd(); break;
@@ -293,20 +381,26 @@ export class App {
         break;
       }
       // Startbild und Menüs
+      // Startbild: „Fortsetzen“ setzt das zuletzt gespielte Spiel fort, „Spielen“ wählt die Spielart.
+      // Im Fenster der Spielart (this.pmode): eigenes „Fortsetzen“ und „Neues Spiel“.
       case 'tcont': { const s = loadGame(); if (s) this.startGame(s, true); else this.showTitle(false); break; }
-      case 'tnew': { const info = this.savedInfo(); if (info) hud.confirmNewModal(info); else this.newGame(); break; }
-      case 'tnewok': this.newGame(); break;
+      case 'pcont': { const s = loadGame(this.pmode); if (s) this.startGame(s, true); else this.showTitle(false); break; }
+      case 'tnew': { const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break; }
+      case 'tnewok': this.newGame(this.pmode); break;
+      case 'tplay': hud.playModal(); break;
+      case 'pclassic': case 'pexp': this.pmode = act === 'pexp' ? 'exp' : 'classic'; hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
+      case 'pmode': hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
       case 'tomenu': this.saveNow(); hud.closeModal(); hud.clouds(() => this.showTitle(true)); break;
       case 'menu': if (!this.busy || this.canDraw()) { this.setMode(null); hud.hideTileInfo(); hud.menuModal(); } break;
       case 'rules': hud.helpModal(); break;
       case 'settings': hud.settingsModal(); break;
       case 'gallery': hud.galleryModal(d.mode); break;
       case 'gart': case 'gartall': {
-        // Bildversion wählen: für eine Karte oder für alle
+        // Bildversion wählen: für eine Karte, für alle, oder (v = 0) zurück zur Standard-Auswahl
         const v = +d.v;
-        if (![1, 2, 3].includes(v)) break;
-        const art = { ...this.settings.art };
-        if (act === 'gart') art[d.id] = v; else for (const id of Object.keys(CARDS)) art[id] = v;
+        if (![0, 1, 2, 3].includes(v) || (act === 'gart' && !v)) break;
+        let art = { ...this.settings.art };
+        if (act === 'gart') art[d.id] = v; else if (!v) art = {}; else for (const id of Object.keys(CARDS)) art[id] = v;
         this.settings.art = art; saveSettings(this.settings); setArtVersions(art);
         hud.gscroll = document.querySelector('#modal .gallery')?.scrollTop || 0;
         if (this.screen === 'game') this.refresh();
@@ -316,7 +410,7 @@ export class App {
       // Zurück aus Regeln/Einstellungen: im Spiel zum Menü, im Startbild zum Startbild
       case 'back': if (this.screen === 'game') hud.menuModal(); else hud.closeModal(); break;
       case 'close': hud.closeModal(); break;
-      case 'newgame': this.newGame(); break;
+      case 'newgame': this.newGame(g.mode); break;
       case 'herald':
         if (this.lastHerald && !hud.heraldOpen() && !this.busy) hud.herald(this.lastHerald);
         break;
@@ -547,8 +641,8 @@ export class App {
   showProduction(r) {
     const mine = r.produced.filter(o => o.p === this.viewIdx && o.gained > 0);
     mine.forEach((o, k) => {
-      const p = this.world.cellPos(o.x, o.y);
-      this.hud.float(p.x + C / 2, p.y - 6, `+${o.gained} ${ic(o.res)}`, k * 180);
+      const p = this.toScreen(this.world.cellPos(o.x, o.y));
+      this.hud.float(p.x + C * p.z / 2, p.y - 6, `+${o.gained} ${ic(o.res)}`, k * 180);
       setTimeout(() => this.world.sparkle(o.x, o.y), k * 180);
     });
     this.refresh();
@@ -618,9 +712,9 @@ export class App {
     return 'Beende deinen Zug';
   }
 
-  newGame() {
-    clearGame();
+  newGame(mode = 'classic') {
+    clearGame(mode);
     const s = this.settings;
-    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp }), false);
+    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode }), false);
   }
 }

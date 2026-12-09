@@ -29,13 +29,13 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 ## Befehle
 - `npm install` (einmal am Anfang)
 - `npm run dev`: Spiel lokal starten (http://localhost:5173)
-- `npm run sim`: 200 Partien simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden.
+- `npm run sim`: je 200 Partien pro Spielart (Klassisch und Experimentell) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden.
 - `npm run build`: fertige Version in `dist/` bauen
 - `npm run check`: Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
 - `npm run icons`: App-Symbole neu erzeugen
 
 ## Testen im Browser
-`window.kronental` ist die laufende App (`.g` ist der Spielstand, `.screen` ist `'title'` oder `'game'`). Das Spiel startet im Startbild: „Neues Spiel“ tippen, dann einmal auf den Bildschirm tippen (Spielerwechsel) und die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen (auch Hochformat 768 × 1024). Zum Testen eines frischen Starts vorher `localStorage.clear()`.
+`window.kronental` ist die laufende App (`.g` ist der Spielstand, `.screen` ist `'title'` oder `'game'`). Das Spiel startet im Startbild: „Spielen“ → „Klassisch“ → „Neues Spiel“ tippen (oder direkt `kronental.newGame()`), dann einmal auf den Bildschirm tippen (Spielerwechsel) und die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen (auch Hochformat 768 × 1024). Zum Testen eines frischen Starts vorher `localStorage.clear()`.
 
 ## Veröffentlichen
 - Alles auf dem Zweig `main` wird automatisch geprüft (`npm run check`) und auf **GitHub Pages** veröffentlicht (`.github/workflows/deploy.yml`). Nach 1–2 Minuten ist die neue Version online. Die iPad-App holt sie beim nächsten Öffnen (eventuell App einmal ganz schließen und neu öffnen).
