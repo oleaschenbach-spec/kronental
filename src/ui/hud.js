@@ -973,7 +973,7 @@ export class Hud {
         <p>${ic('tausch')}<span>Einmal pro Zug darfst du eine Handkarte gegen eine Karte der Auslage tauschen (runder Knopf oben rechts).</span></p>
         <p>${ic('lupe')}<span>Tippe auf ein gebautes Feld, um zu sehen, was es kann. Mit der Maus reicht es, darüberzufahren.</span></p>
         <p>${ic('sonne')}<span>Bei manchen Ereignissen suchst du dir einen Rohstoff aus. Trifft es deinen Gegner, wählt er, sobald er am Zug ist.</span></p>
-        <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Das Befestigte Lager schützt die Landschaften daneben.</span></p>
+        <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Das Befestigte Lager schützt die Landschaften daneben, ihre Rohstoffe zählen dabei auch nicht mit.</span></p>
         <p>${ic('schwert')}<span>Die größte Rittermacht und die größte Handelsmacht ${ic('handel', 'inl')} bringen je 1 Punkt (jeweils mindestens 3).</span></p>
         <p>${ic('handel')}<span>Handel mit der Bank: 3 gleiche gegen 1 beliebigen, Gold 2:1. Handelsflotten tauschen ihren Rohstoff 2:1.</span></p>
         <p>${ic('bot')}<span><b>Gegen den Computer:</b> Klassisch und Experimentell kannst du auch gegen Müllerin Grete (leicht), Kaufherr Anselm (mittel) oder Herzog Raban (schwer) spielen.</span></p>

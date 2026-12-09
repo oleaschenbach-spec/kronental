@@ -28,6 +28,9 @@ export const MARKET = 5; // so viele Karten liegen offen in der Auslage
 export const MODES = ['classic', 'exp'];
 export const MODE_NAME = { classic: 'Klassisch', exp: 'Experimentell' };
 export const ROW = 6; // Klassisch: die Reihe mit Siedlungen, Städten und Straßen
+// Klassisch reicht die Lichtung eine Spalte weiter nach links (Spalte -1), damit auf beiden Seiten
+// zwei neue Siedlungen mit ihren Landschaften Platz haben (links: Siedlung in Spalte 0, Land in Spalte -1).
+export const CLASSIC_X0 = -1;
 const classic = g => g.mode !== 'exp';
 
 // ---------- Bausteine (nur Experimentell, siehe EXPERIMENTELL.md) ----------
@@ -381,7 +384,7 @@ function applyEvent(g, face) {
       // Gemeinsam: Die Unruhe wächst, wenn die Räuber reiche Beute machen (3 oder mehr)
       const hit = active(g).map(p => robbers(g, p)).map(r => { lines.push(r.line); return r.lost >= 3; });
       if (coop(g)) { if (hit.some(Boolean)) unrest(g, 1); lines.push(`Unruhe im Tal: ${g.unrest} von ${UNREST_MAX}.`); }
-      return { type: 'raeuber', icon: 'raeuber', title: 'Räuberüberfall!', text: `Wer mehr als ${robberLimit(g)} Rohstoffe hat, verliert alle Wolle und alles Gold.`, lines };
+      return { type: 'raeuber', icon: 'raeuber', title: 'Räuberüberfall!', text: `Wer mehr als ${robberLimit(g)} Rohstoffe hat, verliert alle Wolle und alles Gold. Was ein Lager schützt, zählt nicht mit.`, lines };
     }
     case 2: {
       if (coop(g)) {
@@ -621,14 +624,14 @@ function dragonStep(g) {
 // ---------- Wachsendes Tal ----------
 // Liegt ein Feld im bebaubaren Bereich (Lichtung oder gerodetes Gebiet)?
 export function inArea(g, p, x, y) {
-  if (x >= 0 && y >= 0 && x < GRID && y < GRID) return true;
+  if (x >= (classic(g) ? CLASSIC_X0 : 0) && y >= 0 && x < GRID && y < GRID) return true;
   if (!R(g).tal) return false;
   const [bx, by] = blockOf(x, y);
   return ringOf(bx, by) <= RINGS && p.cleared.includes(bkey(bx, by));
 }
 // Rechteck, in dem Felder liegen können
 export function areaBounds(g, p) {
-  let x0 = 0, y0 = 0, x1 = GRID - 1, y1 = GRID - 1;
+  let x0 = classic(g) ? CLASSIC_X0 : 0, y0 = 0, x1 = GRID - 1, y1 = GRID - 1;
   if (R(g).tal) for (const k of p.cleared) {
     const [bx, by] = k.split(',').map(Number);
     x0 = Math.min(x0, bx * BLOCK); y0 = Math.min(y0, by * BLOCK);
@@ -788,8 +791,9 @@ function targetsRaw(g, i, mode) {
     // Klassisch: Straßen und Siedlungen nur in der einen Reihe, abwechselnd nach links und rechts
     if (cls && (mode.kind === 'road' || mode.kind === 'settlement')) {
       if (y !== ROW) continue;
-      const side = [at(p, x - 1, y), at(p, x + 1, y)].filter(Boolean);
-      ok = mode.kind === 'road' ? side.some(c => isTown(c)) : side.some(c => c.type === 'road');
+      // Eine Straße nur dort, wo dahinter noch eine Siedlung Platz hat (sonst führt sie ins Nichts)
+      if (mode.kind === 'road') ok = [-1, 1].some(d => isTown(at(p, x - d, y)) && inArea(g, p, x + d, y) && !at(p, x + d, y));
+      else ok = [at(p, x - 1, y), at(p, x + 1, y)].some(c => c && c.type === 'road');
       if (ok) out.push([x, y]);
       continue;
     }

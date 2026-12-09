@@ -8,8 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "sim": "node tools/sim.mjs 200",
+    "cards": "node tools/cardtest.mjs",
     "icons": "node tools/icons.mjs",
-    "check": "node tools/sim.mjs 200 && vite build"
+    "check": "node tools/cardtest.mjs && node tools/sim.mjs 200 && vite build"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.1"

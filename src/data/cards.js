@@ -32,7 +32,7 @@ export const CARDS = {
   // ---------- Grüne Ausbauten (an Siedlung oder Stadt) ----------
   lager:      { name: 'Befestigtes Lager', color: 'green', cost: { holz: 1, lehm: 1 }, trade: 1, protect: true,
     text: 'Schützt Land daneben vor Raub und Feuer.',
-    info: 'Alle Landschaften direkt neben dem Lager (klassisch links und rechts, experimentell auch schräg) sind vor Räubern, Raubzug und Feuerteufel sicher. Zählt 1 Handelspunkt.' },
+    info: 'Alle Landschaften direkt neben dem Lager (klassisch links und rechts, experimentell auch schräg) sind vor Räubern, Raubzug und Feuerteufel sicher. Ihre Rohstoffe zählen beim Räuber auch nicht mit. Zählt 1 Handelspunkt.' },
   saegewerk:  { name: 'Sägewerk', color: 'green', cost: { holz: 2 }, boost: 'holz',
     text: 'Doppelte Ernte für Wälder daneben.', info: 'Jeder Wald direkt daneben (klassisch links und rechts, experimentell auch schräg) bringt bei seiner Ernte 2 Holz statt 1.' },
   ziegelei:   { name: 'Ziegel-Brennerei', color: 'green', cost: { lehm: 1, erz: 1 }, boost: 'lehm',
@@ -120,7 +120,7 @@ export const CARDS = {
     info: 'Wenn du das nächste Mal eine Siedlung baust, suchst du dir die beiden neuen Landschaften selbst aus dem Stapel aus.' },
   raubzug:    { name: 'Raubzug', color: 'yellow', action: 'raid', cost: {},
     text: 'Räuber überfallen den Gegner.',
-    info: 'Hat dein Gegner mehr als 7 Rohstoffe, verliert er alle Wolle und alles Gold (auch in der Schonzeit). Landschaften neben einem Lager sind sicher.' },
+    info: 'Hat dein Gegner mehr als 7 Rohstoffe, verliert er alle Wolle und alles Gold (auch in der Schonzeit). Landschaften neben einem Lager sind sicher und zählen nicht mit.' },
   schwarzritter:{ name: 'Schwarzer Ritter', color: 'yellow', action: 'duel', cost: {},
     text: 'Duell: deine Stärke +2.',
     info: 'Ihr vergleicht eure Ritterstärke, deine zählt dabei 2 mehr. Wer stärker ist, nimmt dem anderen 1 Rohstoff seiner Wahl weg. Bei Gleichstand passiert nichts.' },

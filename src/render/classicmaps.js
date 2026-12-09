@@ -16,7 +16,7 @@ export const CMAP_NAMES = { 1: 'Flusstal', 2: 'Küste', 3: 'Waldlichtung', 4: 'B
 const C = S.CELL, OX = 112, OY = 48, N = 12;
 const ROW_Y = OY + 6 * C + 14;                    // Mitte des Wegs in der Reihe
 const BAND_T = OY + 3 * C, BAND_B = OY + 10 * C;  // oberer und unterer Rand des Bands
-const CL_L = OX, CL_R = OX + N * C;               // linker und rechter Rand der Lichtung
+const CL_L = OX - C, CL_R = OX + N * C;           // linker und rechter Rand der Lichtung (links eine Spalte mehr, Spalte -1)
 // Wo das Dorf liegt, sortieren sich Bäume mit den Gebäuden; darüber immer dahinter, darunter immer davor
 export const CLASSIC_CLEAR = { min: BAND_T + 8, max: BAND_B + 4 };
 

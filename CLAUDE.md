@@ -23,7 +23,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
 - `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
 - `public/`: App-Datei (`manifest.webmanifest`), Offline-Speicher (`sw.js`), App-Symbole (`icons/`).
-- `tools/sim.mjs`: Simulation mit zwei Bots. `tools/icons.mjs`: erzeugt die App-Symbole aus der Pixel-Art.
+- `tools/sim.mjs`: Simulation mit zwei Bots. `tools/cardtest.mjs`: Kartentest Klassisch. `tools/icons.mjs`: erzeugt die App-Symbole aus der Pixel-Art.
 - `stile*.html`, `landschaften.html`, `archiv/`: alte Entwürfe, nicht Teil der App.
 
 ## Befehle
@@ -31,7 +31,8 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `npm run dev`: Spiel lokal starten (http://localhost:5173)
 - `npm run sim`: je 200 Partien pro Spielart (Klassisch, Experimentell, dazu Allein im Tal und Klassisch gegen den Computer) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden.
 - `npm run build`: fertige Version in `dist/` bauen
-- `npm run check`: Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
+- `npm run cards`: Kartentest für das klassische Spiel (jede Karte, jedes Ereignis, die Bauregeln mit festen Würfeln). Nach Änderungen an Karten oder Regeln ausführen, muss `BESTANDEN` melden.
+- `npm run check`: Kartentest, Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
 - `npm run icons`: App-Symbole neu erzeugen
 
 ## Testen im Browser

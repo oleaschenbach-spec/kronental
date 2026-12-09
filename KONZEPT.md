@@ -367,6 +367,20 @@ Experimentell behält die bisherige Karte (Fluss links, Meer rechts).
 - **Ritter- und Handelsmacht bei Gleichstand:** Die Macht bleibt beim bisherigen Besitzer, bis der andere mehr hat (vorher verlor der Besitzer sie bei Gleichstand).
 - Noch offen zu prüfen: die Reihenfolge von Ereignis und Ertrag am neuen Tag (heute erst das Ereignis, dann die Ernte).
 
+## 12j. Kartentest im klassischen Spiel (Dezember 2026)
+
+Neuer fester Test `tools/cardtest.mjs` (`npm run cards`, läuft auch in `npm run check`): Er baut ein bekanntes Fürstentum auf, legt die Würfel fest und prüft jede Karte, jedes Ereignis und die Bauregeln einzeln (über 220 Prüfungen). Dazu wurde jede Karte einmal im Browser gebaut bzw. ausgespielt.
+
+**Gefundener Fehler, behoben:**
+- **Links fehlte eine Spalte.** Baute man zweimal nach links, bekam die äußerste Siedlung (Spalte 0) keine Landschaften („Kein Platz mehr für diese Landschaft“), rechts aber schon. Die Lichtung reicht im klassischen Spiel jetzt bis Spalte -1 (`CLASSIC_X0` in `src/logic/game.js`, Grafik in `src/render/world.js` und `classicmaps.js`). Auf jeder Seite passen zwei neue Siedlungen, jede mit ihren 2 Landschaften.
+- **Keine Straße ins Nichts:** Eine Straße darf nur noch dort hin, wo dahinter eine Siedlung Platz hat. Vorher konnte man am rechten Rand eine nutzlose Straße bezahlen.
+
+**Texte klarer:** Beim Räuber und beim Raubzug zählen Rohstoffe neben einem Befestigten Lager nicht mit (so rechnet das Spiel schon immer). Das steht jetzt auch beim Räuber, beim Raubzug, beim Lager und in der Spielhilfe.
+
+**Geprüft und in Ordnung:** alle Verdoppler und die Münzgießerei (nur links und rechts, höchstens 3 pro Landschaft), Befestigtes Lager (Räuber, Raubzug, Feuerteufel), alle 6 Handelsflotten, Hafen (einmal pro Zug 1:1), Kloster und Bibliothek (Handkarten), Rathaus (zweimal tauschen), neue Auslage für 1 Gold, Schmiede, alle 8 Ritter (Stärke, Turnier, Kosten), Ritter- und Handelsmacht mit Gleichstand, alle Siegpunkt-Karten und der Sieg, Badhaus, Kirche, Wasserversorgung, alle 10 Aktionskarten, alle 4 Würfel-Ereignisse und alle 7 Ereigniskarten, die Ernte, und dass nie eine Karte verloren geht oder doppelt entsteht.
+
+**Zum Nachdenken (nicht geändert):** Knappe Till kostet nur 1 Erz. Mit der Schmiede ist er darum ganz umsonst. Das folgt genau aus dem Kartentext, ist aber vielleicht nicht gewollt.
+
 ---
 
 ## 13. Offene Fragen (für die nächste Runde)
