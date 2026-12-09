@@ -44,8 +44,10 @@ function goalOf(g, i) {
 function cardValue(g, i, id, level) {
   const c = CARDS[id], p = g.players[i], op = g.players[1 - i];
   const coop = G.rules(g).coop;
-  // Herzog Raban schätzt Aktionskarten hoch: richtig eingesetzt sind sie stark (in der Simulation gemessen)
-  if (c.color === 'yellow') return level === 'hard' ? 3 : 1.5;
+  // Bischof und Kräuterhexe wehren gegeneinander nur ab (wirken von selbst): wenig wert
+  if (c.color === 'yellow' && c.guard && !coop && !G.isSolo(g)) return 1;
+  // Herzog Raban schätzt Angriffskarten (Raubzug, Feuerteufel, Schwarzer Ritter, Händler) sehr hoch (in der Simulation gemessen)
+  if (c.color === 'yellow') return level === 'hard' ? (['raid', 'fire', 'duel', 'trader'].includes(c.action) ? 6 : 2) : 1.5;
   const towns = Object.values(p.grid).filter(G.isTown);
   if (c.color === 'red' && !towns.some(t => t.type !== 'settlement')) return 0.3;
   if (c.color === 'violet' && !towns.some(t => t.type === 'castle')) return 0.2;
@@ -64,14 +66,27 @@ function cardValue(g, i, id, level) {
   }
   if (c.hand) v += 1.5;
   if (c.boost) v += Object.values(p.grid).filter(o => o.type === 'land' && o.res === c.boost).length * 1.2;
+  const mine = id2 => Object.values(p.grid).filter(o => o.type === 'building' && CARDS[o.id][id2]).length;
   if (c.fleet) v += G.totals(p)[c.fleet] >= 3 ? 1.5 : 0.5;
+  if (c.fleet && mine('harbor')) v += 1; // mit Hafen zählt jede Flotte 1 Handelspunkt mehr
   if (c.protect) v += 1.2;
-  if (c.shield || c.moat) v += 0.8;
+  if (c.plague || c.church || c.moat) v += 0.8;
   if (c.kitchen) v += G.rules(g).seasons ? 1.2 : 0;
   if (c.tourney) v += c.tourney * 0.4;
-  if (c.harbor) v += 2;
-  if (c.swaps) v += 0.6;
-  if (c.smith) v += 0.8;
+  if (c.harbor) v += mine('fleet') * 1.2;
+  if (c.mint) v += 0.8;
+  if (c.townhall) v += 0.4;
+  if (c.smith) v += mine('knight') * 1.2 + 0.3;
+  if (c.knight && mine('smith')) v += 1;
+  return v;
+}
+
+// Wie sehr schadet es dem Spieler `who`, wenn dieser Ausbau zurück auf die Hand muss?
+function removalValue(g, who, id) {
+  const c = CARDS[id], p = g.players[who], op = g.players[1 - who];
+  let v = (c.vp || 0) * 4 + Object.values(c.cost).reduce((a, b) => a + b, 0) * 0.5;
+  if (c.strength && g.knightOwner === who && G.strength(p) - c.strength - (Object.values(p.grid).some(o => o.type === 'building' && CARDS[o.id].smith) ? 1 : 0) <= G.strength(op)) v += 4;
+  if (c.trade && g.millOwner === who && G.tradePoints(p) - c.trade <= G.tradePoints(op)) v += 4;
   return v;
 }
 
@@ -151,6 +166,23 @@ function resolvePicks(g, i, rand, level) {
       G.resolvePick(g, i, o.options.slice().sort((a, b) => (t[b] - (need[b] || 0)) - (t[a] - (need[a] || 0)))[0]);
     } else if ((o.kind === 'gain' || o.kind === 'steal' || o.kind === 'fill') && level !== 'easy') {
       G.resolvePick(g, i, best(o.options, want, rand));
+    } else if (o.kind === 'give') {
+      // Händler: den Rohstoff zurückgeben, den er am wenigsten braucht
+      G.resolvePick(g, i, o.options.slice().sort((a, b) => (t[b] - (need[b] || 0)) - (t[a] - (need[a] || 0)))[0]);
+    } else if (o.kind === 'unbuild') {
+      // Ausbau des anderen zurück auf die Hand: den wertvollsten für ihn
+      const q = g.players[o.who];
+      G.resolvePick(g, i, best(o.options, k => (level === 'hard' ? removalValue(g, o.who, q.grid[k].id) : cardValue(g, o.who, q.grid[k].id, 'medium')), rand));
+    } else if (o.kind === 'discard') {
+      const q = g.players[1 - i];
+      G.resolvePick(g, i, best(o.options, k => cardValue(g, 1 - i, q.hand[k], 'medium'), rand));
+    } else if (o.kind === 'master') {
+      // Baumeister: die beste Karte aus dem Stapel, dafür die schwächste Handkarte zurück
+      if (level === 'easy') { G.skipPick(g, i); continue; }
+      if (!o.card) G.resolvePick(g, i, best(o.options, id => cardValue(g, i, id, level), rand));
+      else G.resolvePick(g, i, best(o.options, k => -cardValue(g, i, p.hand[k], level), rand));
+    } else if (o.kind === 'search') {
+      G.skipPick(g, i); // der Computer durchsucht den Stapel nicht
     } else if ((o.kind === 'card' || o.kind === 'spy') && level !== 'easy') {
       const src = o.kind === 'card' ? g.market : g.players[1 - i].hand;
       G.resolvePick(g, i, best(o.options, k => cardValue(g, i, src[k], level), rand));
@@ -166,14 +198,11 @@ function worthPlaying(g, i, idx, level) {
   if (level !== 'hard') return true;
   const p = g.players[i], op = g.players[1 - i], c = CARDS[p.hand[idx]];
   if (G.rules(g).coop) return true;
-  const unprot = q => Object.entries(q.grid).filter(([k, o]) => o.type === 'land' && !G.isProtected(q, ...k.split(',').map(Number)));
   switch (c.action) {
-    case 'raid': {
-      const l = unprot(op);
-      return l.reduce((s, [, o]) => s + o.stock, 0) > G.robberLimit(g) && l.some(([, o]) => (o.res === 'wolle' || o.res === 'gold') && o.stock > 0);
-    }
-    case 'fire': return !G.shielded(op, 'feuer') && unprot(op).filter(([, o]) => (o.res === 'holz' || o.res === 'getreide') && o.stock > 0).length >= 2;
-    case 'duel': return G.strength(p) + 2 > G.strength(op) && G.totalStock(op) > 0;
+    // Würfelkarten nur, wenn es beim Gegner etwas zu holen gibt
+    case 'raid': case 'trader': return G.totalStock(op) >= 2;
+    case 'fire': return G.unbuildOptions(op, 'building').length > 0;
+    case 'duel': return G.unbuildOptions(op, 'knight').length > 0;
     case 'herbs': return Object.values(p.grid).filter(o => o.type === 'land' && o.stock === 0).length >= 2;
     case 'swap': return deficit(goalOf(g, i).cost, G.totals(p)) > 0;
     case 'scout': return deficit(G.COST.settlement, G.totals(p)) <= 2;
@@ -285,7 +314,7 @@ export function playTurn(g, { rand = Math.random, onAction, onSwap, check, level
     let guard = 0;
     while (guard++ < 4) {
       const t = G.totals(p);
-      const free = Object.entries(p.grid).filter(([k, o]) => o.type === 'land' && !G.isProtected(p, ...k.split(',').map(Number))).reduce((s, [, o]) => s + o.stock, 0);
+      const free = G.robberCount(p);
       if (free <= G.robberLimit(g)) break;
       const give = ['wolle', 'gold'].filter(r => t[r] >= G.tradeRate(g, i, r)).sort((a, b) => t[b] - t[a])[0];
       const get = G.RES.filter(r => r !== 'wolle' && r !== 'gold' && G.capacity(p, r) > 0).sort((a, b) => t[a] - t[b])[0];
@@ -312,7 +341,8 @@ export function playTurn(g, { rand = Math.random, onAction, onSwap, check, level
   while (G.needsDraw(g) && guard++ < 10) {
     if (smart) {
       const op = 1 - i;
-      const deny = level === 'hard' && !G.rules(g).coop ? 0.35 : 0;
+      // Herzog Raban nimmt dem Gegner gute Karten weg (vor allem Angriffskarten)
+      const deny = level === 'hard' && !G.rules(g).coop ? 1.5 : 0;
       G.drawFrom(g, best(g.market.map((_, k) => k), k => cardValue(g, i, g.market[k], level) + deny * cardValue(g, op, g.market[k], level), rand));
     } else {
       // lieber Karten, die er bezahlen kann

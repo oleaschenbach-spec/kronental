@@ -44,8 +44,9 @@ function badgeList(c) {
   if (c.trade) b.push(['handel', c.trade, 'hp', 'Handelspunkte']);
   if (c.hand) b.push(['karte', `+${c.hand}`, 'hand', 'Handkarten']);
   if (c.boost) b.push([c.boost, '×2', 'boost', 'doppelte Ernte']);
-  if (c.fleet) b.push([c.fleet, c.fleet === 'gold' ? '1:1' : '2:1', 'boost', 'Handel']);
-  if (c.protect || c.shield) b.push(['schild', '', 'shield', 'Schutz']);
+  if (c.fleet) b.push([c.fleet, '2:1', 'boost', 'Handel']);
+  if (c.mint) b.push(['gold', '1:1', 'boost', 'Handel']);
+  if (c.protect || c.plague || c.church || c.guard) b.push(['schild', '', 'shield', 'Schutz']);
   return b;
 }
 function badges(c) {
@@ -247,7 +248,7 @@ export class Hud {
       tipHtml = `<div class="ttl">${c.name}</div><div class="hint">Tippe ein leuchtendes Feld neben ${c.color === 'violet' ? 'einer Burg' : c.color === 'red' ? 'einer Stadt oder Burg' : 'einem Ort'}.</div>${keepRoad}
         <button class="btn small" data-act="cancel">Abbrechen</button>`;
     } else if (mode && mode.kind === 'stars') {
-      tipHtml = `<div class="ttl">Alchimist</div><div class="hint">Tippe eine deiner Landschaften. Am nächsten Morgen erntet sie, zusammen mit allen, die mit ihr ernten.</div>
+      tipHtml = `<div class="ttl">Alchimist</div><div class="hint">Tippe eine deiner Landschaften. Zu Beginn deines nächsten Zugs erntet ihre Zahl, bei allen Landschaften mit dieser Zahl.</div>
         <button class="btn small" data-act="cancel">Abbrechen</button>`;
     } else if (mode || this.tip) {
       const k = mode ? mode.kind : this.tip;
@@ -308,7 +309,8 @@ export class Hud {
       mk.innerHTML = `<div class="ttl">${ic('auslage')}<span>Wähle ${need > 1 ? `noch <b>${need} Karten</b>` : '<b>1 Karte</b>'} aus der Auslage</span></div>
         <div class="row">${g.market.map((id, mi) => cardFace(id, { cost: G.cardCost(me, id), have: tt, attrs: `data-act="mpick" data-mi="${mi}"` })).join('')}</div>
         <div class="foot"><span class="deck">${img(cardBackUrl(), 'mini')}<b>${g.deck.length}</b> im Stapel</span>
-          <button class="btn tiny" data-act="mrefresh" ${G.canRefresh(g, cur) ? '' : 'disabled'}>${ic('gold')}<span>1 Gold: 5 neue Karten</span></button></div>`;
+          <button class="btn tiny" data-act="mrefresh" ${G.canRefresh(g, cur) ? '' : 'disabled'}>${ic('gold')}<span>1 Gold: 5 neue Karten</span></button>
+          <button class="btn tiny" data-act="msearch" ${G.canSearch(g, cur) ? '' : 'disabled'}>${ic('lupe')}<span>Stapel durchsuchen: ${G.searchCost(g, cur) ? `${G.searchCost(g, cur)} Rohstoff${G.searchCost(g, cur) > 1 ? 'e' : ''}` : 'frei'}</span></button></div>`;
     }
 
     const et = this.$('endturn');
@@ -471,7 +473,7 @@ export class Hud {
     const ok = give && get && give !== get && t[give] >= rate(give);
     this.openModal(`
       <div class="mtitle">${ic('handel')} Handel mit der Bank</div>
-      <div class="mtext">Gib gleiche Rohstoffe ab und nimm dir <b>1 beliebigen</b>. Normal 3:1, Gold 2:1. Handelsflotten und der Hafen machen es billiger.</div>
+      <div class="mtext">Gib gleiche Rohstoffe ab und nimm dir <b>1 beliebigen</b>. Normal 3:1. Handelsflotten (2:1) und die Münzgießerei (Gold 1:1) machen es billiger.</div>
       <div class="lbl">Ich gebe${give ? ` ${rate(give)}×` : ''}</div><div class="rrow">${row('tgive', give, r => t[r] < rate(r), r => `${rate(r)}:1`)}</div>
       <div class="lbl">Ich bekomme 1×</div><div class="rrow">${row('tget', get, r => G.capacity(me, r) < 1 || r === give)}</div>
       <div class="mbtns"><button class="btn" data-act="close">Fertig</button><button class="btn blue" data-act="tradeDo" ${ok ? '' : 'disabled'}>Tauschen</button></div>`);
@@ -500,11 +502,40 @@ export class Hud {
         <div class="lbl">Deine Rohstoffe</div>${row('pres', t, null, r => o.options.includes(r))}
         <div class="note">Ausgegraut: diese Landschaften sind schon voll.</div>`;
     } else if (o.kind === 'steal') {
-      body = `<div class="mtext">Nimm ${op.name} <b>1 Rohstoff</b> deiner Wahl weg.</div>
+      body = `<div class="mtext">Nimm ${op.name} ${o.n > 1 ? `noch <b>${o.n} Rohstoffe</b>` : '<b>1 Rohstoff</b>'} deiner Wahl weg.</div>
         <div class="lbl">Rohstoffe von ${op.name}</div>${row('pres', G.totals(op), null, r => o.options.includes(r))}`;
     } else if (o.kind === 'lose') {
       body = `<div class="mtext">Gib <b>1 Rohstoff</b> deiner Wahl ab.</div>
         <div class="lbl">Deine Rohstoffe</div>${row('pres', t, null, r => o.options.includes(r))}`;
+    } else if (o.kind === 'give') {
+      body = `<div class="mtext">Gib ${op.name} dafür <b>1 Rohstoff</b> deiner Wahl.</div>
+        <div class="lbl">Deine Rohstoffe</div>${row('pres', t, null, r => o.options.includes(r))}
+        <div class="note">Ausgegraut: Du hast keinen, oder bei ${op.name} ist kein Platz mehr.</div>`;
+    } else if (o.kind === 'unbuild') {
+      const q = g.players[o.who];
+      const what = o.what === 'knight' ? 'welchen <b>Ritter</b>' : o.what === 'unit' ? 'welchen <b>Ritter</b> oder welche <b>Handelsflotte</b>' : 'welches <b>Gebäude</b>';
+      body = `<div class="mtext">Bestimme, ${what} ${q.name} zurück auf die Hand nehmen muss.</div>
+        <div class="cards">${o.options.map(k => cardFace(q.grid[k].id, { attrs: `data-act="pkey" data-k="${k}"` })).join('')}</div>
+        ${o.why === 'Bürgerkrieg' && G.unbuildOptions(q, 'unit').length > o.options.length ? '<div class="note">Karten an einer Stadt mit Kirche sind sicher.</div>' : ''}`;
+    } else if (o.kind === 'discard') {
+      body = `<div class="mtext">Das sind die Handkarten von ${op.name}. Such ${o.n > 1 ? `noch <b>${o.n} Karten</b>` : '<b>1 Karte</b>'} aus, sie ${o.n > 1 ? 'kommen' : 'kommt'} unter den Stapel.</div>
+        <div class="cards">${op.hand.map((id, i) => cardFace(id, { attrs: `data-act="pidx" data-idx="${i}"` })).join('')}</div>`;
+    } else if (o.kind === 'search' && !o.card) {
+      body = `<div class="mtext">Such dir eine beliebige Karte aus dem Stapel aus. Danach bezahlst du ${o.cost === 1 ? '<b>1 Rohstoff</b>' : o.cost ? `<b>${o.cost} Rohstoffe</b>` : '<b>nichts</b> (Rathaus)'} deiner Wahl.</div>
+        <div class="cards deckpick">${o.options.map(id => cardFace(id, { cost: G.cardCost(me, id), have: t, attrs: `data-act="pid" data-id="${id}"` })).join('')}</div>
+        <div class="mbtns"><button class="btn" data-act="pskip">Abbrechen</button></div>`;
+    } else if (o.kind === 'search') {
+      const left = o.cost - o.paid.length;
+      body = `<div class="aw">${cardFace(o.card, { tag: 'div', cls: 'still' })}<div class="mtext">Für <b>${CARDS[o.card].name}</b> bezahlst du noch ${left > 1 ? `<b>${left} Rohstoffe</b>` : '<b>1 Rohstoff</b>'} deiner Wahl.</div></div>
+        <div class="lbl">Deine Rohstoffe</div>${row('pres', t, null, r => o.options.includes(r))}
+        <div class="mbtns"><button class="btn" data-act="pskip">Abbrechen</button></div>`;
+    } else if (o.kind === 'master' && !o.card) {
+      body = `<div class="mtext">Such dir eine beliebige Karte aus dem Stapel aus. Danach gibst du eine Handkarte zurück.</div>
+        <div class="cards deckpick">${o.options.map(id => cardFace(id, { cost: G.cardCost(me, id), have: t, attrs: `data-act="pid" data-id="${id}"` })).join('')}</div>
+        <div class="mbtns"><button class="btn" data-act="pskip">Keine Karte nehmen</button></div>`;
+    } else if (o.kind === 'master') {
+      body = `<div class="mtext">Welche Handkarte gibst du dafür zurück? Sie kommt unter den Stapel.</div>
+        <div class="cards">${me.hand.map((id, i) => cardFace(id, { cost: G.cardCost(me, id), have: t, attrs: `data-act="pidx" data-idx="${i}"` })).join('')}</div>`;
     } else if (o.kind === 'swap') {
       const { give, get } = this.swapSel;
       body = `<div class="mtext">Tausche einen Rohstoff gegen einen anderen deiner Wahl. Noch <b>${o.n}</b> ${o.n > 1 ? 'Tausche' : 'Tausch'}.</div>
@@ -522,11 +553,13 @@ export class Hud {
       body = `<div class="mtext">Welche Handkarte soll der Bote zu ${op.name} bringen?</div>
         <div class="cards">${me.hand.map((id, i) => cardFace(id, { cost: G.cardCost(me, id), have: t, attrs: `data-act="pidx" data-idx="${i}"` })).join('')}</div>`;
     } else if (o.kind === 'spy') {
-      body = `<div class="mtext">Das sind die Handkarten von ${op.name}. Nimm dir eine davon.</div>
-        <div class="cards">${op.hand.map((id, i) => cardFace(id, { attrs: `data-act="pspy" data-idx="${i}"` })).join('')}</div>`;
+      const any = G.isSolo(g) || G.rules(g).coop;
+      body = `<div class="mtext">Das sind die Handkarten von ${op.name}. Nimm dir ${any ? 'eine davon' : 'einen Ritter, eine Handelsflotte oder eine Aktionskarte'}.</div>
+        <div class="cards">${op.hand.map((id, i) => o.options.includes(i) ? cardFace(id, { attrs: `data-act="pspy" data-idx="${i}"` }) : cardFace(id, { tag: 'div', cls: 'still dim' })).join('')}</div>`;
     }
-    const icon = { gain: 'sonne', steal: 'handel', swap: 'handel', spy: 'lupe', lose: 'kampf', fill: 'trank', card: 'auslage', gift: 'geschenk' }[o.kind];
-    this.openModal(`<div class="mtitle">${ic(icon)} ${o.why}</div>${body}`, ['spy', 'card', 'gift'].includes(o.kind) ? 'xwide' : '');
+    const icon = { gain: 'sonne', steal: 'handel', swap: 'handel', give: 'handel', spy: 'lupe', lose: 'kampf', fill: 'trank', card: 'auslage', gift: 'geschenk', unbuild: 'kampf', discard: 'schwert', search: 'auslage', master: 'hammer' }[o.kind];
+    const wide = ['spy', 'card', 'gift', 'unbuild', 'discard'].includes(o.kind) || (['search', 'master'].includes(o.kind) && (!o.card || o.kind === 'master'));
+    this.openModal(`<div class="mtitle">${ic(icon)} ${o.why}</div>${body}`, wide ? 'xwide' : '');
   }
 
   // Gemeinsam: dem Partner 1 Rohstoff schicken (einmal pro Zug)
@@ -644,8 +677,11 @@ export class Hud {
       if (card.protect) {
         const l = adj.filter(o => o.c.type === 'land');
         rel = l.map(o => [o.x, o.y]);
-        extra.push(`Schützt hier ${l.length} Landschaft${l.length === 1 ? '' : 'en'}.`);
+        extra.push(`${l.length} Landschaft${l.length === 1 ? ' zählt' : 'en zählen'} hier beim Räuber nicht mit.`);
       }
+      if (card.knight && G.strength(p) > 0 && Object.values(p.grid).some(o => o.type === 'building' && CARDS[o.id].smith)) extra.push('Die Schmiede gibt diesem Ritter 1 Stärke mehr.');
+      if (card.fleet && Object.values(p.grid).some(o => o.type === 'building' && CARDS[o.id].harbor)) extra.push('Der Hafen macht daraus 2 Handelspunkte.');
+      if ((card.knight || card.fleet) && G.churchSafe(p, x, y)) extra.push('Beim Bürgerkrieg sicher (<b>Kirche</b> an dieser Stadt).');
       main = cardFace(c.id, { tag: 'div', cls: 'still' });
       side = box(card.color, COLOR_NAME[card.color], card.info + extra.map(e => `<div class="tiline">${ic('haken')}<span>${e}</span></div>`).join(''));
     } else if (c.type === 'land') {
@@ -653,7 +689,8 @@ export class Hud {
       const boosters = adj.filter(o => o.c.type === 'building' && CARDS[o.c.id].boost === c.res);
       const guards = adj.filter(o => o.c.type === 'building' && CARDS[o.c.id].protect);
       if (boosters.length) { lines.push(`Doppelte Ernte durch <b>${CARDS[boosters[0].c.id].name}</b>`); rel.push(...boosters.map(o => [o.x, o.y])); }
-      if (guards.length) { lines.push('Vor Räubern und Feuer geschützt (<b>Lager</b>)'); rel.push(...guards.map(o => [o.x, o.y])); }
+      if (guards.length) { lines.push('Zählt beim Räuber nicht mit (<b>Lager</b>)'); rel.push(...guards.map(o => [o.x, o.y])); }
+      if (G.nearCity(p, x, y)) lines.push(G.plagueSafe(p, x, y) ? 'Vor der Seuche geschützt' : 'Liegt an einer Stadt: Bei einer Seuche verliert es 1');
       const pips = [0, 1, 2].map(i => `<i class="${i < c.stock ? 'on' : ''}"></i>`).join('');
       main = `<div class="tiland">${img(cardArtUrl(LAND_KIND[c.res], 52, 40))}<div class="pips">${pips}</div></div>`;
       side = box('land', G.LAND_NAME[c.res], `Bringt <b>${G.RES_NAME[c.res]}</b> ${ic(c.res, 'inl')}. Hier liegen <b>${c.stock} von 3</b>.
@@ -964,13 +1001,14 @@ export class Hud {
         <p>${img(buildIconUrl('settlement'), 'hicon')}<span>Baue Straßen, Siedlungen (1 Punkt) und Städte (2 Punkte). Jede Siedlung bringt 2 neue Landschaften. Jeder hat 10 Straßen, 5 Siedlungen und 4 Städte im Vorrat.</span></p>
         <p>${ic('stadt')}<span><b>Klassisch</b> liegen Siedlungen und Straßen in einer Reihe: Du baust nach links und rechts, Landschaften kommen schräg darüber und darunter, Ausbauten direkt über und unter den Ort. <b>Experimentell</b> baust du frei in alle Richtungen.</span></p>
         <p>${ic('karte')}<span>Grüne Karten legst du neben deine Siedlungen (2 Plätze) und Städte (4 Plätze), rote nur an Städte. <b>Gelbe Aktionskarten</b> sind kostenlos: einmal ausspielen, danach kommen sie unter den Stapel.</span></p>
-        <p>${ic('auslage')}<span><b>Die Auslage:</b> 5 Karten liegen immer offen. Am Ende deines Zugs suchst du dir daraus Karten bis zu deinem Handkartenlimit (3) aus. Für 1 Gold gibt es einmal pro Zug 5 neue Karten.</span></p>
+        <p>${ic('auslage')}<span><b>Die Auslage:</b> 5 Karten liegen immer offen. Am Ende deines Zugs suchst du dir daraus Karten bis zu deinem Handkartenlimit (3) aus. Für 1 Gold gibt es einmal pro Zug 5 neue Karten. Oder du <b>durchsuchst den Stapel</b> und nimmst dir eine beliebige Karte für 2 Rohstoffe deiner Wahl (mit Rathaus 1).</span></p>
         <p>${ic('tausch')}<span>Einmal pro Zug darfst du eine Handkarte gegen eine Karte der Auslage tauschen (runder Knopf oben rechts).</span></p>
         <p>${ic('lupe')}<span>Tippe auf ein gebautes Feld, um zu sehen, was es kann. Mit der Maus reicht es, darüberzufahren.</span></p>
         <p>${ic('sonne')}<span>Bei manchen Ereignissen suchst du dir einen Rohstoff aus. Trifft es deinen Gegner, wählt er, sobald er am Zug ist.</span></p>
-        <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Das Befestigte Lager schützt die Landschaften daneben, ihre Rohstoffe zählen dabei auch nicht mit.</span></p>
+        <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Rohstoffe neben einem Befestigten Lager zählen dabei nicht mit.</span></p>
+        <p>${ic('kampf')}<span>Raubzug, Feuerteufel und Schwarzer Ritter: Du würfelst. Bei 1 bis 5 gewinnst du, bei einer 6 dein Gegner. Hält er Bischof oder Kräuterhexe auf der Hand, wirken sie von selbst, dann gewinnst du nur bei 1 und 2.</span></p>
         <p>${ic('schwert')}<span>Die größte Rittermacht und die größte Handelsmacht ${ic('handel', 'inl')} bringen je 1 Punkt (jeweils mindestens 3).</span></p>
-        <p>${ic('handel')}<span>Handel mit der Bank: 3 gleiche gegen 1 beliebigen, Gold 2:1. Handelsflotten tauschen ihren Rohstoff 2:1.</span></p>
+        <p>${ic('handel')}<span>Handel mit der Bank: 3 gleiche gegen 1 beliebigen. Handelsflotten tauschen ihren Rohstoff 2:1, die Münzgießerei Gold 1:1.</span></p>
         <p>${ic('bot')}<span><b>Gegen den Computer:</b> Klassisch und Experimentell kannst du auch gegen Müllerin Grete (leicht), Kaufherr Anselm (mittel) oder Herzog Raban (schwer) spielen.</span></p>
         <p>${ic('axt')}<span><b>Allein im Tal:</b> ohne Gegner und ohne Ende. Karten, die sonst den Gegner treffen, bringen dir etwas (der Spion holt eine Karte aus der Auslage, Raubzug und Schwarzer Ritter bringen Rohstoffe). Ritter- und Handelsmacht hast du ab 3 Punkten. Nur hier zählt die Uhr die Tage.</span></p>
         <p>${ic('trank')}<span><b>Experimentell</b> gibt es Bausteine: <b>Computer-Gegner</b> (leicht, mittel, schwer), <b>Jahreszeiten</b> (jede lässt eine Landschaft doppelt ernten, im Winter ruhen Äcker und Weiden), <b>Burgen</b> (aus einer Stadt, 3 Punkte, 6 Plätze, violette Karten), <b>wachsendes Tal</b> (Wald roden, Funde, Titel und Ruhm), den <b>Drachen</b> (alle 10 Tage ein Angriff, Ritterstärke wehrt ihn ab) und <b>Gemeinsam</b> (zu zweit gegen die Unruhe).</span></p>

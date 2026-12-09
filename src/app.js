@@ -393,6 +393,9 @@ export class App {
         if (id) { hud.toast(`Neue Handkarte: <b>${CARDS[id].name}</b>`); this.afterDraw(); }
         break;
       }
+      case 'msearch':
+        if (this.canDraw() && G.startSearch(g)) this.runPicks();
+        break;
       case 'mrefresh':
         if (this.canDraw() && G.refreshMarket(g)) { hud.toast(`Für 1 ${ic('gold')} liegen 5 neue Karten aus.`); this.refresh(); }
         break;
@@ -418,13 +421,39 @@ export class App {
       // Aktionskarte ausspielen (nach dem Bestätigen im Fenster)
       case 'aplay': hud.closeModal(); this.playAction(+d.idx); break;
       // Eigene Auswahl: Rohstoff aussuchen / wegnehmen, Wanderhändler, Spion
-      case 'pres': if (G.resolvePick(g, g.current, d.r)) { this.refresh(); this.runPicks(); } break;
+      case 'pres': {
+        const pk = g.players[g.current].picks[0];
+        if (G.resolvePick(g, g.current, d.r)) {
+          if (pk?.kind === 'search' && !g.players[g.current].picks.includes(pk)) hud.toast(`Neue Handkarte: <b>${CARDS[pk.card].name}</b>`);
+          this.refresh(); this.runPicks();
+        }
+        break;
+      }
       case 'pskip': G.skipPick(g, g.current); this.runPicks(); break;
       // Karte aus der Auslage nehmen (Ruine) oder dem Partner geben (Bote)
       case 'pidx': {
+        const pk = g.players[g.current].picks[0], op = g.players[1 - g.current];
+        const id = pk?.kind === 'card' ? g.market[+d.idx] : pk?.kind === 'discard' ? op.hand[+d.idx] : g.players[g.current].hand[+d.idx];
+        if (G.resolvePick(g, g.current, +d.idx)) {
+          hud.toast(pk.kind === 'card' ? `Neue Handkarte: <b>${CARDS[id].name}</b>`
+            : pk.kind === 'discard' ? `<b>${CARDS[id].name}</b> von ${op.name} kommt unter den Stapel.`
+            : pk.kind === 'master' ? `<b>${CARDS[id].name}</b> kommt unter den Stapel.`
+            : `Der Bote bringt <b>${CARDS[id].name}</b> zu ${op.name}.`);
+          this.refresh();
+        }
+        this.runPicks();
+        break;
+      }
+      // Karte aus dem Stapel aussuchen (Stapel durchsuchen, Baumeister)
+      case 'pid':
+        if (G.resolvePick(g, g.current, d.id)) { if (g.players[g.current].hand.includes(d.id) && !g.players[g.current].picks.some(p => p.kind === 'search')) hud.toast(`Neue Handkarte: <b>${CARDS[d.id].name}</b>`); this.refresh(); }
+        this.runPicks();
+        break;
+      // Ausbau des Gegners zurück auf seine Hand (Feuerteufel, Schwarzer Ritter, Bürgerkrieg)
+      case 'pkey': {
         const pk = g.players[g.current].picks[0];
-        const id = pk?.kind === 'card' ? g.market[+d.idx] : g.players[g.current].hand[+d.idx];
-        if (G.resolvePick(g, g.current, +d.idx)) { hud.toast(pk.kind === 'card' ? `Neue Handkarte: <b>${CARDS[id].name}</b>` : `Der Bote bringt <b>${CARDS[id].name}</b> zu ${g.players[1 - g.current].name}.`); this.refresh(); }
+        const q = pk && g.players[pk.who], id = q?.grid[d.k]?.id;
+        if (id && G.resolvePick(g, g.current, d.k)) { hud.toast(`${q.name} nimmt <b>${CARDS[id].name}</b> zurück auf die Hand.`); this.refresh(); }
         this.runPicks();
         break;
       }
@@ -706,10 +735,17 @@ export class App {
     if (c.action === 'stars') { this.setMode({ kind: 'stars', idx }); return; }
     const r = G.playAction(g, g.current, idx);
     if (!r.ok) { hud.toast(r.msg); return; }
-    if (r.msg) hud.toast(r.msg);
     hud.flash(c.action === 'fire' ? 'rgba(240,110,40,0.4)' : c.action === 'raid' || c.action === 'duel' ? 'rgba(200,40,30,0.3)' : 'rgba(255,226,122,0.35)');
     if (c.action === 'raid' || c.action === 'duel') hud.shake(false);
     this.refresh();
+    if (r.roll) {
+      // Würfelkarten: Der Herold verkündet den Wurf, danach geht es mit der Auswahl weiter
+      const icon = { fire: 'kampf', raid: 'raeuber', duel: 'schwert' }[c.action];
+      this.busy = true;
+      hud.herald([{ kind: 'karte', icon, title: c.name, text: r.msg, lines: [] }], () => { this.busy = false; this.refresh(); this.checkWinner(); if (g.winner === null) this.runPicks(); });
+      return;
+    }
+    if (r.msg) hud.toast(r.msg);
     this.runPicks();
   }
 
@@ -717,9 +753,21 @@ export class App {
   runPicks() {
     const g = this.g, hud = this.hud;
     const o = G.pickOptions(g, g.current);
-    if (!o) { hud.closeModal(); this.refresh(); return; }
+    if (!o) {
+      hud.closeModal();
+      if (g.winner !== null) return this.checkWinner();
+      // Stapel durchsucht: weiter nachziehen oder den Zug beenden
+      if (g.phase === 'draw' && this.viewIdx === g.current && !this.busy) return this.afterDraw();
+      this.refresh();
+      return;
+    }
     if (!o.options.length) {
       hud.toast(o.kind === 'spy' ? 'Der Spion findet keine Karte.' : o.kind === 'steal' ? `${o.why}: Es gibt nichts zu holen.`
+        : o.kind === 'give' ? `${o.why}: Du kannst nichts zurückgeben.`
+        : o.kind === 'unbuild' ? `${o.why}: Es gibt keine passende Karte mehr.`
+        : o.kind === 'discard' ? `${o.why}: ${g.players[1 - g.current].name} hat keine Handkarten mehr.`
+        : o.kind === 'search' || o.kind === 'master' ? `${o.why}: Der Stapel ist leer.`
+        : o.kind === 'lose' ? `${o.why}: Du hast nichts abzugeben.`
         : o.kind === 'card' ? `${o.why}: Die Auslage ist leer.` : o.kind === 'gift' ? 'Du hast keine Handkarte für den Boten.' : `${o.why}: Deine Landschaften sind schon voll.`);
       G.skipPick(g, g.current);
       return this.runPicks();
@@ -741,7 +789,8 @@ export class App {
 
   checkWinner() {
     const g = this.g;
-    if (g.winner !== null) {
+    if (g.winner !== null && !this.winShownFor?.has(g)) {
+      (this.winShownFor ||= new WeakSet()).add(g);
       this.mode = null; this.targets = [];
       this.refresh();
       setTimeout(() => this.hud.winner(g.winner, g.players[g.winner]?.name), 700);

@@ -378,7 +378,53 @@ Neuer fester Test `tools/cardtest.mjs` (`npm run cards`, läuft auch in `npm run
 
 **Geprüft und in Ordnung:** alle Verdoppler und die Münzgießerei (nur links und rechts, höchstens 3 pro Landschaft), Befestigtes Lager (Räuber, Raubzug, Feuerteufel), alle 6 Handelsflotten, Hafen (einmal pro Zug 1:1), Kloster und Bibliothek (Handkarten), Rathaus (zweimal tauschen), neue Auslage für 1 Gold, Schmiede, alle 8 Ritter (Stärke, Turnier, Kosten), Ritter- und Handelsmacht mit Gleichstand, alle Siegpunkt-Karten und der Sieg, Badhaus, Kirche, Wasserversorgung, alle 10 Aktionskarten, alle 4 Würfel-Ereignisse und alle 7 Ereigniskarten, die Ernte, und dass nie eine Karte verloren geht oder doppelt entsteht.
 
-**Zum Nachdenken (nicht geändert):** Knappe Till kostet nur 1 Erz. Mit der Schmiede ist er darum ganz umsonst. Das folgt genau aus dem Kartentext, ist aber vielleicht nicht gewollt.
+**Zum Nachdenken:** Knappe Till kostet nur 1 Erz. Mit der Schmiede ist er darum ganz umsonst. Das folgt genau aus dem Kartentext, ist aber vielleicht nicht gewollt.
+(Erledigt mit 12k: Die Schmiede macht Ritter jetzt stärker statt billiger.)
+
+## 12k. Kartenfunktionen nach der Kartenliste des Grundspiels (Dezember 2026)
+
+Der Nutzer hat eine Liste mit allen Karten, Kosten und Funktionen geschickt. Kosten, Anzahl und Werte stimmten schon. Die Funktionen sind jetzt so wie in der Liste (unsere Namen und Bilder bleiben). Das gilt für alle Spielarten. Allein im Tal und Gemeinsam gibt es keinen Gegner, darum haben dort einige Karten eine eigene Wirkung (siehe unten).
+
+**Aktionskarten**
+- **Alchimist:** bestimmt die Ernte zu Beginn des eigenen nächsten Zugs (vorher: am nächsten Morgen, also im Zug des Gegners).
+- **Raubzug:** würfeln. 1 bis 5: dem Gegner 2 Rohstoffe nach Wahl wegnehmen. 6: Er nimmt dir 2 weg (in seinem Zug).
+- **Feuerteufel:** würfeln. 1 bis 5: Der Gegner nimmt ein Gebäude deiner Wahl zurück auf die Hand. 6: Du nimmst ein Gebäude seiner Wahl zurück. Gebäude sind alle Ausbauten außer Rittern und Handelsflotten.
+- **Schwarzer Ritter:** würfeln. 1 bis 5: Der Gegner nimmt einen Ritter deiner Wahl zurück. 6: Du nimmst einen Ritter seiner Wahl zurück. (Burggraben schützt weiter.)
+- **Bischof** (gegen Raubzug und Feuerteufel) und **Kräuterhexe** (gegen den Schwarzen Ritter) sind Abwehrkarten: Hält man sie auf der Hand, wirken sie **von selbst**, wenn der Gegner die Karte spielt. Dann gewinnt er nur noch bei 1 und 2. Die Abwehrkarte kommt danach unter den Stapel. Ausspielen kann man sie gegeneinander nicht. *Entscheidung:* von selbst statt Nachfrage, weil beim Spiel an einem Gerät sonst der Gegner die Hand sehen würde.
+- **Händler:** dem Gegner 2 Rohstoffe nach Wahl wegnehmen, ihm dafür 1 eigenen geben.
+- **Karawane:** 2 eigene Rohstoffe gegen 2 beliebige andere tauschen.
+- **Spion:** aus der Hand des Gegners einen Ritter, eine Handelsflotte oder eine Aktionskarte nehmen.
+- Kundschafter unverändert.
+- Ein gewürfeltes Ergebnis verkündet der Herold.
+
+**Ausbauten**
+- **Befestigtes Lager:** Die Rohstoffe der Landschaften daneben zählen beim Räuber nicht mit (genau wie in der Liste: Wird es trotzdem mehr als 7, sind alle Wolle und alles Gold weg, auch neben dem Lager).
+- **Schmiede:** Jeder Ritter zählt 1 Stärke mehr (vorher: Ritter 1 Erz billiger).
+- **Handelsflotten:** alle 2:1, auch Gold (vorher Gold 1:1). Die Bank tauscht alles 3:1, auch Gold (vorher Gold 2:1).
+- **Münzgießerei:** Gold 1:1 tauschen (vorher: doppelt Gold daneben).
+- **Hafen:** Jede Handelsflotte zählt 1 Handelspunkt mehr (vorher: einmal pro Zug 1:1 tauschen).
+- **Badhaus:** schützt die 4 Landschaften an seiner Stadt vor der Seuche.
+- **Kirche:** schützt Ritter und Handelsflotten an ihrer Stadt vor dem Bürgerkrieg.
+- **Wasserversorgung:** schützt alle Landschaften vor der Seuche (vorher: vor dem Feuerteufel). Gegen das Feuer des Drachen hilft sie weiter.
+- **Rathaus:** Stapel durchsuchen kostet 1 Rohstoff weniger (vorher: zweimal tauschen). Mit 2 Rathäusern ist es frei.
+- Neu dafür: **Stapel durchsuchen.** Beim Nachziehen kann man statt einer Karte aus der Auslage eine beliebige Karte aus dem Stapel nehmen und zahlt dafür 2 Rohstoffe nach Wahl. *Entscheidung:* Die Liste nennt den Grundpreis nicht, 2 Rohstoffe ist eine Einschätzung. Der Computer durchsucht den Stapel nicht.
+- Einmal pro Zug eine Handkarte gegen die Auslage tauschen bleibt (eigene Regel), aber nur noch einmal.
+
+**Ereigniskarten**
+- **Baumeister:** Jeder darf sich eine Karte aus dem Stapel aussuchen und gibt dafür eine Handkarte zurück (unter den Stapel).
+- **Bürgerkrieg:** Jeder nimmt einen Ritter oder eine Handelsflotte zurück auf die Hand, der Gegner bestimmt welche. Kirche schützt die Karten an ihrer Stadt.
+- **Ertragreiches Jahr:** Jede Landschaft bekommt für jedes Lager daneben 1 Rohstoff (im Winter nicht Weiden und Äcker).
+- **Fortschritt:** je Kloster und Bibliothek 1 Rohstoff nach Wahl.
+- **Jahreswechsel:** Alle Ereigniskarten werden neu gemischt (die Auslage bleibt).
+- **Konflikt:** Wer die Rittermacht hat, sucht 2 Handkarten des Gegners aus, sie kommen unter den Stapel.
+- **Seuche:** Jede Landschaft an einer Stadt verliert 1 Rohstoff. Badhaus und Wasserversorgung schützen.
+- Die Würfel-Ereignisse (Räuber, Handelsvorteil, Erfolgreiches Jahr, Ritterturnier) stehen nicht in der Liste und bleiben.
+
+**Ein Ausbau geht zurück auf die Hand:** Liegt an einer Stadt darüber noch ein Ausbau auf dem äußeren Platz, rutscht er auf den inneren nach.
+
+**Allein im Tal und Gemeinsam:** Bischof (1 bzw. 2 Rohstoffe), Kräuterhexe (bis zu 3 leere Landschaften +1) und Händler (1 Rohstoff) spielt man normal aus. Bürgerkrieg und Konflikt bleiben dort wie vorher (1 Rohstoff abgeben, wer nicht sicher ist). Bei Bürgerkrieg schützen 3 Ritterstärke oder eine Kirche.
+
+Geprüft mit `npm run cards` (237 Prüfungen) und im Browser.
 
 ---
 

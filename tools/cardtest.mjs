@@ -1,5 +1,6 @@
 // Kartentest für das klassische Spiel: prüft jede Karte, jedes Ereignis und die Bauregeln einzeln
 // mit einem festen, bekannten Spielaufbau (keine Zufälle). Aufruf: npm run cards
+// Die Kartenfunktionen folgen der Kartenliste des Grundspiels (KONZEPT.md, Abschnitt 12k).
 // Beendet sich mit Fehlercode 1, wenn eine Prüfung fehlschlägt.
 const G = await import('../src/logic/game.js');
 const { CARDS, DECK } = await import('../src/data/cards.js');
@@ -60,7 +61,7 @@ const sorted = list => list.map(([x, y]) => K(x, y)).sort();
 // Neuer Tag mit festem Ereigniswurf und fester Ernte-Zahl (0 = keine Ernte)
 function day(g, face, roll = 0) {
   dice(face);
-  g.nextRoll = roll; g.nextRollBy = 0;
+  g.nextRoll = roll; g.nextRollBy = g.current;
   g.phase = 'start';
   return G.startTurn(g);
 }
@@ -133,126 +134,98 @@ section('Bauregeln');
   eq('Siegpunkte: 6 Siedlungen', G.vp(g, 0), 6);
 }
 
+
 // =====================================================================
 section('Verdoppler (klassisch: links und rechts)');
-for (const [id, res, x, y, num] of [['saegewerk', 'holz', 3, 5, 1], ['ziegelei', 'lehm', 5, 5, 2], ['weberei', 'wolle', 7, 5, 3], ['muehle', 'getreide', 3, 7, 4], ['giesserei', 'erz', 5, 7, 5]]) {
+for (const [id, x, y, num] of [['saegewerk', 3, 5, 1], ['ziegelei', 5, 5, 2], ['weberei', 7, 5, 3], ['muehle', 3, 7, 4], ['giesserei', 5, 7, 5]]) {
   const g = fresh(0);
-  const bx = x === 7 ? 6 : 4; // Ausbau direkt über/unter der Siedlung daneben
-  put(g, 0, id, bx, y);
+  put(g, 0, id, x === 7 ? 6 : 4, y);
   day(g, 3, num);
-  P(g).picks = []; P(g, 1).picks = [];
   eq(`${CARDS[id].name}: Landschaft daneben bringt 2`, stock(g, x, y), 2);
   eq(`${CARDS[id].name}: Gegner ohne Verdoppler bringt 1`, stock(g, x, y, 1), 1);
 }
 {
-  // Der Verdoppler wirkt nicht auf eine Landschaft auf der anderen Seite der Reihe
   const g = fresh(0);
-  put(g, 0, 'saegewerk', 4, 7); // unten, der Wald liegt oben links
+  put(g, 0, 'saegewerk', 4, 7);
   day(g, 3, 1);
   eq('Sägewerk unten verdoppelt den Wald oben nicht', stock(g, 3, 5), 1);
-}
-{
-  // Äußerer Stadtplatz grenzt an keine Landschaft
-  const g = fresh(0);
-  at(g, 4, 6).type = 'city';
-  put(g, 0, 'lager', 4, 5); put(g, 0, 'saegewerk', 4, 4);
-  day(g, 3, 1);
-  eq('Sägewerk auf dem äußeren Stadtplatz verdoppelt nicht', stock(g, 3, 5), 1);
-}
-{
-  // Münzgießerei verdoppelt Gold, voll bleibt voll
-  const g = fresh(0);
-  at(g, 6, 6).type = 'city';
-  put(g, 0, 'muenze', 6, 7);
-  day(g, 3, 6);
-  eq('Münzgießerei: Goldfluss bringt 2', stock(g, 7, 7), 2);
-  day(g, 3, 6);
-  eq('Mehr als 3 geht nicht', stock(g, 7, 7), 3);
-  eq('Münzgießerei zählt 1 Handelspunkt', G.tradePoints(P(g)), 1);
-}
-{
-  // Fortschritt zählt Verdoppler (höchstens 2)
-  const g = fresh(1);
-  put(g, 0, 'saegewerk', 4, 5); put(g, 0, 'ziegelei', 4, 7); put(g, 0, 'weberei', 6, 5);
-  g.eventDeck = ['fortschritt'];
-  day(g, 5);
-  eq('Fortschritt: höchstens 2 Rohstoffe', P(g).picks[0], { kind: 'gain', n: 2, why: 'Fortschritt' });
-  eq('Fortschritt: ohne Verdoppler nichts', P(g, 1).picks.length, 0);
+  const g2 = fresh(0);
+  at(g2, 4, 6).type = 'city';
+  put(g2, 0, 'lager', 4, 5); put(g2, 0, 'saegewerk', 4, 4);
+  day(g2, 3, 1);
+  eq('Äußerer Stadtplatz verdoppelt nicht', stock(g2, 3, 5), 1);
+  const g3 = fresh(2);
+  put(g3, 0, 'saegewerk', 4, 5);
+  day(g3, 3, 1);
+  eq('Mehr als 3 geht nicht', stock(g3, 3, 5), 3);
 }
 
 // =====================================================================
 section('Befestigtes Lager');
 {
   const g = fresh(3);
-  put(g, 1, 'lager', 6, 5); // schützt (5,5) Hügel und (7,5) Weide von Spieler 2
+  put(g, 1, 'lager', 6, 5); // Hügel (5,5) und Weide (7,5) von Spieler 2
   eq('Lager zählt 1 Handelspunkt', G.tradePoints(P(g, 1)), 1);
-  check('Lager schützt links und rechts', G.isProtected(P(g, 1), 5, 5) && G.isProtected(P(g, 1), 7, 5));
-  check('Lager schützt nicht die andere Seite', !G.isProtected(P(g, 1), 7, 7) && !G.isProtected(P(g, 1), 5, 7));
-  // Räuber: Spieler 2 hat 18 Rohstoffe, 12 ungeschützt -> verliert ungeschützte Wolle und Gold
+  check('Lager wirkt links und rechts', G.isProtected(P(g, 1), 5, 5) && G.isProtected(P(g, 1), 7, 5));
+  check('Lager wirkt nicht auf die andere Seite', !G.isProtected(P(g, 1), 7, 7));
+  eq('Räuber zählt 12 statt 18 Rohstoffe', G.robberCount(P(g, 1)), 12);
   day(g, 1);
-  eq('Räuber: geschützte Weide behält ihre Wolle', stock(g, 7, 5, 1), 3);
-  eq('Räuber: ungeschützter Goldfluss wird leer', stock(g, 7, 7, 1), 0);
-  eq('Räuber: Spieler 1 verliert Wolle und Gold', [stock(g, 7, 5), stock(g, 7, 7)], [0, 0]);
-  eq('Räuber: anderes bleibt', stock(g, 3, 5), 3);
+  eq('Wie in der Kartenliste: Lager zählt nur nicht mit, über 7 gehen trotzdem alle Wolle und alles Gold', [stock(g, 7, 5, 1), stock(g, 7, 7, 1)], [0, 0]);
+  eq('Räuber: anderes bleibt', stock(g, 5, 5, 1), 3);
 }
 {
-  // Feuerteufel: Wald und Acker verlieren 1, das Lager schützt
-  const g = fresh(2);
-  put(g, 1, 'lager', 4, 5); // schützt (3,5) Wald und (5,5)
-  const idx = hand(g, 0, 'feuerteufel');
-  const r = G.playAction(g, 0, idx);
-  check('Feuerteufel spielbar', r.ok, r.msg);
-  eq('Feuerteufel: geschützter Wald bleibt', stock(g, 3, 5, 1), 2);
-  eq('Feuerteufel: Acker verliert 1', stock(g, 3, 7, 1), 1);
-  eq('Feuerteufel: andere Landschaften bleiben', stock(g, 5, 7, 1), 2);
-  eq('Feuerteufel: eigenes Land bleibt', stock(g, 3, 7, 0), 2);
-  check('Aktionskarte kommt zurück in den Stapel', g.deck.includes('feuerteufel') && cardCount(g) === g.cardTotal);
-}
-{
-  const g = fresh(2);
-  at(g, 4, 6, 1).type = 'city';
-  put(g, 1, 'wasser', 4, 7);
-  eq('Wasserversorgung: 1 Siegpunkt', G.vp(g, 1), 4);
-  G.playAction(g, 0, hand(g, 0, 'feuerteufel'));
-  eq('Wasserversorgung schützt vor dem Feuerteufel', [stock(g, 3, 5, 1), stock(g, 3, 7, 1)], [2, 2]);
+  const g = fresh(1);
+  at(g, 3, 5).stock = 3; at(g, 3, 7).stock = 3; // 10 Rohstoffe
+  put(g, 0, 'lager', 4, 5); // Wald (3,5) und Hügel (5,5) zählen nicht: 6
+  at(g, 3, 5, 1).stock = 3; at(g, 3, 7, 1).stock = 3; // Gegner 10, ohne Lager
+  day(g, 1);
+  eq('Mit Lager nur 6 gezählt: sicher', [stock(g, 7, 5), stock(g, 7, 7)], [1, 1]);
+  eq('Ohne Lager 10: Wolle und Gold weg', [stock(g, 7, 5, 1), stock(g, 7, 7, 1)], [0, 0]);
 }
 
 // =====================================================================
-section('Handel mit der Bank und Flotten');
+section('Handel mit der Bank, Flotten, Münzgießerei, Hafen');
 {
   const g = fresh(3);
-  eq('Bank: 3 gleiche für 1', G.tradeRate(g, 0, 'holz'), 3);
-  eq('Bank: Gold 2 für 1', G.tradeRate(g, 0, 'gold'), 2);
+  for (const r of G.RES) eq(`Bank: 3 ${r} für 1`, G.tradeRate(g, 0, r), 3);
   setStock(g, 0, 0); at(g, 3, 5).stock = 3;
   check('Tausch 3 Holz gegen 1 Lehm', G.bankTrade(g, 'holz', 'lehm'));
   eq('Nach dem Tausch', [stock(g, 3, 5), stock(g, 5, 5)], [0, 1]);
   check('Ohne genug Rohstoffe kein Tausch', !G.bankTrade(g, 'holz', 'lehm'));
   setStock(g, 0, 3);
-  check('Kein Tausch, wenn kein Platz für den neuen Rohstoff', !G.bankTrade(g, 'holz', 'lehm'));
-  check('Kein Tausch gegen dieselbe Sorte', !G.bankTrade(g, 'holz', 'holz'));
+  check('Kein Tausch ohne Platz', !G.bankTrade(g, 'holz', 'lehm'));
 }
-for (const res of ['holz', 'lehm', 'wolle', 'getreide', 'erz', 'gold']) {
+for (const res of G.RES) {
   const g = fresh(3);
   put(g, 0, `flotte_${res}`, 4, 5);
-  eq(`${CARDS[`flotte_${res}`].name}: Kurs`, G.tradeRate(g, 0, res), res === 'gold' ? 1 : 2);
-  eq(`${CARDS[`flotte_${res}`].name}: andere Sorten bleiben 3:1`, G.tradeRate(g, 0, res === 'holz' ? 'lehm' : 'holz'), 3);
+  eq(`${CARDS[`flotte_${res}`].name}: 2:1`, G.tradeRate(g, 0, res), 2);
+  eq(`${CARDS[`flotte_${res}`].name}: andere Sorten 3:1`, G.tradeRate(g, 0, res === 'holz' ? 'lehm' : 'holz'), 3);
   eq(`${CARDS[`flotte_${res}`].name}: 1 Handelspunkt`, G.tradePoints(P(g)), 1);
+}
+{
+  const g = fresh(1);
+  at(g, 4, 6).type = 'city';
+  put(g, 0, 'muenze', 4, 5);
+  eq('Münzgießerei: Gold 1:1', G.tradeRate(g, 0, 'gold'), 1);
+  eq('Münzgießerei: andere 3:1', G.tradeRate(g, 0, 'erz'), 3);
+  eq('Münzgießerei: 1 Handelspunkt', G.tradePoints(P(g)), 1);
+  check('Tausch 1 Gold gegen 1 Erz', G.bankTrade(g, 'gold', 'erz'));
+  eq('Nach dem Tausch', [stock(g, 7, 7), stock(g, 5, 7)], [0, 2]);
+  day(g, 3, 6);
+  eq('Münzgießerei verdoppelt kein Gold mehr', stock(g, 7, 7), 1);
 }
 {
   const g = fresh(3);
   at(g, 4, 6).type = 'city';
   put(g, 0, 'hafen', 4, 5);
-  setStock(g, 0, 1); at(g, 5, 5).stock = 0;
-  eq('Hafen: 1:1', G.tradeRate(g, 0, 'holz'), 1);
-  check('Hafen: erster Tausch 1:1', G.bankTrade(g, 'holz', 'lehm'));
-  eq('Hafen: danach wieder 3:1', G.tradeRate(g, 0, 'wolle'), 3);
-  G.endTurn(g); G.endTurn(g);
-  eq('Hafen: im nächsten Zug wieder 1:1', G.tradeRate(g, 0, 'wolle'), 1);
-  eq('Hafen: 1 Handelspunkt', G.tradePoints(P(g)), 1);
+  eq('Hafen allein: 1 Handelspunkt', G.tradePoints(P(g)), 1);
+  eq('Hafen: kein 1:1-Tausch mehr', G.tradeRate(g, 0, 'holz'), 3);
+  put(g, 0, 'flotte_holz', 6, 5); put(g, 0, 'flotte_erz', 6, 7);
+  eq('Hafen + 2 Flotten: 1 + 2×2 = 5 Handelspunkte', G.tradePoints(P(g)), 5);
 }
 
 // =====================================================================
-section('Handkarten, Auslage und Tauschen');
+section('Handkarten, Auslage, Tauschen, Stapel durchsuchen');
 {
   const g = fresh(3);
   eq('Handkartenlimit 3', G.handLimit(P(g)), 3);
@@ -261,40 +234,59 @@ section('Handkarten, Auslage und Tauschen');
   at(g, 6, 6).type = 'city';
   put(g, 0, 'bibliothek', 6, 5);
   eq('Bibliothek: Limit 5', G.handLimit(P(g)), 5);
-  eq('Bibliothek: 1 Siegpunkt (+ Stadt + Siedlung)', G.vp(g, 0), 4);
-  check('Nachziehen bis zum Limit', G.needsDraw(g));
+  eq('Bibliothek: 1 Siegpunkt', G.vp(g, 0), 4);
   for (let k = 0; k < 5; k++) G.drawFrom(g, 0);
   eq('5 Handkarten', P(g).hand.length, 5);
   check('Kein Nachziehen über das Limit', !G.needsDraw(g));
-  eq('Auslage bleibt bei 5', g.market.length, 5);
   check('Karten gehen nicht verloren', cardCount(g) === g.cardTotal);
 }
 {
   const g = fresh(3);
   hand(g, 0, 'karawane');
-  check('Einmal tauschen', G.canSwap(g, 0));
   const top = g.market[2];
-  const got = G.swapCard(g, 0, 2);
-  eq('Getauschte Karte kommt auf die Hand', got, top);
+  eq('Tauschen: Karte kommt auf die Hand', G.swapCard(g, 0, 2), top);
   eq('Abgegebene Karte liegt in der Auslage', g.market[2], 'karawane');
-  check('Zweites Mal ohne Rathaus nicht', !G.canSwap(g, 0));
   at(g, 4, 6).type = 'city';
   put(g, 0, 'rathaus', 4, 5);
-  check('Mit Rathaus ein zweites Mal', G.canSwap(g, 0));
-  G.swapCard(g, 0, 1);
-  check('Mit Rathaus kein drittes Mal', !G.canSwap(g, 0));
-  eq('Rathaus: 1 Siegpunkt (+ Stadt + Siedlung)', G.vp(g, 0), 4);
+  check('Rathaus gibt keinen zweiten Tausch mehr', !G.canSwap(g, 0));
   G.endTurn(g); G.endTurn(g);
   check('Im nächsten Zug wieder tauschen', G.canSwap(g, 0));
 }
 {
   const g = fresh(1);
   const before = [...g.market], deck = g.deck.length;
-  check('Neue Auslage für 1 Gold', G.canRefresh(g, 0) && G.refreshMarket(g));
+  check('Neue Auslage für 1 Gold', G.refreshMarket(g));
   eq('Gold bezahlt', stock(g, 7, 7), 0);
-  check('Neue Karten liegen aus', g.market.length === 5 && g.deck.length === deck);
+  check('Neue Karten liegen aus', g.market.length === 5 && g.deck.length === deck && g.deck.slice(-5).join() === before.join());
   check('Nur einmal pro Zug', !G.canRefresh(g, 0));
-  check('Alte Karten kommen unter den Stapel', g.deck.slice(-5).join() === before.join());
+}
+{
+  const g = fresh(1);
+  eq('Stapel durchsuchen kostet 2', G.searchCost(g, 0), 2);
+  check('Durchsuchen geht beim Nachziehen', G.canSearch(g, 0) && G.startSearch(g));
+  const o = G.pickOptions(g, 0);
+  check('Auswahl: jede Sorte im Stapel einmal', o.options.length === new Set(g.deck).size && o.options.includes('denkmal'));
+  const d0 = g.deck.length, t0 = G.totalStock(P(g));
+  G.resolvePick(g, 0, 'denkmal');
+  eq('Danach bezahlen: Rohstoffe zur Wahl', G.pickOptions(g, 0).options, ['holz', 'lehm', 'wolle', 'getreide', 'erz', 'gold']);
+  G.resolvePick(g, 0, 'holz'); G.resolvePick(g, 0, 'gold');
+  eq('Karte auf der Hand, 2 Rohstoffe bezahlt', [P(g).hand.includes('denkmal'), G.totalStock(P(g)), g.deck.length, P(g).picks.length], [true, t0 - 2, d0 - 1, 0]);
+  eq('Holz und Gold bezahlt', [stock(g, 3, 5), stock(g, 7, 7)], [0, 0]);
+  check('Karten gehen nicht verloren', cardCount(g) === g.cardTotal);
+  // Abbrechen nach halber Zahlung: Rohstoff kommt zurück
+  G.startSearch(g); G.resolvePick(g, 0, 'kirche'); G.resolvePick(g, 0, 'erz');
+  G.skipPick(g, 0);
+  eq('Abbrechen: bezahltes Erz kommt zurück, keine Karte', [stock(g, 5, 7), P(g).hand.includes('kirche')], [1, false]);
+  at(g, 4, 6).type = 'city'; at(g, 6, 6).type = 'city';
+  put(g, 0, 'rathaus', 4, 5);
+  eq('Mit Rathaus kostet es 1', G.searchCost(g, 0), 1);
+  put(g, 0, 'rathaus', 6, 5);
+  eq('Mit 2 Rathäusern ist es frei', G.searchCost(g, 0), 0);
+  P(g).hand = []; g.deck.push('denkmal');
+  G.startSearch(g); G.resolvePick(g, 0, 'zunft');
+  eq('Frei: Karte sofort auf der Hand', [P(g).hand, P(g).picks.length], [['zunft'], 0]);
+  const g2 = fresh(0); g2.deck.push(...P(g2).hand); 
+  check('Ohne Rohstoffe kein Durchsuchen', !G.canSearch(g2, 0));
 }
 
 // =====================================================================
@@ -303,57 +295,37 @@ for (const id of ['till', 'hilde', 'bertold', 'walburga', 'gunter', 'rosamund', 
   const g = fresh(0);
   put(g, 0, id, 4, 5);
   eq(`${CARDS[id].name}: Stärke`, G.strength(P(g)), CARDS[id].strength);
-  // Kosten mit Schmiede: 1 Erz weniger
-  const g2 = fresh(3);
-  put(g2, 0, 'schmiede', 4, 5);
-  const c = G.cardCost(P(g2), id);
-  eq(`${CARDS[id].name}: mit Schmiede 1 Erz weniger`, c.erz || 0, CARDS[id].cost.erz - 1);
-  const idx = hand(g2, 0, id);
-  setStock(g2, 0, 3);
-  const r = G.build(g2, 0, { kind: 'card', idx }, 4, 7);
-  check(`${CARDS[id].name}: bauen`, r.ok, r.msg);
-  eq(`${CARDS[id].name}: Erz bezahlt`, 3 - stock(g2, 5, 7), CARDS[id].cost.erz - 1);
+  put(g, 0, 'schmiede', 4, 7);
+  eq(`${CARDS[id].name}: mit Schmiede 1 Stärke mehr`, G.strength(P(g)), CARDS[id].strength + 1);
+  eq(`${CARDS[id].name}: Schmiede macht ihn nicht billiger`, G.cardCost(P(g), id), CARDS[id].cost);
+}
+{
+  const g = fresh(0);
+  put(g, 0, 'schmiede', 4, 5);
+  eq('Schmiede ohne Ritter: Stärke 0', G.strength(P(g)), 0);
+  put(g, 0, 'till', 4, 7); put(g, 0, 'walburga', 6, 5);
+  eq('Schmiede + Till + Walburga: 1 + 3 + 2 = 6', G.strength(P(g)), 6);
+  day(g, 3);
+  eq('Rittermacht ab 3', g.knightOwner, 0);
 }
 {
   const g = fresh(0);
   put(g, 0, 'till', 4, 5); put(g, 0, 'hilde', 4, 7);
+  day(g, 3);
   eq('Stärke 2: noch keine Rittermacht', g.knightOwner, null);
-  put(g, 0, 'till' === 'x' ? '' : 'bertold', 6, 5);
-  day(g, 3); // updateFigures läuft beim neuen Tag
+  put(g, 0, 'bertold', 6, 5);
+  day(g, 3);
   eq('Stärke 4: Rittermacht', g.knightOwner, 0);
   eq('Rittermacht bringt 1 Siegpunkt', G.vp(g, 0), 3);
-  put(g, 1, 'walburga', 4, 5); put(g, 1, 'till' === 'x' ? '' : 'rosamund', 4, 7);
+  put(g, 1, 'walburga', 4, 5); put(g, 1, 'rosamund', 4, 7);
   day(g, 3);
-  eq('Gleichstand 4:4: Rittermacht bleibt beim Besitzer', g.knightOwner, 0);
+  eq('Gleichstand 4:4: bleibt beim Besitzer', g.knightOwner, 0);
   put(g, 1, 'gunter', 6, 5);
   day(g, 3);
   eq('Gegner stärker: Rittermacht wechselt', g.knightOwner, 1);
-  // Ritterturnier: Turnierpunkte vergleichen
   P(g).picks = []; P(g, 1).picks = [];
-  const t0 = [0, 1].map(i => G.vp(g, i));
-  day(g, 4);
-  const tp = i => G.cellsOf(P(g, i)).filter(o => o.c.type === 'building').reduce((s, o) => s + (CARDS[o.c.id].tourney || 0), 0);
-  const w = tp(0) > tp(1) ? 0 : tp(1) > tp(0) ? 1 : -1;
-  check('Ritterturnier: wer mehr Turnierpunkte hat, wählt 1 Rohstoff', w >= 0 ? P(g, w).picks.length === 1 && P(g, 1 - w).picks.length === 0 : P(g).picks.length === 1 && P(g, 1).picks.length === 1, `Turnier ${tp(0)}:${tp(1)}`);
-  check('Turnier ändert keine Siegpunkte', [0, 1].every(i => G.vp(g, i) === t0[i]));
-}
-{
-  // Schwarzer Ritter: Duell mit Stärke +2
-  const g = fresh(2);
-  put(g, 1, 'walburga', 4, 5); // Gegner Stärke 3, du 0+2
-  G.playAction(g, 0, hand(g, 0, 'schwarzritter'));
-  eq('Schwarzer Ritter verloren: Gegner darf 1 Rohstoff nehmen', P(g, 1).picks[0]?.kind, 'steal');
-  const g2 = fresh(2);
-  put(g2, 1, 'till', 4, 5); // 1 gegen 0+2
-  G.playAction(g2, 0, hand(g2, 0, 'schwarzritter'));
-  eq('Schwarzer Ritter gewonnen: du nimmst 1 Rohstoff', P(g2).picks[0]?.kind, 'steal');
-  const before = G.totals(P(g2, 1)).erz;
-  G.resolvePick(g2, 0, 'erz');
-  eq('Rohstoff wandert zum Sieger', [G.totals(P(g2, 1)).erz, G.totals(P(g2)).erz], [before - 1, 3]);
-  const g3 = fresh(2);
-  put(g3, 1, 'hilde', 4, 5); put(g3, 1, 'till', 4, 7); // 2 gegen 0+2
-  G.playAction(g3, 0, hand(g3, 0, 'schwarzritter'));
-  check('Schwarzer Ritter Gleichstand: nichts', !P(g3).picks.length && !P(g3, 1).picks.length);
+  day(g, 4); // Turnier: 1+2+1 = 4 gegen 1+5+2 = 8
+  check('Ritterturnier: mehr Turnierpunkte wählt 1 Rohstoff', P(g, 1).picks.length === 1 && P(g).picks.length === 0);
 }
 
 // =====================================================================
@@ -369,7 +341,7 @@ section('Handelsmacht');
   eq('3 Handelspunkte: Handelsmacht', g.millOwner, 0);
   P(g).picks = []; P(g, 1).picks = [];
   day(g, 2);
-  eq('Ereignis Handelsvorteil: Besitzer nimmt 1 Rohstoff', P(g).picks[0], { kind: 'steal', n: 1, why: 'Handelsvorteil' });
+  eq('Handelsvorteil: Besitzer nimmt 1 Rohstoff', P(g).picks[0], { kind: 'steal', n: 1, why: 'Handelsvorteil' });
   at(g, 4, 6, 1).type = 'city';
   put(g, 1, 'handelshaus', 4, 5);
   day(g, 3);
@@ -392,96 +364,127 @@ for (const [id, n] of [['badhaus', 1], ['bibliothek', 1], ['denkmal', 2], ['kirc
   const g = fresh(3);
   g.winVp = 5;
   at(g, 4, 6).type = 'city';
-  setStock(g, 0, 3);
   const idx = hand(g, 0, 'denkmal');
   G.build(g, 0, { kind: 'card', idx }, 4, 5);
   eq('Sieg bei 5 Punkten', [g.winner, g.phase], [0, 'over']);
 }
 
 // =====================================================================
-section('Ereignisse');
+section('Würfel-Ereignisse');
 {
-  const g = fresh(3);
-  g.day = 3; // Schonzeit
+  const g = fresh(3); g.day = 3;
   day(g, 1);
-  eq('Räuber in der Schonzeit: nichts passiert', stock(g, 7, 5), 3);
-  const g2 = fresh(1); // je 6 Rohstoffe
+  eq('Räuber in der Schonzeit: nichts', stock(g, 7, 5), 3);
+  const g2 = fresh(1);
   day(g2, 1);
   eq('Räuber: 6 Rohstoffe sind sicher', stock(g2, 7, 5), 1);
-  const g3 = fresh(1); at(g3, 3, 5).stock = 3; // 8 Rohstoffe
+  const g3 = fresh(1); at(g3, 3, 5).stock = 3;
   day(g3, 1);
   eq('Räuber: 8 Rohstoffe, Wolle und Gold weg', [stock(g3, 7, 5), stock(g3, 7, 7), stock(g3, 3, 5)], [0, 0, 3]);
+  const g4 = fresh(1);
+  day(g4, 3);
+  check('Erfolgreiches Jahr: beide wählen 1', P(g4).picks[0]?.kind === 'gain' && P(g4, 1).picks[0]?.kind === 'gain');
+  G.resolvePick(g4, 0, 'erz');
+  eq('Gewählter Rohstoff kommt an', stock(g4, 5, 7), 2);
+  const g5 = fresh(0);
+  day(g5, 3, 4);
+  eq('Ernte: nur der Acker (Zahl 4), bei beiden', [stock(g5, 3, 7), stock(g5, 3, 5), stock(g5, 3, 7, 1)], [1, 0, 1]);
 }
+
+// =====================================================================
+section('Ereigniskarten');
 {
   const g = fresh(1);
-  day(g, 3);
-  check('Erfolgreiches Jahr: beide wählen 1', P(g).picks[0]?.kind === 'gain' && P(g, 1).picks[0]?.kind === 'gain');
-  G.resolvePick(g, 0, 'erz');
-  eq('Gewählter Rohstoff kommt an', stock(g, 5, 7), 2);
-  setStock(g, 1, 3);
-  eq('Volle Landschaften: keine Auswahl möglich', G.pickOptions(g, 1).options, []);
-}
-{
-  const g = fresh(1);
-  at(g, 4, 6).type = 'city'; at(g, 6, 6).type = 'city'; at(g, 4, 6, 1).type = 'city';
   g.eventDeck = ['baumeister'];
   day(g, 5);
-  eq('Baumeister: 2 Städte = 2 Rohstoffe', P(g).picks[0]?.n, 2);
-  eq('Baumeister: 1 Stadt = 1 Rohstoff', P(g, 1).picks[0]?.n, 1);
+  check('Baumeister: beide dürfen aussuchen', P(g).picks[0]?.kind === 'master' && P(g, 1).picks[0]?.kind === 'master');
+  hand(g, 0, 'karawane');
+  const want = G.pickOptions(g, 0).options.find(id => id !== 'karawane');
+  G.resolvePick(g, 0, want);
+  eq('Baumeister: Karte aus dem Stapel auf die Hand', P(g).hand, ['karawane', want]);
+  eq('Danach eine Handkarte zurückgeben', G.pickOptions(g, 0).options, [0, 1]);
+  G.resolvePick(g, 0, 0);
+  eq('Zurückgegebene Karte liegt unter dem Stapel', [P(g).hand, g.deck[g.deck.length - 1], P(g).picks.length], [[want], 'karawane', 0]);
+  const w2 = G.pickOptions(g, 1).options[0];
+  G.resolvePick(g, 1, w2); G.skipPick(g, 1);
+  eq('Überspringen nach dem Nehmen: Karte geht zurück', [P(g, 1).hand.includes(w2), g.deck.includes(w2)], [false, true]);
+  check('Karten gehen nicht verloren', cardCount(g) === g.cardTotal);
 }
 {
   const g = fresh(1);
-  g.knightOwner = 0;
+  put(g, 0, 'till', 4, 5); put(g, 0, 'flotte_holz', 6, 5); put(g, 0, 'lager', 4, 7);
   at(g, 4, 6, 1).type = 'city';
+  put(g, 1, 'hilde', 4, 5); put(g, 1, 'kirche', 4, 7);
   g.eventDeck = ['buergerkrieg'];
-  put(g, 0, 'eckhard', 4, 5);
   day(g, 5);
-  eq('Bürgerkrieg: mit Rittermacht sicher', P(g).picks.length, 0);
-  eq('Bürgerkrieg: sonst 1 Rohstoff abgeben', P(g, 1).picks[0]?.kind, 'lose');
-  const g2 = fresh(1);
-  at(g2, 4, 6).type = 'city'; put(g2, 0, 'kirche', 4, 5);
-  g2.eventDeck = ['buergerkrieg'];
-  day(g2, 5);
-  eq('Bürgerkrieg: Kirche schützt', P(g2).picks.length, 0);
+  eq('Bürgerkrieg: Spieler 2 bestimmt, was Spieler 1 zurücknimmt', P(g, 1).picks[0]?.kind, 'unbuild');
+  eq('Nur Ritter und Flotten', sorted(G.pickOptions(g, 1).options.map(k => k.split(',').map(Number))), sorted([[4, 5], [6, 5]]));
+  eq('Kirche schützt Ritter an ihrer Stadt: Spieler 1 bekommt keine Auswahl', P(g).picks.length, 0);
+  G.resolvePick(g, 1, '4,5');
+  eq('Ritter zurück auf der Hand', [P(g).hand, at(g, 4, 5)], [['till'], undefined]);
+  check('Karten gehen nicht verloren', cardCount(g) === g.cardTotal);
 }
 {
-  const g = fresh(2);
+  const g = fresh(1);
+  put(g, 0, 'lager', 4, 5); put(g, 0, 'lager', 6, 5);
   g.eventDeck = ['ertrag'];
   day(g, 5);
-  eq('Ertragreiches Jahr: Acker und Weide +1', [stock(g, 3, 7), stock(g, 7, 5), stock(g, 3, 5)], [3, 3, 2]);
+  eq('Ertragreiches Jahr: Wald +1 (1 Lager), Hügel +2 (2 Lager), Weide +1', [stock(g, 3, 5), stock(g, 5, 5), stock(g, 7, 5)], [2, 3, 2]);
+  eq('Ohne Lager daneben nichts', [stock(g, 3, 7), stock(g, 5, 7, 1)], [1, 1]);
 }
 {
-  const g = fresh(2);
-  const deck = g.deck.length, old = [...g.market];
+  const g = fresh(1);
+  put(g, 0, 'kloster', 4, 5); put(g, 0, 'kloster', 4, 7);
+  at(g, 6, 6).type = 'city'; put(g, 0, 'bibliothek', 6, 5);
+  put(g, 1, 'saegewerk', 4, 5);
+  g.eventDeck = ['fortschritt'];
+  day(g, 5);
+  eq('Fortschritt: je Kloster und Bibliothek 1 Rohstoff', P(g).picks[0]?.n, 3);
+  eq('Fortschritt: Verdoppler zählen nicht mehr', P(g, 1).picks.length, 0);
+}
+{
+  const g = fresh(1);
+  const old = [...g.market];
   g.eventDeck = ['jahreswechsel'];
   day(g, 5);
-  check('Jahreswechsel: neue Auslage', g.market.length === 5 && g.market.join() !== old.join() && g.deck.length === deck);
-  eq('Jahreswechsel: Ereignisse neu gemischt (9 übrig)', g.eventDeck.length, 9);
+  eq('Jahreswechsel: alle 10 Ereigniskarten neu gemischt', g.eventDeck.length, 10);
+  eq('Jahreswechsel: Auslage bleibt', g.market, old);
 }
 {
-  const g = fresh(2);
+  const g = fresh(1);
   put(g, 0, 'walburga', 4, 5);
+  day(g, 3); P(g).picks = []; P(g, 1).picks = []; // Rittermacht vergeben
+  hand(g, 1, 'denkmal'); hand(g, 1, 'markt'); hand(g, 1, 'spion');
   g.eventDeck = ['konflikt'];
   day(g, 5);
-  eq('Konflikt: Stärkerer nimmt 1 Rohstoff', P(g).picks[0]?.kind, 'steal');
-  const g2 = fresh(2);
+  eq('Konflikt: Besitzer der Rittermacht sucht 2 Karten aus', P(g).picks[0], { kind: 'discard', n: 2, why: 'Konflikt' });
+  G.resolvePick(g, 0, 0); G.resolvePick(g, 0, 0);
+  eq('Konflikt: Karten liegen unter dem Stapel', [P(g, 1).hand, g.deck.slice(-2)], [['spion'], ['denkmal', 'markt']]);
+  const g2 = fresh(1); hand(g2, 1, 'markt');
   g2.eventDeck = ['konflikt'];
   day(g2, 5);
-  check('Konflikt Gleichstand: nichts', !P(g2).picks.length && !P(g2, 1).picks.length);
+  check('Konflikt ohne Rittermacht: nichts', !P(g2).picks.length && !P(g2, 1).picks.length);
 }
 {
   const g = fresh(2);
-  at(g, 4, 6).type = 'city'; put(g, 0, 'badhaus', 4, 5);
+  at(g, 4, 6).type = 'city';
   g.eventDeck = ['seuche'];
   day(g, 5);
-  eq('Seuche: Badhaus schützt', [stock(g, 7, 5), stock(g, 3, 7)], [2, 2]);
-  eq('Seuche: ohne Badhaus 1 Wolle und 1 Getreide weg', [stock(g, 7, 5, 1), stock(g, 3, 7, 1)], [1, 1]);
-}
-{
-  // Ernte: nur Landschaften mit der gewürfelten Zahl, bei beiden
-  const g = fresh(0);
-  day(g, 3, 4);
-  eq('Ernte: nur der Acker (Zahl 4)', [stock(g, 3, 7), stock(g, 3, 5), stock(g, 3, 7, 1)], [1, 0, 1]);
+  eq('Seuche: die 4 Landschaften an der Stadt verlieren 1', [stock(g, 3, 5), stock(g, 5, 5), stock(g, 3, 7), stock(g, 5, 7)], [1, 1, 1, 1]);
+  eq('Seuche: Land nur an einer Siedlung bleibt', [stock(g, 7, 5), stock(g, 7, 7)], [2, 2]);
+  eq('Seuche: Gegner ohne Stadt verliert nichts', stock(g, 3, 5, 1), 2);
+  const g2 = fresh(2);
+  at(g2, 4, 6).type = 'city'; at(g2, 6, 6).type = 'city';
+  put(g2, 0, 'badhaus', 4, 5);
+  g2.eventDeck = ['seuche'];
+  day(g2, 5);
+  eq('Badhaus schützt das Land an seiner Stadt', [stock(g2, 3, 5), stock(g2, 5, 5), stock(g2, 3, 7), stock(g2, 5, 7)], [2, 2, 2, 2]);
+  eq('Land nur an der anderen Stadt verliert', [stock(g2, 7, 5), stock(g2, 7, 7)], [1, 1]);
+  const g3 = fresh(2);
+  at(g3, 4, 6).type = 'city'; put(g3, 0, 'wasser', 4, 5);
+  g3.eventDeck = ['seuche'];
+  day(g3, 5);
+  eq('Wasserversorgung schützt alles', [stock(g3, 3, 5), stock(g3, 5, 7)], [2, 2]);
 }
 
 // =====================================================================
@@ -489,101 +492,134 @@ section('Aktionskarten');
 {
   const g = fresh(1);
   const idx = hand(g, 0, 'alchimist');
-  check('Alchimist braucht eine eigene Landschaft', !G.playAction(g, 0, idx, [4, 6]).ok);
-  const r = G.playAction(g, 0, idx, [5, 7]);
-  check('Alchimist spielbar', r.ok, r.msg);
-  eq('Alchimist: nächste Ernte ist die Zahl der Landschaft', g.nextRoll, 5);
+  check('Alchimist braucht eine Landschaft', !G.playAction(g, 0, idx, [4, 6]).ok);
+  check('Alchimist spielbar', G.playAction(g, 0, idx, [5, 7]).ok);
+  G.endTurn(g); // Spieler 2 ist dran: seine Ernte wird normal gewürfelt
+  dice(3, 1); g.phase = 'start'; G.startTurn(g);
+  eq('Zug des Gegners: normale Ernte (1 = Wald), Erz nicht', [stock(g, 3, 5, 1), stock(g, 5, 7, 1)], [2, 1]);
+  G.endTurn(g);
   dice(3); g.phase = 'start'; G.startTurn(g);
-  eq('Alchimist: Gebirge erntet', stock(g, 5, 7), 2);
-  eq('Alchimist: andere Landschaften nicht', stock(g, 3, 5), 1);
-  eq('Alchimist: auch beim Gegner', stock(g, 5, 7, 1), 2);
-  check('Danach wieder normale Ernte', g.nextRoll === null);
+  eq('Eigener nächster Zug: Gebirge (5) erntet bei beiden', [stock(g, 5, 7), stock(g, 5, 7, 1)], [2, 2]);
+  check('Danach wieder normal', g.nextRoll === null);
 }
 {
   const g = fresh(1);
-  put(g, 1, 'till', 4, 5);
-  at(g, 4, 6, 1).type = 'city';
-  G.playAction(g, 0, hand(g, 0, 'bischof'));
-  eq('Bischof hinten: 2 Rohstoffe vom Gegner', P(g).picks[0], { kind: 'steal', n: 2, why: 'Bischof' });
+  check('Bischof gegeneinander nicht ausspielbar', !G.canPlayAction(g, 0, hand(g, 0, 'bischof')));
+  check('Kräuterhexe gegeneinander nicht ausspielbar', !G.canPlayAction(g, 0, hand(g, 0, 'kraeuterhexe')));
+}
+{
+  // Raubzug: 1–5 du nimmst 2, 6 er nimmt dir 2, Bischof: er gewinnt auch bei 3–5
+  const g = fresh(1);
+  dice(5); const r = G.playAction(g, 0, hand(g, 0, 'raubzug'));
+  eq('Raubzug Wurf 5: du nimmst 2', [r.roll, P(g).picks[0]], [5, { kind: 'steal', n: 2, why: 'Raubzug' }]);
+  G.resolvePick(g, 0, 'erz'); G.resolvePick(g, 0, 'holz');
+  eq('Rohstoffe wandern', [stock(g, 5, 7), stock(g, 3, 5), stock(g, 5, 7, 1), stock(g, 3, 5, 1)], [2, 2, 0, 0]);
   const g2 = fresh(1);
-  G.playAction(g2, 0, hand(g2, 0, 'bischof'));
-  eq('Bischof nicht hinten: 1 Rohstoff', P(g2).picks[0], { kind: 'gain', n: 1, why: 'Bischof' });
+  dice(6); G.playAction(g2, 0, hand(g2, 0, 'raubzug'));
+  eq('Raubzug Wurf 6: Gegner nimmt dir 2', [P(g2).picks.length, P(g2, 1).picks[0]], [0, { kind: 'steal', n: 2, why: 'Raubzug' }]);
+  const g3 = fresh(1); hand(g3, 1, 'bischof');
+  dice(3); G.playAction(g3, 0, hand(g3, 0, 'raubzug'));
+  eq('Raubzug Wurf 3 gegen Bischof: Gegner gewinnt', [P(g3).picks.length, P(g3, 1).picks[0]?.kind], [0, 'steal']);
+  check('Bischof wird verbraucht und kommt unter den Stapel', !P(g3, 1).hand.length && g3.deck.includes('bischof') && cardCount(g3) === g3.cardTotal);
+  const g4 = fresh(1); hand(g4, 1, 'bischof');
+  dice(2); G.playAction(g4, 0, hand(g4, 0, 'raubzug'));
+  eq('Raubzug Wurf 2 gegen Bischof: du gewinnst trotzdem', P(g4).picks[0]?.kind, 'steal');
+}
+{
+  // Feuerteufel: Gebäude (keine Ritter, keine Flotten) zurück auf die Hand
+  const g = fresh(1);
+  put(g, 1, 'lager', 4, 5); put(g, 1, 'till', 6, 5); put(g, 1, 'flotte_erz', 6, 7);
+  dice(1); G.playAction(g, 0, hand(g, 0, 'feuerteufel'));
+  eq('Feuerteufel Wurf 1: du wählst ein Gebäude des Gegners', G.pickOptions(g, 0).options, ['4,5']);
+  G.resolvePick(g, 0, '4,5');
+  eq('Lager zurück auf seiner Hand', [P(g, 1).hand, at(g, 4, 5, 1)], [['lager'], undefined]);
+  const g2 = fresh(1);
+  put(g2, 0, 'kloster', 4, 5); put(g2, 1, 'lager', 4, 5);
+  dice(6); G.playAction(g2, 0, hand(g2, 0, 'feuerteufel'));
+  eq('Feuerteufel Wurf 6: Gegner wählt eines deiner Gebäude', [P(g2, 1).picks[0]?.who, G.pickOptions(g2, 1).options], [0, ['4,5']]);
+  const g3 = fresh(1); put(g3, 1, 'lager', 4, 5); hand(g3, 1, 'bischof');
+  dice(4); G.playAction(g3, 0, hand(g3, 0, 'feuerteufel'));
+  check('Feuerteufel Wurf 4 gegen Bischof: verloren', !P(g3).picks.length);
+  // Liegt über dem Gebäude noch ein Ausbau (Stadt), rutscht er nach
+  const g4 = fresh(1);
+  at(g4, 4, 6, 1).type = 'city';
+  put(g4, 1, 'markt', 4, 5); put(g4, 1, 'kirche', 4, 4);
+  dice(1); G.playAction(g4, 0, hand(g4, 0, 'feuerteufel'));
+  G.resolvePick(g4, 0, '4,5');
+  eq('Äußerer Ausbau rutscht auf den inneren Platz', [at(g4, 4, 5, 1)?.id, at(g4, 4, 4, 1)], ['kirche', undefined]);
+  eq('Danach passt wieder eine Karte auf den äußeren Platz', G.freeSlots(P(g4, 1), 4, 6), 3);
+}
+{
+  // Schwarzer Ritter: Ritter zurück auf die Hand
+  const g = fresh(1);
+  put(g, 1, 'walburga', 4, 5); put(g, 1, 'lager', 6, 5);
+  day(g, 3); P(g).picks = []; P(g, 1).picks = [];
+  eq('Gegner hat die Rittermacht', g.knightOwner, 1);
+  dice(4); G.playAction(g, 0, hand(g, 0, 'schwarzritter'));
+  eq('Schwarzer Ritter Wurf 4: nur Ritter zur Wahl', G.pickOptions(g, 0).options, ['4,5']);
+  G.resolvePick(g, 0, '4,5');
+  eq('Ritter zurück, Rittermacht weg', [P(g, 1).hand, g.knightOwner], [['walburga'], null]);
+  const g2 = fresh(1); put(g2, 0, 'till', 4, 5); put(g2, 1, 'till' === '' ? '' : 'hilde', 4, 5);
+  dice(6); G.playAction(g2, 0, hand(g2, 0, 'schwarzritter'));
+  eq('Schwarzer Ritter Wurf 6: Gegner wählt deinen Ritter', [P(g2, 1).picks[0]?.who, P(g2, 1).picks[0]?.what], [0, 'knight']);
+  const g3 = fresh(1); put(g3, 1, 'hilde', 4, 5); hand(g3, 1, 'kraeuterhexe');
+  dice(5); G.playAction(g3, 0, hand(g3, 0, 'schwarzritter'));
+  check('Wurf 5 gegen Kräuterhexe: verloren, Hexe verbraucht', !P(g3).picks.length && !P(g3, 1).hand.length && g3.deck.includes('kraeuterhexe'));
+  const g4 = fresh(1); put(g4, 1, 'lager', 4, 5);
+  dice(1); const r4 = G.playAction(g4, 0, hand(g4, 0, 'schwarzritter'));
+  check('Gegner ohne Ritter: nichts passiert', r4.ok && !P(g4).picks.length);
 }
 {
   const g = fresh(1);
   G.playAction(g, 0, hand(g, 0, 'haendler'));
-  eq('Händler: 2 Tausche', P(g).picks[0], { kind: 'swap', n: 2, why: 'Händler' });
-  check('Tausch Holz gegen Erz', G.resolvePick(g, 0, { give: 'holz', get: 'erz' }));
-  eq('Nach dem Tausch', [stock(g, 3, 5), stock(g, 5, 7)], [0, 2]);
-  eq('Noch 1 Tausch', P(g).picks[0]?.n, 1);
+  eq('Händler: 2 nehmen, 1 zurückgeben', P(g).picks.map(p => [p.kind, p.n]), [['steal', 2], ['give', 1]]);
+  G.resolvePick(g, 0, 'erz'); G.resolvePick(g, 0, 'lehm'); G.resolvePick(g, 0, 'gold');
+  eq('Händler: Erz und Lehm zu dir, Gold zum Gegner', [stock(g, 5, 7), stock(g, 5, 5), stock(g, 7, 7), stock(g, 7, 7, 1), stock(g, 5, 7, 1)], [2, 2, 0, 2, 0]);
 }
 {
   const g = fresh(1);
   G.playAction(g, 0, hand(g, 0, 'karawane'));
-  eq('Karawane: 2 Rohstoffe', P(g).picks[0], { kind: 'gain', n: 2, why: 'Karawane' });
-}
-{
-  const g = fresh(0);
-  at(g, 3, 5).stock = 1;
-  check('Kräuterhexe spielbar mit leeren Landschaften', G.canPlayAction(g, 0, hand(g, 0, 'kraeuterhexe')));
-  G.playAction(g, 0, 0);
-  const filled = LAYOUT.filter(([x, y]) => stock(g, x, y) === 1).length;
-  eq('Kräuterhexe: 3 leere Landschaften +1 (plus der Wald mit 1)', filled, 4);
-  const g2 = fresh(1);
-  check('Kräuterhexe nicht spielbar ohne leere Landschaft', !G.canPlayAction(g2, 0, hand(g2, 0, 'kraeuterhexe')));
+  eq('Karawane: 2 Rohstoffe tauschen', P(g).picks[0], { kind: 'swap', n: 2, why: 'Karawane' });
+  G.resolvePick(g, 0, { give: 'holz', get: 'erz' }); G.resolvePick(g, 0, { give: 'lehm', get: 'erz' });
+  eq('Karawane: Holz und Lehm gegen 2 Erz', [stock(g, 3, 5), stock(g, 5, 5), stock(g, 5, 7)], [0, 0, 3]);
 }
 {
   const g = fresh(3);
   G.playAction(g, 0, hand(g, 0, 'kundschafter'));
-  check('Kundschafter wartet auf die nächste Siedlung', P(g).scout);
   G.build(g, 0, { kind: 'road' }, 7, 6); setStock(g, 0, 3);
   G.build(g, 0, { kind: 'settlement' }, 8, 6);
   eq('Kundschafter: 2 Landschaften selbst wählen', g.scoutPick, 2);
-  const ch = G.scoutChoices(g);
-  check('Kundschafter: Auswahl aus dem Stapel', Object.values(ch).reduce((a, b) => a + b, 0) === g.landStack.length);
   G.scoutTake(g, 'gold'); G.scoutTake(g, 'gold');
   eq('Kundschafter: gewählte Landschaften', g.pendingLand.map(l => l.res), ['gold', 'gold']);
-  check('Kundschafter ist danach weg', !P(g).scout);
 }
 {
   const g = fresh(1);
-  at(g, 3, 5, 1).stock = 3; at(g, 3, 7, 1).stock = 3; // Gegner 10, davon 8 ungeschützt
-  put(g, 1, 'lager', 6, 5); // schützt Hügel (5,5) und Weide (7,5)
-  const r = G.playAction(g, 0, hand(g, 0, 'raubzug'));
-  check('Raubzug spielbar', r.ok);
-  eq('Raubzug: ungeschütztes Gold weg, geschützte Wolle bleibt', [stock(g, 7, 7, 1), stock(g, 7, 5, 1)], [0, 1]);
-  const g2 = fresh(1);
-  G.playAction(g2, 0, hand(g2, 0, 'raubzug'));
-  eq('Raubzug: 6 Rohstoffe sind sicher', stock(g2, 7, 7, 1), 1);
-  const g4 = fresh(1);
-  at(g4, 3, 5, 1).stock = 3; // Gegner 8, aber 2 davon geschützt
-  put(g4, 1, 'lager', 6, 5);
-  G.playAction(g4, 0, hand(g4, 0, 'raubzug'));
-  eq('Raubzug: Geschützte Rohstoffe zählen nicht mit (6 ungeschützt)', stock(g4, 7, 7, 1), 1);
-  const g3 = fresh(2); g3.day = 2; // Schonzeit gilt nicht
-  G.playAction(g3, 0, hand(g3, 0, 'raubzug'));
-  eq('Raubzug auch in der Schonzeit', stock(g3, 7, 7, 1), 0);
-}
-{
-  const g = fresh(1);
-  hand(g, 1, 'denkmal'); hand(g, 1, 'markt');
+  hand(g, 1, 'denkmal'); hand(g, 1, 'markt'); hand(g, 1, 'till'); hand(g, 1, 'karawane'); hand(g, 1, 'flotte_gold');
   G.playAction(g, 0, hand(g, 0, 'spion'));
-  eq('Spion: Auswahl der Handkarten des Gegners', G.pickOptions(g, 0).options, [0, 1]);
-  G.resolvePick(g, 0, 0);
-  eq('Spion: Karte wechselt die Hand', [P(g).hand, P(g, 1).hand], [['denkmal'], ['markt']]);
-  check('Karten gehen nicht verloren', cardCount(g) === g.cardTotal);
-  const g2 = fresh(1);
-  check('Spion nicht spielbar, wenn der Gegner keine Karten hat', !G.canPlayAction(g2, 0, hand(g2, 0, 'spion')));
+  eq('Spion: nur Ritter, Flotten und Aktionskarten', G.pickOptions(g, 0).options, [2, 3, 4]);
+  check('Spion: Gebäude nicht', !G.resolvePick(g, 0, 0));
+  G.resolvePick(g, 0, 2);
+  eq('Spion: Ritter wechselt die Hand', P(g).hand, ['till']);
+  const g2 = fresh(1); hand(g2, 1, 'denkmal');
+  check('Spion nicht spielbar, wenn nur Gebäude auf der Hand sind', !G.canPlayAction(g2, 0, hand(g2, 0, 'spion')));
+}
+{
+  // Allein im Tal: Bischof und Kräuterhexe spielt man aus
+  const g = G.createGame({ mode: 'exp', rules: { opp: 'solo' } });
+  g.deck.push(...P(g).hand); P(g).hand = [];
+  check('Allein: Bischof ausspielbar', G.playAction(g, 0, hand(g, 0, 'bischof')).ok && P(g).picks[0]?.kind === 'gain');
+  check('Allein: Händler bringt 1 Rohstoff', G.playAction(g, 0, hand(g, 0, 'haendler')).ok && P(g).picks[1]?.kind === 'gain');
 }
 
 // =====================================================================
 section('Karten und Stapel');
 {
   const g = G.createGame({ mode: 'classic' });
-  eq('Stapel: 61 Karten', g.cardTotal, DECK.length);
-  check('Jede Karte im Stapel ist bekannt', DECK.every(id => CARDS[id]));
+  eq('Stapel: 61 Karten (25 Ausbauten, 16 Stadtausbauten, 20 Aktionen)', g.cardTotal, 61);
+  eq('20 Aktionskarten', DECK.filter(id => CARDS[id].color === 'yellow').length, 20);
+  eq('16 Stadtausbauten', DECK.filter(id => CARDS[id].color === 'red').length, 16);
+  eq('25 Ausbauten', DECK.filter(id => CARDS[id].color === 'green').length, 25);
   check('Jede Karte hat Text und Erklärung', DECK.every(id => CARDS[id].text && CARDS[id].info));
-  check('Keine violetten Karten im klassischen Spiel', !DECK.some(id => CARDS[id].color === 'violet'));
   check('Gelbe Karten kosten nichts', DECK.filter(id => CARDS[id].color === 'yellow').every(id => !Object.keys(CARDS[id].cost).length));
 }
 
