@@ -326,6 +326,7 @@ export function createGame(opts = {}) {
 
   const g = {
     mode,
+    cmap: [1, 2, 3].includes(opts.cmap) ? opts.cmap : 1, // Landschaft im klassischen Spiel (src/render/classicmaps.js)
     players, current: 0, day: 0, phase: 'start', winVp: opts.winVp || WIN_VP,
     landStack, deck, market: deck.splice(0, MARKET), eventDeck: shuffle([...EVENT_DECK]),
     knightOwner: null, millOwner: null, winner: null,

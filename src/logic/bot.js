@@ -328,7 +328,7 @@ export function playTurn(g, { rand = Math.random, onAction, onSwap, check, level
 // Eine zufällige Spielszene: zwei Bots spielen ein paar Tage. Für das Startbild.
 // (Eine Partie dauert im Mittel etwa 60 Tage; nach 34–52 Tagen ist das Fürstentum schön voll.)
 export function randomScenario(days = 34 + Math.floor(Math.random() * 19)) {
-  const g = G.createGame({ mode: Math.random() < 0.5 ? 'classic' : 'exp' });
+  const g = G.createGame({ mode: Math.random() < 0.5 ? 'classic' : 'exp', cmap: 1 + Math.floor(Math.random() * 3) });
   while (g.winner === null && g.day < days) playTurn(g);
   return g;
 }

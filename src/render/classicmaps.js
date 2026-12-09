@@ -1,6 +1,6 @@
 // Hintergründe für den klassischen Modus. Dort ist das Fürstentum eine Reihe von links nach rechts,
 // also ist die Lichtung ein breites Band (Zeilen 3 bis 9) und der Weg läuft links und rechts aus dem Bild.
-// Vier Vorschläge zur Auswahl (Einstellungen): Flusstal, Küste, Waldlichtung, Bergsee.
+// Drei Landschaften, die man vor einem neuen Spiel aussucht: Flusstal, Küste, Waldlichtung.
 //
 // Jeder Vorschlag liefert:
 //   base(x, y, P)   Boden an einem Punkt: null = Wiese, sonst [Art, Farbe] (Art 2 = Wasser/Sand, 3 = Acker)
@@ -10,7 +10,12 @@
 import * as S from '../pixel/sprites.js';
 import { px, hash, vnoise, bayer, sprite } from '../pixel/core.js';
 
-export const CMAP_NAMES = { 1: 'Flusstal', 2: 'Küste', 3: 'Waldlichtung', 4: 'Bergsee' };
+export const CMAP_NAMES = { 1: 'Flusstal', 2: 'Küste', 3: 'Waldlichtung' };
+export const CMAP_TEXT = {
+  1: 'Ein Fluss unter dem Dorf, Herbstwald und Berge',
+  2: 'Sandstrand und Meer mit Segelschiffen',
+  3: 'Dichter Wald, ein Bach und ein Teich mit Rehen',
+};
 
 // Geometrie wie in world.js
 const C = S.CELL, OX = 112, OY = 48, N = 12;
@@ -222,90 +227,5 @@ const waldlichtung = {
   },
 };
 
-// ---------- 4: Bergsee ----------
-// Hohe Berge oben, ein Bach stürzt hinunter in einen See; links unten bunte Felder mit Heu.
-const LAKE = [440, 336, 116, 42];
-const brookX = y => 478 + 5 * Math.sin(y / 23) + 2 * Math.sin(y / 7);
-const t4Mtn = (x, y) => y < 86 + 10 * Math.sin(x / 47) + 5 * Math.sin(x / 13);
-const FIELDS = { l: -400, r: 318, t: 296, b: 420, w: 34, h: 20 };
-const inFields = (x, y) => x >= FIELDS.l && x < FIELDS.r && y >= FIELDS.t && y < FIELDS.b;
-const fieldType = (x, y) => hash(Math.floor((x - FIELDS.l) / FIELDS.w), Math.floor((y - FIELDS.t) / FIELDS.h) + 50) % 5;
-function fieldPix(x, y, P) {
-  const fx = (x - FIELDS.l) % FIELDS.w, fy = (y - FIELDS.t) % FIELDS.h;
-  if (fx < 1 || fy < 1) return [3, P.HEDGE];
-  switch (fieldType(x, y)) {
-    case 0: case 1: return [3, (y >> 1) % 2 ? P.WH[1] : P.WH[2]];         // Getreide
-    case 2: return [3, x % 3 === 0 ? P.CROP[1] : P.CROP[2]];              // Gemüse in Reihen
-    case 3: return [3, (y >> 1) % 2 ? P.SOIL[0] : P.SOIL[1]];             // frisch gepflügt
-    default: return null;                                                  // Wiese
-  }
-}
-const bergsee = {
-  base(x, y, P) {
-    const lake = riverPix(ellipseDepth(x, y, ...LAKE), x, y, P);
-    if (lake) return lake;
-    if (y < LAKE[1]) { const b = riverPix(4.5 - Math.abs(x - brookX(y)), x, y, P); if (b) return b; }
-    if (inFields(x, y) && ellipseDepth(x, y, ...LAKE) < -10) return fieldPix(x, y, P);
-    return null;
-  },
-  paths: B => [...roadPaths(B), [70, ROW_Y, 74, FIELDS.t + 2, 3.5]],
-  outer(B, add, push) {
-    mountains(B, add, t4Mtn, 112);
-    scatter(B, add, bandOpen, (x, y, r, n) => {
-      if (t4Mtn(x, y) || Math.abs(x - brookX(y)) < 9 && y < LAKE[1]) return null;
-      const ld = ellipseDepth(x, y, ...LAKE);
-      if (ld > -6) return null;
-      if (ld > -16) return r < 16 ? 'bush' : null;
-      if (y > ROW_Y && Math.abs(x - 72) < 8 && y < FIELDS.t + 4) return null;
-      if (inFields(x, y + 4)) return null;
-      if (y > FIELDS.b) return r < 72 ? forest(n, 0.5, 0.3) : null;
-      if (y < BAND_T - 26) return r < 76 ? (n < 0.56 ? 'pine' : 'tree') : null;
-      if (y < BAND_T) return r < 14 ? 'bush' : r < 22 ? 'rock' : r < 27 ? 'pine' : null;
-      if (y > BAND_B) return r < 12 ? 'bush' : r < 18 ? 'tree' : null;
-      return r < 46 ? 'tree' : r < 56 ? 'bush' : null;
-    });
-    // Heu auf den Getreidefeldern
-    for (let fy = FIELDS.t; fy < FIELDS.b; fy += FIELDS.h) for (let fx = FIELDS.l; fx < FIELDS.r; fx += FIELDS.w) {
-      if (fx + FIELDS.w < B.X0 || fx > B.X1 || fieldType(fx + 2, fy + 2) > 1 || hash(fx, fy) % 2) continue;
-      const x = fx + 17, y = fy + 15;
-      if (ellipseDepth(x, y, ...LAKE) > -12) continue;
-      add(x, y, 'hay', 0);
-    }
-    const sy = roadY(brookX(ROW_Y));
-    push({ y: sy + 10, draw: at(brookX(sy), sy + 10, 30, 20, hBridge()) });
-    for (const [x, y] of [[388, 330], [400, 334], [476, 346]]) push({ y, draw: at(x, y, 8, 6, duck()) });
-    push({ y: 322, draw: at(452, 322, 18, 10, rowboat()) });
-    push({ y: FIELDS.t + 30, draw: at(120, FIELDS.t + 30, 12, 14, villagerArt('#e0a020', '#2a1a10')) });
-  },
-};
+export const CMAPS = { 1: flusstal, 2: kueste, 3: waldlichtung };
 
-export const CMAPS = { 1: flusstal, 2: kueste, 3: waldlichtung, 4: bergsee };
-
-// Kleines Vorschaubild (24 x 16) für die Einstellungen
-export function cmapIcon(n) {
-  return sprite(26, 18, o => {
-    const G = S.PAL.grass, L = S.PAL.leaf, A = S.PAL.leafAutumn, P = S.PAL.pine, W = S.PAL.water;
-    px(o, G[1], 1, 1, 24, 16);
-    const road = () => { px(o, S.PAL.sand[0], 1, 8, 24, 2); px(o, '#d8463a', 9, 6, 3, 2); px(o, '#3e64d0', 15, 6, 3, 2); px(o, S.PAL.wall[0], 9, 8, 3, 1); px(o, S.PAL.wall[0], 15, 8, 3, 1); };
-    const tree = (x, y, c) => { px(o, c[1], x, y, 3, 2); px(o, c[2], x, y, 2, 1); px(o, S.PAL.trunk, x + 1, y + 2, 1, 1); };
-    if (n === 1) {
-      for (let x = 1; x < 25; x += 4) tree(x, 2, x % 8 ? L : P);
-      px(o, W[1], 1, 12, 24, 2); px(o, W[0], 1, 13, 24, 1); px(o, W[2], 5, 12, 2, 1); px(o, W[2], 17, 13, 2, 1);
-      px(o, S.PAL.wood[1], 3, 11, 3, 4);
-      for (let x = 2; x < 25; x += 5) tree(x, 15, A);
-    } else if (n === 2) {
-      for (let x = 1; x < 25; x += 4) tree(x, 2, P);
-      px(o, S.PAL.sand[0], 1, 12, 24, 1);
-      px(o, W[0], 1, 13, 24, 4); px(o, W[3], 1, 13, 24, 1); px(o, W[2], 6, 15, 2, 1);
-      px(o, S.PAL.wood[1], 18, 14, 4, 1); px(o, '#f6f0e0', 19, 11, 2, 3);
-    } else if (n === 3) {
-      for (let y = 1; y < 17; y += 3) for (let x = 1 + (y % 2) * 2; x < 25; x += 4) if (y < 5 || y > 11 || x < 4 || x > 21) tree(x, y, (x + y) % 3 ? P : L);
-      px(o, W[1], 20, 2, 4, 2);
-    } else {
-      for (let x = 1; x < 25; x += 5) { px(o, S.PAL.rock[1], x, 3, 5, 2); px(o, S.PAL.rock[2], x + 1, 2, 3, 1); px(o, '#ffffff', x + 2, 1, 1, 1); }
-      px(o, W[1], 15, 12, 10, 5); px(o, W[0], 17, 14, 7, 2);
-      px(o, S.PAL.wheat[2], 1, 12, 6, 2); px(o, S.PAL.wheat[1], 1, 14, 6, 2); px(o, '#8a5a32', 7, 12, 6, 4); px(o, '#3c8a2c', 7, 12, 1, 4);
-    }
-    road();
-  });
-}

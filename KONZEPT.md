@@ -323,11 +323,10 @@ Im Startbild: **„Spielen“ → Klassisch oder Experimentell**, danach jeweils
 - **Ausbauten** liegen direkt über und unter ihrem Ort: Siedlung 2 Plätze (1 oben, 1 unten), Stadt 4 Plätze (je 2 übereinander, erst der innere, dann der äußere).
 - Start wie bisher: Siedlung – Straße – Siedlung mit 6 Landschaften. Auf dem 12 Felder breiten Raster passen so alle 5 Siedlungen.
 
-**Landschaft im klassischen Spiel** (Einstellungen, 4 Vorschläge, `src/render/classicmaps.js`): Das Dorf liegt in einem breiten Band, der Weg läuft links und rechts aus dem Bild, und das Dorf ist eine Reihe höher gerückt, damit darunter etwas zu sehen ist.
+**Landschaft im klassischen Spiel** (`src/render/classicmaps.js`): Im Fenster „Klassisch: Neues Spiel“ wählt man unter dem Gegner auch die Landschaft (drei Vorschaubilder), dann „Los geht's“. Die zuletzt gewählte ist beim nächsten Mal vorausgewählt (`settings.cmap`). Die Wahl steht im Spielstand (`g.cmap`, 1–3), „Fortsetzen“ spielt also in derselben Landschaft weiter. Alte Spielstände ohne Wahl bekommen das Flusstal. Das Dorf liegt in einem breiten Band, der Weg läuft links und rechts aus dem Bild, und das Dorf ist eine Reihe höher gerückt, damit darunter etwas zu sehen ist.
 - **Flusstal:** Fluss unter dem Dorf, dahinter Herbstwald, oben Wald und Berge, ein Seitenweg mit Brücke
 - **Küste:** Sandstrand und Meer unter dem Dorf, Steg mit Ruderboot, Segelschiffe, oben Kiefernwald und Felsen
 - **Waldlichtung:** dichter Wald rundherum, ein Bach mit Brücke, ein Teich mit Rehen, Pilze und Baumstümpfe am Waldrand
-- **Bergsee:** Bergkette oben, ein Bach stürzt in einen See mit Enten und Boot, links unten bunte Felder mit Heu
 Experimentell behält die bisherige Karte (Fluss links, Meer rechts).
 
 **Experimentell:** die bisherige freie Fläche (Abschnitt 4), man baut in alle Richtungen. Dazu kommen die Bausteine aus Abschnitt 12h (Plan und Abweichungen in [EXPERIMENTELL.md](EXPERIMENTELL.md)).
