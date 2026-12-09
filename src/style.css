@@ -512,6 +512,12 @@ html, body {
 #modal .frow .ftot { margin-left: auto; font-weight: 600; color: #a8700e; font-size: 7px; }
 #modal .fcrest { width: 14px; height: 16px; }
 #modal .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 4px; max-height: 120px; overflow-y: auto; }
+/* Chronik (allein im Tal): was man geschafft hat, das Neueste oben */
+#modal .chead { margin-top: 5px; display: flex; align-items: center; gap: 2px; }
+#modal .chron { max-height: 70px; overflow-y: auto; background: #f4dcaa; border: 1px solid #20180f; padding: 2px 4px; }
+#modal .chron .cline { display: flex; gap: 4px; font-size: 6px; color: #3a2414; padding: 1px 0; border-bottom: 1px dotted #c8a068; }
+#modal .chron .cline:last-child { border-bottom: 0; }
+#modal .chron .cline b { min-width: 32px; color: #a8700e; }
 #modal .tcell { display: flex; align-items: center; gap: 3px; padding: 2px 3px; background: #e8cc98; border: 1px solid #20180f; opacity: .7; }
 #modal .tcell.got { background: #ffe680; opacity: 1; }
 #modal .tcell span { display: flex; flex-direction: column; font-size: 6px; flex: 1; }

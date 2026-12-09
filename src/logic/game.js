@@ -31,12 +31,13 @@ export const ROW = 6; // Klassisch: die Reihe mit Siedlungen, Städten und Stra�
 const classic = g => g.mode !== 'exp';
 
 // ---------- Bausteine (nur Experimentell, siehe EXPERIMENTELL.md) ----------
-// opp: Gegner ('human' oder Computer 'easy' / 'medium' / 'hard')
+// opp: Gegner ('human', Computer 'easy' / 'medium' / 'hard' oder 'solo' = allein, ohne Gegner)
 // end: Spielende ('vp' = Siegpunkte, 'fame' = Ruhm-Ziel 30, 'endless' = nie)
 // seasons, castles, tal: Jahreszeiten, Burgen, wachsendes Tal
 // dragon: 'off' / 'cozy' (gemütlich) / 'danger' (gefährlich); coop: gemeinsam gegen das Tal
 export const NO_RULES = { opp: 'human', end: 'vp', seasons: false, castles: false, tal: false, dragon: 'off', coop: false };
-export const OPPONENTS = ['human', 'easy', 'medium', 'hard'];
+export const OPPONENTS = ['human', 'easy', 'medium', 'hard', 'solo'];
+const BOT_LEVELS = ['easy', 'medium', 'hard'];
 export const BOTS = {
   easy: { name: 'Müllerin Grete', title: 'Leicht', text: 'Baut, was sie bezahlen kann. Gut zum Lernen.' },
   medium: { name: 'Kaufherr Anselm', title: 'Mittel', text: 'Spart klug, mag Handel und Flotten.' },
@@ -51,6 +52,8 @@ export function normRules(r = {}) {
     for (const k of ['seasons', 'castles', 'tal', 'coop']) o[k] = !!r[k];
     if (['off', 'cozy', 'danger'].includes(r.dragon)) o.dragon = r.dragon;
   }
+  // Allein: endlos im wachsenden Tal, ohne Gemeinsam-Modus
+  if (o.opp === 'solo') { o.coop = false; o.end = 'endless'; }
   if (o.end !== 'vp') o.tal = true;            // Ruhm und endlos gibt es nur im wachsenden Tal
   if (o.coop) { o.opp = 'human'; if (o.dragon === 'off') o.dragon = 'cozy'; } // gemeinsam: zwei Menschen, mit Drache
   return o;
@@ -58,8 +61,22 @@ export function normRules(r = {}) {
 export const rules = g => g.opts || NO_RULES;
 const R = rules;
 // Ist dieser Spieler der Computer?
-export const isBot = (g, i) => i === 1 && OPPONENTS.includes(R(g).opp) && R(g).opp !== 'human';
-export const botLevel = g => (R(g).opp === 'human' ? null : R(g).opp);
+export const isBot = (g, i) => i === 1 && BOT_LEVELS.includes(R(g).opp);
+export const botLevel = g => (BOT_LEVELS.includes(R(g).opp) ? R(g).opp : null);
+// Allein im Tal: Es gibt nur ein Fürstentum. Spieler 2 ist ein leerer Platzhalter ohne Land und Karten,
+// damit der Rest der Regeln (die mit zwei Spielern rechnen) unverändert bleibt. Er ist nie am Zug.
+export const isSolo = g => R(g).opp === 'solo';
+// Wer wird von Ereignissen getroffen? Allein nur der eine Spieler.
+const active = g => (isSolo(g) ? [g.players[0]] : g.players);
+// Tageszähler anzeigen: nur, wenn man allein spielt
+export const showDays = g => isSolo(g);
+// Chronik (allein im Tal): was man geschafft hat, mit Tag. Die neuesten 40 Einträge.
+export const CHRONICLE_MAX = 40;
+function chron(g, text) {
+  if (!g.chronicle) return;
+  g.chronicle.push({ day: Math.max(1, g.day), text });
+  if (g.chronicle.length > CHRONICLE_MAX) g.chronicle.splice(0, g.chronicle.length - CHRONICLE_MAX);
+}
 
 // ---------- Jahreszeiten ----------
 export const SEASON_LEN = 8, YEAR = 32;
@@ -197,8 +214,14 @@ function gain(p, res, n = 1) {
   }
   return got;
 }
+// Was gilt als „daneben“ für Verdoppler, Lager und Burgküche? Experimentell alle 8 Nachbarfelder.
+// Klassisch wie im Original nur links und rechts in derselben Zeile: Ein Ausbau direkt über dem Ort
+// grenzt an die beiden Landschaften neben ihm. Der äußere Ausbauplatz einer Stadt grenzt an keine Landschaft.
+const ROW_SIDE = [[-1, 0], [1, 0]];
+const sideDirs = p => (p.classic ? ROW_SIDE : N8);
+export const adjacent = (p, x, y) => around(x, y, sideDirs(p)).map(([a, b]) => ({ x: a, y: b, c: at(p, a, b) })).filter(o => o.c);
 const nearCard = (p, x, y, prop, val = true) =>
-  around(x, y, N8).some(([a, b]) => { const c = at(p, a, b); return c && c.type === 'building' && (val === true ? !!CARDS[c.id][prop] : CARDS[c.id][prop] === val); });
+  around(x, y, sideDirs(p)).some(([a, b]) => { const c = at(p, a, b); return c && c.type === 'building' && (val === true ? !!CARDS[c.id][prop] : CARDS[c.id][prop] === val); });
 const isBoosted = (p, x, y, res) => nearCard(p, x, y, 'boost', res);
 export const isBoostedAt = (p, x, y, res) => isBoosted(p, x, y, res);
 export const isProtected = (p, x, y) => nearCard(p, x, y, 'protect');
@@ -267,9 +290,12 @@ export function goalOf(g) {
 // opts.mode: Spielart, opts.rules: Bausteine (nur Experimentell)
 export function createGame(opts = {}) {
   const mode = MODES.includes(opts.mode) ? opts.mode : 'classic';
-  const ro = mode === 'exp' ? normRules(opts.rules) : { ...NO_RULES };
+  // Klassisch gibt es keine Bausteine, nur die Wahl des Gegners (Mensch oder Computer)
+  const ro = mode === 'exp' ? normRules(opts.rules)
+    : { ...NO_RULES, opp: BOT_LEVELS.includes(opts.rules?.opp) ? opts.rules.opp : 'human' };
   const names = [...(opts.names || ['Spieler 1', 'Spieler 2'])];
-  if (ro.opp !== 'human') names[1] = BOTS[ro.opp].name;
+  if (BOT_LEVELS.includes(ro.opp)) names[1] = BOTS[ro.opp].name;
+  if (ro.opp === 'solo') names[1] = 'Das Tal';
   // Verdeckter Stapel und offene Auslage (5 Karten), aus der man am Zugende nachzieht
   const deck = shuffle([...DECK, ...(ro.castles ? CASTLE_DECK : [])]);
   const cardTotal = deck.length;
@@ -287,7 +313,13 @@ export function createGame(opts = {}) {
     });
     // picks: offene Auswahlen (z. B. „such dir einen Rohstoff aus“), die der Spieler selbst trifft,
     // sobald er am Zug ist. scout: Späher wartet auf die nächste Siedlung.
-    const p = { name, grid, hand: deck.splice(0, 3), stacks: { ...SUPPLY, castle: ro.castles ? SUPPLY.castle : 0 }, picks: [], scout: false };
+    if (ro.opp === 'solo' && i === 1) {
+      // Allein: der leere Platzhalter (siehe isSolo)
+      const ph = { name, grid: {}, hand: [], stacks: { road: 0, settlement: 0, city: 0, castle: 0 }, picks: [], scout: false, classic: false, ghost: true };
+      if (ro.tal) Object.assign(ph, { cleared: [], camps: [], finds: [], fame: 0, campsBeaten: 0 });
+      return ph;
+    }
+    const p = { name, grid, hand: deck.splice(0, 3), stacks: { ...SUPPLY, castle: ro.castles ? SUPPLY.castle : 0 }, picks: [], scout: false, classic: mode === 'classic' };
     if (ro.tal) Object.assign(p, { cleared: [], camps: [], finds: shuffle([...FIND_STACK]), fame: 0, campsBeaten: 0 });
     return p;
   });
@@ -302,6 +334,7 @@ export function createGame(opts = {}) {
     swaps: 0, harborUsed: false, refreshed: false, gifted: false, // pro Zug: Kartentausch, Hafen, neue Auslage, Geschenk
     opts: ro, cardTotal, titles: {}, newTitles: [],
   };
+  if (ro.opp === 'solo') g.chronicle = [];
   if (ro.dragon !== 'off') g.dragon = { pos: 0, attacks: 0, repelled: [0, 0], scales: [0, 0] };
   if (ro.coop) { g.unrest = 0; g.team = { knight: false, trade: false }; }
   return g;
@@ -346,15 +379,21 @@ function applyEvent(g, face) {
         return { type: 'raeuber', icon: 'raeuber', title: 'Räuber gesichtet', text: 'Die Räuber trauen sich noch nicht ins Tal (Schonzeit).', lines };
       }
       // Gemeinsam: Die Unruhe wächst, wenn die Räuber reiche Beute machen (3 oder mehr)
-      const hit = P.map(p => robbers(g, p)).map(r => { lines.push(r.line); return r.lost >= 3; });
+      const hit = active(g).map(p => robbers(g, p)).map(r => { lines.push(r.line); return r.lost >= 3; });
       if (coop(g)) { if (hit.some(Boolean)) unrest(g, 1); lines.push(`Unruhe im Tal: ${g.unrest} von ${UNREST_MAX}.`); }
       return { type: 'raeuber', icon: 'raeuber', title: 'Räuberüberfall!', text: `Wer mehr als ${robberLimit(g)} Rohstoffe hat, verliert alle Wolle und alles Gold.`, lines };
     }
     case 2: {
       if (coop(g)) {
-        P.forEach(p => p.picks.push({ kind: 'swap', n: 1, why: 'Handelsvorteil' }));
+        active(g).forEach(p => p.picks.push({ kind: 'swap', n: 1, why: 'Handelsvorteil' }));
         lines.push('Ihr helft euch aus: Jeder tauscht 1 Rohstoff gegen einen anderen.');
         return { type: 'handel', icon: 'handel', title: 'Handelsvorteil', text: 'Gemeinsam handelt es sich leichter.', lines };
+      }
+      if (isSolo(g)) {
+        // Allein: Wer die Handelsmacht hat (mindestens 3 Handelspunkte), bekommt Besuch von Händlern
+        if (g.millOwner === 0) { P[0].picks.push({ kind: 'gain', n: 1, why: 'Handelsvorteil' }); lines.push('Du hast die Handelsmacht und suchst dir 1 Rohstoff aus.'); }
+        else lines.push(`Du hast ${tradePoints(P[0])} Handelspunkte. Ab ${POWER_MIN} hättest du die Handelsmacht.`);
+        return { type: 'handel', icon: 'handel', title: 'Handelsvorteil', text: 'Händler ziehen durchs Tal. Wer die Handelsmacht hat, sucht sich 1 Rohstoff aus.', lines };
       }
       const o = g.millOwner;
       if (o === null) lines.push('Niemand hat die Handelsmacht.');
@@ -365,10 +404,17 @@ function applyEvent(g, face) {
       return { type: 'handel', icon: 'handel', title: 'Handelsvorteil', text: 'Wer die Handelsmacht hat, nimmt dem Gegner einen Rohstoff seiner Wahl ab.', lines };
     }
     case 3:
-      P.forEach(p => p.picks.push({ kind: 'gain', n: 1, why: 'Erfolgreiches Jahr' }));
-      lines.push('Beide suchen sich 1 Rohstoff aus.');
+      active(g).forEach(p => p.picks.push({ kind: 'gain', n: 1, why: 'Erfolgreiches Jahr' }));
+      lines.push(isSolo(g) ? 'Du suchst dir 1 Rohstoff aus.' : 'Beide suchen sich 1 Rohstoff aus.');
       return { type: 'sonne', icon: 'sonne', title: 'Erfolgreiches Jahr', text: 'Jeder sucht sich einen Rohstoff aus.', lines };
     case 4: {
+      if (isSolo(g)) {
+        // Allein: Du gewinnst das Turnier, wenn du mindestens einen Turnierpunkt hast
+        const a = cardStat(P[0], 'tourney'), n = s === 1 ? 2 : 1, what = `${n} Rohstoff${n > 1 ? 'e' : ''}`;
+        if (a > 0) { P[0].picks.push({ kind: 'gain', n, why: 'Ritterturnier' }); lines.push(`Deine Ritter siegen (${a} Turnierpunkte). Du suchst dir ${what} aus.`); }
+        else lines.push('Du hast noch keinen Ritter, der antreten könnte.');
+        return { type: 'turnier', icon: 'turnier', title: 'Ritterturnier', text: `Hast du mindestens 1 Turnierpunkt, gewinnst du und suchst dir ${what} aus.`, lines };
+      }
       const a = cardStat(P[0], 'tourney'), b = cardStat(P[1], 'tourney');
       const who = a > b ? [0] : b > a ? [1] : [0, 1];
       const n = s === 1 ? 2 : 1; // Sommer: Turniersaison
@@ -383,14 +429,14 @@ function applyEvent(g, face) {
       let text = e.text, hurt = false;
       switch (id) {
         case 'baumeister':
-          P.forEach(p => {
+          active(g).forEach(p => {
             const n = Math.min(2, cityCount(p));
             if (n) p.picks.push({ kind: 'gain', n, why: e.title });
             lines.push(n ? `${p.name} sucht sich ${n} Rohstoff${n > 1 ? 'e' : ''} aus.` : `${p.name} hat noch keine Stadt.`);
           });
           break;
         case 'buergerkrieg':
-          P.forEach((p, i) => {
+          active(g).forEach((p, i) => {
             const safeKnights = coop(g) ? strength(p) >= 3 : g.knightOwner === i;
             if (safeKnights) lines.push(`${p.name} ist sicher (${coop(g) ? 'Ritterstärke' : 'Rittermacht'}).`);
             else if (shielded(p, 'buergerkrieg')) lines.push(`${p.name} ist sicher (Kirche).`);
@@ -405,7 +451,7 @@ function applyEvent(g, face) {
         case 'ertrag':
           if (s === WINTER) {
             // Im Winter ruhen Äcker und Weiden: dann tragen die Wälder mehr
-            P.forEach(p => {
+            active(g).forEach(p => {
               let n = 0;
               lands(p, 'holz').forEach(o => { if (o.c.stock < 3) { o.c.stock++; n++; } });
               lines.push(`${p.name}: +${n} Holz`);
@@ -413,14 +459,14 @@ function applyEvent(g, face) {
             text = 'Im Winter tragen die Wälder 1 Rohstoff mehr.';
             break;
           }
-          P.forEach(p => {
+          active(g).forEach(p => {
             let n = 0;
             lands(p).filter(o => o.c.res === 'getreide' || o.c.res === 'wolle').forEach(o => { if (o.c.stock < 3) { o.c.stock++; n++; } });
             lines.push(`${p.name}: +${n} Rohstoffe`);
           });
           break;
         case 'fortschritt':
-          P.forEach(p => {
+          active(g).forEach(p => {
             const n = Math.min(2, buildings(p).filter(o => CARDS[o.c.id].boost).length);
             if (n) p.picks.push({ kind: 'gain', n, why: e.title });
             lines.push(n ? `${p.name} sucht sich ${n} Rohstoff${n > 1 ? 'e' : ''} aus.` : `${p.name} hat keinen solchen Ausbau.`);
@@ -434,8 +480,8 @@ function applyEvent(g, face) {
           lines.push('Fünf neue Karten liegen in der Auslage.');
           break;
         case 'konflikt': {
-          if (coop(g)) {
-            P.forEach(p => {
+          if (coop(g) || isSolo(g)) {
+            active(g).forEach(p => {
               if (strength(p) >= 2 || has(p, 'moat') || !totalStock(p)) lines.push(`${p.name} ist sicher.`);
               else { p.picks.push({ kind: 'lose', n: 1, why: e.title }); lines.push(`${p.name} gibt 1 Rohstoff ab.`); }
             });
@@ -455,7 +501,7 @@ function applyEvent(g, face) {
           break;
         }
         case 'seuche':
-          P.forEach(p => {
+          active(g).forEach(p => {
             if (shielded(p, 'seuche')) { lines.push(`${p.name} ist sicher (Badhaus).`); return; }
             hurt = true;
             let lost = (take(p, 'wolle') ? 1 : 0) + (take(p, 'getreide') ? 1 : 0);
@@ -536,7 +582,7 @@ function dragonStep(g) {
   const P = g.players, lines = [];
   const s = P.map(p => strength(p));
   const ok = s.map(v => v >= power);
-  P.forEach((p, i) => {
+  active(g).forEach((p, i) => {
     if (ok[i]) {
       D.repelled[i]++;
       p.picks.push({ kind: 'gain', n: 1, why: 'Drache abgewehrt' });
@@ -567,6 +613,7 @@ function dragonStep(g) {
     // Wer ihn abwehrt und dabei stärker ist als der andere, bekommt eine Drachenschuppe (3 = 1 Siegpunkt)
     const w = ok[0] && s[0] > s[1] ? 0 : ok[1] && s[1] > s[0] ? 1 : null;
     if (w !== null) { D.scales[w]++; lines.push(`${P[w].name} war am stärksten und bekommt eine Drachenschuppe (${D.scales[w]}; je 3 sind 1 Siegpunkt).`); }
+    chron(g, ok[0] ? `Den Glutwurm abgewehrt (Stärke ${power})` : `Der Glutwurm war zu stark (Stärke ${power})`);
   }
   return { type: 'drache', icon: 'drache', title: 'Der Glutwurm greift an!', text: `Seine Stärke ist ${power}. Wer mindestens so viel Ritterstärke hat, wehrt ihn ab.`, lines, power };
 }
@@ -675,6 +722,7 @@ function campCheck(g, i) {
   p.fame += n;
   p.campsBeaten += n;
   p.picks.push({ kind: 'gain', n: 2 * n, why: 'Räuberlager besiegt' });
+  chron(g, n > 1 ? `${n} Räuberlager vertrieben` : 'Ein Räuberlager vertrieben');
   return { type: 'turnier', icon: 'raeuber', title: 'Räuberlager besiegt!', text: `Die Ritter von ${p.name} vertreiben die Räuber. Das Gebiet ist frei.`, lines: [`+${n} Ruhm, ${p.name} sucht sich ${2 * n} Rohstoffe aus.`] };
 }
 
@@ -691,6 +739,7 @@ function checkTitles(g) {
     // Schaffen es beide gleichzeitig, bekommen ihn beide
     g.titles[t.id] = t.both || who.length > 1 ? 'both' : who[0];
     g.newTitles.push({ id: t.id, who: g.titles[t.id] });
+    chron(g, `Titel „${t.name}“ (${t.text})`);
   }
 }
 export const titleById = id => TITLES.find(t => t.id === id);
@@ -815,6 +864,14 @@ export function build(g, i, mode, x, y) {
     case 'card': p.grid[key(x, y)] = { type: 'building', id: p.hand[mode.idx] }; p.hand.splice(mode.idx, 1); break;
     case 'clear': found = clearBlock(g, i, ...blockOf(x, y)); break;
   }
+  if (g.chronicle) {
+    const n = t => cellsOf(p).filter(o => o.c.type === t).length;
+    if (mode.kind === 'settlement') chron(g, `${n('settlement') + n('city') + n('castle')}. Ort gegründet`);
+    if (mode.kind === 'city') chron(g, `Eine Stadt gebaut (jetzt ${n('city')})`);
+    if (mode.kind === 'castle') chron(g, `Eine Burg errichtet (jetzt ${n('castle')})`);
+    if (mode.kind === 'card' && (CARDS[at(p, x, y).id].vp || 0) > 0) chron(g, `${CARDS[at(p, x, y).id].name} gebaut`);
+    if (mode.kind === 'clear' && found.find !== 'leer') chron(g, `Wald gerodet: ${found.title}`);
+  }
   updateFigures(g);
   checkTitles(g);
   checkWin(g);
@@ -904,7 +961,7 @@ export function canPlayAction(g, i, idx) {
     case 'swap': return totalStock(p) > 0;
     case 'herbs': return lands(p).some(o => o.c.stock === 0);
     case 'scout': return !p.scout && p.stacks.settlement > 0 && g.landStack.length > 0;
-    case 'spy': return coop(g) ? p.hand.length > 1 : op.hand.length > 0;
+    case 'spy': return isSolo(g) ? g.market.length > 0 : coop(g) ? p.hand.length > 1 : op.hand.length > 0;
     case 'bishop': case 'fire': case 'caravan': case 'raid': case 'duel': return true;
   }
   return false;
@@ -918,13 +975,23 @@ export function actionBlocker(g, i, idx) {
     case 'swap': return 'Du hast keine Rohstoffe zum Tauschen.';
     case 'herbs': return 'Keine deiner Landschaften ist leer.';
     case 'scout': return p.scout ? 'Dein Kundschafter ist schon unterwegs.' : !p.stacks.settlement ? 'Du hast keine Siedlung mehr im Vorrat.' : 'Es gibt keine neuen Landschaften mehr.';
-    case 'spy': return coop(g) ? 'Du hast keine andere Karte, die der Bote bringen könnte.' : 'Dein Gegner hat keine Handkarten.';
+    case 'spy': return isSolo(g) ? 'Die Auslage ist leer.' : coop(g) ? 'Du hast keine andere Karte, die der Bote bringen könnte.' : 'Dein Gegner hat keine Handkarten.';
   }
   return '';
 }
 // Was eine Aktionskarte im Gemeinsam-Modus anders macht (für das Fenster)
 export function actionInfo(g, id) {
   const c = CARDS[id];
+  if (isSolo(g)) {
+    switch (c.action) {
+      case 'spy': return 'Allein im Tal: Der Spion bringt dir eine Karte deiner Wahl aus der Auslage.';
+      case 'raid': return 'Allein im Tal: Du überfällst ein Räubernest und suchst dir 2 Rohstoffe aus.';
+      case 'duel': return 'Allein im Tal: Deine Ritter stellen einen fremden Ritter. Mit mindestens 1 Ritterstärke gewinnst du und suchst dir 2 Rohstoffe aus, sonst 1.';
+      case 'fire': return 'Allein im Tal: Der Feuerteufel brennt Gestrüpp ab. Eine deiner leeren Landschaften bekommt 1 Rohstoff, dazu suchst du dir 1 Rohstoff aus.';
+      case 'bishop': return 'Allein im Tal: Der Bischof segnet dein Fürstentum. Du suchst dir 1 Rohstoff aus.';
+    }
+    return c.info;
+  }
   if (!coop(g)) return c.info;
   switch (c.action) {
     case 'spy': return 'Gemeinsam wird der Spion zum Boten: Du gibst deinem Partner eine deiner Handkarten.';
@@ -955,6 +1022,23 @@ export function playAction(g, i, idx, target) {
     else { unrest(g, -1); msg = `Die Räuber fliehen aus dem Tal. Unruhe: ${g.unrest} von ${UNREST_MAX}.`; }
     updateFigures(g);
     checkWin(g);
+    return { ok: true, msg };
+  }
+  if (isSolo(g) && ['spy', 'raid', 'duel', 'fire', 'bishop'].includes(c.action)) {
+    // Allein: Karten gegen den Gegner wirken gegen die Wildnis und bringen dir etwas
+    if (c.action === 'spy') { p.picks.push({ kind: 'card', n: 1, why: c.name }); msg = 'Der Spion bringt dir eine Karte aus der Auslage.'; }
+    else if (c.action === 'raid') { p.picks.push({ kind: 'gain', n: 2, why: c.name }); msg = 'Du hebst ein Räubernest aus.'; }
+    else if (c.action === 'duel') {
+      const win = strength(p) >= 1;
+      p.picks.push({ kind: 'gain', n: win ? 2 : 1, why: c.name });
+      msg = win ? 'Deine Ritter siegen über den Schwarzen Ritter.' : 'Ohne Ritter reicht es nur für einen kleinen Lohn.';
+    } else if (c.action === 'fire') {
+      const l = lands(p).filter(o => o.c.stock === 0)[0];
+      if (l) l.c.stock = 1;
+      p.picks.push({ kind: 'gain', n: 1, why: c.name });
+      msg = l ? 'Das Feuer macht Platz: Eine leere Landschaft trägt wieder.' : 'Das Feuer brennt altes Gestrüpp ab.';
+    } else { p.picks.push({ kind: 'gain', n: 1, why: c.name }); msg = 'Der Bischof segnet dein Fürstentum.'; }
+    updateFigures(g);
     return { ok: true, msg };
   }
   switch (c.action) {
@@ -1081,7 +1165,7 @@ export function swapCard(g, idx, mi) {
 }
 
 export function endTurn(g) {
-  g.current = 1 - g.current;
+  if (!isSolo(g)) g.current = 1 - g.current; // allein bleibt man immer am Zug
   g.phase = 'start';
   g.swaps = 0; g.harborUsed = false; g.refreshed = false; g.gifted = false;
 }
@@ -1096,9 +1180,16 @@ function updateFigures(g) {
     g.team = { knight: s0 + s1 >= 6, trade: t0 + t1 >= 6 };
     return;
   }
-  // Rittermacht und Handelsmacht: mehr als der andere und mindestens 3
-  g.knightOwner = s0 > s1 && s0 >= POWER_MIN ? 0 : s1 > s0 && s1 >= POWER_MIN ? 1 : null;
-  g.millOwner = t0 > t1 && t0 >= POWER_MIN ? 0 : t1 > t0 && t1 >= POWER_MIN ? 1 : null;
+  // Rittermacht und Handelsmacht: mehr als der andere und mindestens 3. Wie im Original bleibt sie bei
+  // Gleichstand beim bisherigen Besitzer; erst wer mehr hat, nimmt sie ihm ab.
+  g.knightOwner = powerOwner(g.knightOwner, s0, s1);
+  g.millOwner = powerOwner(g.millOwner, t0, t1);
+}
+function powerOwner(owner, a, b) {
+  if (a > b && a >= POWER_MIN) return 0;
+  if (b > a && b >= POWER_MIN) return 1;
+  if (a === b && owner !== null && a >= POWER_MIN) return owner;
+  return null;
 }
 
 // Siegpunkte zum Gewinnen (in den Einstellungen wählbar, sonst 12)

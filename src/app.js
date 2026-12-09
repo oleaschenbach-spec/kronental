@@ -6,7 +6,7 @@ import { World, MAP_W, MAP_H, C, OX, OY } from './render/world.js';
 import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
 import { cloudWall, iconUrl } from './ui/uiart.js';
 import { setArtVersions } from './pixel/sprites.js';
-import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES } from './settings.js';
+import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES, slotOf } from './settings.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg' };
@@ -15,11 +15,14 @@ const FIND_ICON = { leer: 'axt', ruine: 'karte', quelle: 'trank', schatz: 'gold'
 // Fertige Zusammenstellungen der Bausteine (siehe EXPERIMENTELL.md)
 export const PRESETS = [
   { id: 'abend', name: 'Ein Abend', text: '2 Spieler, Jahreszeiten, Burgen', icon: 'krone', rules: { opp: 'human', seasons: true, castles: true } },
-  { id: 'allein', name: 'Allein im Tal', text: 'gegen den Computer', icon: 'bot', rules: { opp: 'medium', seasons: true, castles: true } },
+  { id: 'allein', name: 'Gegen den Computer', text: 'Kaufherr Anselm, mittel', icon: 'bot', rules: { opp: 'medium', seasons: true, castles: true } },
   { id: 'gross', name: 'Großes Tal', text: 'roden, Ruhm 30', icon: 'axt', rules: { end: 'fame', tal: true, seasons: true, castles: true } },
   { id: 'ewig', name: 'Ewiges Tal', text: 'ohne Ende', icon: 'ruhm', rules: { end: 'endless', tal: true, seasons: true, castles: true } },
 ];
 const ZOOM_MAX = 3; // stärkste Vergrößerung des Spielfelds
+
+// Name jedes Spielstand-Platzes (Klassisch, Experimentell, Allein im Tal)
+export const SLOT_NAME = { classic: 'Klassisch', exp: 'Experimentell', solo: 'Allein im Tal' };
 
 // Was eine Aktionskarte des Computers für den Menschen bedeutet (für die Zusammenfassung)
 const ACTION_NOTE = {
@@ -118,11 +121,14 @@ export class App {
 
   // Kurzinfo zum gespeicherten Spiel für das Startbild
   // mode: eine Spielart, sonst das zuletzt gespielte Spiel
+  // Den Tag nennen wir nur beim Spiel allein im Tal (im Duell zählt das Spiel keine Tage sichtbar)
   savedInfo(mode) {
     const s = loadGame(mode);
     if (!s) return null;
-    const [a, b] = s.players.map(p => p.name);
-    return { mode: s.mode, modeName: G.MODE_NAME[s.mode], day: Math.max(1, s.day), names: `${a} gegen ${b}`, pair: `${a} & ${b}` };
+    const [a, b] = s.players.map(p => p.name), slot = slotOf(s), solo = G.isSolo(s);
+    const day = G.showDays(s) ? `Tag ${Math.max(1, s.day)}` : '';
+    const who = solo ? a : G.botLevel(s) ? `${a} gegen ${b}` : `${a} & ${b}`;
+    return { mode: slot, modeName: SLOT_NAME[slot], day, names: solo ? a : `${a} gegen ${b}`, pair: who, sub: [day, who].filter(Boolean).join(' · ') };
   }
 
   startGame(g, resume) {
@@ -341,7 +347,8 @@ export class App {
   }
 
   // Nur ein Mensch am Gerät (gegen den Computer): kein Weitergeben
-  solo() { return !!G.botLevel(this.g); }
+  // (Auch allein im Tal gibt es kein Weitergeben.)
+  solo() { return !!G.botLevel(this.g) || G.isSolo(this.g); }
   // Aus wessen Sicht stehen Meldungen da („Du“)? Gegen den Computer immer der Mensch.
   viewer() { return this.solo() ? 0 : this.g.current; }
 
@@ -377,7 +384,7 @@ export class App {
       case 'card': this.chooseBuild({ kind: 'card', idx: +d.idx }); break;
       case 'zoomreset': this.homeZoom(); break;
       case 'cancel': this.hud.tip = null; this.setMode(null); break;
-      case 'view': this.switchView(this.viewIdx === g.current ? 1 - g.current : g.current); break;
+      case 'view': if (G.isSolo(g)) break; this.switchView(this.viewIdx === g.current ? 1 - g.current : g.current); break;
       case 'end': this.requestEnd(); break;
       // Nachziehen aus der offenen Auslage
       case 'mpick': {
@@ -444,7 +451,14 @@ export class App {
         if (pr) { this.settings.rules = G.normRules(pr.rules); saveSettings(this.settings); hud.setupModal(); }
         break;
       }
-      case 'setupgo': { const info = this.savedInfo('exp'); if (info) hud.confirmNewModal(info); else this.newGame('exp'); break; }
+      case 'setupgo': { const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break; }
+      // Klassisch: Gegner wählen; allein im Tal: Bausteine wählen
+      case 'copp': if (['human', 'easy', 'medium', 'hard'].includes(d.v)) { this.settings.classicOpp = d.v; saveSettings(this.settings); hud.classicSetupModal(); } break;
+      case 'solorule': {
+        const v = JSON.parse(d.v);
+        this.settings.solo = { ...this.settings.solo, [d.k]: v }; saveSettings(this.settings);
+        hud.soloSetupModal(); break;
+      }
       case 'sgive': hud.swapSel.give = d.r; if (hud.swapSel.get === d.r) hud.swapSel.get = null; this.runPicks(); break;
       case 'sget': hud.swapSel.get = d.r; this.runPicks(); break;
       case 'sdo': {
@@ -480,13 +494,14 @@ export class App {
       // Im Fenster der Spielart (this.pmode): eigenes „Fortsetzen“ und „Neues Spiel“.
       case 'tcont': { const s = loadGame(); if (s) this.startGame(s, true); else this.showTitle(false); break; }
       case 'pcont': { const s = loadGame(this.pmode); if (s) this.startGame(s, true); else this.showTitle(false); break; }
-      case 'tnew': {
-        if (this.pmode === 'exp') { hud.setupModal(); break; }
-        const info = this.savedInfo(this.pmode); if (info) hud.confirmNewModal(info); else this.newGame(this.pmode); break;
-      }
+      case 'tnew':
+        if (this.pmode === 'exp') hud.setupModal();
+        else if (this.pmode === 'solo') hud.soloSetupModal();
+        else hud.classicSetupModal();
+        break;
       case 'tnewok': this.newGame(this.pmode); break;
       case 'tplay': hud.playModal(); break;
-      case 'pclassic': case 'pexp': this.pmode = act === 'pexp' ? 'exp' : 'classic'; hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
+      case 'pclassic': case 'pexp': case 'psolo': this.pmode = act === 'pexp' ? 'exp' : act === 'psolo' ? 'solo' : 'classic'; hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
       case 'pmode': hud.modeModal(this.pmode, this.savedInfo(this.pmode)); break;
       case 'tomenu': this.saveNow(); hud.closeModal(); hud.clouds(() => this.showTitle(true)); break;
       case 'menu': if (!this.busy || this.canDraw()) { this.setMode(null); hud.hideTileInfo(); hud.menuModal(); } break;
@@ -508,7 +523,12 @@ export class App {
       // Zurück aus Regeln/Einstellungen: im Spiel zum Menü, im Startbild zum Startbild
       case 'back': if (this.screen === 'game') hud.menuModal(); else hud.closeModal(); break;
       case 'close': hud.closeModal(); break;
-      case 'newgame': if (g.mode === 'exp') { this.pmode = 'exp'; hud.setupModal(); } else this.newGame(g.mode); break;
+      case 'newgame': {
+        const slot = slotOf(g);
+        this.pmode = slot;
+        if (slot === 'exp') hud.setupModal(); else this.newGame(slot);
+        break;
+      }
       case 'herald':
         if (this.lastHerald && !hud.heraldOpen() && !this.busy) hud.herald(this.lastHerald);
         break;
@@ -661,7 +681,7 @@ export class App {
     const g = this.g;
     while (g.newTitles?.length) {
       const t = g.newTitles.shift(), T = G.titleById(t.id);
-      const who = t.who === 'both' ? 'beide' : g.players[t.who].name;
+      const who = G.isSolo(g) ? 'dich' : t.who === 'both' ? 'beide' : g.players[t.who].name;
       this.hud.toast(`${ic(T.icon)} Titel <b>${T.name}</b> für ${who} (+1 Ruhm)`);
     }
   }
@@ -735,7 +755,7 @@ export class App {
     this.mode = null; this.targets = []; hud.tip = null;
     this.busy = true;
     this.refresh();
-    const go = () => hud.dayAnim(g.day + 1, () => {
+    const go = () => hud.dayAnim(G.showDays(g) ? g.day + 1 : null, () => {
       const r = G.startTurn(g);
       this.refresh();
       this.eventFx(r.ev.type);
@@ -753,7 +773,7 @@ export class App {
     this.botRunning = g.players[i].name;
     this.viewIdx = show ? i : 0;
     this.refresh();
-    hud.dayAnim(g.day + 1, () => {
+    hud.dayAnim(G.showDays(g) ? g.day + 1 : null, () => {
       const log = [];
       hud.thinking(g.players[i].name, G.botLevel(g));
       const r = playTurn(g, { log });
@@ -832,7 +852,7 @@ export class App {
         kind: 'ernte', icon: 'getreide', title: 'Die Ernte des Tages',
         text: (r.fixed ? `Der Alchimist von ${r.fixed.by === me ? 'dir' : g.players[r.fixed.by].name} hat diese Ernte bestimmt.` : '')
           + (frozen ? ' Im Winter ruhen Äcker und Weiden (eine Burgküche hält Äcker warm).' : ''),
-        html: `<div class="harvest"><div><span class="who">Du</span>${ernte(me)}</div><div><span class="who">${g.players[1 - me].name}</span>${ernte(1 - me)}</div></div>`,
+        html: `<div class="harvest"><div><span class="who">Du</span>${ernte(me)}</div>${G.isSolo(g) ? '' : `<div><span class="who">${g.players[1 - me].name}</span>${ernte(1 - me)}</div>`}</div>`,
         onShow: () => this.showProduction(r),
       },
       ...r.notes.map(n => ({
@@ -936,9 +956,13 @@ export class App {
     return 'Beende deinen Zug';
   }
 
-  newGame(mode = 'classic') {
-    clearGame(mode);
+  // slot: 'classic', 'exp' oder 'solo' (allein im Tal, Spielart Experimentell ohne Gegner)
+  newGame(slot = 'classic') {
+    clearGame(slot);
     const s = this.settings;
-    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode, rules: s.rules }), false);
+    const rules = slot === 'classic' ? { opp: s.classicOpp }
+      : slot === 'solo' ? { ...s.solo, opp: 'solo', end: 'endless', tal: true }
+      : s.rules;
+    this.startGame(G.createGame({ names: [...s.names], winVp: s.winVp, mode: slot === 'classic' ? 'classic' : 'exp', rules }), false);
   }
 }

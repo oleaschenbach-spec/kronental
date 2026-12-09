@@ -21,6 +21,13 @@ function check(g) {
     + g.deck.length + g.market.length;
   if (cards !== g.cardTotal) throw new Error(`Karten verloren: ${cards} statt ${g.cardTotal}`);
   if (g.opts.coop && !(g.unrest >= 0)) throw new Error('Unruhe ' + g.unrest);
+  if (G.isSolo(g)) {
+    // Allein: Der Platzhalter bleibt leer und kommt nie an die Reihe
+    const ph = g.players[1];
+    if (Object.keys(ph.grid).length || ph.hand.length || ph.picks.length) throw new Error('Platzhalter ist nicht leer');
+    if (g.current !== 0) throw new Error('Allein ist Spieler 2 am Zug');
+    if (g.chronicle.length > G.CHRONICLE_MAX) throw new Error('Chronik zu lang');
+  }
 }
 
 // Spielarten und Mischungen von Bausteinen. levels: Stufe der beiden Computer-Spieler.
@@ -34,10 +41,15 @@ const RUNS = [
   { name: 'Experimentell: Großes Tal (Ruhm 30)', mode: 'exp', rules: { end: 'fame', seasons: true, castles: true }, games: GAMES / 4, maxDays: 600 },
   { name: 'Experimentell: Tal mit Siegpunkten', mode: 'exp', rules: { tal: true }, games: GAMES / 4 },
   { name: 'Experimentell: Gemeinsam', mode: 'exp', rules: { coop: true, seasons: true }, games: GAMES / 4, levels: ['medium', 'medium'], coop: true },
+  { name: 'Klassisch: Mensch gegen Computer (mittel)', mode: 'classic', rules: { opp: 'medium' }, games: GAMES / 2, levels: ['easy', 'medium'] },
+  { name: 'Allein im Tal (300 Tage, Drache gemütlich)', mode: 'exp', rules: { opp: 'solo', seasons: true, castles: true, dragon: 'cozy' }, games: Math.max(4, GAMES / 20), endless: 300, levels: ['medium'], solo: true },
+  { name: 'Allein im Tal (300 Tage, Drache gefährlich)', mode: 'exp', rules: { opp: 'solo', dragon: 'danger' }, games: Math.max(4, GAMES / 20), endless: 300, levels: ['medium'], solo: true },
   { name: 'Experimentell: Ewiges Tal (300 Tage)', mode: 'exp', rules: { end: 'endless', seasons: true, castles: true, dragon: 'cozy' }, games: Math.max(4, GAMES / 20), endless: 300, levels: ['medium', 'medium'] },
 ];
 // Stufen gegeneinander: die höhere soll meistens gewinnen
 const DUELS = [
+  // Klassisch liegt alles in einer Reihe, da hat der Klügere weniger Spielraum (gemessen: etwa 66 %)
+  { name: 'Klassisch: Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.57, mode: 'classic', games: GAMES },
   { name: 'Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.6 },
   { name: 'Schwer gegen Mittel', levels: ['hard', 'medium'], min: 0.55 },
 ];
@@ -56,7 +68,7 @@ function runOne(run) {
     const maxDays = run.endless || run.maxDays || 400;
     try {
       while (g.winner === null && g.day < maxDays) playTurn(g, { ...hooks, level: lv[g.current] });
-      if (run.endless) { stats.days.push(g.day); continue; }
+      if (run.endless) { stats.days.push(g.day); stats.fame = (stats.fame || []).concat(G.fame(g, 0)); continue; }
       if (g.winner === null) {
         stats.stuck++;
         if (stats.stuck <= 3) {
@@ -75,6 +87,12 @@ function runOne(run) {
   console.log(`\n== ${run.name} ==`);
   console.log(`Partien: ${games}, ${run.endless ? 'durchgespielt' : 'beendet'}: ${d.length}, hängengeblieben: ${stats.stuck}, Fehler: ${stats.errors}`);
   if (!run.endless) console.log(`Tage bis zum Ende: Schnitt ${avg.toFixed(1)}, Median ${d[d.length >> 1]}, 10% ${d[Math.floor(d.length * 0.1)]}, 90% ${d[Math.floor(d.length * 0.9)]}`);
+  if (run.solo) {
+    // Allein muss man vorankommen: nach 300 Tagen ordentlich Ruhm
+    const f = stats.fame || [0], avgF = f.reduce((a, b) => a + b, 0) / f.length;
+    console.log(`Ruhm nach ${run.endless} Tagen: Schnitt ${avgF.toFixed(1)}, kleinster ${Math.min(...f)}`);
+    if (Math.min(...f) < 10) failed = true;
+  }
   if (run.coop) console.log(`Gemeinsam gewonnen: ${stats.team[0]}, verloren (Unruhe): ${stats.team[1]}`);
   if (!run.duel) console.log('Aktionskarten gespielt:', JSON.stringify(stats.played), 'Tausch:', stats.swaps);
   // Mehr als 5 % hängende Partien heißt: Die Regeln lassen Spiele festlaufen.
@@ -84,7 +102,7 @@ function runOne(run) {
 
 for (const run of RUNS) runOne(run);
 for (const duel of DUELS) {
-  const s = runOne({ name: `Stufen: ${duel.name}`, mode: 'exp', rules: { seasons: true, castles: true }, games: GAMES / 2, levels: duel.levels, flip: true, duel: true });
+  const s = runOne({ name: `Stufen: ${duel.name}`, mode: duel.mode || 'exp', rules: duel.mode === 'classic' ? {} : { seasons: true, castles: true }, games: duel.games || GAMES / 2, levels: duel.levels, flip: true, duel: true });
   const share = s.wins[0] / Math.max(1, s.wins[0] + s.wins[1]);
   console.log(`${duel.levels[0]} gewinnt ${(share * 100).toFixed(0)} % (Ziel: mindestens ${Math.round(duel.min * 100)} %)`);
   if (share < duel.min) failed = true;

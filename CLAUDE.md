@@ -18,7 +18,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/logic/bot.js`: einfacher Computer-Spieler (für die Simulation und die zufällige Spielszene im Startbild).
 - `src/data/cards.js`: alle Karten mit Kosten und Wirkung.
 - `src/app.js`: Startbild, Menüs, Zugablauf (Weitergeben, Tageswechsel, Herold, Bauen, Nachziehen), Speichern/Weiterspielen.
-- `src/settings.js`: Einstellungen und Spielstand im Browser-Speicher (localStorage). Ändert sich der Aufbau des Spielstands, `SAVE_VERSION` erhöhen.
+- `src/settings.js`: Einstellungen und Spielstand im Browser-Speicher (localStorage), ein Spielstand je Platz (`classic`, `exp`, `solo`). Ändert sich der Aufbau des Spielstands, `SAVE_VERSION` erhöhen.
 - `src/ui/hud.js`, `src/ui/uiart.js`, `src/style.css`: Holz-Oberfläche und Fenster.
 - `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
 - `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
@@ -29,7 +29,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 ## Befehle
 - `npm install` (einmal am Anfang)
 - `npm run dev`: Spiel lokal starten (http://localhost:5173)
-- `npm run sim`: je 200 Partien pro Spielart (Klassisch und Experimentell) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden.
+- `npm run sim`: je 200 Partien pro Spielart (Klassisch, Experimentell, dazu Allein im Tal und Klassisch gegen den Computer) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden.
 - `npm run build`: fertige Version in `dist/` bauen
 - `npm run check`: Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
 - `npm run icons`: App-Symbole neu erzeugen

@@ -348,6 +348,25 @@ Experimentell behält die bisherige Karte (Fluss links, Meer rechts).
 
 **Technik:** Bausteine in `g.opts` (`normRules` in `src/logic/game.js`), Computer in `src/logic/bot.js` (`playTurn` mit Stufe und Protokoll), neue Bilder in `src/pixel/extra.js` (Burg, violette Karten, Riesenbaum, Räuberlager, Drache, Porträts der Computer, Symbole, Umfärben nach Jahreszeit). Die Simulation spielt zusätzlich alle Bausteine und vergleicht die Computer-Stufen. Gespeichert wird wie bisher ein Spiel pro Spielart; die letzte Auswahl im Baukasten merkt sich das Spiel (`settings.rules`).
 
+## 12i. Allein im Tal, Klassisch gegen den Computer, Regeln nachgeschärft (Dezember 2026)
+
+**Allein im Tal** (Startbild → „Spielen“ → „Allein im Tal“): Endlos bauen ohne Gegner, im wachsenden Tal. Vor dem Start wählt man Jahreszeiten, Burgen und den Drachen (aus, gemütlich, gefährlich). Eigener Spielstand (`kronental.save.solo`).
+- Es gibt nur ein Fürstentum: kein Weitergeben, kein Pfeil zum Gegner, in der Ernte steht nur „Du“.
+- Ritter- und Handelsmacht hat man ab 3 Punkten.
+- Was sonst den Gegner trifft, bringt allein etwas: Spion = Karte aus der Auslage, Raubzug = 2 Rohstoffe, Schwarzer Ritter = 2 Rohstoffe (ohne Ritter 1), Feuerteufel = eine leere Landschaft trägt wieder und 1 Rohstoff, Bischof = 1 Rohstoff.
+- Ereignisse: Handelsvorteil bringt mit Handelsmacht 1 Rohstoff, das Ritterturnier gewinnt man ab 1 Turnierpunkt, beim Konflikt gibt man 1 Rohstoff ab, wenn man weniger als 2 Ritterstärke hat (Burggraben schützt). Den Drachen wehrt man ab und bekommt dafür eine Drachenschuppe.
+- **Chronik:** Antippen der Punkteleiste zeigt neben Ruhm und Titeln, was man geschafft hat (neue Orte, Städte, Burgen, Siegpunkt-Gebäude, Funde, Titel, Drache), die neuesten 40 Einträge.
+- Technik: Bausteine `opp: 'solo'` (`isSolo` in `src/logic/game.js`). Spieler 2 ist ein leerer Platzhalter ohne Land und Karten, der nie am Zug ist; so bleiben alle anderen Regeln unverändert.
+
+**Klassisch gegen den Computer:** „Klassisch“ → „Neues Spiel“ fragt nach dem Gegner: Mensch oder Müllerin Grete, Kaufherr Anselm, Herzog Raban (`settings.classicOpp`). Die Simulation prüft, dass der mittlere den leichten auch im klassischen Spiel schlägt (gemessen etwa 66 %).
+
+**Tageszähler nur allein:** Im Spiel gegeneinander (Mensch oder Computer, klassisch und experimentell) zeigt die Uhr keinen Tag mehr, auch nicht beim Sonnenaufgang („Ein neuer Morgen“) und nicht bei „Fortsetzen“. Im Hintergrund zählt das Spiel weiter (für Schonzeit, Jahreszeiten und Drache). Allein im Tal bleibt „Tag 23“.
+
+**Regeln im klassischen Spiel näher am Original:**
+- **„Daneben“ heißt links und rechts:** Verdoppler, Befestigtes Lager und Münzgießerei wirken nur auf die Landschaften links und rechts in derselben Zeile. Der äußere Ausbauplatz einer Stadt grenzt an keine Landschaft (vorher wirkte er schräg auf die Landschaften darunter). Experimentell bleibt es bei allen 8 Nachbarfeldern.
+- **Ritter- und Handelsmacht bei Gleichstand:** Die Macht bleibt beim bisherigen Besitzer, bis der andere mehr hat (vorher verlor der Besitzer sie bei Gleichstand).
+- Noch offen zu prüfen: die Reihenfolge von Ereignis und Ertrag am neuen Tag (heute erst das Ereignis, dann die Ernte).
+
 ---
 
 ## 13. Offene Fragen (für die nächste Runde)
