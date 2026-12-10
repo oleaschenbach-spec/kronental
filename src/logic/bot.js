@@ -182,7 +182,10 @@ function resolvePicks(g, i, rand, level) {
       if (!o.card) G.resolvePick(g, i, best(o.options, id => cardValue(g, i, id, level), rand));
       else G.resolvePick(g, i, best(o.options, k => -cardValue(g, i, p.hand[k], level), rand));
     } else if (o.kind === 'search') {
-      G.skipPick(g, i); // der Computer durchsucht den Stapel nicht
+      // Stapel durchsuchen: die beste Karte, bezahlt mit dem, was er am wenigsten braucht
+      if (level === 'easy') { G.skipPick(g, i); continue; }
+      if (!o.card) G.resolvePick(g, i, best(o.options, id => cardValue(g, i, id, level), rand));
+      else G.resolvePick(g, i, o.options.slice().sort((a, b) => (t[b] - (need[b] || 0)) - (t[a] - (need[a] || 0)))[0]);
     } else if ((o.kind === 'card' || o.kind === 'spy') && level !== 'easy') {
       const src = o.kind === 'card' ? g.market : g.players[1 - i].hand;
       G.resolvePick(g, i, best(o.options, k => cardValue(g, i, src[k], level), rand));
@@ -339,6 +342,18 @@ export function playTurn(g, { rand = Math.random, onAction, onSwap, check, level
   // Nachziehen aus der Auslage
   let guard = 0;
   while (G.needsDraw(g) && guard++ < 10) {
+    // Klug: Liegt im Stapel eine viel bessere Karte als in der Auslage und ist genug übrig, durchsucht er den Stapel
+    if (smart && G.canSearch(g, i)) {
+      const kinds = G.deckKinds(g), cost = G.searchCost(g, i), t = G.totals(p), need = goalOf(g, i).cost;
+      const top = best(kinds, id => cardValue(g, i, id, level), rand);
+      const shown = Math.max(...g.market.map(id => cardValue(g, i, id, level)));
+      const spare = G.RES.reduce((s, r) => s + Math.max(0, t[r] - (need[r] || 0)), 0);
+      if (top && cardValue(g, i, top, level) >= shown + 2.5 && spare >= cost + 1 && G.startSearch(g)) {
+        resolvePicks(g, i, rand, level);
+        if (p.hand.includes(top)) log?.push({ t: 'search' });
+        continue;
+      }
+    }
     if (smart) {
       const op = 1 - i;
       // Herzog Raban nimmt dem Gegner gute Karten weg (vor allem Angriffskarten)
@@ -353,6 +368,27 @@ export function playTurn(g, { rand = Math.random, onAction, onSwap, check, level
   check?.(g);
   if (g.winner === null) G.endTurn(g);
   return day;
+}
+
+// ---------- Handel: Der Mensch bietet dem Computer etwas an ----------
+// offer.give: was der Mensch gibt (der Computer bekommt es), offer.get: was der Computer dafür gibt.
+// Rückgabe: { yes, say } (say: was der Computer dazu sagt).
+export function botAnswer(g, offer, level = G.botLevel(g) || 'medium') {
+  const i = 1 - offer.from, p = g.players[i], t = G.totals(p), need = goalOf(g, i).cost;
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  // Wert eines Rohstoffs: was er für sein Sparziel noch braucht, ist mehr wert
+  const w = (r, have) => 1 + Math.max(0, (need[r] || 0) - have) * 0.8 - (have > (need[r] || 0) + 1 ? 0.25 : 0);
+  const gets = Object.entries(offer.give).reduce((s, [r, n]) => s + n * w(r, t[r]), 0);
+  const gives = Object.entries(offer.get).reduce((s, [r, n]) => s + n * w(r, t[r] - n), 0);
+  if (level === 'easy') {
+    return sum(offer.give) >= sum(offer.get) ? { yes: true, say: 'Gern, das passt mir gut!' } : { yes: false, say: 'Da gebe ich mehr her, als ich bekomme. Lieber nicht.' };
+  }
+  // Herzog Raban hilft niemandem, der kurz vor dem Sieg steht
+  const close = G.scoreOf(g, offer.from) >= G.goalOf(g) - 2 && G.goalOf(g) > 0;
+  if (level === 'hard' && close && !G.rules(g).coop) return { yes: false, say: 'Du bist mir schon zu nah am Sieg. Kein Handel!' };
+  const margin = level === 'hard' ? 0.5 : 0.15;
+  if (gets - gives >= margin) return { yes: true, say: 'Abgemacht, so machen wir es.' };
+  return { yes: false, say: Object.keys(offer.get).some(r => (need[r] || 0) >= t[r]) ? 'Das brauche ich selbst. Nein danke.' : 'Dafür ist mir das zu wenig.' };
 }
 
 // Eine zufällige Spielszene: zwei Bots spielen ein paar Tage. Für das Startbild.

@@ -249,7 +249,7 @@ Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
 
 **Ergebnis der Simulation** (`npm run sim`): 1000 von 1000 Partien enden, im Mittel nach etwa 60 Tagen (also rund 30 Züge pro Spieler). Für echte Spieler ist auch ein Patt bei den Vorteilen praktisch ausgeschlossen, weil Rittermacht (Stärke gesamt 7) und Handelsmacht (gesamt 5) ungerade sind und so nie unentschieden ausgehen, wenn alles gebaut ist.
 
-**Noch nicht drin:** Handel zwischen den Spielern (passt am besten zum Online-Modus), Sound. (Online mit Raumcode: seit 12l.)
+**Noch nicht drin:** Handel zwischen den Spielern (passt am besten zum Online-Modus), Sound. (Online mit Raumcode: seit 12l. Handel zwischen den Spielern und Klänge: seit 12m.)
 
 ---
 
@@ -369,7 +369,7 @@ Experimentell behält die bisherige Karte (Fluss links, Meer rechts).
 **Regeln im klassischen Spiel näher am Original:**
 - **„Daneben“ heißt links und rechts:** Verdoppler, Befestigtes Lager und Münzgießerei wirken nur auf die Landschaften links und rechts in derselben Zeile. Der äußere Ausbauplatz einer Stadt grenzt an keine Landschaft (vorher wirkte er schräg auf die Landschaften darunter). Experimentell bleibt es bei allen 8 Nachbarfeldern.
 - **Ritter- und Handelsmacht bei Gleichstand:** Die Macht bleibt beim bisherigen Besitzer, bis der andere mehr hat (vorher verlor der Besitzer sie bei Gleichstand).
-- Noch offen zu prüfen: die Reihenfolge von Ereignis und Ertrag am neuen Tag (heute erst das Ereignis, dann die Ernte).
+- ~~Noch offen zu prüfen: die Reihenfolge von Ereignis und Ertrag am neuen Tag.~~ Entschieden in 12m: Der Räuber kommt vor der Ernte, alle anderen Ereignisse danach.
 
 ## 12j. Kartentest im klassischen Spiel (Dezember 2026)
 
@@ -454,6 +454,27 @@ Zwei Spieler spielen auf zwei Geräten gegeneinander, auch in verschiedenen WLAN
 - Es rechnet immer nur das Gerät des Spielers, der am Zug ist (mit den unveränderten Regeln aus `src/logic/game.js`). Nach jeder Änderung schickt es den ganzen Spielstand (wenige KB) mit einer laufenden Nummer. Beide Geräte melden sich alle 3 Sekunden mit ihrer Nummer; wer einen älteren Stand hat, bekommt den neueren. *Entscheidung:* Statt dass der Gastgeber alles rechnet und der Gast nur Aktionen schickt, rechnet der Spieler am Zug selbst. So läuft der Zug flüssig mit allen Animationen, und man kann auch bei kurzer Unterbrechung weiterspielen. Da immer nur einer am Zug ist und Auswahlen des anderen (`picks`) bis zu seinem Zug warten, gibt es keine Überschneidungen.
 - Spielstand: neuer Platz `online` mit `g.online` (Raumcode, Geräte-Kennungen, laufende Nummer, Protokoll des Zugs für den Herold, letzter Tag). Der Aufbau der anderen Spielstände bleibt gleich.
 - Zum Testen auf einem Rechner: zwei Tabs mit `?platz=a` und `?platz=b` in der Adresse (eigener Speicher je Tab).
+
+## 12m. Klänge, Rückgängig, Siegesbild, Erfolge, Lernpartie, Handel zwischen Spielern (Dezember 2026)
+
+**Regeln**
+- **Reihenfolge am neuen Tag** (*Entscheidung des Nutzers, wie im Original*): Beide Würfel fallen zugleich. Zeigt der Ereigniswürfel den **Räuber**, kommt er **vor** der Ernte. Alle anderen Ereignisse (auch Ereigniskarten) kommen **nach** der Ernte. Der Herold zeigt die Seiten in dieser Reihenfolge. Gilt in allen Spielarten.
+- **Computer durchsucht den Stapel:** Kaufherr Anselm und Herzog Raban durchsuchen beim Nachziehen den Stapel (2 Rohstoffe, mit Rathaus weniger), wenn dort eine deutlich bessere Karte liegt als in der Auslage und sie genug übrig haben. Bezahlt wird mit dem, was sie am wenigsten brauchen. Müllerin Grete tut es nicht. Der Preis von 2 Rohstoffen bleibt (so ist es auch im Original, das Rathaus macht es 1 billiger).
+- **Handel zwischen den Spielern** (*Entscheidung des Nutzers: Angebot mit Ja/Nein*): Im Handelsfenster gibt es zwei Reiter, „Mit der Bank“ und „Mit <Name>“. Man tippt an, was man gibt und was man dafür möchte (je Seite höchstens 4 Rohstoffe, nicht derselbe Rohstoff auf beiden Seiten, beide brauchen Platz auf ihren Landschaften), dann „Anbieten“. Kein Limit pro Zug.
+  - **Am selben iPad:** „Ein Angebot für Anna: Gerät weitergeben und tippen“. Die Handkarten des Anbieters sind dabei verdeckt. Anna sieht das Angebot und ihre Rohstoffe und sagt „Einverstanden“ oder „Nein danke“, dann geht das Gerät zurück und der Anbieter sieht das Ergebnis.
+  - **Online:** Das Angebot erscheint auf dem anderen Gerät, der Anbieter wartet (und kann es zurückziehen). Die Antwort geht als eigene Nachricht an das Gerät des Spielers am Zug, dort wird getauscht.
+  - **Gegen den Computer:** Er entscheidet sofort und sagt einen Satz dazu. Grete nimmt an, wenn sie mindestens so viele Rohstoffe bekommt, wie sie gibt. Anselm und Raban rechnen, ob ihnen der Tausch für ihr Sparziel hilft; Raban handelt nicht mit jemandem, der 2 Punkte vor dem Sieg steht. Der Computer macht selbst keine Angebote.
+  - Allein im Tal gibt es keinen Handel mit Mitspielern. Ein offenes Angebot verfällt am Zugende (und am selben Gerät auch beim Schließen der App).
+
+**Klänge und Musik** (`src/audio/sound.js`): Alles wird im Code erzeugt (Web Audio), keine Tondateien, passend zur eigenen Pixel-Art. Holzklopfen beim Bauen, Glocken bei Städten, Fanfare bei Burgen und Ritterturnier, Münzen beim Handel, Papierrascheln bei Karten, Laute bei der Ernte, Glockenspiel am Morgen, Trommeln beim Räuber, Grollen beim Drachen, Feuer, Schwertklirren, Siegesfanfare. Dazu eine leise **mittelalterliche Weise** (D-dorisch, Dreiertakt, Laute mit Begleitung, jeder zweite Durchgang als Flöte, etwa 45 Sekunden in Schleife). Einstellungen → Kartenbilder/Ton: **Musik** und **Klänge** getrennt an/aus (beides standardmäßig an). Auf dem iPad startet der Ton erst nach dem ersten Antippen (so verlangt es Safari); im Hintergrund schweigt die App.
+
+**Rückgängig** (runder Pfeil-Knopf unter dem Menü-Knopf, nur sichtbar, wenn es etwas zurückzunehmen gibt): nimmt den letzten eigenen Schritt zurück: Straße, Stadt, Burg, Ausbau, Landschaft legen, Bankhandel, Kartentausch und auch „Zug beenden“ (solange noch keine neue Karte genommen ist). *Entscheidung:* Was etwas Neues aufdeckt oder den anderen betrifft, ist endgültig und löscht die Liste: neue Siedlung (die neuen Landschaften sind aufgedeckt), Roden, Aktionskarten, Würfel, Auswahlen, Karten aus dem Stapel, Handel mit dem Mitspieler. Online geht es auch (der andere sieht den zurückgenommenen Bau verschwinden).
+
+**Siegesbild:** Feuerwerk aus Pixeln (wenn ein Mensch an diesem Gerät gewinnt), Siegesfanfare, darunter ein **Rückblick** mit beiden Spielern nebeneinander: Siegpunkte, Siedlungen, Städte (und Burgen), Ausbauten, Ritterstärke, Handelspunkte, geerntete Rohstoffe, an Räuber verloren, Handel mit Bank und Mitspieler, Anzahl der Züge. Der bessere Wert ist grün markiert. Dafür zählt das Spiel mit (`g.stats`, alte Spielstände bekommen es von selbst).
+
+**Erfolge** (`src/data/medals.js`, gespeichert in `kronental.records` auf dem Gerät): 15 Medaillen, z. B. Erste Partie, Lernpartie geschafft, 10 Partien, Grete / Anselm / Raban besiegt, 4 Städte, Ritterstärke 6, 5 Handelspunkte, 50 Rohstoffe geerntet, 3-mal mit dem Mitspieler gehandelt, Sieg in höchstens 18 Zügen, Sieg ohne Verlust an Räuber, Online-Sieg, gemeinsam gewonnen. Neue Medaillen erscheinen im Siegesbild. Alle sieht man unter „Spielen“ → „Erfolge“ oder im Menü im Spiel (mit Anzahl der Partien und Siegen gegen jeden Computer). Am selben Gerät zählen beide Spieler, gegen den Computer der Mensch, online der eigene Platz. Im Testmodus gibt es keine Medaillen.
+
+**Lernpartie** („Spielen“ → „Lernpartie“, ganz oben; solange noch keine Partie gespielt ist, ist sie der hervorgehobene Knopf): Klassisch gegen Müllerin Grete, 10 Siegpunkte, eigener Spielstand (`kronental.save.tut`). Der Herold erklärt auf Pergament Schritt für Schritt, jeweils im passenden Moment, und der erklärte Teil der Oberfläche leuchtet golden (`src/ui/coach.js`): Willkommen, Fürstentum, Rohstoffe, Bauleiste (erste Straße), Siedlung, Handkarten, Zug beenden, Auslage, Räuber (nach dem ersten Überfall), Stadt (sobald man eine bauen kann), Gretes Zug und der neue Tag, Handel und Rückgängig, Info-Fenster und Ritter-/Handelsmacht, Abschluss. Nach der Lernpartie führt „Neues Spiel“ zu einem normalen klassischen Spiel.
 
 ---
 

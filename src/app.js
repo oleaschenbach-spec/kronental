@@ -1,14 +1,17 @@
 // Steuerung: verbindet Spiellogik, Welt und Oberfläche (Zugablauf, Bauen, Eingabe).
 import * as G from './logic/game.js';
-import { randomScenario, playTurn } from './logic/bot.js';
+import { randomScenario, playTurn, botAnswer } from './logic/bot.js';
 import { CARDS } from './data/cards.js';
 import { World, MAP_W, MAP_H, C, OX, OY } from './render/world.js';
 import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
 import { cloudWall, iconUrl } from './ui/uiart.js';
 import { setArtVersions } from './pixel/sprites.js';
-import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES, slotOf } from './settings.js';
+import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES, slotOf, loadRecords, saveRecords } from './settings.js';
+import { checkMedals } from './data/medals.js';
+import { nextCoach } from './ui/coach.js';
 import { NetPlay, newGid, cleanName } from './net/netplay.js';
 import { cleanCode, CODE_LEN, deviceId } from './net/online.js';
+import { Sound } from './audio/sound.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg' };
@@ -24,7 +27,7 @@ export const PRESETS = [
 const ZOOM_MAX = 3; // stärkste Vergrößerung des Spielfelds
 
 // Name jedes Spielstand-Platzes (Klassisch, Experimentell, Allein im Tal)
-export const SLOT_NAME = { classic: 'Klassisch', exp: 'Experimentell', solo: 'Allein im Tal', online: 'Online' };
+export const SLOT_NAME = { classic: 'Klassisch', exp: 'Experimentell', solo: 'Allein im Tal', online: 'Online', tut: 'Lernpartie' };
 
 // Was eine Aktionskarte des Computers für den Menschen bedeutet (für die Zusammenfassung)
 const ACTION_NOTE = {
@@ -38,6 +41,7 @@ export class App {
     this.world = new World(this.canvas);
     this.settings = loadSettings();
     setArtVersions(this.settings.art);
+    this.sfx = new Sound(this.settings);
     this.screen = 'title';  // 'title' = Startbild, 'game' = laufendes Spiel
     this.g = randomScenario();
     this.viewIdx = 0;
@@ -47,6 +51,7 @@ export class App {
     this.lastHerald = null;
     this.zoom = { z: 1, x: 0, y: 0 }; // Vergrößerung und Verschiebung des Spielfelds (in Bildschirm-Pixeln)
     this.net = null; // Online-Partie (src/net/netplay.js), sonst null
+    this.undo = [];  // Spielstände vor den letzten eigenen Schritten (Rückgängig), nur im laufenden Zug
     this.hud = new Hud(this);
 
     this.fit();
@@ -152,6 +157,7 @@ export class App {
       this.hud.hideTitle();
       this.viewIdx = this.net ? this.net.seat : G.isBot(g, g.current) ? 0 : g.current;
       this.mode = null; this.targets = []; this.lastHerald = null; this.netActive = false;
+      this.dealView = false; this.offerShown = null; this.undo = [];
       this.refresh();
       this.homeZoom();
     }, () => {
@@ -164,8 +170,10 @@ export class App {
   // Gespeichertes Spiel dort fortsetzen, wo es aufgehört hat
   resume() {
     const g = this.g, hud = this.hud;
+    this.clearUndo();
     if (this.net && !this.netMine()) { this.netSettle(); return; }
     if (this.net) this.netActive = true;
+    if (g.offer && !this.net) g.offer = null; // am selben Gerät: ein offenes Angebot verfällt beim Schließen
     if (g.phase === 'start' || G.isBot(g, g.current)) { this.beginTurn(); return; }
     this.viewIdx = g.current;
     this.busy = true;
@@ -205,6 +213,7 @@ export class App {
     if (this.screen === 'game') this.refresh();
     // Neue Wolkendecke gleich einmal zeigen
     if (k === 'cwall') { this.applyClouds(); this.hud.clouds(() => {}); }
+    if (k === 'sound' || k === 'music') { this.sfx.changed(); if (k === 'sound') this.sfx.play('coin'); }
   }
   // Wolkendecke im gewählten Design für die aktuelle Bildschirmgröße
   applyClouds() {
@@ -386,7 +395,7 @@ export class App {
   canAct() {
     const g = this.g;
     return g.phase === 'action' && this.viewIdx === g.current && !g.pendingLand.length && !g.scoutPick
-      && !g.players[g.current].picks.length && g.winner === null && !this.busy && this.myTurn();
+      && !g.players[g.current].picks.length && g.winner === null && !this.busy && !g.offer && this.myTurn();
   }
 
   canDraw() {
@@ -406,6 +415,7 @@ export class App {
     this.hud.update();
     if (this.screen === 'game') {
       this.queueSave();
+      if (g.tut) this.coachSoon();
       // Online: Änderungen im eigenen Zug gleich an das andere Gerät schicken
       if (this.net && !this.netSyncQueued) { this.netSyncQueued = true; setTimeout(() => { this.netSyncQueued = false; this.net?.sync(); }, 0); }
     }
@@ -418,6 +428,7 @@ export class App {
       case 'build': this.chooseBuild({ kind: d.kind }); break;
       case 'card': this.chooseBuild({ kind: 'card', idx: +d.idx }); break;
       case 'zoomreset': this.homeZoom(); break;
+      case 'undo': this.doUndo(); break;
       case 'cancel': this.hud.tip = null; this.setMode(null); break;
       case 'view': { if (G.isSolo(g)) break; const me = this.seat(); this.switchView(this.viewIdx === me ? 1 - me : me); break; }
       case 'end': this.requestEnd(); break;
@@ -425,33 +436,54 @@ export class App {
       case 'mpick': {
         if (!this.canDraw()) break;
         const id = G.drawFrom(g, +d.mi);
-        if (id) { hud.toast(`Neue Handkarte: <b>${CARDS[id].name}</b>`); this.afterDraw(); }
+        this.clearUndo();
+        if (id) { this.sfx.play('card'); hud.toast(`Neue Handkarte: <b>${CARDS[id].name}</b>`); this.afterDraw(); }
         break;
       }
       case 'msearch':
-        if (this.canDraw() && G.startSearch(g)) this.runPicks();
+        if (this.canDraw() && G.startSearch(g)) { this.clearUndo(); this.runPicks(); }
         break;
       case 'mrefresh':
-        if (this.canDraw() && G.refreshMarket(g)) { hud.toast(`Für 1 ${ic('gold')} liegen 5 neue Karten aus.`); this.refresh(); }
+        if (this.canDraw() && G.refreshMarket(g)) { this.clearUndo(); this.sfx.play('coin'); hud.toast(`Für 1 ${ic('gold')} liegen 5 neue Karten aus.`); this.refresh(); }
         break;
       case 'trade':
         if (!this.canAct()) return;
         this.setMode(null);
-        hud.trade = { give: null, get: null };
+        hud.trade = { tab: hud.trade?.tab || 'bank', give: null, get: null, dgive: {}, dget: {} };
         hud.tradeModal();
+        break;
+      // Handel mit dem Mitspieler: Reiter, Rohstoffe antippen, anbieten, antworten
+      case 'ttab': hud.trade.tab = d.v; hud.tradeModal(); break;
+      case 'dplus': case 'dminus': {
+        const side = d.side === 'give' ? 'dgive' : 'dget', o = { ...hud.trade[side] };
+        o[d.r] = Math.max(0, Math.min(G.OFFER_MAX, (o[d.r] || 0) + (act === 'dplus' ? 1 : -1)));
+        if (!o[d.r]) delete o[d.r];
+        // Derselbe Rohstoff kann nicht auf beiden Seiten stehen
+        if (o[d.r]) { const other = side === 'dgive' ? 'dget' : 'dgive'; hud.trade[other] = { ...hud.trade[other] }; delete hud.trade[other][d.r]; }
+        hud.trade[side] = o;
+        hud.tradeModal();
+        break;
+      }
+      case 'doffer': this.dealOffer(); break;
+      case 'dyes': this.dealAnswer(true); break;
+      case 'dno': this.dealAnswer(false); break;
+      case 'dcancel':
+        if (this.netMine() && g.offer) { g.offer = null; hud.closeModal(); hud.toast('Du hast das Angebot zurückgezogen.'); this.refresh(); }
         break;
       case 'tgive': hud.trade.give = d.r; if (hud.trade.get === d.r) hud.trade.get = null; hud.tradeModal(); break;
       case 'tget': hud.trade.get = d.r; hud.tradeModal(); break;
       case 'tradeDo': {
         const { give, get } = hud.trade;
         const rate = G.tradeRate(g, g.current, give);
+        if (this.canAct()) this.pushUndo();
         if (this.canAct() && G.bankTrade(g, give, get)) {
           this.netLog({ t: 'trade' });
           hud.toast(`Getauscht: ${rate} ${ic(give)} gegen 1 ${ic(get)}`);
-          hud.trade = { give: null, get: null };
+          hud.trade = { ...hud.trade, give: null, get: null };
+          this.sfx.play('coin');
           this.refresh();
           hud.tradeModal();
-        } else hud.toast('Tausch nicht möglich.');
+        } else { this.undo.pop(); hud.toast('Tausch nicht möglich.'); }
         break;
       }
       // Aktionskarte ausspielen (nach dem Bestätigen im Fenster)
@@ -558,9 +590,11 @@ export class App {
       case 'market': if (this.canAct()) { this.setMode(null); hud.marketModal(); } break;
       case 'mswap': if (this.canAct() && G.canSwap(g, g.current)) hud.marketModal(+d.mi); break;
       case 'mswapdo': {
+        if (this.canAct()) this.pushUndo();
         const got = this.canAct() && G.swapCard(g, +d.idx, +d.mi);
+        if (!got) this.undo.pop();
         hud.closeModal();
-        if (got) { this.netLog({ t: 'swap' }); hud.toast(`Getauscht: <b>${CARDS[got].name}</b> ist jetzt auf deiner Hand.`); this.refresh(); }
+        if (got) { this.netLog({ t: 'swap' }); this.sfx.play('card'); hud.toast(`Getauscht: <b>${CARDS[got].name}</b> ist jetzt auf deiner Hand.`); this.refresh(); }
         break;
       }
       // Startbild und Menüs
@@ -575,6 +609,8 @@ export class App {
         break;
       case 'tnewok': this.newGame(this.pmode); break;
       case 'tplay': hud.playModal(); break;
+      // Lernpartie: gespeicherte fortsetzen, sonst neu beginnen
+      case 'ptut': { const s = loadGame('tut'); if (s) this.startGame(s, true); else this.newGame('tut'); break; }
       // Online: Raum erstellen, beitreten, fortsetzen
       case 'ponline': this.netLeave(); this.onlineBack = 'tplay'; hud.onlineModal(this.savedInfo('online')); break;
       case 'nhost':
@@ -600,6 +636,7 @@ export class App {
       case 'tomenu': this.saveNow(); hud.closeModal(); hud.clouds(() => this.showTitle(true)); break;
       case 'menu': if (!this.busy || this.canDraw()) { this.setMode(null); hud.hideTileInfo(); hud.menuModal(); } break;
       case 'rules': hud.helpModal(); break;
+      case 'medals': hud.medalsModal(); break;
       case 'settings': hud.settingsModal(); break;
       case 'gallery': hud.galleryModal(d.mode); break;
       case 'gart': case 'gartall': {
@@ -619,7 +656,7 @@ export class App {
       case 'close': hud.closeModal(); break;
       case 'newgame': {
         if (this.net) { this.netRematch(); break; }
-        const slot = slotOf(g);
+        const slot = slotOf(g) === 'tut' ? 'classic' : slotOf(g); // nach der Lernpartie: ein richtiges Spiel
         this.pmode = slot;
         if (slot === 'exp') hud.setupModal(); else this.newGame(slot);
         break;
@@ -629,6 +666,119 @@ export class App {
         break;
       case 'dnext': hud.dnext?.(); break;
     }
+  }
+
+  // ---------- Lernpartie ----------
+  // Nach jeder Änderung prüfen, ob der Herold etwas Neues erklären soll (siehe src/ui/coach.js)
+  coachSoon() {
+    clearTimeout(this.coachT);
+    this.coachT = setTimeout(() => this.coach(), 500);
+  }
+  coach() {
+    const g = this.g, hud = this.hud;
+    if (!g.tut || this.screen !== 'game' || this.busy || this.mode || this.botRunning || g.winner !== null) return;
+    if (hud.heraldOpen() || hud.modalOpen() || hud.overlayOpen()) { this.coachSoon(); return; }
+    if (g.current !== 0 || this.viewIdx !== 0 || g.players[0].picks.length || g.pendingLand.length || g.scoutPick) return;
+    const step = nextCoach(g);
+    if (!step) return;
+    g.tut.done.push(step.id);
+    this.busy = true;
+    this.hud.update();
+    hud.herald(step.pages(g).map(p => ({ kind: 'tipp', icon: 'lehrer', ...p })), () => {
+      hud.coachGlow(null);
+      this.busy = false;
+      this.refresh();
+    });
+  }
+
+  // ---------- Rückgängig ----------
+  // Vor jedem eigenen Schritt (Bauen, Landschaft legen, Bank, Kartentausch, Zug beenden) merkt sich das Spiel
+  // den Stand. Was etwas Neues aufdeckt (neue Landschaften, Karten aus dem Stapel, Würfel, Aktionskarten,
+  // Handel mit dem Mitspieler), lässt sich nicht zurücknehmen und löscht die Liste.
+  pushUndo() {
+    this.undo.push(JSON.stringify(this.g));
+    if (this.undo.length > 30) this.undo.shift();
+  }
+  clearUndo() { this.undo = []; }
+  canUndo() {
+    const g = this.g;
+    return this.screen === 'game' && this.undo.length > 0 && ['action', 'draw'].includes(g.phase) && this.viewIdx === g.current
+      && !g.scoutPick && !g.players[g.current].picks.length && g.winner === null && !this.busy && !g.offer && this.myTurn() && !G.isBot(g, g.current);
+  }
+  doUndo() {
+    if (!this.canUndo()) return;
+    const g = this.g, snap = JSON.parse(this.undo.pop());
+    // Den Spielstand an Ort und Stelle ersetzen (online zeigt die Verbindung auf genau dieses Objekt)
+    const online = g.online, tut = g.tut;
+    for (const k of Object.keys(g)) delete g[k];
+    Object.assign(g, snap);
+    if (online) g.online = { ...snap.online, seq: online.seq };
+    if (tut) g.tut = tut; // was der Herold schon erklärt hat, bleibt erklärt
+    this.mode = null; this.targets = []; this.hud.tip = null;
+    this.hud.closeModal();
+    this.sfx.play('undo');
+    this.hud.toast('Rückgängig gemacht.');
+    this.refresh();
+    if (g.pendingLand.length) this.placePendingLands();
+  }
+
+  // ---------- Handel mit dem Mitspieler ----------
+  // Angebot machen. Der Computer antwortet sofort, online antwortet das andere Gerät,
+  // am selben iPad wird das Gerät kurz weitergegeben (die eigenen Handkarten sind dann verdeckt).
+  dealOffer() {
+    const g = this.g, hud = this.hud, d = hud.trade;
+    if (!this.canAct() || !G.makeOffer(g, d.dgive, d.dget)) { hud.toast('Das Angebot geht so nicht.'); return; }
+    hud.trade = { ...d, dgive: {}, dget: {} };
+    this.clearUndo(); // am Handel ist der andere beteiligt: nicht zurückzunehmen
+    const op = 1 - g.current;
+    if (G.isBot(g, op)) {
+      const a = botAnswer(g, g.offer);
+      const res = G.answerOffer(g, a.yes);
+      this.sfx.play(res.done ? 'coin' : 'nope');
+      this.refresh();
+      hud.dealResultModal(res, a.say);
+      return;
+    }
+    if (this.net) { this.refresh(); hud.offerWaitModal(); this.sfx.play('card'); return; }
+    this.dealView = true; this.busy = true;
+    hud.closeModal();
+    this.refresh();
+    hud.handoff(op, g.players[op].name, () => { hud.hideOverlay(); hud.offerModal(); }, {
+      title: `Ein Angebot für ${g.players[op].name}`, hint: `${g.players[g.current].name} möchte handeln. Gerät weitergeben und tippen`,
+    });
+  }
+
+  dealAnswer(yes) {
+    const g = this.g, hud = this.hud, o = g.offer;
+    if (!o) return;
+    hud.closeModal();
+    // Online: Die Antwort geht an das Gerät des Spielers am Zug, dort wird getauscht
+    if (this.net) {
+      if (o.from === this.net.seat) return;
+      this.net.answer(o.n, yes);
+      hud.toast(yes ? 'Du bist einverstanden. Der Tausch wird gleich gemacht.' : 'Du lehnst das Angebot ab.');
+      return;
+    }
+    const res = G.answerOffer(g, yes);
+    this.refresh();
+    const a = o.from;
+    hud.handoff(a, g.players[a].name, () => {
+      hud.hideOverlay();
+      this.dealView = false; this.busy = false;
+      this.refresh();
+      this.sfx.play(res.done ? 'coin' : 'nope');
+      hud.dealResultModal(res);
+    }, { title: `Zurück an ${g.players[a].name}`, hint: 'Gerät zurückgeben und tippen' });
+  }
+
+  // Online: Das andere Gerät hat auf das Angebot geantwortet
+  netAnswer(m) {
+    const g = this.g;
+    if (!this.netMine() || !g.offer || g.offer.n !== m.n) return;
+    const res = G.answerOffer(g, !!m.yes);
+    this.sfx.play(res.done ? 'coin' : 'nope');
+    this.refresh();
+    this.hud.dealResultModal(res);
   }
 
   // ---------- Bauen ----------
@@ -658,6 +808,7 @@ export class App {
       if (mode.kind === 'card') { hud.tip = null; this.setMode(null); }
       else { hud.tip = mode.kind; this.setMode(null); }
       hud.toast('Dir fehlen Rohstoffe dafür.');
+      this.sfx.play('nope');
       return;
     }
     hud.tip = null;
@@ -714,9 +865,11 @@ export class App {
       const sid = g.players[g.current].hand[this.mode.idx];
       const r = G.playAction(g, g.current, this.mode.idx, [x, y]);
       this.mode = null; this.targets = [];
+      if (r.ok) this.clearUndo();
       if (!r.ok) { hud.toast(r.msg); this.refresh(); return; }
       this.netLog({ t: 'action', id: sid });
       this.refresh();
+      this.sfx.play('find');
       this.world.sparkle(x, y);
       hud.toast(r.msg);
       return;
@@ -724,14 +877,18 @@ export class App {
     const kind = this.mode.kind;
     const cardName = kind === 'card' ? G.cardOf(g, g.current, this.mode.idx).name : null;
     const cardId = kind === 'card' ? g.players[g.current].hand[this.mode.idx] : null;
+    this.pushUndo();
     const r = G.build(g, g.current, this.mode, x, y);
-    if (!r.ok) { hud.toast(r.msg); return; }
+    if (!r.ok) { this.undo.pop(); hud.toast(r.msg); return; }
+    // Neue Landschaften und Funde sind aufgedeckt: das lässt sich nicht mehr zurücknehmen
+    if (kind === 'settlement' || kind === 'clear') this.clearUndo();
     if (kind !== 'land') this.netLog({ t: 'build', kind, id: cardId, x, y, found: r.found ? { title: r.found.title } : undefined });
     const k = G.key(x, y);
     const cell = g.players[g.current].grid[k];
     this.mode = null;
     this.targets = [];
-    if (kind === 'clear') { this.showFind(r.found); return; }
+    if (kind === 'clear') { this.sfx.play('find'); this.showFind(r.found); return; }
+    this.sfx.play({ road: 'road', city: 'city', castle: 'castle', land: 'land' }[kind] || 'build');
     if (!g.scoutPick) this.placePendingLands(false);
     if (cell.type === 'road') {
       this.refresh();
@@ -806,7 +963,9 @@ export class App {
     const aid = me.hand[idx];
     const r = G.playAction(g, g.current, idx);
     if (!r.ok) { hud.toast(r.msg); return; }
+    this.clearUndo();
     this.netLog({ t: 'action', id: aid });
+    this.sfx.play(c.action === 'fire' ? 'fire' : c.action === 'raid' || c.action === 'duel' ? 'sword' : 'card');
     hud.flash(c.action === 'fire' ? 'rgba(240,110,40,0.4)' : c.action === 'raid' || c.action === 'duel' ? 'rgba(200,40,30,0.3)' : 'rgba(255,226,122,0.35)');
     if (c.action === 'raid' || c.action === 'duel') hud.shake(false);
     this.refresh();
@@ -846,6 +1005,7 @@ export class App {
       G.skipPick(g, g.current);
       return this.runPicks();
     }
+    this.clearUndo();
     this.refresh();
     hud.pickModal(o);
   }
@@ -868,13 +1028,17 @@ export class App {
       if (g.online) this.netWinGid = g.online.gid;
       this.mode = null; this.targets = [];
       this.refresh();
-      setTimeout(() => this.hud.winner(g.winner, g.players[g.winner]?.name), 700);
+      // Erfolge auf diesem Gerät (nicht im Testmodus)
+      let medals = [];
+      if (!(this.settings.test && !this.net)) { const rec = loadRecords(); medals = checkMedals(g, rec, this.net ? this.net.seat : null); saveRecords(rec); }
+      setTimeout(() => this.hud.winner(g.winner, g.players[g.winner]?.name, medals), 700);
     }
   }
 
   // ---------- Ablauf eines Zuges ----------
   beginTurn() {
     const g = this.g, hud = this.hud;
+    this.clearUndo();
     if (G.isBot(g, g.current)) { this.botTurn(); return; }
     // Online: Ist der andere am Zug, schaut dieses Gerät nur zu
     if (this.net && !this.netMine()) { this.netSettle(); return; }
@@ -888,9 +1052,9 @@ export class App {
       let netLog = null;
       if (this.net) { netLog = g.online.log || []; g.online.log = []; }
       const r = G.startTurn(g);
+      if (g.tut && r.ev.type === 'raeuber' && r.ev.lines.length) g.tut.sawRobber = true;
       if (this.net) { g.online.day = { n: g.day, by: g.current, r }; this.netShownDay = g.day; }
       this.refresh();
-      this.eventFx(r.ev.type);
       this.showDay(r, { netLog: g.day > 1 ? netLog : null });
     });
     if (this.solo()) go(); else hud.handoff(g.current, g.players[g.current].name, go);
@@ -909,18 +1073,18 @@ export class App {
       const log = [];
       hud.thinking(g.players[i].name, G.botLevel(g));
       const r = playTurn(g, { log });
+      if (g.tut && r.ev.type === 'raeuber' && r.ev.lines.length) g.tut.sawRobber = true;
       const steps = show ? log.filter(e => e.t === 'build' || e.t === 'land') : [];
       this.refresh(steps.length ? { hide: G.key(steps[0].x, steps[0].y) } : {});
-      this.eventFx(r.ev.type);
       const gap = this.settings.fast ? 260 : 450;
       steps.forEach((e, k) => setTimeout(() => {
         const key = G.key(e.x, e.y), c = g.players[i].grid[key];
         if (k) this.refresh({ hide: c && c.type !== 'road' ? key : null });
         const p = this.world.cellPos(e.x, e.y);
         if (!c) return;
-        if (e.kind === 'clear') { this.world.sparkle(e.x, e.y); this.world.dust(p.x + 12, p.y + 14, '#6a9a3a', 12); }
-        else if (c.type === 'road') this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10);
-        else this.world.popCell(key, c);
+        if (e.kind === 'clear') { this.world.sparkle(e.x, e.y); this.world.dust(p.x + 12, p.y + 14, '#6a9a3a', 12); this.sfx.play('find'); }
+        else if (c.type === 'road') { this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10); this.sfx.play('road'); }
+        else { this.world.popCell(key, c); this.sfx.play(c.type === 'land' ? 'land' : c.type === 'city' ? 'city' : 'build'); }
       }, k * gap));
       setTimeout(() => {
         hud.thinking(null);
@@ -951,6 +1115,7 @@ export class App {
     log.filter(e => e.t === 'action').forEach(e => out.push(`spielt <b>${CARDS[e.id].name}</b>${ACTION_NOTE[CARDS[e.id].action] || ''}`));
     if (count('trade')) out.push(`handelt ${count('trade') === 1 ? 'einmal' : `${count('trade')}-mal`} mit der Bank`);
     if (count('swap')) out.push('tauscht eine Karte mit der Auslage');
+    if (count('search')) out.push('durchsucht den Stapel nach einer Karte');
     if (!out.length) return [`${name} spart und baut heute nichts.`];
     return out.map(t => `${name} ${t}.`);
   }
@@ -977,9 +1142,11 @@ export class App {
     };
     const frozen = r.produced.some(x => x.frozen);
     const seasonFx = ['rgba(255,190,220,0.5)', 'rgba(255,236,160,0.55)', 'rgba(240,150,60,0.45)', 'rgba(230,240,255,0.7)'];
+    const evPage = { kind: r.ev.type, icon: r.ev.icon, title: r.ev.title, text: r.ev.text, lines: r.ev.lines, onShow: () => { this.eventFx(r.ev.type); this.sfx.event(r.ev.type); } };
     const pages = [
-      ...r.pre.map(p => ({ kind: 'season', icon: p.icon, title: p.title, text: p.text, lines: p.lines, onShow: () => hud.flash(seasonFx[p.season]) })),
-      { kind: r.ev.type, icon: r.ev.icon, title: r.ev.title, text: r.ev.text, lines: r.ev.lines },
+      ...r.pre.map(p => ({ kind: 'season', icon: p.icon, title: p.title, text: p.text, lines: p.lines, onShow: () => { hud.flash(seasonFx[p.season]); this.sfx.play('season'); } })),
+      // Der Räuber kommt vor der Ernte, alle anderen Ereignisse danach (r.harvestFirst)
+      ...(r.harvestFirst ? [] : [evPage]),
       {
         kind: 'ernte', icon: 'getreide', title: 'Die Ernte des Tages',
         text: (r.fixed ? `Der Alchimist von ${r.fixed.by === me ? 'dir' : g.players[r.fixed.by].name} hat diese Ernte bestimmt.` : '')
@@ -987,9 +1154,10 @@ export class App {
         html: `<div class="harvest"><div><span class="who">Du</span>${ernte(me)}</div>${G.isSolo(g) ? '' : `<div><span class="who">${g.players[1 - me].name}</span>${ernte(1 - me)}</div>`}</div>`,
         onShow: () => this.showProduction(r),
       },
+      ...(r.harvestFirst ? [evPage] : []),
       ...r.notes.map(n => ({
         kind: n.type, icon: n.icon, title: n.title, text: n.text, lines: n.lines,
-        onShow: n.type === 'drache' ? () => { hud.dragonFly(); hud.shake(true); hud.flash('rgba(240,90,30,0.45)'); } : null,
+        onShow: n.type === 'drache' ? () => { hud.dragonFly(); hud.shake(true); hud.flash('rgba(240,90,30,0.45)'); this.sfx.play('dragon'); } : () => this.sfx.event(n.type),
       })),
     ];
     if (o.netLog) {
@@ -1012,6 +1180,7 @@ export class App {
 
   showProduction(r) {
     const mine = r.produced.filter(o => o.p === this.viewIdx && o.gained > 0);
+    if (mine.length) this.sfx.play('harvest');
     mine.forEach((o, k) => {
       const p = this.toScreen(this.world.cellPos(o.x, o.y));
       this.hud.float(p.x + C * p.z / 2, p.y - 6, `+${o.gained} ${ic(o.res)}`, k * 180);
@@ -1025,6 +1194,7 @@ export class App {
     if (!this.canAct()) return;
     this.mode = null; this.targets = []; this.hud.tip = null;
     if (G.needsDraw(g)) {
+      this.pushUndo();
       g.phase = 'draw';
       this.refresh();
       this.hud.toast('Such dir Karten aus der Auslage aus.');
@@ -1038,6 +1208,7 @@ export class App {
 
   // Wolken ziehen zu, der nächste Spieler ist dran (seine Karten erst nach dem Weitergeben sichtbar)
   finishTurn() {
+    this.clearUndo();
     this.mode = null; this.targets = []; this.hud.tip = null;
     this.hud.hideTileInfo();
     this.busy = true;
@@ -1152,6 +1323,13 @@ export class App {
       const name = g2.players[1 - net.seat].name;
       (g2.online.log || []).slice((old.online.log || []).length).forEach(e => hud.toast(this.botSummary([e], name)[0]));
     }
+    // Ein Angebot des anderen ist erledigt (angenommen, abgelehnt oder zurückgezogen)
+    if (old.offer && !g2.offer && old.offer.from !== net.seat) {
+      const lo = g2.lastOffer, name = g2.players[old.offer.from].name;
+      if (lo && lo.n === old.offer.n) { if (lo.done) { hud.toast(`Handel mit ${name} abgeschlossen.`); this.sfx.play('coin'); } else if (lo.yes) hud.toast('Der Tausch ging nicht mehr.'); }
+      else hud.toast(`${name} hat das Angebot zurückgezogen.`);
+      if (this.offerShown === old.offer.n) hud.closeModal();
+    }
     this.g = g2;
     if (g2.current === net.seat) { this.netActive = false; hud.closeModal(); }
     this.mode = null; this.targets = [];
@@ -1159,7 +1337,7 @@ export class App {
     const grid = g2.players[vi].grid, added = Object.keys(grid).filter(k => !before.has(k));
     const pop = added.find(k => grid[k].type !== 'road' && grid[k].type !== 'land');
     this.refresh(pop ? { hide: pop } : {});
-    if (pop) this.world.popCell(pop, grid[pop]);
+    if (pop) { this.world.popCell(pop, grid[pop]); this.sfx.play('build'); }
     added.filter(k => grid[k].type === 'road').forEach(k => { const [x, y] = k.split(',').map(Number), p = this.world.cellPos(x, y); this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10); });
     if (hud.tileAt) hud.hideTileInfo();
     this.netSettle();
@@ -1178,11 +1356,15 @@ export class App {
       this.netShownDay = d.n;
       this.busy = true;
       this.refresh();
-      this.eventFx(d.r.ev.type);
       this.showDay(d.r, { viewer: net.seat, done: () => { this.busy = false; this.refresh(); this.netSettle(); } });
       return;
     }
     if (g.winner !== null) { this.busy = false; this.refresh(); this.checkWinner(); return; }
+    // Der andere bietet einen Handel an: hier Ja oder Nein sagen
+    if (g.offer && g.offer.from !== net.seat) {
+      if (this.offerShown !== g.offer.n) { this.offerShown = g.offer.n; this.netWait(); hud.offerModal(); this.sfx.play('card'); }
+      return;
+    }
     if (this.netMine()) { if (!this.netActive) this.resume(); }
     else this.netWait();
   }
@@ -1226,6 +1408,13 @@ export class App {
   newGame(slot = 'classic') {
     clearGame(slot);
     const s = this.settings;
+    if (slot === 'tut') {
+      // Lernpartie: Klassisch gegen Müllerin Grete, 10 Siegpunkte, mit Erklärungen des Herolds
+      const g = G.createGame({ names: [...s.names], winVp: 10, mode: 'classic', rules: { opp: 'easy' }, cmap: s.cmap });
+      g.tut = { done: [] };
+      this.startGame(g, false);
+      return;
+    }
     const rules = slot === 'classic' ? { opp: s.classicOpp === 'online' ? 'human' : s.classicOpp }
       : slot === 'solo' ? { ...s.solo, opp: 'solo', end: 'endless', tal: true }
       : s.rules;

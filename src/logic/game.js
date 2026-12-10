@@ -400,9 +400,16 @@ function robbers(g, p) {
   if (cnt <= lim) return { lost: 0, line: `${p.name} ist sicher (${cnt} Rohstoffe zählen).` };
   let lost = 0;
   lands(p).filter(o => o.c.res === 'wolle' || o.c.res === 'gold').forEach(o => { lost += o.c.stock; o.c.stock = 0; });
+  stat(g, g.players.indexOf(p), 'robbed', lost);
   return { lost, line: `${p.name} hatte ${cnt} Rohstoffe und verliert ${lost} Wolle/Gold.` };
 }
 const coop = g => R(g).coop;
+// Kleine Statistik für den Rückblick am Spielende (geerntet, an Räuber verloren, Aktionskarten, Handel)
+export function stat(g, i, k, n = 1) {
+  if (i < 0 || !n) return;
+  g.stats ||= [{}, {}];
+  g.stats[i][k] = (g.stats[i][k] || 0) + n;
+}
 const unrest = (g, n) => { if (coop(g)) g.unrest = Math.max(0, g.unrest + n); };
 
 // ---------- Neuer Tag: versteckte Würfel ----------
@@ -573,6 +580,7 @@ function produce(g, roll) {
     const before = o.c.stock;
     o.c.stock = Math.min(3, before + amount);
     out.push({ p: i, x: o.x, y: o.y, res: o.c.res, gained: o.c.stock - before, frozen });
+    stat(g, i, 'harvest', o.c.stock - before);
   }));
   return out;
 }
@@ -586,11 +594,16 @@ export function startTurn(g) {
     const S = SEASONS[s];
     pre.push({ type: 'season', season: s, icon: S.icon, title: `${g.day === 1 ? 'Es ist' : 'Der'} ${S.name}${g.day === 1 ? '' : ' beginnt'}`, text: S.text, lines: [`Jahr ${yearOf(g)}`] });
   }
-  const ev = applyEvent(g, d6());
+  // Beide Würfel fallen zugleich. Wie im Original kommt der Räuber vor der Ernte,
+  // alle anderen Ereignisse erst nach der Ernte (harvestFirst).
+  const face = d6(), roll = d6();
+  const harvestFirst = face !== 1;
   // Hat der Spieler am Zug mit dem Alchimisten seine Ernte bestimmt, gilt ihre Zahl statt des Wurfs
   const mine = g.nextRoll !== null && (g.nextRollBy === g.current || g.nextRollBy === null);
   const fixed = mine ? { by: g.nextRollBy } : null;
-  const produced = produce(g, mine ? g.nextRoll : d6());
+  let ev = harvestFirst ? null : applyEvent(g, face);
+  const produced = produce(g, mine ? g.nextRoll : roll);
+  if (harvestFirst) ev = applyEvent(g, face);
   if (mine) { g.nextRoll = null; g.nextRollBy = null; }
   // Erntefest am letzten Herbsttag
   if (s === 2 && seasonDay(g) === SEASON_LEN) {
@@ -607,7 +620,7 @@ export function startTurn(g) {
   updateFigures(g);
   checkTitles(g);
   checkWin(g);
-  return { ev, produced, fixed, pre, notes, season: s };
+  return { ev, produced, fixed, pre, notes, season: s, harvestFirst };
 }
 
 // ---------- Drache ----------
@@ -1130,6 +1143,7 @@ export function playAction(g, i, idx, target) {
   pay(p, c.cost);
   p.hand.splice(idx, 1);
   g.deck.push(id);
+  stat(g, i, 'actions');
   const herbs = () => {
     const t = totals(p);
     const empty = lands(p).filter(o => o.c.stock === 0).sort((a, b) => t[a.c.res] - t[b.c.res]).slice(0, 3);
@@ -1229,8 +1243,53 @@ export function bankTrade(g, give, get) {
   if (give === get || totals(p)[give] < rate || capacity(p, get) < 1) return false;
   take(p, give, rate);
   gain(p, get, 1);
+  stat(g, g.current, 'trades');
   return true;
 }
+// ---------- Handel zwischen den Spielern ----------
+// Wer am Zug ist, bietet dem anderen Rohstoffe an (give) und wünscht sich andere dafür (get),
+// z. B. { holz: 2 } gegen { erz: 1 }. Der andere sagt Ja oder Nein. Das Angebot liegt im Spielstand
+// (g.offer), damit es online auf dem anderen Gerät erscheint. Es gibt kein Limit pro Zug.
+export const OFFER_MAX = 4; // höchstens so viele Rohstoffe auf jeder Seite
+const resSum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+const cleanRes = o => Object.fromEntries(RES.filter(r => (o?.[r] | 0) > 0).map(r => [r, Math.min(OFFER_MAX, o[r] | 0)]));
+export const canDeal = g => !isSolo(g) && g.phase === 'action' && g.winner === null;
+// Ist ein Angebot von i an den anderen gültig? Gibt den Grund zurück, warum nicht (sonst '').
+export function offerProblem(g, i, give, get) {
+  const p = g.players[i], q = g.players[1 - i], tp = totals(p), tq = totals(q);
+  give = cleanRes(give); get = cleanRes(get);
+  if (!resSum(give) || !resSum(get)) return 'Wähle aus, was du gibst und was du dafür möchtest.';
+  if (resSum(give) > OFFER_MAX || resSum(get) > OFFER_MAX) return `Höchstens ${OFFER_MAX} Rohstoffe auf jeder Seite.`;
+  if (RES.some(r => give[r] && get[r])) return 'Du kannst nicht denselben Rohstoff geben und bekommen.';
+  if (RES.some(r => (give[r] || 0) > tp[r])) return 'So viel hast du nicht.';
+  if (RES.some(r => (get[r] || 0) > tq[r])) return `So viel hat ${q.name} nicht.`;
+  if (RES.some(r => (get[r] || 0) > capacity(p, r))) return 'Dafür hast du keinen Platz auf deinen Landschaften.';
+  if (RES.some(r => (give[r] || 0) > capacity(q, r))) return `Dafür hat ${q.name} keinen Platz auf den Landschaften.`;
+  return '';
+}
+export function makeOffer(g, give, get) {
+  const i = g.current;
+  if (!canDeal(g) || g.offer || offerProblem(g, i, give, get)) return false;
+  g.offer = { from: i, give: cleanRes(give), get: cleanRes(get), n: (g.offerN = (g.offerN || 0) + 1) };
+  return true;
+}
+// Der andere antwortet. Ja: Die Rohstoffe wechseln den Besitzer (wenn es noch geht).
+export function answerOffer(g, yes) {
+  const o = g.offer;
+  if (!o) return null;
+  g.offer = null;
+  const ok = yes && !offerProblem(g, o.from, o.give, o.get);
+  if (ok) {
+    const p = g.players[o.from], q = g.players[1 - o.from];
+    for (const [r, n] of Object.entries(o.give)) { take(p, r, n); gain(q, r, n); }
+    for (const [r, n] of Object.entries(o.get)) { take(q, r, n); gain(p, r, n); }
+    stat(g, o.from, 'deals'); stat(g, 1 - o.from, 'deals');
+    updateFigures(g);
+  }
+  g.lastOffer = { ...o, yes: !!yes, done: ok };
+  return g.lastOffer;
+}
+
 // Gemeinsam: einmal pro Zug dem Partner 1 Rohstoff schicken
 export function canGift(g, res) {
   const p = g.players[g.current], op = g.players[1 - g.current];
@@ -1307,6 +1366,7 @@ export function endTurn(g) {
   if (!isSolo(g)) g.current = 1 - g.current; // allein bleibt man immer am Zug
   g.phase = 'start';
   g.swaps = 0; g.refreshed = false; g.gifted = false;
+  g.offer = null; g.lastOffer = null;
 }
 
 function updateFigures(g) {

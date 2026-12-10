@@ -305,7 +305,7 @@ export function botPortrait(level) {
 }
 
 // ---------- Neue Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
-export const EXTRA_ICONS = new Set(['bluete', 'blatt', 'drache', 'burg', 'axt', 'geschenk', 'ruhm', 'unruhe', 'titel', 'bot', 'taube']);
+export const EXTRA_ICONS = new Set(['bluete', 'blatt', 'drache', 'burg', 'axt', 'geschenk', 'ruhm', 'unruhe', 'titel', 'bot', 'taube', 'zurueck', 'medaille', 'medaille0', 'note', 'lehrer', 'haus', 'glocke']);
 export function icon(name, size = 9) {
   return sprite(size + 2, size + 2, g => {
     const o = 1;
@@ -335,6 +335,51 @@ export function icon(name, size = 9) {
         px(g, '#2a1e14', o + 4, o + 6, 2, 3);
         break;
       }
+      case 'zurueck': {
+        // geschwungener Pfeil nach links (Rückgängig)
+        const arc = [[3, 3], [4, 3], [5, 3], [6, 3], [7, 4], [8, 5], [8, 6], [7, 7], [6, 8], [5, 8], [4, 8]];
+        const head = [[0, 3], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5]];
+        for (const [x, y] of [...arc, ...head]) if (y < 8) px(g, '#b8a274', o + x, o + y + 1, 1, 1);
+        for (const [x, y] of [...arc, ...head]) px(g, '#fff4d6', o + x, o + y, 1, 1);
+        break;
+      }
+      case 'medaille': case 'medaille0': {
+        // Medaille am Band (Erfolg); medaille0: noch nicht geschafft (grau)
+        const on = name === 'medaille';
+        const band = on ? ['#d8463a', '#3e64d0'] : ['#8a8478', '#6e6a62'];
+        const disc = on ? ['#fff6c0', '#ffd84a', '#f0b42c', '#a8700e'] : ['#e4e0d8', '#bdb8ae', '#9a958c', '#5e5a54'];
+        px(g, band[0], o + 1, o, 3, 3); px(g, band[1], o + 5, o, 3, 3); px(g, band[0], o + 3, o + 2, 1, 1); px(g, band[1], o + 5, o + 2, 1, 1);
+        for (let y = 0; y < 6; y++) for (let x = 0; x < 7; x++) {
+          const d = Math.hypot(x - 3, y - 2.6);
+          if (d <= 3.1) px(g, d > 2.4 ? disc[3] : x + y < 4 ? disc[0] : x + y < 7 ? disc[1] : disc[2], o + 1 + x, o + 3 + y);
+        }
+        px(g, on ? '#fff6c0' : '#f4f0e8', o + 4, o + 4, 1, 3); px(g, on ? '#fff6c0' : '#f4f0e8', o + 3, o + 5, 3, 1);
+        break;
+      }
+      case 'haus':
+        // kleines Haus mit rotem Dach (Siedlung)
+        for (let y = 0; y < 4; y++) { px(g, '#c8453a', o + 3 - y, o + y + 1, y * 2 + 3, 1); px(g, '#e8704e', o + 3 - y, o + y + 1, y + 1, 1); }
+        px(g, '#8a2e24', o + 4, o, 1, 1);
+        px(g, '#f4e4c4', o + 1, o + 5, 7, 4); px(g, '#d8c296', o + 6, o + 5, 2, 4);
+        px(g, '#6e4422', o + 4, o + 6, 2, 3); px(g, '#6cbcf6', o + 2, o + 6, 1, 1);
+        break;
+      case 'note':
+        // Musiknote (Musik), dunkles Holz mit goldenem Glanz
+        px(g, '#4a2c14', o + 5, o, 1, 7); px(g, '#4a2c14', o + 6, o, 2, 1); px(g, '#4a2c14', o + 7, o + 1, 2, 1); px(g, '#4a2c14', o + 8, o + 2, 1, 1);
+        px(g, '#6e4422', o + 2, o + 6, 4, 3); px(g, '#4a2c14', o + 2, o + 8, 4, 1); px(g, '#f0b42c', o + 3, o + 6, 1, 1);
+        break;
+      case 'glocke':
+        // goldene Glocke (Klänge)
+        px(g, '#a8700e', o + 4, o, 1, 1);
+        for (let y = 1; y < 7; y++) { const half = y < 3 ? 1 + (y > 1 ? 1 : 0) : y < 6 ? 2 + (y > 4 ? 1 : 0) : 4; px(g, '#f0b42c', o + 4 - half, o + y, half * 2 + 1, 1); px(g, '#ffe27a', o + 4 - half, o + y, 1, 1); }
+        px(g, '#a8700e', o, o + 7, 9, 1); px(g, '#6e4422', o + 4, o + 8, 1, 1);
+        break;
+      case 'lehrer':
+        // Doktorhut mit Quaste (Lernpartie)
+        px(g, '#2a2a3a', o, o + 2, 9, 2); px(g, '#4a4a64', o + 1, o + 2, 7, 1);
+        px(g, '#2a2a3a', o + 2, o + 4, 5, 3); px(g, '#4a4a64', o + 2, o + 4, 5, 1);
+        px(g, '#ffd84a', o + 4, o + 1, 1, 1); px(g, '#ffd84a', o + 8, o + 3, 1, 4); px(g, '#f0b42c', o + 7, o + 7, 2, 1);
+        break;
       case 'axt':
         for (let i = 0; i < 8; i++) px(g, '#8a5a32', o + 1 + i, o + 8 - i, 1, 1);
         px(g, '#c4c8d2', o + 4, o, 4, 4); px(g, '#ffffff', o + 4, o, 1, 3); px(g, '#8e929e', o + 7, o + 1, 1, 3);

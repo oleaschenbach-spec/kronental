@@ -17,7 +17,8 @@ export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
 // showBot: Züge des Computer-Gegners Schritt für Schritt zeigen
 // classicOpp: Gegner im klassischen Spiel ('human', Computer 'easy' / 'medium' / 'hard' oder 'online' = zwei Geräte mit Raumcode)
 // solo: Bausteine für „Allein im Tal“ (Jahreszeiten, Burgen, Drache)
-export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, cmap: 1, cwall: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
+// sound / music: Klänge und Hintergrundmusik (src/audio/sound.js)
+export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, sound: true, music: true, cmap: 1, cwall: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
   classicOpp: 'human', solo: { seasons: true, castles: true, dragon: 'off' } };
 
 export function loadSettings() {
@@ -45,8 +46,9 @@ export function saveSettings(s) {
 // Ein Spielstand je Platz: 'classic', 'exp', 'solo' (allein im Tal; Spielart „Experimentell“ ohne Gegner)
 // und 'online' (Partie über einen Raumcode, g.online, siehe src/net/netplay.js).
 // Früher gab es nur einen (freie Fläche = heute „Experimentell“).
-export const SLOTS = ['classic', 'exp', 'solo', 'online'];
-export const slotOf = g => (g.online ? 'online' : g.mode === 'exp' && g.opts?.opp === 'solo' ? 'solo' : g.mode || 'classic');
+// 'tut': die Lernpartie (Klassisch gegen Müllerin Grete, mit Erklärungen, g.tut)
+export const SLOTS = ['classic', 'exp', 'solo', 'online', 'tut'];
+export const slotOf = g => (g.online ? 'online' : g.tut ? 'tut' : g.mode === 'exp' && g.opts?.opp === 'solo' ? 'solo' : g.mode || 'classic');
 const saveKey = mode => `${KEY_SAVE}.${mode}`;
 function migrateOldSave() {
   try {
@@ -71,7 +73,7 @@ function readSave(mode) {
     if (mode === 'online') {
       if (!g.online || typeof g.online.code !== 'string' || !Array.isArray(g.online.ids)) return null;
       g.mode = g.mode === 'exp' ? 'exp' : 'classic';
-    } else g.mode = mode === 'classic' ? 'classic' : 'exp';
+    } else g.mode = mode === 'exp' || mode === 'solo' ? 'exp' : 'classic';
     // Ältere Spielstände: woran Verdoppler und Lager grenzen, hängt an der Spielart
     g.players.forEach(p => { if (p.classic === undefined) p.classic = g.mode === 'classic'; });
     return { g, t: d.t || 0 };
@@ -94,6 +96,20 @@ export function saveGame(g) {
     if (g.winner !== null) localStorage.removeItem(k);
     else localStorage.setItem(k, JSON.stringify({ v: SAVE_VERSION, t: Date.now(), g }));
   } catch { /* Speicher voll oder gesperrt */ }
+}
+
+// Erfolge und Zahlen über alle Partien auf diesem Gerät (siehe src/data/medals.js)
+const KEY_RECORDS = storeKey('kronental.records');
+export function loadRecords() {
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY_RECORDS) || '{}');
+    return { games: +r.games || 0, wins: r.wins && typeof r.wins === 'object' ? r.wins : {}, medals: r.medals && typeof r.medals === 'object' ? r.medals : {} };
+  } catch {
+    return { games: 0, wins: {}, medals: {} };
+  }
+}
+export function saveRecords(r) {
+  try { localStorage.setItem(KEY_RECORDS, JSON.stringify(r)); } catch { /* egal */ }
 }
 
 export function clearGame(mode) {

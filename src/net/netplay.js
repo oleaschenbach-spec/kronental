@@ -124,6 +124,7 @@ export class NetPlay {
     this.seen();
     if (m.t === 'state') this.onState(m.g);
     else if (m.t === 'ping') this.onPing(m);
+    else if (m.t === 'answer') this.app.netAnswer(m);
     else if (m.t === 'bye') { this.peerAt = 0; this.tick(); this.app.netPeerLeft(); }
   }
 
@@ -192,6 +193,9 @@ export class NetPlay {
   }
 
   sendState() { if (this.game) this.room.send('state', { g: this.game }); }
+
+  // Antwort auf ein Handelsangebot des Spielers am Zug (n: Nummer des Angebots)
+  answer(n, yes) { this.room.send('answer', { n, yes: !!yes }); }
 
   // Nach jeder Änderung im eigenen Zug: Spielstand an das andere Gerät schicken
   sync() {

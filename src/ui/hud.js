@@ -15,6 +15,8 @@ import { kindOf, C } from '../render/world.js';
 import { CMAP_NAMES, CMAP_TEXT } from '../render/classicmaps.js';
 import { artVersion } from '../pixel/sprites.js';
 import { CWALL_NAMES } from '../pixel/clouds.js';
+import { MEDALS, medalById } from '../data/medals.js';
+import { loadRecords } from '../settings.js';
 
 const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
 const ic = (name, cls = '') => img(iconUrl(name), cls);
@@ -108,6 +110,7 @@ const TEMPLATE = `
     <button class="rbtn" data-act="market" id="marketBtn" title="Auslage ansehen und tauschen">${img(roundButtonUrl('auslage'))}</button>
     <button class="rbtn hidden" data-act="gift" id="giftBtn" title="Dem Partner 1 Rohstoff schicken">${img(roundButtonUrl('geschenk'))}</button>
     <button class="rbtn" data-act="menu" title="Menü">${img(roundButtonUrl('menue'))}</button>
+    <button class="rbtn hidden" data-act="undo" id="undoBtn" title="Rückgängig">${img(roundButtonUrl('zurueck'))}</button>
     <button class="rbtn hidden" data-act="zoomreset" id="zoomBtn" title="Ganzes Spielfeld zeigen">${img(roundButtonUrl('lupe'))}</button>
   </div>
   <div id="buildbar" class="frame"></div>
@@ -128,6 +131,7 @@ const TEMPLATE = `
   <div id="title" class="hidden"></div>
   <div id="toasts"></div>
   <div id="modalwrap" class="hidden"><div id="modal" class="frame"></div></div>
+  <canvas id="fireworks" class="hidden"></canvas>
   <div id="flash"></div>
   <div id="clouds"><img class="cl l" alt=""><img class="cl r" alt=""></div>
   <div id="overlay" class="hidden"></div>
@@ -152,6 +156,7 @@ export class Hud {
       if (!el || el.disabled) return;
       e.stopPropagation();
       this.hideTileInfo();
+      app.sfx.play('click');
       app.action(el.dataset.act, el.dataset);
     });
     // Namen in den Einstellungen: jede Änderung sofort übernehmen, Enter schließt die Tastatur
@@ -310,7 +315,7 @@ export class Hud {
     // Beim Platzieren rutschen die Karten nach unten, damit keine Bauplätze verdeckt sind
     const hand = this.$('hand');
     hand.classList.toggle('low', !!mode && app.targets.length > 0);
-    hand.classList.toggle('hidden', !!app.botRunning);
+    hand.classList.toggle('hidden', !!app.botRunning || !!app.dealView);
     // Viele Karten schieben sich übereinander, damit sie nebeneinander passen
     const n = me.hand.length;
     const ml = n > 1 ? Math.min(4, Math.floor((310 - 70 * n) / (n - 1))) : 4;
@@ -337,6 +342,7 @@ export class Hud {
     et.disabled = !canAct;
     this.netUpdate();
     this.$('tradeBtn').disabled = !canAct;
+    this.$('undoBtn').classList.toggle('hidden', !app.canUndo());
     this.$('marketBtn').disabled = !canAct;
     this.$('giftBtn').classList.toggle('hidden', !(game && ro.coop));
     this.$('giftBtn').disabled = !canAct || !G.canGift(g);
@@ -404,12 +410,13 @@ export class Hud {
   }
 
   // ---------- Großflächige Einblendungen ----------
-  handoff(i, name, cb) {
+  // Gerät weitergeben. t.title / t.hint: eigener Text (z. B. beim Handel)
+  handoff(i, name, cb, t = {}) {
     const o = this.$('overlay');
     o.className = 'handoff';
     const coop = G.rules(this.g).coop;
-    o.innerHTML = `<div class="hbox frame">${img(crestUrl(i), 'bigcrest')}<div class="big">${name} ist am Zug</div><div class="hint">${coop ? 'Gemeinsam für das Tal: Gerät weitergeben und tippen' : 'Gerät weitergeben und tippen'}</div></div>`;
-    o.onclick = () => { o.onclick = null; cb(); };
+    o.innerHTML = `<div class="hbox frame">${img(crestUrl(i), 'bigcrest')}<div class="big">${t.title || `${name} ist am Zug`}</div><div class="hint">${t.hint || (coop ? 'Gemeinsam für das Tal: Gerät weitergeben und tippen' : 'Gerät weitergeben und tippen')}</div></div>`;
+    o.onclick = () => { o.onclick = null; this.app.sfx?.play('click'); cb(); };
   }
 
   // Nacht und Morgen (Einstellung „Schnell“: halb so lang). day = null: ohne Tageszahl (Duell)
@@ -418,7 +425,9 @@ export class Hud {
     o.onclick = null;
     o.className = 'night';
     o.innerHTML = `<div class="stars"></div><div class="sky">${img(moonUrl(), 'moon')}</div><div class="big">Die Nacht vergeht …</div>`;
+    this.app.sfx.play('night');
     setTimeout(() => {
+      this.app.sfx.play('morning');
       o.className = 'dawn';
       o.innerHTML = `<div class="sky">${img(sunUrl(), 'sun')}</div><div class="big">${day ? `Tag ${day}` : 'Ein neuer Morgen'}</div>`;
       this.spinClock();
@@ -435,10 +444,11 @@ export class Hud {
     let i = 0;
     const show = () => {
       const p = pages[i];
-      d.className = p.kind === 'raeuber' || p.kind === 'drache' ? 'evil' : p.kind === 'bot' ? 'bot' : '';
+      d.className = p.kind === 'raeuber' || p.kind === 'drache' ? 'evil' : p.kind === 'bot' ? 'bot' : p.kind === 'tipp' ? 'tipp' : '';
+      this.coachGlow(p.glow || null);
       d.innerHTML = `
         <div class="dtext">
-          <div class="dname">${p.speaker || (p.kind === 'drache' ? 'Der Glutwurm' : 'Herold')}</div>
+          <div class="dname">${p.speaker || (p.kind === 'drache' ? 'Der Glutwurm' : p.kind === 'tipp' ? 'Herold · Lernpartie' : 'Herold')}</div>
           <div class="dtitle">${p.icon ? ic(p.icon) : ''}<span>${p.title}</span></div>
           ${p.text ? `<div class="dline">${p.text}</div>` : ''}
           ${(p.lines || []).map(l => `<div class="dline small">${l}</div>`).join('')}
@@ -455,9 +465,17 @@ export class Hud {
     show();
   }
   heraldOpen() { return !this.$('dialog').classList.contains('hidden'); }
+  modalOpen() { return !this.$('modalwrap').classList.contains('hidden'); }
+  overlayOpen() { return !this.$('overlay').classList.contains('hidden'); }
+  // Lernpartie: ein Teil der Oberfläche leuchtet golden (sel: CSS-Auswahl, null = keiner)
+  coachGlow(sel) {
+    this.root.querySelectorAll('.coach').forEach(el => el.classList.remove('coach'));
+    if (sel) this.root.querySelectorAll(sel).forEach(el => el.classList.add('coach'));
+  }
 
   clouds(mid, done) {
     const c = this.$('clouds'), f = this.set.fast ? 0.6 : 1;
+    this.app.sfx.play('clouds');
     c.style.setProperty('--cd', `${0.55 * f}s`);
     c.classList.add('in');
     setTimeout(() => {
@@ -484,20 +502,93 @@ export class Hud {
   }
   closeModal() { this.$('modalwrap').className = 'hidden'; }
 
+  // Handel: mit der Bank oder (Reiter „Mit …“) mit dem Mitspieler
   tradeModal() {
-    const g = this.g, me = g.players[g.current];
+    const g = this.g, me = g.players[g.current], op = g.players[1 - g.current];
     const t = G.totals(me);
+    const deal = this.trade.tab === 'deal' && G.canDeal(g);
+    const tabs = G.canDeal(g) ? `<div class="gtabs">
+        <button class="gtab ${deal ? '' : 'sel'}" data-act="ttab" data-v="bank">${ic('handel', 'inl')} Mit der Bank</button>
+        <button class="gtab ${deal ? 'sel' : ''}" data-act="ttab" data-v="deal">${ic('tausch', 'inl')} Mit ${op.name}</button></div>` : '';
+    if (deal) {
+      const d = this.trade, to = G.totals(op);
+      const box = (side, src, sel) => `<div class="rrow">${G.RES.map(r => {
+        const n = sel[r] || 0;
+        return `<div class="dcell"><button class="rbox ${n ? 'sel' : ''}" data-act="dplus" data-side="${side}" data-r="${r}" ${src[r] > n ? '' : 'disabled'}>${ic(r)}<b>${n}</b><i>von ${src[r]}</i></button>
+          <button class="dminus" data-act="dminus" data-side="${side}" data-r="${r}" ${n ? '' : 'disabled'}>−</button></div>`;
+      }).join('')}</div>`;
+      const problem = G.offerProblem(g, g.current, d.dgive, d.dget);
+      const empty = !Object.keys(d.dgive).length && !Object.keys(d.dget).length;
+      this.openModal(`
+        <div class="mtitle">${ic('tausch')} Handel mit ${op.name}</div>${tabs}
+        <div class="mtext">Tippe an, was du ${op.name} gibst und was du dafür möchtest. ${G.isBot(g, 1 - g.current) ? `${op.name} entscheidet sofort.` : this.app.net ? `${op.name} sagt auf dem eigenen Gerät Ja oder Nein.` : `Danach gibst du das Gerät kurz an ${op.name}, der Ja oder Nein sagt.`}</div>
+        <div class="lbl">Ich gebe</div>${box('give', t, d.dgive)}
+        <div class="lbl">Ich möchte von ${op.name}</div>${box('get', to, d.dget)}
+        ${problem && !empty ? `<div class="note">${problem}</div>` : ''}
+        <div class="mbtns"><button class="btn" data-act="close">Fertig</button><button class="btn blue" data-act="doffer" ${problem ? 'disabled' : ''}>Anbieten</button></div>`);
+      return;
+    }
     const rate = r => G.tradeRate(g, g.current, r);
     const row = (act, sel, dis, sub) => G.RES.map(r =>
       `<button class="rbox ${sel === r ? 'sel' : ''}" data-act="${act}" data-r="${r}" ${dis(r) ? 'disabled' : ''}>${ic(r)}<b>${t[r]}</b>${sub ? `<i>${sub(r)}</i>` : ''}</button>`).join('');
     const { give, get } = this.trade;
     const ok = give && get && give !== get && t[give] >= rate(give);
     this.openModal(`
-      <div class="mtitle">${ic('handel')} Handel mit der Bank</div>
+      <div class="mtitle">${ic('handel')} Handel mit der Bank</div>${tabs}
       <div class="mtext">Gib gleiche Rohstoffe ab und nimm dir <b>1 beliebigen</b>. Normal 3:1. Handelsflotten (2:1) und die Münzgießerei (Gold 1:1) machen es billiger.</div>
       <div class="lbl">Ich gebe${give ? ` ${rate(give)}×` : ''}</div><div class="rrow">${row('tgive', give, r => t[r] < rate(r), r => `${rate(r)}:1`)}</div>
       <div class="lbl">Ich bekomme 1×</div><div class="rrow">${row('tget', get, r => G.capacity(me, r) < 1 || r === give)}</div>
       <div class="mbtns"><button class="btn" data-act="close">Fertig</button><button class="btn blue" data-act="tradeDo" ${ok ? '' : 'disabled'}>Tauschen</button></div>`);
+  }
+
+  // Rohstoffe eines Angebots als kleine Reihe
+  resList(o) { return Object.entries(o).map(([r, n]) => slot(r, n)).join(''); }
+
+  // Der Mitspieler bekommt ein Angebot und sagt Ja oder Nein
+  offerModal() {
+    const g = this.g, o = g.offer;
+    if (!o) return;
+    const from = g.players[o.from], me = g.players[1 - o.from];
+    const fits = !G.offerProblem(g, o.from, o.give, o.get);
+    this.openModal(`
+      <div class="mtitle">${ic('tausch')} Angebot von ${from.name}</div>
+      <div class="deal">
+        <div class="dside"><div class="lbl">Du bekommst</div><div class="row">${this.resList(o.give)}</div></div>
+        <div class="darrow">${ic('tausch')}</div>
+        <div class="dside"><div class="lbl">Du gibst dafür</div><div class="row">${this.resList(o.get)}</div></div>
+      </div>
+      <div class="lbl">Deine Rohstoffe, ${me.name}</div>
+      <div class="rrow">${G.RES.map(r => `<div class="rbox still">${ic(r)}<b>${G.totals(me)[r]}</b></div>`).join('')}</div>
+      ${fits ? '' : '<div class="warn">Das geht gerade nicht (zu wenig Rohstoffe oder kein Platz).</div>'}
+      <div class="mbtns"><button class="btn" data-act="dno">Nein danke</button><button class="btn blue" data-act="dyes" ${fits ? '' : 'disabled'}>Einverstanden</button></div>`);
+  }
+
+  // Online: Warten auf die Antwort des anderen Geräts
+  offerWaitModal() {
+    const g = this.g, o = g.offer;
+    if (!o) return;
+    const op = g.players[1 - o.from];
+    this.openModal(`
+      <div class="mtitle">${ic('taube')} Angebot an ${op.name}</div>
+      <div class="deal">
+        <div class="dside"><div class="lbl">Du gibst</div><div class="row">${this.resList(o.give)}</div></div>
+        <div class="darrow">${ic('tausch')}</div>
+        <div class="dside"><div class="lbl">Du bekommst</div><div class="row">${this.resList(o.get)}</div></div>
+      </div>
+      <div class="netline wait"><span class="dots"><i></i><i></i><i></i></span><span>Warte auf die Antwort von ${op.name} …</span></div>
+      <div class="mbtns"><button class="btn" data-act="dcancel">Angebot zurückziehen</button></div>`);
+  }
+
+  // Antwort auf ein Angebot: o = g.lastOffer, say: was der Computer dazu sagt
+  dealResultModal(o, say) {
+    const g = this.g, op = g.players[1 - o.from], bot = G.isBot(g, 1 - o.from);
+    const text = o.done ? `${op.name} ist einverstanden. Ihr tauscht:` : o.yes ? 'Der Tausch geht nicht mehr.' : `${op.name} lehnt ab.`;
+    this.openModal(`
+      <div class="mtitle">${ic('tausch')} ${o.done ? 'Handel abgeschlossen' : 'Kein Handel'}</div>
+      <div class="dres">${bot ? img(portraitUrl(`bot-${G.botLevel(g)}`), 'dport') : img(crestUrl(1 - o.from), 'dport')}
+        <div>${say ? `<div class="say">„${say}“</div>` : ''}<div class="mtext">${text}</div>
+        ${o.done ? `<div class="deal small"><div class="row">${this.resList(o.give)}</div><div class="darrow">${ic('tausch')}</div><div class="row">${this.resList(o.get)}</div></div>` : ''}</div></div>
+      <div class="mbtns"><button class="btn blue" data-act="close">Weiter</button></div>`);
   }
 
   // Gelbe Karte: zeigen, was sie macht, dann ausspielen
@@ -821,12 +912,13 @@ export class Hud {
     this.openModal(`
       ${head('Spielen', 'krone')}
       <div class="mlist">
-        ${plankBtn('pclassic', W, 30, 'royal', `${medal('krone')}<span>Klassisch<small>Wie in den Regeln: eine Reihe</small></span>`, 11, 'big')}
-        ${plankBtn('pexp', W, 30, 'wood', `${medal('trank')}<span>Experimentell<small>Freie Fläche, neue Ideen</small></span>`, 12, 'big')}
-        ${plankBtn('psolo', W, 30, 'wood', `${medal('axt')}<span>Allein im Tal<small>Endlos bauen, ohne Gegner</small></span>`, 19, 'big')}
-        ${plankBtn('ponline', W, 30, 'wood', `${medal('taube')}<span>Online<small>Zwei Geräte, mit Raumcode</small></span>`, 20, 'big')}
+        ${plankBtn('ptut', W, 28, loadRecords().games ? 'wood' : 'royal', `${medal('lehrer')}<span>Lernpartie<small>Schritt für Schritt erklärt</small></span>`, 24, 'big')}
+        ${plankBtn('pclassic', W, 28, loadRecords().games ? 'royal' : 'wood', `${medal('krone')}<span>Klassisch<small>Wie in den Regeln: eine Reihe</small></span>`, 11, 'big')}
+        ${plankBtn('pexp', W, 28, 'wood', `${medal('trank')}<span>Experimentell<small>Freie Fläche, neue Ideen</small></span>`, 12, 'big')}
+        ${plankBtn('psolo', W, 28, 'wood', `${medal('axt')}<span>Allein im Tal<small>Endlos bauen, ohne Gegner</small></span>`, 19, 'big')}
+        ${plankBtn('ponline', W, 28, 'wood', `${medal('taube')}<span>Online<small>Zwei Geräte, mit Raumcode</small></span>`, 20, 'big')}
       </div>
-      <div class="mbtns">${plankBtn('close', 72, 22, 'wood', '<span>Zurück</span>', 13)}</div>`, 'narrow');
+      <div class="mbtns">${plankBtn('close', 72, 22, 'wood', '<span>Zurück</span>', 13)}${plankBtn('medals', 72, 22, 'wood', `${ic('ruhm')}<span>Erfolge</span>`, 25)}</div>`, 'narrow');
   }
 
   // Eine Spielart: gespeichertes Spiel fortsetzen oder neu beginnen
@@ -942,6 +1034,7 @@ export class Hud {
         ${plankBtn('close', W, 26, 'royal', `${medal('pfeil')}<span>Weiterspielen</span>`, 5)}
         ${plankBtn('rules', W, 24, 'wood', `${medal('buch')}<span>Regeln</span>`, 6)}
         ${plankBtn('settings', W, 24, 'wood', `${medal('zahnrad')}<span>Einstellungen</span>`, 7)}
+        ${plankBtn('medals', W, 24, 'wood', `${medal('ruhm')}<span>Erfolge</span>`, 9)}
         ${plankBtn('tomenu', W, 24, 'wood', `${medal('stadt')}<span>Hauptmenü</span>`, 8)}
       </div>
       <div class="note">${this.app.net ? `Online im Raum <b>${this.app.net.code}</b>. Die Partie bleibt auf beiden Geräten gespeichert.` : 'Das Spiel wird nach jedem Schritt automatisch gespeichert.'}</div>`, 'narrow');
@@ -972,8 +1065,10 @@ export class Hud {
       <div class="sgrid">
         <div class="spanel">
           <div class="shead">Kartenbilder</div>
-          <div class="snote">Jedes Gebäude und jede Figur gibt es in 3 Versionen.</div>
           <div class="srow2">${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
+          <div class="shead tonhead">Ton</div>
+          <div class="vtiles ton">${[['music', 'note', 'Musik'], ['sound', 'glocke', 'Klänge']].map(([k, icn, label]) =>
+            `<button class="vtile ${s[k] ? 'sel' : ''}" data-act="set" data-k="${k}" data-v="${!s[k]}">${ic(icn)}<span>${label}: <b>${s[k] ? 'An' : 'Aus'}</b></span></button>`).join('')}</div>
         </div>
         <div class="spanel">
           <div class="shead">Wolken beim Spielerwechsel</div>
@@ -1159,25 +1254,114 @@ export class Hud {
       <div class="ncol">${inner}<div class="mbtns">${plankBtn('tomenu', 84, 22, 'wood', '<span>Hauptmenü</span>', 8)}</div></div></div>`;
   }
 
-  winner(i, name) {
-    const g = this.g, ro = G.rules(g);
-    if (i === G.TEAM_WIN || i === G.TEAM_LOST) {
-      const won = i === G.TEAM_WIN;
-      this.openModal(`
-        <div class="win"><div class="crests">${img(crestUrl(0), 'bigcrest')}${img(crestUrl(1), 'bigcrest')}</div>
-        <div class="mtitle">${won ? 'Gemeinsam geschafft: Das Tal blüht!' : 'Die Unruhe ist zu groß geworden'}</div>
-        <div class="mtext">${won ? `${ic('krone')} ${G.teamScore(g)} von ${G.teamGoal(g)} Punkten.` : `${ic('unruhe')} Das Volk hat sich erhoben. Ihr hattet ${G.teamScore(g)} von ${G.teamGoal(g)} Punkten. Versucht es noch einmal!`}</div></div>
-        <div class="mbtns"><button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button></div>`);
-      return;
-    }
-    const bot = G.isBot(g, i), net = this.app.net;
+  // Spielende: Feuerwerk, Rückblick auf die Partie und neue Erfolge (medals: neue Medaillen)
+  winner(i, name, medals = []) {
+    const g = this.g, ro = G.rules(g), net = this.app.net;
+    const team = i === G.TEAM_WIN || i === G.TEAM_LOST;
+    const happy = team ? i === G.TEAM_WIN : net ? i === net.seat : !G.isBot(g, i);
+    this.app.sfx.play(happy ? 'win' : 'lose');
+    if (happy) this.fireworks();
+    const bot = !team && G.isBot(g, i);
     const btns = !net ? '<button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="newgame">Neues Spiel</button>'
       : net.role === 'host' ? '<button class="btn" data-act="tomenu">Hauptmenü</button><button class="btn blue" data-act="netagain">Noch eine Partie</button>'
       : '<button class="btn" data-act="tomenu">Hauptmenü</button>';
+    const top = team
+      ? `<div class="crests">${img(crestUrl(0), 'bigcrest')}${img(crestUrl(1), 'bigcrest')}</div><div class="wt">
+        <div class="mtitle">${i === G.TEAM_WIN ? 'Gemeinsam geschafft: Das Tal blüht!' : 'Die Unruhe ist zu groß geworden'}</div>
+        <div class="mtext">${i === G.TEAM_WIN ? `${ic('krone')} ${G.teamScore(g)} von ${G.teamGoal(g)} Punkten.` : `${ic('unruhe')} Das Volk hat sich erhoben. Ihr hattet ${G.teamScore(g)} von ${G.teamGoal(g)} Punkten. Versucht es noch einmal!`}</div></div>`
+      : `${img(crestUrl(i, bot ? G.botLevel(g) : null), 'bigcrest')}<div class="wt"><div class="mtitle">${name} wird Herzog von Kronental!</div>
+        <div class="mtext">${ro.tal ? `${ic('ruhm')} ${G.fame(g, i)} Ruhm` : `${ic('krone')} ${G.vp(g, i)} Siegpunkte`}${bot ? '. Beim nächsten Mal klappt es!' : net && i === net.seat ? '. Glückwunsch!' : ''}</div></div>`;
     this.openModal(`
-      <div class="win">${img(crestUrl(i, bot ? G.botLevel(g) : null), 'bigcrest')}<div class="mtitle">${name} wird Herzog von Kronental!</div>
-      <div class="mtext">${ro.tal ? `${ic('ruhm')} ${G.fame(g, i)} Ruhm` : `${ic('krone')} ${G.vp(g, i)} Siegpunkte`}${bot ? '. Beim nächsten Mal klappt es!' : net && i === net.seat ? '. Glückwunsch!' : ''}</div>
-      ${net && net.role === 'guest' ? `<div class="note">${g.players[0].name} kann eine neue Partie im selben Raum beginnen.</div>` : ''}</div>
-      <div class="mbtns">${btns}</div>`);
+      <div class="win wrow">${top}</div>
+      <div class="wcols">${this.recap(g)}
+      ${medals.length ? `<div class="newmedals"><div class="lbl">Neue Erfolge</div>${medals.map((id, k) => { const m = medalById(id); return `<div class="nmedal" style="animation-delay:${2.6 + k * 0.25}s">${ic('medaille')}<span><b>${m.name}</b><small>${m.text}</small></span></div>`; }).join('')}</div>` : ''}</div>
+      ${net && net.role === 'guest' && !team ? `<div class="note">${g.players[0].name} kann eine neue Partie im selben Raum beginnen.</div>` : ''}
+      <div class="mbtns">${btns}</div>`, medals.length ? 'xwide' : 'wide');
+    if (medals.length) setTimeout(() => this.app.sfx.play('medal'), 2600);
+  }
+
+  // Rückblick: was beide Spieler in dieser Partie geschafft haben
+  recap(g) {
+    const P = g.players, ro = G.rules(g), st = i => (g.stats && g.stats[i]) || {};
+    const count = (i, t) => Object.values(P[i].grid).filter(c => c.type === t).length;
+    const rows = [
+      [ro.tal ? 'ruhm' : 'krone', ro.tal ? 'Ruhm' : 'Siegpunkte', i => (ro.tal ? G.fame(g, i) : G.vp(g, i))],
+      ['haus', 'Siedlungen', i => count(i, 'settlement')],
+      ['stadt', ro.castles ? 'Städte / Burgen' : 'Städte', i => (ro.castles ? `${count(i, 'city')} / ${count(i, 'castle')}` : count(i, 'city'))],
+      ['karte', 'Ausbauten', i => count(i, 'building')],
+      ['schwert', 'Ritterstärke', i => G.strength(P[i])],
+      ['handel', 'Handelspunkte', i => G.tradePoints(P[i])],
+      ['getreide', 'Geerntet', i => st(i).harvest || 0],
+      ['raeuber', 'An Räuber verloren', i => st(i).robbed || 0],
+      ['tausch', 'Handel (Bank / Mitspieler)', i => `${st(i).trades || 0} / ${st(i).deals || 0}`],
+    ];
+    const better = (a, b) => (typeof a === 'number' && typeof b === 'number' && a !== b ? (a > b ? 0 : 1) : -1);
+    return `<div class="recap"><div class="lbl">Rückblick nach ${Math.ceil(g.day / 2)} Zügen</div>
+      <table><tr><th></th><th>${img(crestUrl(0, G.isBot(g, 0) ? G.botLevel(g) : null), 'rcrest')}${P[0].name}</th><th>${img(crestUrl(1, G.isBot(g, 1) ? G.botLevel(g) : null), 'rcrest')}${P[1].name}</th></tr>
+      ${rows.map(([icon, label, f]) => {
+        const a = f(0), b = f(1), w = label === 'An Räuber verloren' ? better(b, a) : better(a, b);
+        return `<tr><td>${ic(icon, 'inl')} ${label}</td><td class="${w === 0 ? 'best' : ''}">${a}</td><td class="${w === 1 ? 'best' : ''}">${b}</td></tr>`;
+      }).join('')}</table></div>`;
+  }
+
+  // Alle Erfolge auf diesem Gerät
+  medalsModal() {
+    const rec = loadRecords(), have = MEDALS.filter(m => rec.medals[m.id]).length;
+    const w = rec.wins || {};
+    this.openModal(`
+      ${head('Erfolge', 'ruhm')}
+      <div class="mtext">${have} von ${MEDALS.length} Medaillen · ${rec.games} Partie${rec.games === 1 ? '' : 'n'} gespielt · Siege gegen Grete ${w.easy || 0}, Anselm ${w.medium || 0}, Raban ${w.hard || 0}${w.online ? `, online ${w.online}` : ''}</div>
+      <div class="medals">${MEDALS.map(m => `<div class="mdl ${rec.medals[m.id] ? 'on' : ''}">${ic(rec.medals[m.id] ? 'medaille' : 'medaille0')}<span><b>${m.name}</b><small>${m.text}</small></span></div>`).join('')}</div>
+      <div class="mbtns">${plankBtn(this.app.screen === 'game' ? 'back' : 'tplay', 72, 22, 'royal', '<span>Zurück</span>', 13)}</div>`, 'xwide');
+  }
+
+  // Feuerwerk über dem Bildschirm (kleine Pixel, einige Sekunden lang)
+  fireworks() {
+    const cv = this.$('fireworks'), { w, h } = this.app;
+    cv.width = w; cv.height = h;
+    cv.classList.remove('hidden');
+    const x = cv.getContext('2d');
+    const COLS = [['#fff6c0', '#ffd84a', '#f0b42c'], ['#ffd0c8', '#e8504a', '#a83028'], ['#d8e8ff', '#6c92f2', '#3e64d0'], ['#e8ffd8', '#8ad86a', '#4a9a3a'], ['#ffffff', '#ffe0f0', '#ffb0d0']];
+    const rockets = [], parts = [];
+    let t0 = performance.now(), last = t0, launched = 0;
+    cancelAnimationFrame(this.fwRaf);
+    const step = now => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const age = (now - t0) / 1000;
+      if (age < 5 && launched < age * 2.4 + 1) {
+        launched++;
+        rockets.push({ x: w * (0.12 + Math.random() * 0.76), y: h + 2, vy: -(h * 0.75 + Math.random() * h * 0.35), top: h * (0.12 + Math.random() * 0.35), col: COLS[Math.floor(Math.random() * COLS.length)] });
+      }
+      x.clearRect(0, 0, w, h);
+      for (let k = rockets.length - 1; k >= 0; k--) {
+        const r = rockets[k];
+        r.y += r.vy * dt; r.vy *= 0.985;
+        x.fillStyle = '#fff4d6'; x.fillRect(Math.round(r.x), Math.round(r.y), 1, 2);
+        x.fillStyle = '#f0b42c'; x.fillRect(Math.round(r.x), Math.round(r.y) + 2, 1, 2);
+        if (r.y <= r.top) {
+          rockets.splice(k, 1);
+          const n = 28 + Math.floor(Math.random() * 16);
+          for (let j = 0; j < n; j++) {
+            const a = (j / n) * Math.PI * 2 + Math.random() * 0.2, sp = 30 + Math.random() * 45;
+            parts.push({ x: r.x, y: r.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1 + Math.random() * 0.6, max: 1.7, col: r.col });
+          }
+          this.app.sfx.play('click');
+        }
+      }
+      for (let k = parts.length - 1; k >= 0; k--) {
+        const p = parts[k];
+        p.life -= dt;
+        if (p.life <= 0) { parts.splice(k, 1); continue; }
+        p.vy += 40 * dt; p.vx *= 0.97; p.vy *= 0.97;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        const f = p.life / p.max;
+        x.fillStyle = f > 0.6 ? p.col[0] : f > 0.3 ? p.col[1] : p.col[2];
+        const sz = f > 0.7 ? 2 : 1;
+        if (f > 0.15 || (Math.floor(now / 80) + k) % 2) x.fillRect(Math.round(p.x), Math.round(p.y), sz, sz);
+      }
+      if (age < 5 || rockets.length || parts.length) this.fwRaf = requestAnimationFrame(step);
+      else cv.classList.add('hidden');
+    };
+    this.fwRaf = requestAnimationFrame(step);
   }
 }

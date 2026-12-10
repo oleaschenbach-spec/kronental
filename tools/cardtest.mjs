@@ -49,6 +49,15 @@ function hand(g, i, id) {
   P(g, i).hand.push(id);
   return P(g, i).hand.length - 1;
 }
+// Dafür sorgen, dass diese Karten im Stapel liegen (und nicht zufällig in der Auslage)
+function inDeck(g, ...ids) {
+  for (const id of ids) {
+    if (g.deck.includes(id)) continue;
+    const m = g.market.indexOf(id), k = g.deck.findIndex(c => !ids.includes(c));
+    if (m < 0) throw new Error('Karte nicht in der Auslage: ' + id);
+    [g.market[m], g.deck[k]] = [g.deck[k], g.market[m]];
+  }
+}
 // Ausbau direkt hinlegen (ohne Kosten), Karte kommt aus dem Stapel
 function put(g, i, id, x, y) {
   const idx = hand(g, i, id);
@@ -262,6 +271,7 @@ section('Handkarten, Auslage, Tauschen, Stapel durchsuchen');
 }
 {
   const g = fresh(1);
+  inDeck(g, 'denkmal', 'kirche');
   eq('Stapel durchsuchen kostet 2', G.searchCost(g, 0), 2);
   check('Durchsuchen geht beim Nachziehen', G.canSearch(g, 0) && G.startSearch(g));
   const o = G.pickOptions(g, 0);
@@ -283,6 +293,7 @@ section('Handkarten, Auslage, Tauschen, Stapel durchsuchen');
   put(g, 0, 'rathaus', 6, 5);
   eq('Mit 2 Rathäusern ist es frei', G.searchCost(g, 0), 0);
   P(g).hand = []; g.deck.push('denkmal');
+  inDeck(g, 'zunft');
   G.startSearch(g); G.resolvePick(g, 0, 'zunft');
   eq('Frei: Karte sofort auf der Hand', [P(g).hand, P(g).picks.length], [['zunft'], 0]);
   const g2 = fresh(0); g2.deck.push(...P(g2).hand); 
