@@ -172,7 +172,7 @@ Es gibt **keinen Neustart**. Man spielt immer in demselben Tal weiter. Der lange
 
 | Rang | Aufträge (Beispiele) | Neu freigeschaltet |
 |---|---|---|
-| **Freiherr** (Lichtung) | 10 Einwohner, 3 Gebäude, einen Winter ohne Hunger | Straßen, zweite Siedlung |
+| **Freiherr** (Lichtung) | 10 Einwohner, 3 Gebäude, 3 Tage am Stück ohne Hunger | Straßen, zweite Siedlung |
 | **Graf** | erste Stadt, 30 Einwohner, 500 Taler auf einmal | Städte, rote Gebäude, Marktfrau Berta, Forschung |
 | **Markgraf** | 3 Werkstätten, 50 Bretter liefern, Räuber 3-mal abgewehrt | Werkstätten, Warenketten, Roden (Ring 1), Vogt Konrad |
 | **Herzog** | Drachen abwehren, 80 Einwohner, Hafen | Burgen, violette Gebäude, Handelsrouten, Roden (Ring 2) |
