@@ -478,9 +478,19 @@ Zwei Spieler spielen auf zwei Geräten gegeneinander, auch in verschiedenen WLAN
 
 ## 12n. Der Fürstenhof: eigener Incremental-Modus (Dezember 2026)
 
-Ein **ganz eigener Modus** (*Entscheidung des Nutzers*), unabhängig vom Kartenspiel: „Spielen“ → „Der Fürstenhof“. Man erntet selbst durch Antippen, verkauft am Markt für **Taler** und kauft im **Baumeister-Laden** Land, Orte und die Gebäude aus dem Kartenspiel. Einwohner arbeiten auf den Feldern von selbst und müssen essen, auch wenn die App zu ist, arbeitet das Tal (halb so schnell) weiter. Das ganze Konzept (Verwalter mit Regeln, Forschung, Werkstätten, Ereignisse mit Drache, Krönung nach etwa 5 Stunden) und was davon schon gebaut ist, steht in [INCREMENTAL.md](INCREMENTAL.md).
+Ein **ganz eigener Modus** (*Entscheidung des Nutzers*), unabhängig vom Kartenspiel: „Spielen“ → „Der Fürstenhof“. **Kein Clicker- und kein Idle-Spiel** (*Wunsch des Nutzers*): Die Zeit vergeht in **Tagen mit fester Länge** wie in Stardew Valley (6 bis 2 Uhr, etwa 5 Minuten, im Menü 3, 5 oder 8 Minuten). Man sieht die Tageszeit **am Licht** (Morgenrot mit Nebel, Tag, Abendgold, Dämmerung, Nacht mit leuchtenden Fenstern und Laternen). Die Zeit läuft nur, solange gespielt wird und kein Fenster offen ist, **kein Ertrag, während die App zu ist**.
 
-**Technik:** Regeln in `src/logic/hof.js` (ohne Grafik und DOM), Laden, Preise und Ziele in `src/data/hof.js`, Bildschirm in `src/ui/hof.js`, neue Symbole in `src/pixel/hof.js`, Spielstand `kronental.hof` (`loadHof`/`saveHof` in `src/settings.js`). Die Welt zeichnet `src/render/world.js` wie im übrigen Spiel (freie Fläche), die goldenen Punkte an einer Landschaft zeigen hier die Arbeiter. Simulation: `npm run hofsim` (läuft auch in `npm run check`).
+- **Arbeit:** Von 8 bis 18 Uhr füllt jeder Arbeiter alle 2 Stunden einen **Korb** (ein kleiner Kreis auf dem Feld zeigt den Fortschritt). Ein Korb hat 1 Rohstoff, ein passendes Gebäude daneben legt +1 je Stufe dazu (nur das beste zählt).
+- **Mithelfen:** Der Fürst hat jeden Tag **3 Taten**: Eine Landschaft bringt sofort einen Korb (*Wunsch des Nutzers*).
+- **Marktkarren:** Rohstoffe kommen tagsüber auf den Karren und werden **über Nacht** verkauft, die Taler gibt es am Morgen.
+- **Schlafen gehen** ab 18 Uhr, um 2 Uhr endet der Tag von selbst. Tage überspringen gibt es nicht, jeder Tag wird erlebt (*Wunsch des Nutzers*).
+- **Nacht-Bericht:** Ernte, Verkauf, **Essen** (1 Getreide je Einwohner, im Winter 2; fehlt etwas, wird am nächsten Tag halb so schnell gearbeitet), **Zuzug** (satt und Getreide übrig: 1 neuer Einwohner je Siedlung mit freiem Platz, 5 Plätze je Siedlung, im Winter niemand).
+- **Jahreszeiten** mit je 7 Tagen: Frühling Weiden doppelt, Sommer Goldflüsse doppelt, Herbst Äcker doppelt, Winter Wälder doppelt und Äcker und Weiden ruhen.
+- **Laden:** Land, Straßen, Siedlungen, Verdoppler-Gebäude und Lager, jedes weitere Stück etwas teurer, Gebäude bis Stufe 5. 12 Ziele für die ersten Tage, das letzte ist ein Winter ohne Hunger.
+
+Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werkstätten, Ereignisse mit Drache, Prüfungen des Königs) und die Bauschritte stehen in [INCREMENTAL.md](INCREMENTAL.md). Gebaut ist Bauschritt 1 (Tage, Licht, Mithelfen, Marktkarren, Nacht-Bericht, Jahreszeiten). Ein Spielstand der ersten Fassung (Echtzeit) wird beim Laden umgewandelt.
+
+**Technik:** Regeln in `src/logic/hof.js` (ohne Grafik und DOM), Laden, Preise und Ziele in `src/data/hof.js`, Bildschirm in `src/ui/hof.js`, neue Symbole in `src/pixel/hof.js`, Spielstand `kronental.hof` (`loadHof`/`saveHof` in `src/settings.js`). Die Welt zeichnet `src/render/world.js` wie im übrigen Spiel (freie Fläche), die goldenen Punkte an einer Landschaft zeigen hier die Arbeiter, das Licht zur Uhrzeit zeichnet `World.drawDay`. Simulation: `npm run hofsim` (ein Computer spielt 3 Jahre, läuft auch in `npm run check`).
 
 ---
 

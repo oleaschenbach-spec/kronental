@@ -1,349 +1,303 @@
-# Kronental – Konzept „Der Fürstenhof“ (Incremental-Modus)
+# Kronental – Konzept „Der Fürstenhof“, Fassung 3 (Tage mit echter Uhrzeit)
 
-Stand: Dezember 2026. **Gebaut sind Teile der Schritte 1 bis 4** (siehe Abschnitt 0). Alle Zahlen sind erste Vorschläge. Sie werden mit einer eigenen Simulation eingestellt (`npm run hofsim`), so wie die Regeln im Kartenspiel.
+Stand: Dezember 2026. **Bauschritt 1 ist gebaut** (Tage mit Uhr und Licht, Mithelfen, Marktkarren, Nacht-Bericht, Jahreszeiten, Essen und Zuzug). Die weiteren Schritte stehen in Abschnitt 13. Alle Zahlen sind erste Vorschläge und werden mit der Simulation (`npm run hofsim`) eingestellt.
 
-**Gewählt hat der Nutzer:**
-- Ein **ganz eigener Modus**, unabhängig vom Kartenspiel (eigener Knopf im Startbild, eigener Spielstand).
-- Die **Gebäude aus dem Kartenspiel bleiben**, aber man bekommt sie nicht über Handkarten, sondern **kauft sie im Shop**.
-- Man soll **automatisieren** können: Am Anfang macht man alles selbst, am Ende läuft das Tal fast allein und man plant nur noch.
+**Entscheidungen des Nutzers:**
+- Ein **ganz eigener Modus** neben dem Kartenspiel. Name: **„Der Fürstenhof“**.
+- Die **Gebäude aus dem Kartenspiel** bleiben, man **kauft sie im Laden** mit **Talern**.
+- Man soll **automatisieren** können.
+- Die Einwohner **müssen essen**. Der **Drache** kommt vor.
+- **Neu (Fassung 3):** Es soll **kein Clicker- und kein Idle-Spiel** sein. Also:
+  - **kein Ertrag, während die App zu ist**
+  - **keine riesigen Zahlen** (keine Millionen, keine explodierenden Multiplikatoren)
+  - die Zeit vergeht in **Tagen mit fester Länge** (*Wunsch des Nutzers, wie in Stardew Valley*): Ein Tag dauert etwa **5 Minuten** echte Zeit, man sieht die Tageszeit **am Licht** (Morgen, Mittag, Abend, Nacht). Die Zeit läuft nur, solange man spielt. Mehrere Tage ergeben eine Jahreszeit.
+- Bleiben sollen: **immer weiter wachsen**, **automatisieren**, **Laden mit Gebäuden**.
 
-**Entscheidungen des Nutzers zu den offenen Fragen (Dezember 2026):**
-- Der Name bleibt **„Der Fürstenhof“**.
-- Im Laden bezahlt man mit **Talern** (manche Dinge kosten zusätzlich Rohstoffe).
-- Die Einwohner **müssen essen** (Getreide).
-- Der **Drache** kommt im Fürstenhof vor.
-- Die **erste Krönung** soll nach etwa **5 Stunden** Spielzeit möglich sein.
+- **Antworten auf die offenen Fragen (Dezember 2026):** 5 Minuten pro Tag und 7 Tage pro Jahreszeit passen. Kein Neustart. Der Fürst darf **mithelfen** (ein paar Taten pro Tag). Marktpreise dürfen schwanken. **Jeden Tag selbst erleben**, also kein „Bis Sonntag schlafen“. Hunger (am nächsten Tag halbe Arbeit) ist gut so.
 
 ---
 
-## 0. Was schon gebaut ist (erste spielbare Version)
+## 0. Was im Spiel steckt und was sich ändert
 
-- **Startbild:** „Spielen“ → „Der Fürstenhof“ → „Fortsetzen“ oder „Neu beginnen“. Eigener Spielstand (`kronental.hof`), wird alle 10 Sekunden und beim Schließen gespeichert.
-- **Start:** Lichtung mit Siedlung (3 Einwohner), Wald, Acker, Straße und 30 Getreide. Der Herold erklärt das Wichtigste.
-- **Antippen** einer Landschaft erntet (mit Verdopplern daneben mehr) und öffnet ein kleines Fenster mit Ertrag und Arbeitern (+ und −, bis zu 3 je Landschaft). Die goldenen Punkte an der Landschaft zeigen die Arbeiter.
-- **Einwohner** ernten alle 4 Sekunden 1 Rohstoff und essen 1 Getreide pro Minute. Ohne Getreide arbeiten alle halb so schnell.
-- **Markt:** Rohstoffe einzeln (Hälfte oder alles) oder alle auf einmal verkaufen („Alles verkaufen“ lässt Getreide für 5 Minuten übrig). Preise: Holz und Getreide 1, Lehm und Wolle 2, Erz 4 Taler.
-- **Laden** mit drei Reitern: *Land* (Wald, Acker, Hügelland, Weide, Gebirge), *Orte* (Straße, Siedlung), *Gebäude* (Sägewerk, Getreidemühle, Ziegel-Brennerei, Woll-Manufaktur, Eisengießerei, Befestigtes Lager). Jedes weitere Stück kostet mehr. Was noch gesperrt ist, steht dunkel da, mit dem Hinweis, ab wie vielen verdienten Talern es kommt.
-- **Ausbauen:** Gebäude antippen, bis Stufe 10. Verdoppler: Stufe 1 ×2, jede weitere Stufe +50 %. Lager: +100 Platz je Stufe (am Anfang passen 100 von jedem Rohstoff hinein).
-- **Bauregeln:** Landschaften und Gebäude neben einer Siedlung (auch schräg), Straßen an Straßen oder Siedlungen, Siedlungen an einer Straße mit einem Feld Abstand zu anderen Siedlungen.
-- **Ohne dich:** Beim Öffnen wird die verpasste Zeit nachgeholt (halb so schnell, höchstens 8 Stunden), der Herold sagt, was geerntet wurde und ob das Lager voll war.
-- **10 Ziele** für den Anfang (unten links), jedes mit einer kleinen Belohnung in Talern.
-- **Simulation** `tools/hofsim.mjs` (in `npm run check`): ein Computer spielt 3 Stunden, prüft, dass nichts kaputtgeht, die ersten 8 Ziele in der ersten Stunde und 5.000 Taler in 3 Stunden schaffbar sind, und dass 8 Stunden Abwesenheit richtig nachgerechnet werden.
+Die erste Version (Dezember 2026) läuft in Echtzeit: Antippen erntet, Einwohner ernten alle 4 Sekunden, offline läuft das Tal weiter. **Das wird umgebaut:**
 
-**Noch nicht gebaut:** Städte und rote Gebäude, Verwalter mit Regeln, Forschung, Werkstätten und Waren, Ereignisse (Räuber, Drache, Jahreszeiten ...), Hafen und Handelsrouten, Roden, Krönung. Die Zahlen für das Tempo bis zur Krönung (5 Stunden) werden eingestellt, wenn die Krönung gebaut wird.
+| Bisher | Neu |
+|---|---|
+| Echtzeit ohne Tageszeit, offline läuft es weiter | Tage mit 5 Minuten, Licht von Morgen bis Nacht, die Zeit steht, wenn die App zu ist oder ein Fenster offen ist |
+| Antippen erntet | Antippen öffnet Info und Arbeiter, dazu **3 Taten pro Tag** („Mithelfen“: die Landschaft bringt sofort einen Korb) |
+| Offline-Ertrag | gibt es nicht mehr |
+| Preise wachsen 15 % je Stück, Stufen bis 10 | wenige, klare Stufen (1 bis 5) mit sichtbarem Unterschied |
+| 10 Ziele mit Talern | Kapitel mit Aufträgen des Königs |
+
+Was bleibt: Lichtung und Raster, Laden mit Reitern, Gebäude aus dem Kartenspiel, Nachbarschaft (Verdoppler wirken auf Felder daneben), Einwohner und Essen, Markt, Lager, Herold, eigener Spielstand. Der jetzige Spielstand wird beim Umbau umgewandelt (Gebautes bleibt stehen).
 
 ---
 
 ## 1. Die Idee in drei Sätzen
 
-Du bekommst eine kleine Lichtung im Kronental mit einem Wald, einem Acker und einer Hütte. Am Anfang tippst du selbst, um zu ernten und auf dem Markt zu verkaufen. Mit dem Geld kaufst du im **Baumeister-Laden** Landschaften, Gebäude und Leute, bis dein Tal von selbst wächst, und lässt dich am Ende zum Herzog **krönen**, um mit Kronjuwelen noch größer neu anzufangen.
+Du bist Fürst über ein kleines Tal und führst es **Tag für Tag**: Am Morgen geht die Sonne auf, deine Einwohner ziehen auf die Felder, am Abend leuchten die Laternen, und in der Nacht berichtet der Herold, was der Tag gebracht hat. Du entscheidest, wer wo arbeitet, was gebaut, was verkauft und was für den Winter eingelagert wird. So wächst dein Tal von einer Lichtung zu einem Herzogtum, und **Verwalter** nehmen dir die immer gleichen Handgriffe ab, damit du dich um die großen Entscheidungen kümmern kannst.
 
-**Was das Spiel besonders macht** (im Vergleich zu anderen Klickspielen):
-- **Wo** du ein Gebäude hinstellst, ist wichtig. Ein Sägewerk wirkt nur auf die Wälder direkt daneben, so wie im Kartenspiel. Gutes Planen schlägt bloßes Kaufen.
-- Die Automatik baust du **selbst zusammen**, mit einfachen Regeln für deine Verwalter („Wenn mehr als 200 Holz, verkaufe die Hälfte“).
-- Man **sieht** das Wachsen: Leute laufen, Wagen fahren, Rauch steigt auf, die Welt bleibt das bekannte Kronental von oben.
+**Was es von einem Clicker unterscheidet:** Man tippt nicht, um zu ernten. Jeder Tag ist eine kleine Planungsaufgabe, und die Zeit läuft nur, solange man spielt (keine Ernte im Hintergrund). Die Zahlen bleiben überschaubar (Dutzende bis wenige Tausend), Wachstum heißt **mehr Land, mehr Leute, bessere Gebäude und neue Möglichkeiten**, nicht ×1000.
 
 ---
 
-## 2. Die Währungen
+## 2. Ein Tag im Tal (etwa 5 Minuten)
 
-| Name | Woher | Wofür |
-|---|---|---|
-| **Holz, Lehm, Wolle, Getreide, Erz, Gold** | Landschaften | Bauen, verarbeiten, verkaufen |
-| **Taler** (Silbermünzen) | Verkauf auf dem Markt | Hauptwährung im Shop |
-| **Waren** (Bretter, Ziegel, Tuch, Brot, Eisen) | Werkstätten verarbeiten Rohstoffe | Große Gebäude, Verkauf für viel mehr Taler |
-| **Einwohner** | Siedlungen und Städte, brauchen Brot oder Getreide | Arbeiten auf Landschaften und in Werkstätten |
-| **Wissen** | Kloster und Bibliothek | Forschung (neue Dinge freischalten) |
-| **Ruhm** | Meilensteine, Statue, Drache, Aufträge | Zeigt den Fortschritt, bestimmt die Kronjuwelen |
-| **Kronjuwelen** | Krönung (Neustart) | Dauerhafte Verbesserungen in der Schatzkammer |
+*Wunsch des Nutzers:* Die Zeit läuft wie in Stardew Valley. Jeder Tag hat eine feste echte Länge, und man sieht die Tageszeit am Licht.
 
-Gold ist wie im Kartenspiel etwas Besonderes: Es wird nicht verkauft, sondern in der **Münzgießerei** zu vielen Talern geprägt oder für seltene Dinge gebraucht.
+### Die Uhr
+- Ein Tag geht von **6 Uhr morgens bis 2 Uhr nachts** (20 Stunden im Spiel) und dauert etwa **5 Minuten** echte Zeit. Eine Stunde im Spiel sind also etwa 15 Sekunden.
+- In den Einstellungen wählbar: *gemütlich* (8 Minuten), *normal* (5 Minuten), *flott* (3 Minuten).
+- Oben rechts steht die Uhr (die runde Uhr gibt es schon im Kartenspiel): „Frühling, Tag 3 · 14:20“.
+- **Die Zeit steht still**, wenn die App zu ist, wenn ein Fenster offen ist (Laden, Markt, Verwalter, Forschung) und während der Herold spricht. Man kann also in Ruhe planen, nichts läuft davon.
+- Ein **Kalender** zeigt die Tage der Jahreszeit mit besonderen Tagen (Markttag, Turnier, Erntefest, Drache).
 
----
-
-## 3. Der Kreislauf
-
-```
-Landschaften  →  Rohstoffe  →  (Werkstatt)  →  Waren
-                     ↓                           ↓
-                   Markt  ←──────────────────────┘
-                     ↓
-                   Taler  →  Baumeister-Laden  →  mehr Landschaften, Gebäude, Leute
-                                                        ↓
-                                              alles läuft schneller
-```
-
-Darüber liegen drei Zeitebenen:
-- **Sekunden:** Ernten, verkaufen, Räuber antippen.
-- **Minuten:** Im Shop einkaufen, Gebäude stellen, ausbauen, Verwalter einstellen.
-- **Stunden:** Forschung, neue Gebiete roden, auf die Krönung hinarbeiten.
-
----
-
-## 4. Die vier Stufen der Automatik
-
-Das Herz des Modus. Jede Stufe nimmt dir eine Arbeit ab und gibt dir dafür eine neue, größere Entscheidung.
-
-### Stufe 1: Von Hand
-- Antippen einer Landschaft erntet 1 Rohstoff (kleines Holzscheit fliegt in die Leiste).
-- Antippen des **Marktstands** verkauft deinen Vorrat (du wählst, was).
-- Dauert nur die ersten paar Minuten, damit man das Spiel kennenlernt.
-
-### Stufe 2: Arbeiter
-- Jede Siedlung bringt **Einwohner**. Du ziehst sie mit dem Finger auf eine Landschaft, dann erntet sie von selbst.
-- Pro Landschaft passen 3 Arbeiter (mit Ausbau mehr). Ein Arbeiter erntet alle 4 Sekunden.
-- Einwohner brauchen Essen: pro 10 Einwohner 1 Getreide pro Minute (später Brot, das zählt doppelt). Ohne Essen arbeiten sie nur halb so schnell, sie gehen aber nie weg. Hunger ist ärgerlich, nie eine Strafe, die alles kaputtmacht.
-
-### Stufe 3: Verwalter mit Regeln
-- Ab dem **Rathaus** kann man Verwalter einstellen. Jeder Verwalter hat Platz für Regeln.
-- Eine Regel ist ein Satz zum Antippen, kein Programmieren:
-
-  > **Wenn** [Holz] **über** [200] **dann** [verkaufe] [die Hälfte]
-
-  Bausteine: Rohstoff oder Ware, über/unter, eine Zahl, und eine Tat: *verkaufen, verarbeiten, ins Lager, Arbeiter umsetzen, nachkaufen*.
-- Die Verwalter (jeder mit Porträt):
-
-| Verwalter | Kommt mit | Kann |
-|---|---|---|
-| **Marktfrau Berta** | Markt | Verkauft nach deinen Regeln |
-| **Vogt Konrad** | Rathaus | Setzt Arbeiter um (z. B. „Wenn Getreide unter 50, 2 Arbeiter auf die Äcker“) |
-| **Werkmeister Jost** | erste Werkstatt | Steuert die Werkstätten (was verarbeitet wird) |
-| **Kämmerin Ida** | Handelskontor | Kauft im Shop nach (z. B. „Kaufe Holzfäller, solange sie weniger als 10 % der Taler kosten“) |
-| **Hauptmann Ulf** | Schmiede | Stellt Ritter gegen Räuber und Drachen auf, tippt Räuber von selbst an |
-
-- Jeder Verwalter hat am Anfang **2 Regelplätze**. Mehr gibt es durch Ausbau des Rathauses und durch Forschung (bis 6).
-
-### Stufe 4: Handelswege und Fernhandel
-- Mit dem **Hafen** und den **Handelsflotten** schickt man Schiffe und Karawanen los. Eine Handelsroute verkauft dauerhaft eine Ware zu einem besseren Preis, ganz ohne Markt.
-- Jetzt plant man nur noch große Dinge: welches Gebiet gerodet wird, wohin die Burg kommt, wann man sich krönen lässt.
-
----
-
-## 5. Der Baumeister-Laden (Shop)
-
-Ein Holzfenster wie die anderen Fenster im Spiel, mit Reitern oben. Jeder Eintrag zeigt das bekannte Kartenbild, den Preis und was es bringt. Was noch nicht freigeschaltet ist, steht als dunkle Silhouette mit Schloss und dem Hinweis, was man dafür braucht. So sieht man immer, worauf man hinarbeitet.
-
-**Kaufen und Stellen:** Nach dem Kauf hängt das Gebäude am Finger, passende Plätze leuchten auf (wie heute beim Bauen), Antippen stellt es hin. Man kann Gebäude später für 50 Taler umsetzen.
-
-**Preise:** Jedes weitere Exemplar derselben Sache kostet **15 % mehr** als das vorige. Das ist in solchen Spielen üblich: Es wird immer teurer, aber nie unmöglich.
-
-**Ausbaustufen:** Jedes gestellte Gebäude kann man durch Antippen ausbauen (Stufe 1 bis 10). Jede Stufe kostet etwa 1,6-mal so viel wie die vorige und verstärkt die Wirkung. Bei Stufe 5 und 10 ändert sich das Bild (z. B. bekommt das Sägewerk ein Wasserrad).
-
-### Reiter „Land“
-| Eintrag | Startpreis | Wirkung |
-|---|---|---|
-| Wald, Hügel, Weide, Acker, Gebirge | 10 bis 40 Taler | Neue Landschaft, braucht einen freien Platz an einer Siedlung |
-| Goldfluss | 500 Taler | Gold, selten |
-| Gebiet roden | wie im wachsenden Tal, aber in Talern und Holz | Neues 4 × 4 Gebiet mit Fund |
-
-### Reiter „Orte“
-| Eintrag | Wirkung |
+### Das Licht (in der Welt zu sehen)
+| Uhrzeit | Licht |
 |---|---|
-| Straße | Verbindet, nötig für neue Siedlungen. Wagen fahren darauf (Waren kommen schneller zum Markt) |
-| Siedlung | +5 Einwohner, 2 Landschaftsplätze, 2 Ausbauplätze |
-| Stadt | aus einer Siedlung: +10 Einwohner, 4 Ausbauplätze, rote Gebäude erlaubt |
-| Burg | aus einer Stadt (nach Forschung): +20 Einwohner, 6 Plätze, violette Gebäude erlaubt |
+| 6 bis 8 Uhr | Morgendämmerung: rosa-goldenes Licht, lange Schatten, Nebel über den Wiesen, ein Hahn kräht |
+| 8 bis 16 Uhr | heller Tag, wie das Spiel heute aussieht |
+| 16 bis 19 Uhr | Abend: warmes orange-goldenes Licht |
+| 19 bis 22 Uhr | Dämmerung: blauer, die **Fenster und Laternen** gehen an, Rauch aus den Schornsteinen |
+| 22 bis 2 Uhr | Nacht: dunkelblau, Fenster leuchten gelb, Glühwürmchen im Sommer, Sterne im Winter |
 
-### Reiter „Gebäude“ (alle aus dem Kartenspiel)
-Die Farben bleiben wie bei den Karten: grün an Siedlung oder Stadt, rot nur an Städten, violett nur an Burgen.
+Das Licht passt zur Jahreszeit (Winterabende sind früher dunkel, Sommerabende länger hell) und färbt Landschaft und Gebäude ein, die Holz-Oberfläche bleibt gut lesbar.
 
-**Grüne Gebäude**
+### Was über den Tag passiert
+| Zeit | Was passiert |
+|---|---|
+| **6 Uhr, Morgen** | Die Sonne geht auf. Kurze Meldung vom Herold: Wetter, Ereignis des Tages, Wanderhändler, Auftrag. Die Einwohner gehen aus den Häusern zu ihren Feldern (man sieht sie laufen). |
+| **8 bis 18 Uhr, Arbeitszeit** | Die Einwohner arbeiten. Über jeder Landschaft füllt sich langsam ein kleiner Kreis, ist er voll, tragen sie einen Korb ins Lager (ein Rohstoff fliegt in die Leiste). Werkstätten verarbeiten. Man plant nebenher: umsetzen, bauen, handeln. |
+| **ab 18 Uhr, Feierabend** | Die Einwohner gehen nach Hause. Der **Marktkarren** fährt los: Was man tagsüber auf den Karren gelegt hat, wird über Nacht verkauft (wie die Versandkiste in Stardew Valley). Ab jetzt geht „Schlafen gehen“. |
+| **bis 2 Uhr, Nacht** | Man kann noch bauen und planen, gearbeitet wird nicht mehr. Um 2 Uhr fallen dem Fürsten die Augen zu, der Tag endet von selbst. |
+| **Nacht-Bericht** | Wolken ziehen kurz zu, dann eine Seite vom Herold: Ernte des Tages, Verkauf vom Marktkarren, Essen, neue Einwohner, verdorbene Vorräte, Ereignisse. Dann beginnt der neue Morgen. |
+
+**Schlafen gehen** (ab 18 Uhr): Wer fertig ist, überspringt den Abend. Das ist auch für Spieler gedacht, die nur kurz spielen wollen. Mehr als den Rest des Abends kann man nicht überspringen, **jeder Tag wird erlebt** (Wunsch des Nutzers).
+
+**Mithelfen** (Wunsch des Nutzers): Der Fürst hat jeden Morgen **3 Taten**. Tippt man auf eine Landschaft und dann „Mithelfen“, bringt sie sofort einen Korb. Taten gibt es nur während der Arbeitszeit, sie verfallen über Nacht. Später kann es mehr Taten geben (Forschung, Erfolge).
+
+**Wo wird gespeichert?** Nach jedem Nacht-Bericht und beim Schließen der App (mit der Uhrzeit). Beim nächsten Öffnen geht es genau dort weiter, wo man aufgehört hat. Im Hintergrund passiert nichts.
+
+### Abends ausgewertet
+- **Essen:** Jeder Einwohner isst 1 Getreide (oder Brot) pro Tag. Wer hungert, arbeitet am nächsten Tag nur halb.
+- **Zuzug:** Gibt es Essen übrig und freie Wohnplätze, ziehen neue Einwohner zu (höchstens 1 je Siedlung pro Tag).
+- **Lager:** Was nicht ins Lager passt, verdirbt über Nacht (Getreide zuerst, Holz und Erz halten).
+
+### Jahreszeiten
+- Eine Jahreszeit hat **7 Tage** (eine Woche, etwa 35 Minuten), ein Jahr also 28 Tage (etwa 2 Stunden 20 Minuten).
+- Am letzten Tag jeder Jahreszeit gibt es ein Fest (Frühlingsmarkt, Ritterturnier, Erntefest, Wintermarkt).
+
+| Jahreszeit | Besonderheit |
+|---|---|
+| Frühling | Weiden doppelt (Lämmer), neue Einwohner ziehen leichter zu |
+| Sommer | Goldflüsse doppelt, Ritterturnier, Wolle teuer, lange helle Abende |
+| Herbst | Äcker doppelt, Erntefest (Bonus für volle Kornkammern) |
+| Winter | Wälder doppelt, **Äcker und Weiden ruhen**, Einwohner essen 1 mehr, Getreide teuer, früh dunkel, der Drache wird unruhig |
+
+Der Winter ist die große Planungsaufgabe: Wer im Herbst nicht vorsorgt, hungert.
+
+---
+
+## 3. Zahlen: klein und lesbar
+
+- **Rohstoffe:** am Anfang 5 bis 20 pro Tag, später einige Hundert.
+- **Taler:** am Anfang ein paar Dutzend, später einige Tausend.
+- **Einwohner:** von 3 bis etwa 200 im großen Herzogtum.
+- **Preise im Laden** steigen nur leicht und nachvollziehbar (zum Beispiel jede weitere Siedlung +20 Taler), nicht exponentiell.
+- **Boni** sind feste kleine Zahlen („+1 Holz je Arbeiter“, „+2 Lagerplatz“) statt Prozenten auf Prozente.
+- Höchstens zwei Verdoppler-Stufen auf einer Landschaft. Wachstum kommt vor allem aus **mehr Fläche und besseren Ketten**.
+
+**Stand nach Bauschritt 1 (Simulation, ein Computer spielt 3 Jahre, Schlafen um 18 Uhr):** Ende des ersten Frühlings 7 Einwohner, 10 Einwohner an Tag 11, Ende des ersten Jahres (gut 1 Stunde 20 Minuten) 15 Einwohner und gut 2.000 verdiente Taler, nach 3 Jahren 45 Einwohner. Ein Korb hat 1 Rohstoff, ein Gebäude daneben legt je Stufe 1 dazu (nur das beste zählt), Ausbaustufen kosten jeweils das Doppelte.
+**Noch offen:** Ab dem zweiten Jahr sammeln sich Taler an, weil es noch nicht genug zu kaufen gibt. Das lösen die nächsten Bauschritte (Städte, Ränge mit Aufträgen, Werkstätten, Großbauten).
+
+---
+
+## 4. Laden und Gebäude
+
+Der Laden bleibt wie gebaut (Reiter Land, Orte, Gebäude, gesperrte Dinge dunkel mit Hinweis). Neu: ein Reiter **Leute** (Verwalter, Ritter).
+
+**Stufen:** Jedes Gebäude hat **5 Stufen**, jede sieht in der Welt anders aus (Holzhütte → Fachwerk → Steinbau → mit Turm → prachtvoll). Jede Stufe bringt eine **neue Fähigkeit**, nicht nur mehr Prozent.
+
+Beispiel **Sägewerk:**
+| Stufe | Wirkung |
+|---|---|
+| 1 | Wälder daneben +1 Holz je Korb |
+| 2 | Wälder daneben +2 Holz je Korb |
+| 3 | wird Werkstatt: 2 Holz → 1 Brett (1 Arbeiter) |
+| 4 | wirkt auch auf Wälder 2 Felder entfernt |
+| 5 | Bretter für Großbauten zählen doppelt |
+
+**Gebäude aus dem Kartenspiel und ihre Rolle:**
 | Gebäude | Rolle im Fürstenhof |
 |---|---|
-| Sägewerk, Ziegel-Brennerei, Woll-Manufaktur, Getreidemühle, Eisengießerei | **Verdoppler** für die Landschaften daneben (wie im Kartenspiel). Ab Stufe 3 auch **Werkstatt**: verarbeitet den Rohstoff zu einer Ware (Bretter, Ziegel, Tuch, Mehl, Eisen) |
-| Befestigtes Lager | +200 Lagerplatz für alle Rohstoffe daneben. Räuber können daraus nichts stehlen |
-| Handelsflotte (je Rohstoff) | Dieser Rohstoff wird **automatisch** verkauft, sobald das Lager voll ist, zu einem besseren Preis. Später nötig für Handelsrouten |
-| Kloster | Bringt **Wissen** (Forschung) |
-| Schmiede | Rüstet Ritter aus: jeder Ritter zählt doppelt. Ab Stufe 3 macht sie aus Eisen **Werkzeug** (alle Arbeiter schneller) |
-| Ritter (Till bis Brandolf) | Kauft man als Personen. Sie schützen vor Räubern und dem Drachen |
+| Sägewerk, Ziegel-Brennerei, Woll-Manufaktur, Getreidemühle, Eisengießerei | mehr Ertrag daneben, ab Stufe 3 Werkstatt |
+| Befestigtes Lager | Lagerplatz, Schutz vor Räubern |
+| Handelsflotte (je Rohstoff) | dieser Rohstoff wird zu einem festen guten Preis verkauft, Preis fällt nicht |
+| Kloster, Bibliothek | Wissen für Forschung |
+| Schmiede | Werkzeug (Arbeiter +1), Ritter stärker |
+| Ritter (Till bis Brandolf) | Schutz vor Räubern und Drache, Turniere |
+| Markt, Handelskontor, Händlerzunft | bessere Preise, Händler-Aufträge, Marktfrau Berta |
+| Rathaus | Verwalter, Regeln |
+| Badhaus, Wasserversorgung, Kirche | Schutz vor Seuche, Zufriedenheit (mehr Zuzug) |
+| Hafen | Handelsrouten |
+| Münzgießerei | Gold → Taler |
+| Königsstatue | Ansehen beim König (schneller zum nächsten Rang) |
+| Burg und violette Gebäude | ab Rang Herzog |
 
-**Rote Gebäude (nur an Städten)**
-| Gebäude | Rolle im Fürstenhof |
-|---|---|
-| Markt | Eigener Marktplatz: Verkauf ohne Tippen, bringt Marktfrau Berta |
-| Handelskontor | Bessere Preise (+25 %), bringt Kämmerin Ida |
-| Händlerzunft | Noch bessere Preise (+50 %), schaltet **Aufträge** von Händlern frei |
-| Hafen | Schaltet **Handelsrouten** frei |
-| Münzgießerei | Prägt Gold zu Talern (1 Gold = 50 Taler, mit Ausbau mehr) |
-| Rathaus | Bringt Vogt Konrad, mehr Regelplätze, Offline-Ertrag 75 % statt 50 % |
-| Bibliothek | Viel Wissen |
-| Badhaus | Schützt Landschaften an dieser Stadt vor der Seuche, Einwohner arbeiten 10 % schneller |
-| Wasserversorgung | Schützt das ganze Tal vor der Seuche, löscht Drachenfeuer |
-| Kirche | Einwohner sind zufrieden: +1 Einwohner pro Siedlung im Umkreis |
-| Königsstatue | **Ruhm** jede Minute (wichtig für die Krönung) |
+**Nachbarschaft bleibt wichtig:** Vor dem Platzieren zeigt eine Vorschau, was das Gebäude an diesem Platz bringt.
 
-**Violette Gebäude (an Burgen, nach Forschung)**
-| Gebäude | Rolle im Fürstenhof |
-|---|---|
-| Bergfried | Ruhm, und der Drache greift seltener an |
-| Thronsaal | +1 Verwalter-Platz |
-| Burggraben | Räuber kommen nie an diese Burg heran |
-| Turnierplatz | Einmal pro Stunde ein **Turnier**: deine Ritter gewinnen Taler und Ruhm |
-| Burgküche | Brot doppelt so nahrhaft, Äcker daneben ernten auch im Winter |
-
-### Reiter „Leute“
-Ritter, Verwalter und mehr Regelplätze. Verwalter kauft man einmal, danach sind sie da.
-
-### Reiter „Wanderhändler“ (wechselt)
-Alle 30 Minuten (echte Zeit) kommt ein Händler mit 3 besonderen Angeboten, z. B. „Ein Goldfluss zum halben Preis“ oder „500 Ziegel gegen 20 Gold“. Das ist der Grund, ab und zu reinzuschauen.
+**Orte:** Siedlung (5 Wohnplätze), Stadt (aus Siedlung, 10 Wohnplätze, rote Gebäude), Burg (aus Stadt, ab Herzog). Straßen verbinden, und **Werkstätten und Märkte arbeiten nur, wenn eine Straße sie verbindet** (kleines Logistik-Rätsel).
 
 ---
 
-## 6. Wo man baut: das Raster zählt
+## 5. Automatisieren
 
-- Die Welt ist die bekannte Lichtung (12 × 12), mit Roden kommen die Ringe dazu wie im wachsenden Tal (bis 36 × 36).
-- Regeln wie in „Experimentell“: Straßen an Straßen, Siedlungen an Straßen, Landschaften und Gebäude an Siedlungen und Städten.
-- **Nachbarschaft lohnt sich:**
-  - Verdoppler wirken auf alle Landschaften ihres Rohstoffs direkt daneben (8 Felder).
-  - Werkstätten arbeiten 25 % schneller, wenn eine Straße daneben liegt.
-  - Ein Lager schützt nur, was daneben liegt.
-  - Die Kirche wirkt auf Siedlungen im Umkreis von 2 Feldern.
-- Beim Antippen eines leuchtenden Platzes zeigt eine kleine Vorschau, was das Gebäude dort bringen würde („+40 Holz pro Minute“). So muss niemand rechnen.
+Am Anfang macht man jeden Morgen alles selbst. Mit wachsendem Tal würde das mühsam, deshalb kommen **Verwalter**. Sie nehmen nur die immer gleichen Handgriffe ab, die großen Entscheidungen bleiben beim Spieler.
+
+| Verwalter | Kommt mit | Übernimmt |
+|---|---|---|
+| **Marktfrau Berta** | Markt | belädt den Marktkarren nach deinen Regeln |
+| **Vogt Konrad** | Rathaus | verteilt Arbeiter passend zur Jahreszeit (im Winter vom Acker in den Wald) und setzt neue Einwohner ein |
+| **Werkmeister Jost** | erste Werkstatt | hält Warenketten am Laufen (genug Holz für die Bretter) |
+| **Kämmerin Ida** | Handelskontor | kauft nach Regeln nach (Landschaften, Ausbaustufen) |
+| **Hauptmann Ulf** | Schmiede | stellt Ritter auf, verteidigt gegen Räuber und Drachen |
+| **Haushofmeister Gerold** | Burg | legt Wintervorräte an und plant das Essen |
+
+**Regeln** zum Antippen, ohne Programmieren:
+> **Wenn** [Holz] **über** [50] **dann** [verkaufe] [alles darüber]
+> **Im** [Winter] **setze** [2 Arbeiter] **von** [Acker] **auf** [Wald]
+
+**Größte Komfort-Belohnung:** Mit guten Verwaltern muss man morgens nichts mehr umstellen und kann den Tag nutzen, um zu bauen, zu forschen und große Pläne zu machen. Jeden Tag erlebt man aber selbst, Tage überspringen gibt es nicht.
 
 ---
 
-## 7. Forschung
+## 6. Wachsen ohne Ende: Ränge und Kapitel
 
-Kloster und Bibliothek sammeln Wissen. Im Fenster **„Gelehrtenstube“** liegt ein kleiner Baum mit 4 Ästen. Jede Forschung dauert etwas echte Zeit (1 bis 30 Minuten) und kostet Wissen.
+Es gibt **keinen Neustart**. Man spielt immer in demselben Tal weiter. Der lange Bogen kommt aus **Rängen**: Jeder Rang ist ein **Kapitel** mit drei großen Aufträgen des Königs. Wer sie schafft, steigt auf, und **etwas grundlegend Neues** kommt dazu.
+
+| Rang | Aufträge (Beispiele) | Neu freigeschaltet |
+|---|---|---|
+| **Freiherr** (Lichtung) | 10 Einwohner, 3 Gebäude, 3 Tage am Stück ohne Hunger | Straßen, zweite Siedlung |
+| **Graf** | erste Stadt, 30 Einwohner, 500 Taler auf einmal | Städte, rote Gebäude, Marktfrau Berta, Forschung |
+| **Markgraf** | 3 Werkstätten, 50 Bretter liefern, Räuber 3-mal abgewehrt | Werkstätten, Warenketten, Roden (Ring 1), Vogt Konrad |
+| **Herzog** | Drachen abwehren, 80 Einwohner, Hafen | Burgen, violette Gebäude, Handelsrouten, Roden (Ring 2) |
+| **Großherzog** | Großbau „Kathedrale“, 3 Handelsrouten | Großbauten, Hofkarten, Roden (Ring 3) |
+| **König** | zweites Tal besiedeln | **zweites Tal** (Küste) mit eigenen Landschaften |
+| **Kaiser** | ... | weitere Täler, endlos |
+
+**Großbauten** (ab Großherzog): Kathedrale, Königsstraße, Hafenleuchtturm, Universität. Sie brauchen **viele Tage** und Lieferungen (zum Beispiel 200 Ziegel, 100 Bretter, 50 Tuch, verteilt über zwei Jahreszeiten) und bringen dauerhaft etwas Großes. Man sieht die Baustelle in der Welt wachsen.
+
+**Roden** wie im wachsenden Tal: Gebiete im Wald rundherum, mit Funden.
+
+---
+
+## 7. Ereignisse (am Morgen angekündigt)
+
+An manchen Tagen kommt ein Ereignis, der Herold sagt es am Morgen an, damit man tagsüber reagieren kann. Viele kennt man aus dem Kartenspiel:
+
+| Ereignis | Wirkung | Vorsorge |
+|---|---|---|
+| Ertragreiches Jahr | jede Landschaft mit Lager daneben +1 | Lager klug stellen |
+| Fortschritt | +1 Wissen je Kloster und Bibliothek | |
+| Baumeister | ein Gebäude im Laden zum halben Preis | |
+| Seuche | Landschaften an Städten ernten 2 Tage nichts | Badhaus, Wasserversorgung |
+| Bürgerkrieg | Einwohner unzufrieden, 3 Tage kein Zuzug | Kirche |
+| Räuber | kommen in der Nacht und stehlen aus dem Lager, wenn mehr als die Grenze liegt | Lager, Ritter, Hauptmann Ulf |
+| Wanderhändler | steht einen Tag am Weg mit seltenen Angeboten | |
+| Gute Ernte | eine Landschaftsart doppelt | |
+| Ruhiger Tag | nichts passiert (die meisten Tage) | |
+
+**Der Drache „Glutwurm“** (ab Rang Herzog, vorher Gerüchte vom Herold): Der Kalender zeigt, an welchem Tag er kommt (etwa zweimal im Jahr, in einer Winternacht). Er fliegt nachts über das Tal, man sieht sein Feuer am dunklen Himmel. Ritterstärke gegen Drachenstärke. Gewonnen: Drachenschuppen (für Großbauten) und Ansehen. Verloren: ein Gebäude brennt ab (Wasserversorgung löscht). Man sieht ihn kommen und kann vorsorgen, er ist nie unfair.
+
+---
+
+## 8. Forschung
+
+Kloster und Bibliothek bringen **Wissen** pro Tag. In der **Gelehrtenstube** forscht man immer an einer Sache, eine Forschung dauert 2 bis 10 Tage.
 
 | Ast | Beispiele |
 |---|---|
-| **Handwerk** | Werkstätten freischalten, zweite Verarbeitungsstufe (Mehl → Brot, Eisen → Werkzeug), Werkstatt-Ausbau bis 10 |
-| **Verwaltung** | Mehr Regelplätze, neue Regelbausteine („wenn Drache kommt“, „im Winter“), Offline-Zeit länger |
-| **Handel** | Handelsrouten, bessere Preise, Wanderhändler kommt öfter |
-| **Burgbau** | Burgen, violette Gebäude, stärkere Ritter |
+| Landwirtschaft | Fruchtwechsel (Äcker im Winter halb), Vorratskeller (Getreide verdirbt nicht), Schafzucht |
+| Handwerk | Werkstätten, zweite Kettenstufe (Mehl → Brot, Eisen → Werkzeug), Ausbau auf Stufe 4 und 5 |
+| Verwaltung | mehr Regelplätze, Jahreszeit-Regeln, eine Tat mehr pro Tag |
+| Handel und Wehr | Handelsrouten, Preise halten, Ritterausbildung, Burgbau |
 
 ---
 
-## 8. Ereignisse
+## 9. Herausforderungen und Erfolge
 
-Ereignisse machen das Tal lebendig und geben etwas zu tun, auch wenn schon alles läuft.
+**Prüfungen des Königs** (ab Rang Graf, im Menü): kurze **eigene Szenarien** auf einer neuen kleinen Karte, unabhängig vom eigenen Tal, mit fester Zahl an Tagen und Bewertung (1 bis 3 Kronen). Beispiele:
+- *Hungerwinter:* 14 Tage, die Äcker ernten halb. Überlebe mit 20 Einwohnern.
+- *Kaufmannstal:* kein Ackerland, alles Essen muss gekauft werden.
+- *Drachenjahr:* der Drache kommt jeden Winter.
+- *Kleine Lichtung:* kein Roden, 21 Tage, möglichst viele Taler.
 
-| Ereignis | Was passiert | Wie man reagiert |
-|---|---|---|
-| **Räuber** | Kleine Gestalten schleichen zu einem Lager | Antippen: sie lassen Beute fallen. Sonst stehlen sie etwas (Lager und Ritter schützen). Hauptmann Ulf tippt automatisch |
-| **Wanderhändler** | Steht am Weg mit Angeboten | Kaufen oder nicht |
-| **Goldener Hirsch** | Läuft selten über das Bild | Antippen: 60 Sekunden alles doppelt |
-| **Seuche** | Landschaften an einer Stadt ernten 5 Minuten nichts | Badhaus, Wasserversorgung |
-| **Glutwurm, der Drache** | Kommt alle 60 Minuten, die Leiste oben zeigt, wann | Ritterstärke gegen Drachenstärke. Gewonnen: Schuppen (seltene Ware) und Ruhm. Verloren: eine Landschaft brennt 10 Minuten |
-| **Jahreszeiten** | Ein Jahr = 1 Stunde echte Zeit, jede Jahreszeit 15 Minuten | Frühling Weiden, Sommer Gold, Herbst Äcker, Winter Wälder doppelt, Äcker ruhen. Das Tal färbt sich wie heute schon mit |
-| **Königsbote** | Bringt einen Auftrag („Liefere 300 Ziegel“) | Belohnung: Ruhm, Kronjuwelen-Splitter oder seltene Gebäude |
+Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, eine neue Bildversion, einen Regelplatz). So lohnt sich das Spielen nebenher, ohne dass man sein Tal zurücksetzen muss.
+
+**Erfolge** (eigene Liste für den Fürstenhof, etwa 40): jeder bringt eine **kleine, konkrete Belohnung** („+5 Lagerplatz“, „Markt: Wolle +1 Taler“, eine neue Deko für das Tal). Dazu ein **Sammelbuch** mit Funden vom Roden und vom Drachen.
 
 ---
 
-## 9. Offline: das Tal arbeitet, während du schläfst
+## 10. Spielgefühl
 
-- Das iPad lässt Web-Apps im Hintergrund nicht rechnen. Deshalb merkt sich das Spiel beim Schließen die Uhrzeit und rechnet beim Öffnen nach.
-- Offline gibt es **50 %** des normalen Ertrags (mit Rathaus 75 %, mit Forschung bis 100 %), höchstens **8 Stunden** (mit Forschung bis 24).
-- **Verwalter arbeiten offline weiter.** Wer gute Regeln gebaut hat, kommt zu einem vollen Lager und verkauften Waren zurück, wer keine hat, zu vollen Lagern und verschenktem Ertrag. So lohnt sich das Automatisieren richtig.
-- Der Herold zeigt beim Öffnen ein Pergament: „Du warst 6 Stunden fort. Geerntet: 12 Tsd Holz ... Verkauft: ... Räuber vertrieben: 4. Der Drache kam zweimal und wurde abgewehrt.“
-
----
-
-## 10. Krönung (Neustart mit Belohnung)
-
-- Ab **1.000 Ruhm** kann man sich zum **Herzog krönen** lassen. Das Tal versinkt in Wolken (die Wolken vom Spielerwechsel) und beginnt neu als kleine Lichtung.
-- Man bekommt **Kronjuwelen** = Wurzel aus (Ruhm geteilt durch 100), abgerundet. Beim ersten Mal also 3, bei 10.000 Ruhm 10.
-- Jedes Kronjuwel gibt dauerhaft **+10 % auf alle Erträge**.
-- Dazu die **Schatzkammer**, ein eigener Laden nur für Kronjuwelen:
-  - Start mit Markt und 3 Arbeitern
-  - Verwalter behalten ihre Regeln über die Krönung hinaus (sehr wichtig für die Automatik)
-  - Forschung bleibt zur Hälfte erhalten
-  - Ein zusätzlicher Wanderhändler-Platz
-  - Neue Landschaften für das Tal (Küste mit Fischern, Weinberg)
-- Mit jeder Krönung steigt der Titel: Herzog, Großherzog, König, Kaiser. Ab „König“ kommen neue Gebäude dazu, die es nur hier gibt (z. B. Königspalast, Kathedrale).
-- Ziel (*Entscheidung des Nutzers*): erste Krönung nach etwa **5 Stunden** Spielzeit (über ein paar Tage verteilt), danach jede ein Stück schneller.
+- **Ein lebendiger Tag:** Licht wandert vom Morgen in die Nacht, Einwohner laufen zu den Feldern und tragen Körbe heim, Wagen fahren, Rauch steigt aus Werkstätten, abends gehen die Fenster an. Neue Einwohner ziehen am Morgen ins Dorf, die Jahreszeit färbt die Welt um.
+- **Gebäude-Stufen sieht man:** jede Stufe ein eigenes Bild.
+- **Klang:** Hahn am Morgen, Vögel am Tag, Grillen am Abend, Eule in der Nacht, Glocke beim Jahreszeitenwechsel, Münzen, Bauklopfen, Fanfare beim Rangaufstieg. Die Musik wechselt mit der Tageszeit (morgens hell, abends ruhig). Leise, nicht nervig.
+- **Rangaufstieg** als großer Moment: Herold, Fanfare, ein neues Banner am Dorf, Überblick über das, was neu ist.
+- **Tempo:** Ein Tag dauert etwa 5 Minuten, Planen in Fenstern hält die Zeit an. Man kann jederzeit aufhören, es geht beim nächsten Öffnen genau dort weiter.
 
 ---
 
-## 11. Der Weg durchs Spiel (grober Zeitplan)
+## 11. Bedienung
 
-| Zeit | Was passiert |
-|---|---|
-| 0 bis 5 Minuten | Tippen auf Wald und Acker, am Marktstand verkaufen, erste Landschaften kaufen |
-| 5 bis 15 Minuten | Erste Siedlung, Einwohner als Arbeiter, erstes Sägewerk richtig platzieren |
-| 15 bis 45 Minuten | Kloster, erste Forschung, Stadt, Markt mit Marktfrau Berta (erste Regel) |
-| 45 Minuten bis 2 Stunden | Werkstätten und Waren, Rathaus, Vogt Konrad, erste Ritter gegen den Drachen |
-| 2 bis 5 Stunden | Hafen und Handelsrouten, Roden der äußeren Ringe, Königsstatue, erste Krönung nach etwa 5 Stunden |
-| danach | Burgen, violette Gebäude, höhere Titel, Schatzkammer |
+- **Oberfläche erscheint nach und nach:** Am Anfang nur Rohstoffleiste, Uhr und die Arbeiter. Markt, Laden, Verwalter, Forschung, Rangfenster kommen, wenn man sie braucht.
+- **Vorschau** vor jedem Kauf und in der Tagesvorschau oben („+3 Holz pro Tag“, „Heute Abend: 4 Getreide zu wenig“).
+- **Hofbuch:** Übersicht über Einwohner, Ertrag je Landschaft, Verlauf der letzten Jahre (kleine Balken), woher jeder Bonus kommt.
+- **Rückgängig** für den letzten Kauf oder Ausbau am selben Tag (wie im Kartenspiel).
+- **Spielstand sichern und übertragen** als Code zum Kopieren oder als Datei, mit Prüfsumme.
 
 ---
 
-## 12. Bedienung auf dem iPad
+## 12. Balancing und Simulation
 
-- **Oben:** Rohstoffleiste wie im Kartenspiel, daneben Taler und Ruhm. Antippen zeigt Ertrag pro Minute und Lagerplatz.
-- **Unten:** statt der Handkarten eine Holzleiste mit vier großen Knöpfen: **Laden**, **Verwalter**, **Gelehrtenstube**, **Herold** (Aufträge und Meldungen).
-- **Welt:** verschieben mit einem Finger, zoomen mit zwei (wie im wachsenden Tal).
-- **Gebäude antippen:** kleines Fenster mit Stufe, Wirkung, „Ausbauen“, „Umsetzen“.
-- **Langes Drücken** auf „Kaufen“ kauft gleich 10 (oder so viele, wie das Geld reicht).
-- Große Zahlen kurz und deutsch: 999, 1,2 Tsd, 45 Tsd, 3,4 Mio, 12 Mrd, 1,5 Bio.
+- **Kein Weg in die Sackgasse:** Ist man pleite und hungert, schickt der König einmalig eine **Hilfslieferung** (mit einem Satz vom Herold). Man kann nie ganz stecken bleiben.
+- **Keine leeren Tage:** An jedem Tag soll es mindestens eine sinnvolle Entscheidung geben (etwas kaufen, umverteilen, liefern, vorsorgen). Wer fertig ist, geht schlafen.
+- **Simulation:** Ein Computer spielt 500 Tage und prüft: Nichts wird negativ, man verhungert nicht dauerhaft, jeder Rang ist schaffbar, und wie viele Tage jeder Rang braucht.
+- **Ziel-Tempo** (Vorschlag): Freiherr → Graf in etwa 1 Jahreszeit (7 Tage, gut eine halbe Stunde), Graf → Markgraf in etwa 2 Jahreszeiten, danach jedes Kapitel etwa 1 Jahr (28 Tage, gut 2 Stunden). Bis zum König rund 4 Jahre im Tal, also viele Abende Spielzeit.
 
 ---
 
-## 13. Grafik (eigene Pixel-Art)
+## 13. Bauschritte
 
-Neu zu zeichnen, im bekannten Stil (von oben, dunkler Umriss, warme Farben):
-- **Einwohner:** 6 Berufe (Holzfäller, Lehmstecher, Hirtin, Bauer, Bergmann, Goldwäscherin) mit kleinem Laufbild, die zwischen Feld und Ort hin und her gehen.
-- **Wagen und Karren** auf den Straßen, **Schiffe** am Hafen.
-- **Werkstatt-Stufen:** jedes Verdoppler-Gebäude in 3 Bildern (Stufe 1, 5, 10).
-- **Waren-Symbole:** Bretter, Ziegel, Tuch, Mehl, Brot, Eisen, Werkzeug, Drachenschuppe.
-- **Verwalter-Porträts:** Berta, Konrad, Jost, Ida, Ulf.
-- **Marktstand** am Anfang, Laden-Fenster mit Regalen.
-- **Ereignisse:** Räuber zum Antippen, goldener Hirsch, Wanderhändler mit Karren, Königsbote zu Pferd.
-- **Krönung:** Krone schwebt herab, Fanfare, Wolken.
-- Alles andere (Landschaften, Gebäude, Orte, Drache, Jahreszeiten, Wolken) gibt es schon.
-
----
-
-## 14. Technik
-
-- **Eigene Regeldatei** `src/logic/hof.js`, ohne Grafik und ohne DOM (wie `game.js`). Sie bekommt den Spielstand und die vergangene Zeit und rechnet: Ertrag, Essen, Verkauf, Verwalter-Regeln, Ereignisse.
-- **Feste Schritte:** Das Spiel rechnet in Schritten von 1 Sekunde. Offline wird in größeren Schritten (10 Sekunden) nachgerechnet, damit 8 Stunden schnell gehen.
-- **Daten** in `src/data/hof.js`: Shop-Einträge, Preise, Forschung, Verwalter, Ereignisse. Die Gebäude übernehmen Namen, Farben und Bilder aus `cards.js`, bekommen aber eigene Werte für diesen Modus.
-- **Bildschirm:** neuer Teil in `app.js`, nutzt `world.js` (Welt zeichnen), die Holz-Oberfläche und die Fenster weiter.
-- **Spielstand:** neuer Platz `hof` in `settings.js`, dazu ein eigener Speicher für Kronjuwelen und Schatzkammer (`kronental.hof.krone`), damit der bei einer Krönung bleibt. Gespeichert wird alle 10 Sekunden und beim Schließen.
-- **Simulation** `tools/hofsim.mjs`: Ein Computer-Spieler kauft immer das, was sich am schnellsten lohnt, stellt einfache Regeln ein und spielt 20 Stunden durch. Geprüft wird: Nichts bleibt hängen, die erste Krönung kommt nach etwa 5 Stunden, keine Zahl explodiert. Kommt in `npm run check` dazu.
-- **Erfolge:** neue Medaillen für den Fürstenhof (erste Krönung, 1 Mio Taler, 5 Verwalter, Drache 10-mal abgewehrt ...).
-
----
-
-## 15. Bauschritte
-
-Jeder Schritt ist für sich spielbar, damit du früh ausprobieren und mitreden kannst.
-
-1. **Der Kern:** Lichtung, Wald und Acker antippen, Marktstand, Taler, Shop mit Landschaften. Speichern.
-2. **Orte und Einwohner:** Straßen, Siedlungen, Arbeiter auf Landschaften ziehen, Essen.
-3. **Grüne Gebäude:** Verdoppler mit Nachbarschaft, Lager, Handelsflotten, Ausbaustufen.
-4. **Offline-Ertrag** mit Herold-Pergament.
-5. **Städte und rote Gebäude**, Markt mit Marktfrau Berta und dem Regel-Fenster.
-6. **Forschung** (Kloster, Bibliothek, Gelehrtenstube).
-7. **Werkstätten und Waren**, Werkmeister Jost, Vogt Konrad.
-8. **Ereignisse:** Räuber, Hirsch, Wanderhändler, Seuche, Jahreszeiten, Drache mit Rittern und Hauptmann Ulf.
+1. *(gebaut)* **Umbau auf Tage:** Uhr mit 5-Minuten-Tagen, Mithelfen (3 Taten), **Licht von Morgen bis Nacht** (Fenster und Laternen leuchten abends), Zeit steht bei offenen Fenstern und geschlossener App, Einwohner tragen Körbe, Marktkarren, „Schlafen gehen“, Nacht-Bericht, Jahreszeiten mit 7 Tagen. Antippen nur noch für Info und Arbeiter, kein Offline-Ertrag, kleinere Zahlen. Alter Spielstand wird umgewandelt.
+2. **Essen, Zuzug, Lager, Verderben, Vorschau.** Winter als erste Herausforderung.
+3. **Markt mit wechselnden Preisen**, Kapitel Freiherr mit Aufträgen.
+4. **Gebäude-Stufen 1 bis 5** mit eigenen Bildern, Städte, rote Gebäude, Kapitel Graf.
+5. **Marktfrau Berta** und das Regel-Fenster, Rathaus, Vogt Konrad.
+6. **Ereignisse** (Ereigniskarten aus dem Kartenspiel), Räuber, Wanderhändler.
+7. **Forschung**, Werkstätten und Warenketten, Werkmeister Jost, Kapitel Markgraf.
+8. **Roden**, Ritter, Drache, Hauptmann Ulf, Kapitel Herzog, Burgen.
 9. **Hafen und Handelsrouten**, Kämmerin Ida.
-10. **Krönung und Schatzkammer.**
-11. **Burgen und violette Gebäude**, höhere Titel.
-12. **Feinschliff:** Laufende Einwohner, Wagen, Schiffe, Klänge, Medaillen, Lernhilfe für die ersten Minuten.
+10. **Großbauten**, Hofbuch, Spielstand sichern.
+11. **Prüfungen des Königs**, Erfolge, Sammelbuch.
+12. **Zweites Tal** (Rang König).
 
 ---
 
-## 16. Risiken
+## 14. Entschiedene Fragen
 
-- **Zahlen stimmen nicht:** Solche Spiele sind nur gut, wenn es weder zu schnell noch zu langsam geht. Darum die eigene Simulation ab Schritt 1.
-- **Regel-Fenster zu kompliziert:** Die Verwalter-Regeln müssen mit dem Finger in ein paar Sekunden gehen. Zuerst nur „verkaufe über X“, weitere Bausteine erst, wenn das gut klappt.
-- **Zu viel auf dem Bildschirm:** Bei 200 Einwohnern laufen nicht 200 Figuren herum, sondern höchstens 30, der Rest wird angedeutet.
-- **Speichern:** Wenn die App abstürzt, darf höchstens ein paar Sekunden Fortschritt fehlen (alle 10 Sekunden speichern).
-
----
-
-## 17. Offene Fragen an den Nutzer
-
-Alle beantwortet (siehe ganz oben).
+1. **Länge:** 5 Minuten pro Tag, 7 Tage pro Jahreszeit. *Passt.*
+2. **Kein Neustart**, Aufstieg über Ränge. *Ja.*
+3. **Antippen:** Der Fürst hat 3 Taten pro Tag zum **Mithelfen**. *Ja.*
+4. **Markt mit wechselnden Preisen** (Jahreszeit, viel auf einmal verkaufen drückt den Preis). *Ja.*
+5. **Tage überspringen:** gibt es nicht, **jeder Tag wird erlebt**. Nur „Schlafen gehen“ ab 18 Uhr.
+6. **Hunger:** am nächsten Tag halbe Arbeit. *Gut so.*
 
 ---
 
-## Anhang: frühere Ideen
+## Anhang: frühere Fassungen
 
-Vorher gab es drei Entwürfe zur Auswahl. Der Nutzer hat sich für einen eigenen Modus entschieden. Was davon übernommen ist:
-- **Das lebendige Tal** (Allein im Tal in echter Zeit): Offline-Ertrag, Verwalter, Königsaufträge sind übernommen.
-- **Die Ahnenreihe** (Partien als Generationen mit Stammbaum): nicht übernommen. Die Ahnengalerie mit Porträts wäre aber später eine schöne Idee für die Titel nach jeder Krönung.
-- **Der Fürstenhof** (Klickspiel mit Arbeitern und Krönung): ist die Grundlage für dieses Konzept, ergänzt um Shop, Gebäude aus dem Kartenspiel, Nachbarschaft, Verwalter-Regeln und Werkstätten.
+- **Fassung 1:** drei Entwürfe (Lebendiges Tal, Ahnenreihe, Fürstenhof als Klickspiel).
+- **Fassung 3, erster Entwurf:** Jahreszeiten als Runden mit Knopf „Jahreszeit beenden“. Auf Wunsch des Nutzers ersetzt durch Tage mit echter Uhrzeit und Licht wie in Stardew Valley.
+- **Fassung 2:** Fürstenhof als klassisches Incremental-Spiel mit Echtzeit, Offline-Ertrag, großen Zahlen und zwei Neustart-Ebenen. Verworfen, weil es zu sehr nach Clicker und Idle-Spiel geht.
+- Übernommen aus beiden: Laden mit den Gebäuden aus dem Kartenspiel, Nachbarschaft, Verwalter mit Regeln, Forschung, Werkstätten, Drache, Prüfungen des Königs, Sammelbuch, zweites Tal.

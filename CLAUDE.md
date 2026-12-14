@@ -36,12 +36,12 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `npm run sim`: je 200 Partien pro Spielart (Klassisch, Experimentell, dazu Allein im Tal und Klassisch gegen den Computer) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden. Die Simulation nutzt einen festen Zufall (gleiche Partien bei jedem Lauf), damit die Prüfung nicht zufällig scheitert; `node tools/sim.mjs 200 7` spielt andere Partien.
 - `npm run build`: fertige Version in `dist/` bauen
 - `npm run cards`: Kartentest für das klassische Spiel (jede Karte, jedes Ereignis, die Bauregeln mit festen Würfeln). Nach Änderungen an Karten oder Regeln ausführen, muss `BESTANDEN` melden.
-- `npm run hofsim`: Simulation für den Fürstenhof (ein Computer spielt 3 Stunden). Nach Änderungen an `src/logic/hof.js` oder `src/data/hof.js` ausführen, muss `BESTANDEN` melden.
+- `npm run hofsim`: Simulation für den Fürstenhof (ein Computer spielt 3 Jahre im Tal, Tag für Tag). Nach Änderungen an `src/logic/hof.js` oder `src/data/hof.js` ausführen, muss `BESTANDEN` melden.
 - `npm run check`: Kartentest, Simulation, Fürstenhof-Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
 - `npm run icons`: App-Symbole neu erzeugen
 
 ## Testen im Browser
-`window.kronental` ist die laufende App (`.g` ist der Spielstand, `.screen` ist `'title'`, `'game'` oder `'hof'`, `.hof.h` ist der Spielstand des Fürstenhofs). Das Spiel startet im Startbild: „Spielen“ → „Klassisch“ → „Neues Spiel“ tippen (oder direkt `kronental.newGame()`), dann einmal auf den Bildschirm tippen (Spielerwechsel) und die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen (auch Hochformat 768 × 1024). Zum Testen eines frischen Starts vorher `localStorage.clear()`.
+`window.kronental` ist die laufende App (`.g` ist der Spielstand, `.screen` ist `'title'`, `'game'` oder `'hof'`, `.hof.h` ist der Spielstand des Fürstenhofs, mit `kronental.hof.h.clock = 900` stellt man dort die Uhr auf 21 Uhr). Das Spiel startet im Startbild: „Spielen“ → „Klassisch“ → „Neues Spiel“ tippen (oder direkt `kronental.newGame()`), dann einmal auf den Bildschirm tippen (Spielerwechsel) und die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen (auch Hochformat 768 × 1024). Zum Testen eines frischen Starts vorher `localStorage.clear()`.
 
 ## Veröffentlichen
 - Alles auf dem Zweig `main` wird automatisch geprüft (`npm run check`) und auf **GitHub Pages** veröffentlicht (`.github/workflows/deploy.yml`). Nach 1–2 Minuten ist die neue Version online. Die iPad-App holt sie beim nächsten Öffnen (eventuell App einmal ganz schließen und neu öffnen).

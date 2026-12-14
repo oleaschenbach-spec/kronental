@@ -16,6 +16,37 @@ export const MAP_W = 512, MAP_H = 384;
 export const OX = 112, OY = 48;          // linke obere Ecke der Lichtung (Kartenkoordinaten)
 const N = GRID;
 
+// Fürstenhof: Tageslicht. [Stunde, Abdunkeln (Rot, Grün, Blau), Farbschleier (Rot, Grün, Blau, Stärke), Fensterlicht, Nebel]
+const DAYLIGHT = [
+  [6, 130, 120, 175, 80, 60, 150, 0.18, 0.9, 0.8],
+  [6.8, 215, 175, 195, 255, 140, 170, 0.14, 0.5, 0.7],
+  [7.6, 255, 225, 215, 255, 190, 170, 0.08, 0.1, 0.4],
+  [8.5, 255, 255, 255, 255, 220, 180, 0, 0, 0],
+  [16, 255, 255, 255, 255, 180, 100, 0, 0, 0],
+  [17.5, 255, 232, 195, 255, 150, 60, 0.10, 0, 0],
+  [19, 235, 180, 165, 230, 90, 80, 0.12, 0.3, 0],
+  [20, 165, 150, 200, 80, 50, 150, 0.16, 0.7, 0],
+  [21.5, 110, 120, 185, 20, 30, 110, 0.22, 1, 0],
+  [26, 100, 110, 180, 15, 25, 100, 0.24, 1, 0],
+];
+// Fenster in den Bildern (Abstand zur linken oberen Ecke des Feldes, Breite, Höhe), leuchten abends
+const WINDOWS = {
+  settlement: [[2, 10, 3, 2], [13, 17, 3, 2]], city: [[12, 4, 1, 2], [2, 8, 1, 3], [22, 8, 1, 3]],
+  saegewerk: [[3, 12, 3, 2]], weberei: [[3, 12, 3, 2]], ziegelei: [[3, 11, 3, 2]], giesserei: [[3, 11, 3, 2]], schmiede: [[3, 11, 3, 2]],
+  muehle: [[12, 12, 1, 1]], lager: [[6, 18, 1, 1]],
+};
+// Kleiner Kreis für den Fortschritt eines Korbs: [dx, dy, Anteil im Uhrzeigersinn ab oben, Rand?]
+const RING = (() => {
+  const out = [];
+  for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+    const d = Math.hypot(x + 0.5, y + 0.5);
+    if (d > 4.3 || d < 1.5) continue;
+    const a = (Math.atan2(x + 0.5, -(y + 0.5)) / (Math.PI * 2) + 1) % 1;
+    out.push([x, y, a, d > 3.4 || d < 2.2]);
+  }
+  return out;
+})();
+
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
 const PATHY = new Set(['road', 'settlement', 'city', 'castle']);
 
@@ -657,6 +688,113 @@ export class World {
     }
   }
 
+  // ---------- Fürstenhof: Tageszeit ----------
+  // d = { hour (6 bis 26), season (0 bis 3), rings: { 'x,y': Fortschritt 0 bis 1 }, rest: Set der ruhenden Felder }
+  // oder null (übriges Spiel, immer heller Tag)
+  setDay(d) { this.day = d; }
+
+  // Licht zur Uhrzeit: Farbe zum Abdunkeln (multiplizieren), Fensterlicht (0 bis 1), Nebel (0 bis 1)
+  static light(hour, season) {
+    // Im Winter wird es abends 1,5 Stunden früher dunkel, im Sommer 1 Stunde später
+    let h = hour;
+    if (h > 12) h = Math.min(26, h + (season === 3 ? 1.5 : season === 1 ? -1 : 0));
+    const K = DAYLIGHT;
+    let i = 0;
+    while (i < K.length - 2 && h > K[i + 1][0]) i++;
+    const [h0, ...a] = K[i], [h1, ...b] = K[i + 1];
+    const k = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
+    const v = a.map((x, j) => x + (b[j] - x) * k);
+    return { rgb: v.slice(0, 3).map(Math.round), over: v.slice(3, 6).map(Math.round), overA: v[6], glow: v[7], fog: v[8] };
+  }
+
+  drawDay(ctx, sec) {
+    const { W, H } = this, d = this.day, grid = this.grid || {};
+    const L = World.light(d.hour, d.season);
+    const [r, g, b] = L.rgb;
+    // Abdunkeln und einfärben (Morgenrot, Abendgold, Nachtblau)
+    if (r < 255 || g < 255 || b < 255) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    if (L.overA > 0.005) {
+      const [a, b2, c2] = L.over;
+      ctx.fillStyle = `rgba(${a},${b2},${c2},${L.overA})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    // Morgennebel über den Wiesen (weiche, gestufte Schwaden)
+    if (L.fog > 0.02) {
+      for (let i = 0; i < 10; i++) {
+        const hh = hash(i, 911);
+        const w = 70 + hh % 80, y = Math.round((hh >>> 7) % H);
+        const x = Math.round(((hh >>> 3) % (W + w) + sec * (2 + i % 3)) % (W + w) - w);
+        for (const [dy, inset, hgt] of [[-4, 24, 1], [-3, 14, 1], [-2, 6, 5], [3, 14, 1], [4, 24, 1]]) {
+          ctx.fillStyle = `rgba(255,246,252,${0.09 * L.fog})`;
+          ctx.fillRect(x + inset, y + dy, w - inset * 2, hgt);
+        }
+        ctx.fillStyle = `rgba(255,250,255,${0.08 * L.fog})`;
+        ctx.fillRect(x + 20, y - 1, w - 40, 3);
+      }
+    }
+    // Laternen an den Straßen (am Tag aus, abends warmes Licht)
+    for (const [k, c] of Object.entries(grid)) {
+      if (c.type !== 'road') continue;
+      const [cx, cy] = k.split(',').map(Number);
+      const { x, y } = this.cellPos(cx, cy);
+      const lx = x + 3, ly = y + 3;
+      if (L.glow > 0.05) this.halo(ctx, lx + 1, ly + 1, L.glow);
+      px(ctx, '#20180f', lx, ly + 2, 3, 8); px(ctx, '#5a3a22', lx + 1, ly + 3, 1, 7);
+      px(ctx, '#20180f', lx - 1, ly - 1, 5, 4);
+      px(ctx, L.glow > 0.05 ? '#ffe27a' : '#b8c8d0', lx, ly, 3, 2);
+      if (L.glow > 0.05) px(ctx, '#fffbe0', lx + 1, ly, 1, 1);
+    }
+    // Fenster leuchten
+    if (L.glow > 0.05) {
+      for (const [k, c] of Object.entries(grid)) {
+        const win = WINDOWS[c.type === 'building' ? c.id : c.type];
+        if (!win) continue;
+        const [cx, cy] = k.split(',').map(Number);
+        const { x, y } = this.cellPos(cx, cy);
+        for (const [dx, dy, w, h] of win) {
+          this.halo(ctx, x + dx + (w >> 1), y + dy + (h >> 1), L.glow * 0.8);
+          ctx.fillStyle = `rgba(255,216,74,${Math.min(1, L.glow * 1.2)})`;
+          ctx.fillRect(x + dx, y + dy, w, h);
+          if (w > 1) { ctx.fillStyle = `rgba(255,250,210,${L.glow})`; ctx.fillRect(x + dx, y + dy, 1, 1); }
+        }
+      }
+      // Glühwürmchen in Sommernächten
+      if (d.season === 1 && L.glow > 0.5) {
+        for (let i = 0; i < 16; i++) {
+          const hh = hash(i, 515);
+          if (Math.sin(sec * (1.3 + (hh % 7) / 5) + i) < 0.2) continue;
+          const fx = Math.round((hh % W) + Math.sin(sec * 0.4 + i) * 10), fy = Math.round(((hh >>> 9) % H) + Math.cos(sec * 0.33 + i * 2) * 8);
+          ctx.fillStyle = 'rgba(220,255,120,0.25)'; ctx.fillRect(fx - 1, fy - 1, 3, 3);
+          px(ctx, '#eaff9a', fx, fy, 1, 1);
+        }
+      }
+    }
+    // Fortschritt der Körbe (kleiner Kreis oben rechts auf jeder Landschaft mit Arbeitern)
+    for (const [k, p] of Object.entries(d.rings || {})) {
+      const [cx, cy] = k.split(',').map(Number);
+      const { x, y } = this.cellPos(cx, cy);
+      const ox = x + C - 6, oy = y + 5, rest = d.rest && d.rest.has(k);
+      for (const [dx, dy, a, edge] of RING) {
+        const on = !rest && a < p;
+        ctx.fillStyle = edge ? '#20180f' : on ? (a < p - 0.12 ? '#ffd84a' : '#fff2a0') : rest ? '#9ab0c8' : '#3a2a1a';
+        ctx.fillRect(ox + dx, oy + dy, 1, 1);
+      }
+    }
+  }
+  // Weiches, gestuftes Licht um einen Punkt (Pixel-Stil)
+  halo(ctx, x, y, a) {
+    ctx.fillStyle = `rgba(255,190,80,${0.10 * a})`;
+    ctx.fillRect(x - 5, y - 3, 10, 6); ctx.fillRect(x - 3, y - 5, 6, 10);
+    ctx.fillStyle = `rgba(255,210,110,${0.16 * a})`;
+    ctx.fillRect(x - 3, y - 2, 6, 4); ctx.fillRect(x - 2, y - 3, 4, 6);
+  }
+
   // Ein Bild pro Bildschirm-Aktualisierung
   frame(t) {
     const ctx = this.ctx;
@@ -664,6 +802,7 @@ export class World {
     ctx.drawImage(this.scene, 0, 0);
     if (this.ambient) this.drawAmbient(ctx, t);
     else if (this.season === 0 || this.season === 2 || this.season === 3) this.drawSeasonFx(ctx, t / 1000);
+    if (this.day) this.drawDay(ctx, t / 1000);
 
     // Leuchtende Bauplätze (pulsieren sanft)
     if (this.targets.length) {
