@@ -643,3 +643,73 @@ html, body {
 #modal .shead.tonhead { margin-top: 5px; }
 #modal .vtiles.ton .vtile { flex-direction: row; justify-content: center; gap: 3px; padding: 3px 2px; font-size: 7px; }
 #modal .vtiles.ton .vtile b { font-size: 7px; line-height: 7px; }
+
+/* ---------- Der Fürstenhof (src/ui/hof.js) ---------- */
+#ui.inhof #top, #ui.inhof #status, #ui.inhof #clock, #ui.inhof #rbtns, #ui.inhof #buildbar, #ui.inhof #buildtip,
+#ui.inhof #viewtab, #ui.inhof #viewbanner, #ui.inhof #quest, #ui.inhof #testtag, #ui.inhof #hand, #ui.inhof #market,
+#ui.inhof #endturn, #ui.inhof #tileinfo, #ui.inhof #netbox, #ui.inhof #thinking, #ui.inhof #dragonfly { display: none !important; }
+#hofui { position: absolute; inset: 0; pointer-events: none !important; }
+#hofui > * { pointer-events: auto; }
+#hofbar { left: 4px; top: 4px; right: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; }
+#hofbar .slot { height: 13px; padding-right: 3px; }
+#hofbar .slot b { font-size: 8px; }
+#hofbar .slot i { font-style: normal; font-size: 6px; color: #3a7a2a; margin-left: 2px; }
+#hofbar .slot.tal { background: #eef0f6; box-shadow: inset 0 -1px 0 #b8c0d0; }
+#hofbar .slot.hfull { background: #fff2b0; box-shadow: inset 0 0 0 1px #f0b42c; }
+#hofbar .slot.hfull b { color: #a85a10; }
+#hofbar .sep { width: 4px; }
+#hofbar .cap { margin-left: auto; font-size: 6px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; padding: 0 2px; }
+#hofbtns { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; align-items: center; }
+#hofbtns .pbtn { justify-content: center; gap: 3px; }
+#hofbtns .rbtn:active, #hofbtns .pbtn:active { transform: translateY(1px); }
+#hofgoal { left: 4px; bottom: 6px; max-width: 150px; padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; line-height: 1.25; font-size: 7px; pointer-events: none; }
+#hofgoal .gl { font-size: 6px; color: #ffe9b8; font-weight: 400; }
+#hofgoal .rw { display: flex; align-items: center; gap: 2px; font-size: 7px; }
+#hofplace { left: 50%; top: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 6px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; font-size: 7px; line-height: 1.3; }
+#hofplace .pt { display: flex; align-items: center; gap: 4px; }
+#hofplace img.part { border: 1px solid #20180f; width: 30px; height: 21px; }
+#hofplace .pc, #hofpanel .pc, .sitem .pc { display: flex; gap: 1px; flex-wrap: wrap; }
+#hofplace .btn { margin-top: 0; }
+#hofpanel { position: absolute; width: 104px; background: #f4dcaa; border: 1px solid #20180f; box-shadow: inset 0 0 0 1px #fff0c8, 0 2px 0 rgba(32,24,15,.35); animation: tipin .15s ease-out; }
+#hofpanel .phead { position: relative; color: #fff; font-weight: 600; font-size: 7px; padding: 3px 14px 3px 4px; border-bottom: 1px solid #20180f; text-shadow: 0 1px 0 rgba(0,0,0,.5); background: #4f9a3a; }
+#hofpanel .phead.red { background: #c8453a; }
+#hofpanel .phead button { position: absolute; right: 2px; top: 1px; width: 11px; height: 11px; color: #fff; font-weight: 600; font-size: 8px; }
+#hofpanel .pbody { padding: 3px 4px 4px; font-size: 6px; line-height: 1.35; color: #3a2414; display: flex; flex-direction: column; gap: 2px; }
+#hofpanel .pl b { color: #20180f; }
+#hofpanel .pl.small { font-size: 6px; color: #6a4a2a; }
+#hofpanel .pl.good { color: #2e6a22; font-weight: 600; }
+#hofpanel .pl.warn { color: #a02818; font-weight: 600; }
+#hofpanel img.inl, #modal img.inl { display: inline-block; vertical-align: -3px; }
+#hofpanel .wk { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 7px; font-weight: 600; }
+#hofpanel .wk > span:first-child { flex: 1; }
+#hofpanel .wk .btn { margin: 0; min-width: 14px; justify-content: center; font-size: 8px; padding: 1px 3px; }
+#hofpanel .pips { display: flex; gap: 2px; }
+#hofpanel .pips i { width: 5px; height: 5px; background: #2e2016; border: 1px solid #20180f; }
+#hofpanel .pips i.on { background: #ffd84a; box-shadow: inset -1px -1px 0 #c8861a; }
+#hofpanel .btn.small { align-self: flex-start; }
+#ui .btn img { display: inline-block; }
+.hofgot { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0; font-size: 8px; }
+.hofgot img { display: inline-block !important; vertical-align: -3px; }
+#modal.hofm { width: 236px; }
+#modal.hofs { width: 300px; }
+#modal .mrows { display: flex; flex-direction: column; gap: 2px; }
+#modal .mrow { display: flex; align-items: center; gap: 4px; background: #f4dcaa; border: 1px solid #20180f; padding: 2px 4px; }
+#modal .mrow .mn { flex: 1; display: flex; flex-direction: column; gap: 1px; font-size: 7px; color: #20180f; }
+#modal .mrow .mn small { font-size: 6px; color: #6a4a2a; display: flex; align-items: center; gap: 2px; }
+#modal .mrow .btn { margin: 0; }
+#modal .mrow .btn i { font-style: normal; color: #fff8a0; margin-left: 2px; }
+#modal .stabs { display: flex; gap: 3px; align-items: center; margin-bottom: 4px; }
+#modal .stabs .have { margin-left: auto; display: flex; align-items: center; gap: 2px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; font-size: 8px; }
+#modal .sitems { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+#modal .sitem { display: flex; gap: 4px; align-items: flex-start; text-align: left; background: #f4dcaa; border: 1px solid #20180f; padding: 3px; box-shadow: inset 0 -1px 0 #d8b47a; }
+#modal button.sitem:active { transform: translateY(1px); }
+#modal .sitem img.sart { flex: none; width: 40px; height: 28px; border: 1px solid #20180f; }
+#modal .sitem .sinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#modal .sitem .sinfo b { font-size: 7px; color: #20180f; }
+#modal .sitem .sinfo b i { font-style: normal; font-weight: 400; font-size: 6px; color: #6a4a2a; }
+#modal .sitem .sinfo small { font-size: 6px; line-height: 1.3; color: #5a3a1a; }
+#modal .sitem.dim { opacity: .75; }
+#modal .sitem.lock { opacity: .55; filter: grayscale(.8); }
+#modal .sitem.lock img.sart { filter: brightness(.35); }
+#modal .hofhelp p { margin: 0 0 4px; display: block; }
+#modal .hofhelp p img { display: inline-block; vertical-align: -3px; }

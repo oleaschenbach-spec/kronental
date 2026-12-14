@@ -115,3 +115,20 @@ export function saveRecords(r) {
 export function clearGame(mode) {
   try { localStorage.removeItem(saveKey(mode || 'classic')); } catch { /* egal */ }
 }
+
+// Der Fürstenhof (eigener Modus, src/logic/hof.js): eigener Spielstand, unabhängig von den Partien oben
+const KEY_HOF = storeKey('kronental.hof');
+export function loadHof(valid) {
+  try {
+    const h = JSON.parse(localStorage.getItem(KEY_HOF) || 'null');
+    return valid(h) ? h : null;
+  } catch {
+    return null;
+  }
+}
+export function saveHof(h) {
+  try { localStorage.setItem(KEY_HOF, JSON.stringify(h)); } catch { /* Speicher voll oder gesperrt */ }
+}
+export function clearHof() {
+  try { localStorage.removeItem(KEY_HOF); } catch { /* egal */ }
+}

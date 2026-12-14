@@ -476,6 +476,12 @@ Zwei Spieler spielen auf zwei Geräten gegeneinander, auch in verschiedenen WLAN
 
 **Lernpartie** („Spielen“ → „Lernpartie“, ganz oben; solange noch keine Partie gespielt ist, ist sie der hervorgehobene Knopf): Klassisch gegen Müllerin Grete, 10 Siegpunkte, eigener Spielstand (`kronental.save.tut`). Der Herold erklärt auf Pergament Schritt für Schritt, jeweils im passenden Moment, und der erklärte Teil der Oberfläche leuchtet golden (`src/ui/coach.js`): Willkommen, Fürstentum, Rohstoffe, Bauleiste (erste Straße), Siedlung, Handkarten, Zug beenden, Auslage, Räuber (nach dem ersten Überfall), Stadt (sobald man eine bauen kann), Gretes Zug und der neue Tag, Handel und Rückgängig, Info-Fenster und Ritter-/Handelsmacht, Abschluss. Nach der Lernpartie führt „Neues Spiel“ zu einem normalen klassischen Spiel.
 
+## 12n. Der Fürstenhof: eigener Incremental-Modus (Dezember 2026)
+
+Ein **ganz eigener Modus** (*Entscheidung des Nutzers*), unabhängig vom Kartenspiel: „Spielen“ → „Der Fürstenhof“. Man erntet selbst durch Antippen, verkauft am Markt für **Taler** und kauft im **Baumeister-Laden** Land, Orte und die Gebäude aus dem Kartenspiel. Einwohner arbeiten auf den Feldern von selbst und müssen essen, auch wenn die App zu ist, arbeitet das Tal (halb so schnell) weiter. Das ganze Konzept (Verwalter mit Regeln, Forschung, Werkstätten, Ereignisse mit Drache, Krönung nach etwa 5 Stunden) und was davon schon gebaut ist, steht in [INCREMENTAL.md](INCREMENTAL.md).
+
+**Technik:** Regeln in `src/logic/hof.js` (ohne Grafik und DOM), Laden, Preise und Ziele in `src/data/hof.js`, Bildschirm in `src/ui/hof.js`, neue Symbole in `src/pixel/hof.js`, Spielstand `kronental.hof` (`loadHof`/`saveHof` in `src/settings.js`). Die Welt zeichnet `src/render/world.js` wie im übrigen Spiel (freie Fläche), die goldenen Punkte an einer Landschaft zeigen hier die Arbeiter. Simulation: `npm run hofsim` (läuft auch in `npm run check`).
+
 ---
 
 ## 13. Offene Fragen (für die nächste Runde)

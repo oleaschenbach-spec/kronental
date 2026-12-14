@@ -7,6 +7,7 @@ import { landSprite } from '../pixel/lands.js';
 import * as K from '../pixel/cards.js';
 import * as X from '../pixel/extra.js';
 import { cloudWallArt, cloudWallPreview } from '../pixel/clouds.js';
+import * as HP from '../pixel/hof.js';
 import { World, C } from '../render/world.js';
 import { createGame } from '../logic/game.js';
 
@@ -26,7 +27,7 @@ export const cmapPreviewUrl = n => url('cprev' + n, () => {
   return w.scene;
 });
 
-const anyIcon = name => (X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
+const anyIcon = name => (HP.HOF_ICONS.has(name) ? HP.icon(name) : X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
 export const iconUrl = name => url('i' + name, () => anyIcon(name));
 
 export function clockUrl() {

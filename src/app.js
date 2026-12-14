@@ -12,6 +12,7 @@ import { nextCoach } from './ui/coach.js';
 import { NetPlay, newGid, cleanName } from './net/netplay.js';
 import { cleanCode, CODE_LEN, deviceId } from './net/online.js';
 import { Sound } from './audio/sound.js';
+import { HofScreen } from './ui/hof.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg' };
@@ -53,6 +54,7 @@ export class App {
     this.net = null; // Online-Partie (src/net/netplay.js), sonst null
     this.undo = [];  // Spielstände vor den letzten eigenen Schritten (Rückgängig), nur im laufenden Zug
     this.hud = new Hud(this);
+    this.hof = new HofScreen(this); // eigener Modus „Der Fürstenhof“ (this.screen === 'hof')
 
     this.fit();
     addEventListener('resize', () => this.fit());
@@ -71,6 +73,7 @@ export class App {
   // Im Hintergrund eine zufällige Spielszene: zwei Computer-Spieler haben ein paar Tage gespielt.
   showTitle(newScene = true) {
     this.saveNow();
+    if (this.screen === 'hof') this.hof.leave();
     this.netLeave();
     this.screen = 'title';
     this.botRunning = null;
@@ -197,6 +200,7 @@ export class App {
   saveNow() {
     clearTimeout(this.saveTimer);
     if (this.screen === 'game' && this.g) saveGame(this.g);
+    if (this.screen === 'hof') this.hof.save();
   }
 
   setName(i, value) {
@@ -251,7 +255,7 @@ export class App {
   // Das Spielfeld wird als Ganzes vergrößert und verschoben (scharf, weil die Pixel nur größer werden).
   // Im wachsenden Tal ist die Welt größer als der Bildschirm: Man kann sie verschieben und
   // auch verkleinern, bis das ganze Tal zu sehen ist.
-  canZoom() { return this.screen === 'game'; }
+  canZoom() { return this.screen === 'game' || this.screen === 'hof'; }
   canPan() { return this.zoom.z > 1 || this.world.big; }
   // Die Bildfläche ist so groß wie die Welt (normal: wie der Bildschirm)
   sizeCanvas() {
@@ -312,6 +316,8 @@ export class App {
     const startPan = p => ({ x: p.x, y: p.y, zx: this.zoom.x, zy: this.zoom.y, on: false });
     // iPad: das eigene Zoomen von Safari abschalten, wir zoomen selbst
     document.addEventListener('gesturestart', e => e.preventDefault());
+    // Zeitpunkt der letzten Berührung (der Fürstenhof zeichnet offene Fenster dann nicht gleich neu)
+    document.addEventListener('pointerdown', () => { this.lastPointer = performance.now(); }, true);
 
     cv.addEventListener('pointerdown', e => {
       const p = { x: e.clientX, y: e.clientY };
@@ -364,6 +370,7 @@ export class App {
       if (!tap) return;
       const cell = this.world.cellAt(...this.toWorld(e.clientX, e.clientY));
       if (cell) this.onTile(...cell, e.pointerType === 'mouse');
+      else if (this.screen === 'hof') this.hof.onTile(-1, -1);
       else { this.hud.hideTileInfo(); if (this.mode) this.hud.toast('Tippe auf ein leuchtendes Feld.'); }
     });
     cv.addEventListener('pointercancel', e => { lift(e); if (!pts.size) { down = null; pan = null; pinch = null; } });
@@ -404,6 +411,7 @@ export class App {
   }
 
   refresh(opts = {}) {
+    if (this.screen === 'hof') { this.hof.refresh(); return; }
     const g = this.g, ro = G.rules(g);
     if (this.screen === 'game' && this.settings.test && !this.net) G.fillAll(g);
     this.world.setTheme(this.themeFor(g));
@@ -424,6 +432,10 @@ export class App {
   // ---------- Knöpfe der Oberfläche ----------
   action(act, d) {
     const g = this.g, hud = this.hud;
+    // Der Fürstenhof hat eigene Knöpfe (src/ui/hof.js)
+    if (act.startsWith('hof')) { this.hof.action(act, d); return; }
+    if (act === 'phof') { this.hof.startModal(); return; }
+    if (act === 'back' && this.screen === 'hof') { this.hof.menuModal(); return; }
     switch (act) {
       case 'build': this.chooseBuild({ kind: d.kind }); break;
       case 'card': this.chooseBuild({ kind: 'card', idx: +d.idx }); break;
@@ -853,6 +865,7 @@ export class App {
 
   onTile(x, y, mouse = false) {
     const g = this.g, hud = this.hud;
+    if (this.screen === 'hof') { if (!this.busy) this.hof.onTile(x, y); return; }
     if (this.busy) return;
     if (!this.mode) {
       // Antippen zeigt das Info-Fenster, nochmal Antippen schließt es (mit der Maus bleibt es offen)

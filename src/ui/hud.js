@@ -18,16 +18,16 @@ import { CWALL_NAMES } from '../pixel/clouds.js';
 import { MEDALS, medalById } from '../data/medals.js';
 import { loadRecords } from '../settings.js';
 
-const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
-const ic = (name, cls = '') => img(iconUrl(name), cls);
-const medal = name => img(roundButtonUrl(name), 'medal');
+export const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
+export const ic = (name, cls = '') => img(iconUrl(name), cls);
+export const medal = name => img(roundButtonUrl(name), 'medal');
 // Rotes Stoffband als Überschrift eines Fensters (genau so breit wie der Text)
-const head = (text, icon) => {
+export const head = (text, icon) => {
   const w = textWidth(text, 9) + (icon ? 13 : 0) + 20;
   return `<div class="mhead"><div class="rib" style="width:${w + 2 * RIBBON_TAIL + 2}px;background-image:url(${ribbonUrl(w)})">${icon ? ic(icon) : ''}<span>${text}</span></div></div>`;
 };
 // Knopf als Holzbrett (kind: 'wood' oder 'royal' = blau mit Goldrand)
-const plankBtn = (act, w, h, kind, inner, seed = 1, cls = '') =>
+export const plankBtn = (act, w, h, kind, inner, seed = 1, cls = '') =>
   `<button class="pbtn ${kind} ${cls}" data-act="${act}" style="width:${w}px;height:${h}px;background-image:url(${plankUrl(w, h, kind, seed)})">${inner}</button>`;
 export const slot = (r, n, cls = '') => `<span class="slot ${cls}">${ic(r)}<b>${n}</b></span>`;
 const costSlots = (cost, have) => Object.entries(cost).map(([r, n]) => slot(r, n, have && have[r] < n ? 'miss' : '')).join('');
@@ -916,6 +916,7 @@ export class Hud {
         ${plankBtn('pclassic', W, 28, loadRecords().games ? 'royal' : 'wood', `${medal('krone')}<span>Klassisch<small>Wie in den Regeln: eine Reihe</small></span>`, 11, 'big')}
         ${plankBtn('pexp', W, 28, 'wood', `${medal('trank')}<span>Experimentell<small>Freie Fläche, neue Ideen</small></span>`, 12, 'big')}
         ${plankBtn('psolo', W, 28, 'wood', `${medal('axt')}<span>Allein im Tal<small>Endlos bauen, ohne Gegner</small></span>`, 19, 'big')}
+        ${plankBtn('phof', W, 28, 'wood', `${medal('laden')}<span>Der Fürstenhof<small>Aufbauen, verkaufen, automatisieren</small></span>`, 30, 'big')}
         ${plankBtn('ponline', W, 28, 'wood', `${medal('taube')}<span>Online<small>Zwei Geräte, mit Raumcode</small></span>`, 20, 'big')}
       </div>
       <div class="mbtns">${plankBtn('close', 72, 22, 'wood', '<span>Zurück</span>', 13)}${plankBtn('medals', 72, 22, 'wood', `${ic('ruhm')}<span>Erfolge</span>`, 25)}</div>`, 'narrow');
