@@ -650,7 +650,7 @@ html, body {
 #ui.inhof #endturn, #ui.inhof #tileinfo, #ui.inhof #netbox, #ui.inhof #thinking, #ui.inhof #dragonfly { display: none !important; }
 #hofui { position: absolute; inset: 0; pointer-events: none !important; }
 #hofui > * { pointer-events: auto; }
-#hofbar { left: 4px; top: 4px; right: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; }
+#hofbar { left: 4px; top: 4px; right: 58px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; }
 #hofbar .slot { height: 13px; padding-right: 3px; }
 #hofbar .slot b { font-size: 8px; }
 #hofbar .slot i { font-style: normal; font-size: 6px; color: #3a7a2a; margin-left: 2px; }
@@ -659,6 +659,29 @@ html, body {
 #hofbar .slot.hfull b { color: #a85a10; }
 #hofbar .sep { width: 4px; }
 #hofbar .cap { margin-left: auto; font-size: 6px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; padding: 0 2px; }
+#hofbar .slot i.bad { color: #b02818; font-weight: 600; }
+#hofbar .slot.deeds { background: #dfeaf8; box-shadow: inset 0 -1px 0 #a8b8d0; padding: 0 2px; gap: 0; }
+#hofbar .slot.deeds img.used { opacity: .3; filter: grayscale(1); }
+#hofclock { position: absolute; right: 4px; top: 3px; width: 50px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+#hofclock .face { position: relative; width: 44px; height: 44px; }
+#hofclock .face img { position: absolute; left: 0; top: 0; transition: filter .8s; }
+#hofclock .hand { transform-origin: 22px 22px; transition: transform .25s linear; }
+#hofclock.dark .face img:first-child { filter: brightness(.55) saturate(.7) hue-rotate(20deg); }
+#hofclock .plaque { position: relative; margin-top: -4px; width: 40px; text-align: center; padding: 2px 0; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; font-size: 8px; }
+#hofclock .cal { position: relative; margin-top: 2px; width: 50px; text-align: center; padding: 2px 0; color: #ffe9b8; text-shadow: 0 1px 0 #20180f; font-size: 6px; line-height: 1.2; }
+#hofsleep { margin-top: 3px; pointer-events: auto; }
+#hofsleep .pbtn { justify-content: center; gap: 2px; font-size: 7px; }
+#hofsleep .pbtn:active { transform: translateY(1px); }
+#modal .oncart { display: flex; align-items: center; gap: 1px; min-width: 24px; font-size: 7px; }
+#modal .oncart.none { opacity: .35; }
+#modal .carttotal { display: flex; align-items: center; gap: 3px; justify-content: center; font-size: 8px; color: #3a2414; margin: 2px 0 4px; }
+#modal .mtext.center { text-align: center; }
+#modal .pace { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; font-size: 7px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; }
+#modal .pace > span { display: flex; align-items: center; gap: 2px; }
+#modal .pace > div { display: flex; gap: 2px; }
+#modal .pace .btn { margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+#modal .pace .btn i { font-style: normal; font-size: 5px; opacity: .8; }
+#hofpanel .pl .good { color: #2e6a22; font-weight: 600; }
 #hofbtns { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; align-items: center; }
 #hofbtns .pbtn { justify-content: center; gap: 3px; }
 #hofbtns .rbtn:active, #hofbtns .pbtn:active { transform: translateY(1px); }
@@ -688,6 +711,8 @@ html, body {
 #hofpanel .pips i.on { background: #ffd84a; box-shadow: inset -1px -1px 0 #c8861a; }
 #hofpanel .btn.small { align-self: flex-start; }
 #ui .btn img { display: inline-block; }
+#dialog .dline .hofinl img, #dialog .dtext .hofinl img { display: inline-block; vertical-align: -3px; }
+#dialog .dline .hofinl, #dialog .dtext .hofinl { white-space: nowrap; }
 .hofgot { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0; font-size: 8px; }
 .hofgot img { display: inline-block !important; vertical-align: -3px; }
 #modal.hofm { width: 236px; }

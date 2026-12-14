@@ -1,33 +1,44 @@
 // Der Fürstenhof: Bildschirm und Bedienung (Regeln in src/logic/hof.js, Daten in src/data/hof.js).
 // Die Welt wird wie im übrigen Spiel gezeichnet (src/render/world.js), die Oberfläche liegt in #hofui.
+// Die Zeit läuft nur, solange gespielt wird und kein Fenster offen ist (Tage mit fester Länge, siehe INCREMENTAL.md).
 import * as H from '../logic/hof.js';
-import { SHOP, TABS, RES, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, OFFLINE_MAX, GOALS, shopItem } from '../data/hof.js';
+import {
+  SHOP, TABS, RES, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, GOALS, shopItem, DAY_MIN, WORK_FROM, WORK_TO,
+  PACES, paceSec, SEASON_NAME, SEASON_TEXT, SEASON_DAYS, DEEDS, STORE, HOMES,
+} from '../data/hof.js';
 import { CARDS } from '../data/cards.js';
 import { C } from '../render/world.js';
-import { cardArtUrl, roundButtonUrl } from './uiart.js';
+import { cardArtUrl, roundButtonUrl, clockUrl, handUrl } from './uiart.js';
 import { img, ic, head, plankBtn, medal } from './hud.js';
 import { loadHof, saveHof, clearHof } from '../settings.js';
 
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
 const SOLD = RES.filter(r => H.sellPrice(r) > 0);
-const TICK_MS = 250;
+const SEASON_ICON = ['bluete', 'sonne', 'blatt', 'schnee'];
+const TICK_MS = 100;
 
-// Zahlen kurz und deutsch: 999, 1,2 Tsd, 45 Tsd, 3,4 Mio, 12 Mrd
+// Zahlen kurz und deutsch: 999, 1,2 Tsd, 45 Tsd
 export function num(n) {
   n = Math.floor(n);
-  if (n < 1000) return String(n);
-  const units = [[1e12, 'Bio'], [1e9, 'Mrd'], [1e6, 'Mio'], [1e3, 'Tsd']];
+  if (n < 10000) return String(n);
+  const units = [[1e9, 'Mrd'], [1e6, 'Mio'], [1e3, 'Tsd']];
   const [v, u] = units.find(([v]) => n >= v);
   const x = n / v;
   return `${x < 10 ? x.toFixed(1).replace('.', ',').replace(',0', '') : Math.floor(x)} ${u}`;
 }
-const dur = s => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} Minuten` : `${(s / 3600).toFixed(1).replace('.', ',').replace(',0', '')} Stunden`);
 const costHtml = (h, cost) => Object.entries(cost).map(([k, v]) =>
   `<span class="slot ${H.have(h, k) < v ? 'miss' : ''}">${ic(k === 'taler' ? 'taler' : k)}<b>${num(v)}</b></span>`).join('');
 const artFor = item => cardArtUrl(item.kind === 'land' ? LAND_KIND[item.res] : item.kind === 'building' ? item.card : item.kind, 40, 28, 'a');
+const dayName = h => `${SEASON_NAME[H.seasonOf(h.day)]}, Tag ${H.dayInSeason(h.day)}`;
 
 const UI = `
   <div id="hofbar" class="frame"></div>
+  <div id="hofclock">
+    <div class="face">${img(clockUrl())}${img(handUrl(), 'hand')}</div>
+    <div class="plaque frame" id="hoftime"></div>
+    <div class="cal frame" id="hofcal"></div>
+    <div id="hofsleep"></div>
+  </div>
   <div id="hofgoal" class="frame hidden"></div>
   <div id="hofbtns"></div>
   <div id="hofplace" class="frame hidden"></div>
@@ -43,24 +54,24 @@ export class HofScreen {
     this.sel = null;      // angetipptes Feld [x, y] (Info-Fenster)
     this.tab = 'land';    // Reiter im Laden
     this.open = null;     // offenes Fenster: 'market' oder 'shop'
-    this.gridKey = '';
+    this.ending = false;  // der Tag geht gerade zu Ende (Wolken, Nacht-Bericht)
   }
   get hud() { return this.app.hud; }
   get world() { return this.app.world; }
 
   // ---------- Startbild ----------
   savedInfo() {
-    const h = loadHof(H.validHof);
-    return h ? { h, sub: `${num(h.taler)} Taler · ${H.population(h)} Einwohner · ${dur(h.time)} gespielt` } : null;
+    const h = H.loadable(loadHof(x => !!x));
+    return h ? { h, sub: `${dayName(h)}, Jahr ${H.yearOf(h.day)} · ${h.people} Einwohner · ${num(h.taler)} Taler` } : null;
   }
   startModal() {
     const info = this.savedInfo(), W = 168;
     this.hud.openModal(`
       ${head('Der Fürstenhof', 'krone')}
-      <div class="mtext">Dein eigenes kleines Tal, ganz ohne Gegner. Ernte selbst, verkaufe am Markt und kaufe im Laden neues Land und die Gebäude aus dem Kartenspiel. Setze Einwohner auf die Felder, dann arbeitet das Tal von selbst, auch wenn die App zu ist.</div>
+      <div class="mtext">Dein eigenes kleines Tal, ganz ohne Gegner. Führe es Tag für Tag: Setze deine Einwohner auf die Felder, hilf selbst mit, verkaufe mit dem Marktkarren und kaufe im Laden neues Land und die Gebäude aus dem Kartenspiel. Ein Tag dauert etwa 5 Minuten, und die Zeit läuft nur, solange du spielst.</div>
       <div class="mlist">
         ${info ? plankBtn('hofcont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>${info.sub}</small></span>`, 31, 'big') : ''}
-        ${plankBtn('hofnew', W, 30, info ? 'wood' : 'royal', `${medal('laden')}<span>Neu beginnen<small>Eine kleine Lichtung</small></span>`, 32, 'big')}
+        ${plankBtn('hofnew', W, 30, info ? 'wood' : 'royal', `${medal('laden')}<span>Neu beginnen<small>Eine kleine Lichtung im Frühling</small></span>`, 32, 'big')}
       </div>
       <div class="mbtns">${plankBtn('tplay', 72, 22, 'wood', '<span>Zurück</span>', 16)}</div>`, 'narrow');
   }
@@ -79,12 +90,10 @@ export class HofScreen {
       app.screen = 'hof';
       app.world.ambient = false;
       this.h = h;
-      // Verpasste Zeit gleich nachholen (bevor irgendetwas speichert und die Uhrzeit neu setzt)
-      this.away = fresh ? null : H.catchUp(h);
-      this.placing = null; this.sel = null; this.open = null; this.gridKey = '';
+      this.placing = null; this.sel = null; this.open = null; this.ending = false;
       app.world.theme = 'free';
       app.world.setShift(0, 0);
-      app.world.setSeason(-1);
+      app.world.setSeason(H.seasonOf(h.day));
       app.world.setBig(false);
       app.world.setTal(null);
       app.world.resize(app.w, app.h);
@@ -94,15 +103,17 @@ export class HofScreen {
       hud.root.classList.add('inhof');
       this.mount();
       this.refresh();
+      this.updateDay();
       this.focus();
     }, () => {
       app.busy = false;
       this.save();
       if (fresh) this.welcome();
-      else if (this.away) this.awaySummary(this.away);
-      this.away = null;
+      else if (h.migrated) { delete h.migrated; this.migratedNote(); }
+      else this.hud.toast(`${dayName(h)} · ${H.clockText(h)} Uhr. Willkommen zurück!`);
       this.timer = setInterval(() => this.loop(), TICK_MS);
       this.last = performance.now();
+      this.lastSave = this.last;
     });
   }
   leave() {
@@ -111,9 +122,11 @@ export class HofScreen {
     clearInterval(this.timer);
     this.timer = null;
     this.h = null;
-    this.placing = null; this.sel = null; this.open = null;
+    this.placing = null; this.sel = null; this.open = null; this.ending = false;
     this.hud.root.classList.remove('inhof');
     document.getElementById('hofui')?.remove();
+    this.world.setDay(null);
+    this.world.setSeason(-1);
     this.world.setGrid({}, {});
   }
   mount() {
@@ -123,10 +136,11 @@ export class HofScreen {
     el.innerHTML = UI;
     this.hud.root.insertBefore(el, document.getElementById('dialog'));
     this.$ = id => document.getElementById(id);
-    this.barHtml = null; this.panelHtml = null;
-    this.$('hofbtns').innerHTML = plankBtn('hofmarket', 60, 26, 'wood', `${medal('handel')}<span>Markt</span>`, 42, 'big')
+    this.barHtml = null; this.panelHtml = null; this.clockKey = null;
+    this.$('hofbtns').innerHTML = plankBtn('hofmarket', 64, 26, 'wood', `${medal('karren')}<span>Markt</span>`, 42, 'big')
       + plankBtn('hofshop', 60, 26, 'royal', `${medal('laden')}<span>Laden</span>`, 43, 'big')
       + `<button class="rbtn" data-act="hofmenu" title="Menü">${img(roundButtonUrl('menue'))}</button>`;
+    this.$('hofsleep').innerHTML = plankBtn('hofsleep', 50, 18, 'royal', `${ic('bett')}<span>Schlafen</span>`, 44);
   }
   // Näher heranzoomen, damit das kleine Dorf gut zu sehen und anzutippen ist
   focus() {
@@ -139,56 +153,123 @@ export class HofScreen {
     const z = Math.min(2, Math.max(1, Math.min(app.w, app.h) / (C * 9)));
     app.setZoom(z, app.w * s / 2 - wx * z, app.h * s / 2 - wy * z);
   }
-  save() { if (this.h) { this.h.t = Date.now(); saveHof(this.h); } }
+  save() { if (this.h) saveHof(this.h); }
 
-  // ---------- Begrüßung und Zusammenfassung ----------
+  // ---------- Begrüßung ----------
   welcome() {
     this.hud.herald([
-      { title: 'Willkommen im Fürstenhof!', icon: 'krone', text: 'Der König schenkt dir eine kleine Lichtung mit einer Siedlung, einem Wald und einem Acker.',
-        lines: ['Tippe auf den Wald, dann sammelst du Holz. Am Markt (rechts unten) wird daraus Geld, und im Laden kaufst du davon neues Land und Gebäude.'] },
-      { title: 'Deine Einwohner', icon: 'leute', text: 'In deiner Siedlung wohnen 3 Einwohner. Tippe eine Landschaft an und setze sie mit „+“ darauf, dann ernten sie von selbst.',
-        lines: ['Jeder Einwohner isst 1 Getreide pro Minute. Haben sie Hunger, arbeiten alle nur halb so schnell. Vergiss also den Acker nicht!'] },
+      { title: 'Willkommen im Fürstenhof!', icon: 'krone', text: 'Der König schenkt dir eine kleine Lichtung mit einer Siedlung, einem Wald und einem Acker. Es ist ein Frühlingsmorgen.',
+        lines: ['Ein Tag dauert etwa 5 Minuten. Am Licht siehst du die Tageszeit, oben rechts steht die Uhr. Von 8 bis 18 Uhr arbeiten deine Einwohner.'] },
+      { title: 'Deine Einwohner', icon: 'leute', text: 'In deiner Siedlung wohnen 3 Einwohner, einer arbeitet schon auf dem Acker. Tippe eine Landschaft an und setze mit „+“ weitere Einwohner darauf.',
+        lines: ['Jeder Arbeiter füllt alle 2 Stunden einen Korb (der kleine Kreis auf dem Feld). Abends isst jeder Einwohner 1 Getreide. Bleibt Essen übrig, ziehen neue Leute zu.'] },
+      { title: 'Mithelfen und verkaufen', icon: 'hand', text: 'Du selbst kannst jeden Tag 3-mal mithelfen: Dann bringt eine Landschaft sofort einen Korb.',
+        lines: ['Rohstoffe legst du auf den Marktkarren (Knopf Markt), er verkauft sie über Nacht. Mit den Talern kaufst du im Laden Land und Gebäude.',
+          'Ist ein Fenster offen, steht die Zeit still. Ab 18 Uhr kannst du schlafen gehen.'] },
     ], () => this.refresh());
   }
-  awaySummary(s) {
-    const got = RES.filter(r => s.got[r] >= 1).map(r => `${ic(r)}<b>${num(s.got[r])}</b>`).join(' ');
-    const lines = [];
-    if (s.away > OFFLINE_MAX) lines.push(`Gezählt werden höchstens ${OFFLINE_MAX / 3600} Stunden.`);
-    lines.push('Solange die App zu ist, arbeitet das Tal halb so schnell.');
-    if (s.full.length) lines.push(`Das Lager ist voll: ${s.full.map(r => RES_NAME[r]).join(', ')}. Verkaufe am Markt oder baue ein Befestigtes Lager.`);
-    if (s.hungry) lines.push('Deine Einwohner hatten zwischendurch Hunger. Mehr Arbeiter auf den Acker!');
-    this.hud.herald([{ title: `Du warst ${dur(s.away)} fort`, icon: 'sonne',
-      text: got ? 'Deine Einwohner haben geerntet:' : 'Ohne Arbeiter auf den Feldern wurde nichts geerntet.',
-      html: got ? `<div class="hofgot">${got}</div>` : '', lines }], () => this.refresh());
+  migratedNote() {
+    this.hud.herald([{ title: 'Der Fürstenhof ist umgebaut', icon: 'krone', text: 'Dein Tal lebt jetzt Tag für Tag, wie ein echtes Fürstentum. Alles Gebaute steht noch.',
+      lines: ['Ein Tag dauert etwa 5 Minuten, die Zeit läuft nur, solange du spielst. Deine Einwohner füllen von 8 bis 18 Uhr Körbe, du selbst kannst 3-mal am Tag mithelfen.',
+        'Verkauft wird mit dem Marktkarren über Nacht. Die Zahlen sind kleiner geworden, damit alles übersichtlich bleibt.'] }], () => this.refresh());
   }
 
   // ---------- Takt ----------
+  paused() {
+    return document.hidden || this.ending || this.app.busy || this.hud.modalOpen() || this.hud.heraldOpen();
+  }
   loop() {
     const h = this.h;
     if (!h) return;
-    const now = performance.now(), dt = (now - this.last) / 1000;
+    const now = performance.now(), dt = Math.min(0.5, (now - this.last) / 1000);
     this.last = now;
-    // Lag die App länger im Hintergrund (Timer standen still), zählt das als Abwesenheit
-    if (dt > 60) {
-      const sum = H.catchUp(h, Date.now());
-      this.save();
-      if (sum && !this.hud.heraldOpen()) this.awaySummary(sum);
-    } else {
-      H.tick(h, dt);
-      h.t = Date.now();
+    if (!this.paused()) {
+      const before = h.clock;
+      h.time += dt;
+      const got = H.tick(h, dt * DAY_MIN / paceSec(h.pace));
+      this.baskets(got);
+      this.timeEvents(before, h.clock);
+      const done = H.checkGoal(h);
+      if (done) this.goalDone(done);
+      if (H.dayOver(h)) { this.night(); return; }
     }
-    const done = H.checkGoal(h);
-    if (done) this.goalDone(done);
+    this.updateDay();
     this.updateBar();
-    if (this.open && (this.tick = (this.tick || 0) + 1) % 4 === 0) this.reopen();
-    if (this.sel && (this.tick2 = (this.tick2 || 0) + 1) % 4 === 0) this.showPanel();
-    if (++this.saveCount % 40 === 0 || !this.saveCount) this.save();
+    if (this.sel && now - (this.panelAt || 0) > 1000) { this.panelAt = now; this.showPanel(); }
+    if (now - this.lastSave > 10000) { this.lastSave = now; this.save(); }
   }
-  saveCount = 0;
+  // Fertige Körbe: kleine Zahl über dem Feld
+  baskets(list) {
+    if (!list.length) return;
+    for (const b of list) {
+      const p = this.app.toScreen(this.world.cellPos(b.x, b.y));
+      this.hud.float(p.x + C * p.z / 2, p.y, b.n > 0 ? `+${b.n}${ic(b.res)}` : 'Lager voll');
+    }
+    // Klang höchstens alle 2 Sekunden (bei vielen Feldern sonst zu unruhig)
+    const now = performance.now();
+    if (now - (this.sfxAt || 0) > 2000) { this.sfxAt = now; this.app.sfx.play('harvest'); }
+  }
+  // Besondere Uhrzeiten
+  timeEvents(from, to) {
+    const at = m => from < m && to >= m;
+    if (at(WORK_FROM)) { this.hud.toast('8 Uhr: Die Arbeit beginnt.'); this.app.sfx.play('sun'); }
+    if (at(WORK_TO)) {
+      const v = H.cartValue(this.h);
+      this.hud.toast(`18 Uhr: Feierabend! ${v ? `Der Marktkarren fährt los (${v} Taler).` : 'Der Marktkarren ist leer.'} Du kannst jetzt schlafen gehen.`);
+      this.app.sfx.play('night');
+    }
+    if (at(DAY_MIN - 60)) this.hud.toast('Es ist 1 Uhr nachts. Um 2 Uhr fallen dem Fürsten die Augen zu.');
+  }
   goalDone(g) {
     this.app.sfx.play('find');
     this.hud.toast(`Geschafft: ${g.text}<br>Belohnung: <b>${g.reward} Taler</b>`);
     this.updateGoal();
+  }
+
+  // ---------- Die Nacht ----------
+  night() {
+    if (this.ending) return;
+    this.ending = true;
+    this.placing = null; this.sel = null; this.open = null;
+    this.hud.closeModal();
+    this.app.sfx.play('night');
+    let r;
+    this.hud.clouds(() => {
+      r = H.endDay(this.h);
+      this.world.setSeason(H.seasonOf(this.h.day));
+      this.refresh();
+      this.updateDay();
+      this.save();
+    }, () => {
+      this.ending = false;
+      this.last = performance.now();
+      this.report(r);
+    });
+  }
+  report(r) {
+    const h = this.h;
+    const got = RES.filter(k => r.got[k] >= 1).map(k => `<span class="hofinl"><b>${num(r.got[k])}</b> ${ic(k)}</span>`).join(' ');
+    const sold = RES.filter(k => r.cart[k] > 0).map(k => `<span class="hofinl">${num(r.cart[k])} ${ic(k)}</span>`).join(' ');
+    const lines = [];
+    lines.push(sold ? `Der Marktkarren hat verkauft: ${sold} für <b>${num(r.taler)} Taler</b>.` : 'Der Marktkarren blieb leer.');
+    if (r.fed) lines.push(`Deine Einwohner haben ${r.ate} Getreide gegessen.`);
+    else lines.push(`<b>Hunger!</b> Es gab nur ${r.ate} von ${r.need} Getreide. Heute arbeiten alle nur halb so schnell. Setze mehr Leute auf den Acker.`);
+    if (r.moved) lines.push(`<b>${r.moved === 1 ? 'Ein neuer Einwohner zieht' : `${r.moved} neue Einwohner ziehen`}</b> ins Tal.`);
+    else if (r.fed && r.space <= 0) lines.push('Alle Wohnplätze sind belegt. Eine neue Siedlung bringt Platz für mehr Einwohner.');
+    else if (r.fed && r.season !== 3) lines.push('Niemand ist zugezogen: Dafür muss nach dem Essen noch etwas Getreide übrig sein.');
+    if (r.fedWinter) lines.push('Dein Tal ist satt durch den Winter gekommen!');
+    const pages = [{ title: `Nacht-Bericht · ${SEASON_NAME[r.season]}, Tag ${H.dayInSeason(r.day)}`, icon: 'mond',
+      text: got ? `Heute geerntet (${r.baskets} ${r.baskets === 1 ? 'Korb' : 'Körbe'}): ${got}` : 'Heute wurde nichts geerntet.', lines }];
+    if (r.newSeason !== null) {
+      const s = r.newSeason, more = [];
+      if (s === 2) more.push(`Für den Winter brauchst du etwa <b>${h.people * 2 * SEASON_DAYS} Getreide</b> (7 Tage, 2 je Einwohner). Ins Lager passen ${H.cap(h)}.`);
+      if (s === 3) more.push(`Im Lager liegen ${Math.floor(h.res.getreide)} Getreide. Jeden Abend essen deine Einwohner ${H.eatNeed(h)}.`);
+      pages.push({ title: `Der ${SEASON_NAME[s]} beginnt`, icon: SEASON_ICON[s], text: SEASON_TEXT[s], lines: more });
+    }
+    this.app.sfx.play(r.newSeason !== null ? 'season' : 'morning');
+    this.hud.herald(pages, () => {
+      this.hud.toast(`Guten Morgen! ${dayName(h)}. Du kannst heute ${DEEDS}-mal mithelfen.`);
+      this.refresh();
+    });
   }
 
   // ---------- Anzeige ----------
@@ -204,14 +285,42 @@ export class HofScreen {
     if (this.sel) this.showPanel(); else this.$('hofpanel').classList.add('hidden');
     this.app.queueSave?.();
   }
+  // Uhr, Kalender und Licht in der Welt
+  updateDay() {
+    const h = this.h, hour = H.hourOf(h), season = H.seasonOf(h.day);
+    const rings = {}, rest = new Set();
+    for (const [x, y, c] of H.cells(h)) {
+      if (c.type !== 'land' || !c.w) continue;
+      rings[H.key(x, y)] = c.p || 0;
+      if (H.resting(h, x, y)) rest.add(H.key(x, y));
+    }
+    this.world.setDay({ hour, season, rings, rest });
+    const k = `${H.clockText(h)}|${h.day}|${H.canSleep(h)}`;
+    if (k === this.clockKey) return;
+    this.clockKey = k;
+    this.$('hoftime').textContent = H.clockText(h);
+    this.$('hofcal').textContent = dayName(h);
+    const hand = this.$('hofclock').querySelector('.hand');
+    hand.style.transform = `rotate(${((hour % 12) / 12) * 360 + 45}deg)`;
+    const dark = hour < 7 || hour >= 20;
+    this.$('hofclock').classList.toggle('dark', dark);
+    this.$('hofsleep').classList.toggle('hidden', !H.canSleep(h));
+  }
   updateBar() {
-    const h = this.h, cap = H.cap(h), r = H.rates(h), people = H.population(h), free = H.freePeople(h);
-    const res = RES.filter(k => k !== 'gold' || h.res.gold > 0 || r.gold > 0).filter(k => h.made[k] > 0 || H.cells(h).some(([, , c]) => c.res === k));
+    const h = this.h, cap = H.cap(h), pd = H.perDay(h), free = H.freePeople(h), need = H.eatNeed(h);
+    const res = RES.filter(k => h.made[k] > 0 || h.res[k] > 0 || H.cells(h).some(([, , c]) => c.res === k));
+    const deeds = `<span class="slot deeds" title="Mithelfen">${Array.from({ length: DEEDS }, (_, i) => ic('hand', i < h.deeds ? '' : 'used')).join('')}</span>`;
+    const short = h.res.getreide < need;
     const html = `<span class="slot tal">${ic('taler')}<b>${num(h.taler)}</b></span>
-      <span class="slot ${h.fed ? '' : 'miss'}" title="Einwohner">${ic(h.fed ? 'leute' : 'hunger')}<b>${free}/${people}</b></span>
+      <span class="slot ${h.hungry ? 'miss' : ''}" title="Freie Einwohner / alle Einwohner">${ic(h.hungry ? 'hunger' : 'leute')}<b>${free}/${h.people}</b></span>
+      ${deeds}
       <span class="sep"></span>
-      ${res.map(k => `<span class="slot ${h.res[k] >= cap - 0.01 ? 'hfull' : ''}">${ic(k)}<b>${num(h.res[k])}</b><i>${r[k] > 0 ? `+${num(r[k] * 60)}` : ''}</i></span>`).join('')}
-      <span class="cap">Lager ${num(cap)}</span>`;
+      ${res.map(k => {
+        const p = Math.round(pd[k]);
+        const tip = k === 'getreide' ? `<i class="${short ? 'bad' : ''}">${p ? `+${p} ` : ''}−${need}</i>` : p ? `<i>+${p}</i>` : '';
+        return `<span class="slot ${h.res[k] >= cap ? 'hfull' : ''} ${k === 'getreide' && short ? 'miss' : ''}">${ic(k)}<b>${num(h.res[k])}</b>${tip}</span>`;
+      }).join('')}
+      <span class="cap">pro Tag · Lager ${num(cap)}</span>`;
     if (html !== this.barHtml) { this.barHtml = html; this.$('hofbar').innerHTML = html; }
   }
   updateGoal() {
@@ -231,7 +340,7 @@ export class HofScreen {
   // ---------- Antippen der Welt ----------
   onTile(x, y) {
     const h = this.h;
-    if (!h || this.hud.heraldOpen()) return;
+    if (!h || this.ending || this.hud.heraldOpen()) return;
     const k = H.key(x, y), c = h.grid[k];
     if (this.placing) {
       const it = this.placing;
@@ -245,19 +354,10 @@ export class HofScreen {
       this.world.popCell(k, this.world.grid[k]);
       this.sel = [x, y];
       this.refresh();
-      // Gleich noch eins? Dann bleibt man im Laden
       return;
     }
     if (!c) { this.sel = null; this.refresh(); return; }
-    if (c.type === 'land') {
-      const n = H.tapLand(h, x, y);
-      const p = this.app.toScreen(this.world.cellPos(x, y));
-      if (n > 0) {
-        this.hud.float(p.x + C * p.z / 2, p.y, `+${num(n)}${ic(c.res)}`);
-        this.app.sfx.play('click');
-      } else this.hud.float(p.x + C * p.z / 2, p.y, 'Lager voll');
-      this.updateBar();
-    }
+    this.app.sfx.play('click');
     this.sel = [x, y];
     this.showPanel();
   }
@@ -269,38 +369,43 @@ export class HofScreen {
     if (!c) { el.classList.add('hidden'); this.sel = null; return; }
     let title, body = '', cls = 'land';
     if (c.type === 'land') {
-      const m = H.landMult(h, x, y), rate = H.landRate(h, x, y) * 60;
+      const b = H.basket(h, x, y), boost = H.boostOf(h, x, y), rest = H.resting(h, x, y);
+      const day = Math.round(H.basketsPerDay(h, x, y) * b), block = H.deedBlock(h, x, y);
+      const sm = H.seasonMult(h, c.res);
       title = LAND_NAME[c.res];
-      body = `<div class="pl">Antippen: <b>+${num(m)}</b> ${ic(c.res, 'inl')}</div>
-        <div class="pl">Ernte: <b>${num(rate)}</b> ${ic(c.res, 'inl')} pro Minute</div>
-        ${m > 1 ? `<div class="pl good">Gebäude daneben: ×${String(m).replace('.', ',')}</div>` : ''}
-        ${!h.fed && c.w ? '<div class="pl warn">Hunger: nur halb so schnell</div>' : ''}
+      body = `${rest ? '<div class="pl warn">Ruht im Winter</div>' : `<div class="pl">Ein Korb: <b>${b}</b> ${ic(c.res, 'inl')}${boost ? ` <span class="good">(+${boost} Gebäude)</span>` : ''}${sm > 1 ? ' <span class="good">(doppelt)</span>' : ''}</div>
+        <div class="pl">Pro Tag: <b>${day}</b> ${ic(c.res, 'inl')}</div>`}
+        ${h.hungry && c.w ? '<div class="pl warn">Hunger: heute halbe Arbeit</div>' : ''}
         <div class="wk"><span>Arbeiter</span>
           <button class="btn tiny" data-act="hofwork" data-d="-1" ${c.w ? '' : 'disabled'}>−</button>
           <span class="pips">${Array.from({ length: MAX_WORKERS }, (_, i) => `<i class="${i < c.w ? 'on' : ''}"></i>`).join('')}</span>
           <button class="btn tiny" data-act="hofwork" data-d="1" ${c.w < MAX_WORKERS && H.freePeople(h) > 0 ? '' : 'disabled'}>+</button></div>
-        <div class="pl small">Freie Einwohner: ${H.freePeople(h)}</div>`;
+        <div class="pl small">Freie Einwohner: ${H.freePeople(h)}</div>
+        <button class="btn small blue" data-act="hofdeed" ${block ? 'disabled' : ''}>${ic('hand')}Mithelfen${block ? '' : ` +${b}`}</button>
+        <div class="pl small">${block || `Noch ${h.deeds}-mal heute`}</div>`;
     } else if (c.type === 'building') {
       const it = shopItem(c.id), up = H.upgradeCost(h, x, y);
       cls = CARDS[c.id].color;
       title = `${it.name} · Stufe ${c.lvl}`;
-      const eff = it.boost ? `Landschaften mit ${RES_NAME[it.boost]} daneben: <b>×${String(2 + 0.5 * (c.lvl - 1)).replace('.', ',')}</b>`
-        : it.store ? `Lager: <b>+${100 * c.lvl}</b> für jeden Rohstoff` : '';
-      body = `<div class="pl">${eff}</div>${up ? `<div class="pl small">Stufe ${c.lvl + 1}: ${it.boost ? `×${String(2 + 0.5 * c.lvl).replace('.', ',')}` : `+${100 * (c.lvl + 1)}`}</div>
+      const eff = it.boost ? `Landschaften mit ${RES_NAME[it.boost]} daneben: <b>+${c.lvl}</b> in jeden Korb`
+        : it.store ? `Lager: <b>+${STORE * c.lvl}</b> für jeden Rohstoff` : '';
+      body = `<div class="pl">${eff}</div>${up ? `<div class="pl small">Stufe ${c.lvl + 1}: ${it.boost ? `+${c.lvl + 1} je Korb` : `+${STORE * (c.lvl + 1)}`}</div>
         <div class="pc">${costHtml(h, up)}</div>
         <button class="btn small blue" data-act="hofup" ${H.canPay(h, up) ? '' : 'disabled'}>${ic('stufe')}Ausbauen</button>` : `<div class="pl good">Höchste Stufe (${LEVEL_MAX})</div>`}`;
     } else if (c.type === 'settlement') {
       title = 'Siedlung';
-      body = `<div class="pl">Hier wohnen <b>3</b> Einwohner.</div><div class="pl small">Landschaften und Gebäude stehen rund um eine Siedlung (auch schräg).</div>`;
+      body = `<div class="pl">Hier ist Platz für <b>${HOMES.settlement}</b> Einwohner.</div>
+        <div class="pl small">Im ganzen Tal: ${h.people} von ${H.homes(h)} Wohnplätzen belegt.</div>
+        <div class="pl small">Landschaften und Gebäude stehen rund um eine Siedlung (auch schräg).</div>`;
     } else {
       title = 'Straße';
-      body = '<div class="pl small">Neue Siedlungen brauchen eine Straße daneben.</div>';
+      body = '<div class="pl small">Neue Siedlungen brauchen eine Straße daneben. Abends leuchten die Laternen.</div>';
     }
     const html = `<div class="phead ${cls}">${title}<button data-act="hofunsel">×</button></div><div class="pbody">${body}</div>`;
     if (html !== this.panelHtml || el.classList.contains('hidden')) { this.panelHtml = html; el.innerHTML = html; }
     // Neben das Feld setzen (rechts, wenn Platz ist, sonst links)
     const p = this.app.toScreen(this.world.cellPos(x, y)), s = C * p.z;
-    const W = 104, aw = this.app.w, ah = this.app.h;
+    const W = 108, aw = this.app.w, ah = this.app.h;
     let left = p.x + s + 4;
     if (left + W > aw - 4) left = p.x - W - 4;
     const top = Math.max(32, Math.min(ah - el.offsetHeight - 34, p.y - 6));
@@ -310,31 +415,29 @@ export class HofScreen {
   }
 
   // ---------- Fenster ----------
-  reopen() {
-    // Nicht neu zeichnen, während gerade getippt wird (sonst geht der Tipp auf dem iPad verloren)
-    if (performance.now() - (this.app.lastPointer || 0) < 700 || !this.hud.modalOpen()) return;
-    const m = document.getElementById('modal'), st = m.scrollTop;
-    if (this.open === 'market') this.marketModal(); else if (this.open === 'shop') this.shopModal();
-    m.scrollTop = st;
-  }
+  keepFood() { return H.eatNeed(this.h) * 2; }
   marketModal() {
     const h = this.h;
     this.open = 'market';
     const rows = SOLD.map(r => {
-      const n = Math.floor(h.res[r]), p = H.sellPrice(r);
+      const n = Math.floor(h.res[r]), on = h.cart[r], p = H.sellPrice(r);
       return `<div class="mrow">${ic(r)}<span class="mn"><b>${RES_NAME[r]}</b><small>${num(n)} im Lager · je ${p} ${ic('taler', 'inl')}</small></span>
-        <button class="btn tiny" data-act="hofsell" data-r="${r}" data-n="half" ${n >= 2 ? '' : 'disabled'}>Hälfte</button>
-        <button class="btn tiny blue" data-act="hofsell" data-r="${r}" data-n="all" ${n >= 1 ? '' : 'disabled'}>Alles <i>${num(n * p)}</i></button></div>`;
+        <span class="oncart ${on ? '' : 'none'}">${ic('karren')}<b>${num(on)}</b></span>
+        <button class="btn tiny" data-act="hofload" data-r="${r}" data-n="back" ${on ? '' : 'disabled'}>Zurück</button>
+        <button class="btn tiny" data-act="hofload" data-r="${r}" data-n="10" ${n >= 1 ? '' : 'disabled'}>+10</button>
+        <button class="btn tiny blue" data-act="hofload" data-r="${r}" data-n="all" ${n >= 1 ? '' : 'disabled'}>Alles</button></div>`;
     }).join('');
-    const total = SOLD.reduce((s, r) => s + Math.floor(Math.max(0, h.res[r] - (r === 'getreide' ? this.keepFood() : 0))) * H.sellPrice(r), 0);
+    const value = H.cartValue(h), late = h.clock >= WORK_TO;
+    const m = document.getElementById('modal'), st = m?.scrollTop;
     this.hud.openModal(`
-      ${head('Markt', 'handel')}
-      <div class="mtext">Hier verkaufst du deine Rohstoffe für Taler. Später erledigt das eine Marktfrau für dich.</div>
+      ${head('Marktkarren', 'karren')}
+      <div class="mtext">Was du auf den Karren legst, verkauft der Händler heute Nacht. Die Taler bekommst du am Morgen. ${late ? 'Der Karren ist schon unterwegs, aber du kannst noch etwas nachreichen.' : ''}</div>
       <div class="mrows">${rows}</div>
-      <div class="mbtns">${plankBtn('hofclose', 64, 22, 'wood', '<span>Fertig</span>', 33)}${plankBtn('hofsellall', 120, 22, 'royal', `${ic('taler')}<span>Alles verkaufen: ${num(total)}</span>`, 34)}</div>
-      <div class="note">„Alles verkaufen“ lässt Getreide für 5 Minuten Essen übrig.</div>`, 'hofm');
+      <div class="carttotal">${ic('karren')}<span>Heute Nacht: <b>${num(value)} Taler</b></span></div>
+      <div class="mbtns">${plankBtn('hofclose', 64, 22, 'wood', '<span>Fertig</span>', 33)}${plankBtn('hofloadall', 120, 22, 'royal', `${ic('karren')}<span>Alles aufladen</span>`, 34)}</div>
+      <div class="note">„Alles aufladen“ lässt Getreide für 2 Tage Essen im Lager (${this.keepFood()}).</div>`, 'hofm');
+    if (st) document.getElementById('modal').scrollTop = st;
   }
-  keepFood() { return Math.ceil(H.eatRate(this.h) * 300); }
   shopModal() {
     const h = this.h;
     this.open = 'shop';
@@ -355,9 +458,11 @@ export class HofScreen {
   }
   menuModal() {
     this.open = null;
-    const W = 150;
+    const W = 150, h = this.h;
+    const pace = PACES.map(([id, name, sec]) => `<button class="btn tiny ${h.pace === id ? 'blue' : ''}" data-act="hofpace" data-p="${id}">${name}<i>${sec / 60} Min</i></button>`).join('');
     this.hud.openModal(`
       ${head('Fürstenhof', 'krone')}
+      <div class="mtext center">${dayName(h)}, Jahr ${H.yearOf(h.day)} · ${H.clockText(h)} Uhr</div>
       <div class="mlist">
         ${plankBtn('hofclose', W, 24, 'royal', `${ic('pfeil')}<span>Weiterspielen</span>`, 36)}
         ${plankBtn('hofhelp', W, 24, 'wood', `${ic('buch')}<span>So geht's</span>`, 37)}
@@ -365,19 +470,22 @@ export class HofScreen {
         ${plankBtn('hoftitle', W, 24, 'wood', `${ic('krone')}<span>Zum Startbild</span>`, 39)}
         ${plankBtn('hofnew', W, 24, 'wood', `${ic('zurueck')}<span>Neu beginnen</span>`, 40)}
       </div>
-      <div class="note">Dein Fürstenhof wird von selbst gespeichert.</div>`, 'narrow');
+      <div class="pace"><span>${ic('uhr')} Länge eines Tages</span><div>${pace}</div></div>
+      <div class="note">Dein Fürstenhof wird von selbst gespeichert. Solange ein Fenster offen ist, steht die Zeit still.</div>`, 'narrow');
   }
   helpModal() {
     this.hud.openModal(`
       ${head("So geht's", 'buch')}
       <div class="mtext hofhelp">
-        <p>${ic('holz')} <b>Ernten:</b> Tippe auf eine Landschaft. Mit Gebäuden daneben gibt jeder Tipp mehr.</p>
-        <p>${ic('leute')} <b>Einwohner:</b> Tippe eine Landschaft an und setze Einwohner mit „+“ darauf (bis zu 3). Jeder erntet alle 4 Sekunden. Jede Siedlung bringt 3 Einwohner.</p>
-        <p>${ic('hunger')} <b>Essen:</b> Jeder Einwohner isst 1 Getreide pro Minute. Fehlt Getreide, arbeiten alle halb so schnell.</p>
-        <p>${ic('handel')} <b>Markt:</b> Verkaufe Rohstoffe für Taler.</p>
-        <p>${ic('laden')} <b>Laden:</b> Kaufe Land, Straßen, Siedlungen und Gebäude. Jedes weitere Stück kostet etwas mehr. Neue Dinge werden freigeschaltet, je mehr Taler du verdienst.</p>
-        <p>${ic('stufe')} <b>Ausbauen:</b> Tippe ein Gebäude an, um es zu verbessern (bis Stufe 10).</p>
-        <p>${ic('sonne')} <b>Ohne dich:</b> Ist die App zu, arbeiten die Einwohner halb so schnell weiter, höchstens 8 Stunden lang. Aber das Lager kann voll werden.</p>
+        <p>${ic('sonne')} <b>Der Tag:</b> Ein Tag geht von 6 Uhr morgens bis 2 Uhr nachts und dauert etwa 5 Minuten (im Menü einstellbar). Die Zeit läuft nur, solange du spielst und kein Fenster offen ist.</p>
+        <p>${ic('leute')} <b>Einwohner:</b> Tippe eine Landschaft an und setze Einwohner mit „+“ darauf (bis zu 3). Von 8 bis 18 Uhr füllt jeder alle 2 Stunden einen Korb.</p>
+        <p>${ic('hand')} <b>Mithelfen:</b> Du selbst kannst jeden Tag 3-mal mithelfen. Dann bringt die Landschaft sofort einen Korb.</p>
+        <p>${ic('karren')} <b>Marktkarren:</b> Lege Rohstoffe auf den Karren. Er verkauft sie über Nacht, die Taler kommen am Morgen.</p>
+        <p>${ic('hunger')} <b>Essen:</b> Abends isst jeder Einwohner 1 Getreide, im Winter 2. Fehlt Getreide, wird am nächsten Tag nur halb so schnell gearbeitet. Bleibt etwas übrig, zieht in jede Siedlung mit freiem Platz ein neuer Einwohner (5 Plätze je Siedlung).</p>
+        <p>${ic('schnee')} <b>Jahreszeiten:</b> Jede Jahreszeit hat 7 Tage. Im Winter ruhen Äcker und Weiden. Lege im Herbst Vorräte an und baue Lager!</p>
+        <p>${ic('laden')} <b>Laden:</b> Kaufe Land, Straßen, Siedlungen und Gebäude. Neue Dinge werden freigeschaltet, je mehr Taler du verdienst.</p>
+        <p>${ic('stufe')} <b>Ausbauen:</b> Tippe ein Gebäude an, um es zu verbessern (bis Stufe 5).</p>
+        <p>${ic('bett')} <b>Schlafen gehen:</b> Ab 18 Uhr kannst du den Abend überspringen. Dann kommt der Nacht-Bericht.</p>
       </div>
       <div class="mbtns">${plankBtn('hofmenu', 72, 22, 'wood', '<span>Zurück</span>', 41)}</div>`, 'wide');
   }
@@ -386,7 +494,7 @@ export class HofScreen {
   action(act, d) {
     const h = this.h, hud = this.hud, app = this.app;
     switch (act) {
-      case 'hofcont': { const s = loadHof(H.validHof); if (s) this.enter(s, false); break; }
+      case 'hofcont': { const s = this.savedInfo(); if (s) this.enter(s.h, false); break; }
       case 'hofnew':
         if (this.savedInfo()) this.confirmNewModal(!!h);
         else this.enter(H.createHof(), true);
@@ -396,24 +504,31 @@ export class HofScreen {
         if (h) { this.leave(); }
         this.enter(H.createHof(), true);
         break;
-      case 'hofmarket': if (!this.placing) this.marketModal(); break;
-      case 'hofshop': this.placing = null; this.updatePlace(); this.updateGoal(); this.shopModal(); break;
+      case 'hofmarket': if (!this.placing && !this.ending) this.marketModal(); break;
+      case 'hofshop': if (this.ending) break; this.placing = null; this.updatePlace(); this.updateGoal(); this.shopModal(); break;
       case 'hofmenu': this.menuModal(); break;
       case 'hofhelp': this.helpModal(); break;
       case 'hoftitle': hud.closeModal(); this.leave(); app.showTitle(); break;
-      case 'hofclose': this.open = null; hud.closeModal(); break;
+      case 'hofclose': this.open = null; hud.closeModal(); this.last = performance.now(); break;
       case 'hoftab': this.tab = d.t; this.shopModal(); break;
-      case 'hofsell': {
-        const n = d.n === 'half' ? Math.floor(h.res[d.r] / 2) : h.res[d.r];
-        const t = H.sell(h, d.r, n);
-        if (t) { app.sfx.play('coin'); this.updateBar(); }
+      case 'hofpace': h.pace = d.p; this.save(); this.menuModal(); break;
+      case 'hofsleep':
+        if (!H.canSleep(h) || this.ending) break;
+        h.clock = DAY_MIN;
+        this.night();
+        break;
+      case 'hofload': {
+        const n = d.n === 'back' ? -h.cart[d.r] : d.n === 'all' ? h.res[d.r] : +d.n;
+        const m = H.load(h, d.r, n);
+        if (m) app.sfx.play(m > 0 ? 'coin' : 'click');
+        this.updateBar();
         this.marketModal();
         break;
       }
-      case 'hofsellall': {
+      case 'hofloadall': {
         let t = 0;
-        for (const r of SOLD) t += H.sell(h, r, h.res[r] - (r === 'getreide' ? this.keepFood() : 0));
-        if (t) { app.sfx.play('coin'); hud.toast(`Verkauft für <b>${num(t)} Taler</b>.`); }
+        for (const r of SOLD) t += H.load(h, r, h.res[r] - (r === 'getreide' ? this.keepFood() : 0));
+        if (t) app.sfx.play('coin');
         this.marketModal();
         this.updateBar();
         break;
@@ -440,6 +555,20 @@ export class HofScreen {
         const err = H.setWorker(h, ...this.sel, +d.d);
         if (err) { app.sfx.play('nope'); hud.toast(err); } else app.sfx.play(+d.d > 0 ? 'build' : 'click');
         this.refresh();
+        break;
+      }
+      case 'hofdeed': {
+        const [x, y] = this.sel, c = h.grid[H.key(x, y)];
+        const n = H.help(h, x, y);
+        if (typeof n === 'string') { app.sfx.play('nope'); hud.toast(n); break; }
+        const p = app.toScreen(this.world.cellPos(x, y));
+        hud.float(p.x + C * p.z / 2, p.y, `+${n}${ic(c.res)}`);
+        app.sfx.play('harvest');
+        this.world.sparkle(x, y);
+        const done = H.checkGoal(h);
+        if (done) this.goalDone(done);
+        this.showPanel();
+        this.updateBar();
         break;
       }
       case 'hofup': {

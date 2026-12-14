@@ -1,6 +1,6 @@
 # Kronental – Konzept „Der Fürstenhof“, Fassung 3 (Tage mit echter Uhrzeit)
 
-Stand: Dezember 2026. **Noch nicht umgebaut.** Im Spiel steckt noch die erste Version (Echtzeit mit Antippen, siehe Abschnitt 0). Alle Zahlen sind erste Vorschläge und werden mit der Simulation (`npm run hofsim`) eingestellt.
+Stand: Dezember 2026. **Bauschritt 1 ist gebaut** (Tage mit Uhr und Licht, Mithelfen, Marktkarren, Nacht-Bericht, Jahreszeiten, Essen und Zuzug). Die weiteren Schritte stehen in Abschnitt 13. Alle Zahlen sind erste Vorschläge und werden mit der Simulation (`npm run hofsim`) eingestellt.
 
 **Entscheidungen des Nutzers:**
 - Ein **ganz eigener Modus** neben dem Kartenspiel. Name: **„Der Fürstenhof“**.
@@ -106,6 +106,9 @@ Der Winter ist die große Planungsaufgabe: Wer im Herbst nicht vorsorgt, hungert
 - **Preise im Laden** steigen nur leicht und nachvollziehbar (zum Beispiel jede weitere Siedlung +20 Taler), nicht exponentiell.
 - **Boni** sind feste kleine Zahlen („+1 Holz je Arbeiter“, „+2 Lagerplatz“) statt Prozenten auf Prozente.
 - Höchstens zwei Verdoppler-Stufen auf einer Landschaft. Wachstum kommt vor allem aus **mehr Fläche und besseren Ketten**.
+
+**Stand nach Bauschritt 1 (Simulation, ein Computer spielt 3 Jahre, Schlafen um 18 Uhr):** Ende des ersten Frühlings 7 Einwohner, 10 Einwohner an Tag 11, Ende des ersten Jahres (gut 1 Stunde 20 Minuten) 15 Einwohner und gut 2.000 verdiente Taler, nach 3 Jahren 45 Einwohner. Ein Korb hat 1 Rohstoff, ein Gebäude daneben legt je Stufe 1 dazu (nur das beste zählt), Ausbaustufen kosten jeweils das Doppelte.
+**Noch offen:** Ab dem zweiten Jahr sammeln sich Taler an, weil es noch nicht genug zu kaufen gibt. Das lösen die nächsten Bauschritte (Städte, Ränge mit Aufträgen, Werkstätten, Großbauten).
 
 ---
 
@@ -266,7 +269,7 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 
 ## 13. Bauschritte
 
-1. **Umbau auf Tage:** Uhr mit 5-Minuten-Tagen, Mithelfen (3 Taten), **Licht von Morgen bis Nacht** (Fenster und Laternen leuchten abends), Zeit steht bei offenen Fenstern und geschlossener App, Einwohner tragen Körbe, Marktkarren, „Schlafen gehen“, Nacht-Bericht, Jahreszeiten mit 7 Tagen. Antippen nur noch für Info und Arbeiter, kein Offline-Ertrag, kleinere Zahlen. Alter Spielstand wird umgewandelt.
+1. *(gebaut)* **Umbau auf Tage:** Uhr mit 5-Minuten-Tagen, Mithelfen (3 Taten), **Licht von Morgen bis Nacht** (Fenster und Laternen leuchten abends), Zeit steht bei offenen Fenstern und geschlossener App, Einwohner tragen Körbe, Marktkarren, „Schlafen gehen“, Nacht-Bericht, Jahreszeiten mit 7 Tagen. Antippen nur noch für Info und Arbeiter, kein Offline-Ertrag, kleinere Zahlen. Alter Spielstand wird umgewandelt.
 2. **Essen, Zuzug, Lager, Verderben, Vorschau.** Winter als erste Herausforderung.
 3. **Markt mit wechselnden Preisen**, Kapitel Freiherr mit Aufträgen.
 4. **Gebäude-Stufen 1 bis 5** mit eigenen Bildern, Städte, rote Gebäude, Kapitel Graf.
