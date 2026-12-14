@@ -13,7 +13,7 @@ Stand: Dezember 2026. **Noch nicht umgebaut.** Im Spiel steckt noch die erste Ve
   - die Zeit vergeht in **Tagen mit fester Länge** (*Wunsch des Nutzers, wie in Stardew Valley*): Ein Tag dauert etwa **5 Minuten** echte Zeit, man sieht die Tageszeit **am Licht** (Morgen, Mittag, Abend, Nacht). Die Zeit läuft nur, solange man spielt. Mehrere Tage ergeben eine Jahreszeit.
 - Bleiben sollen: **immer weiter wachsen**, **automatisieren**, **Laden mit Gebäuden**.
 
-Offene Fragen stehen in Abschnitt 14.
+- **Antworten auf die offenen Fragen (Dezember 2026):** 5 Minuten pro Tag und 7 Tage pro Jahreszeit passen. Kein Neustart. Der Fürst darf **mithelfen** (ein paar Taten pro Tag). Marktpreise dürfen schwanken. **Jeden Tag selbst erleben**, also kein „Bis Sonntag schlafen“. Hunger (am nächsten Tag halbe Arbeit) ist gut so.
 
 ---
 
@@ -24,7 +24,7 @@ Die erste Version (Dezember 2026) läuft in Echtzeit: Antippen erntet, Einwohner
 | Bisher | Neu |
 |---|---|
 | Echtzeit ohne Tageszeit, offline läuft es weiter | Tage mit 5 Minuten, Licht von Morgen bis Nacht, die Zeit steht, wenn die App zu ist oder ein Fenster offen ist |
-| Antippen erntet | Antippen öffnet nur die Info und die Arbeiter |
+| Antippen erntet | Antippen öffnet Info und Arbeiter, dazu **3 Taten pro Tag** („Mithelfen“: die Landschaft bringt sofort einen Korb) |
 | Offline-Ertrag | gibt es nicht mehr |
 | Preise wachsen 15 % je Stück, Stufen bis 10 | wenige, klare Stufen (1 bis 5) mit sichtbarem Unterschied |
 | 10 Ziele mit Talern | Kapitel mit Aufträgen des Königs |
@@ -72,7 +72,9 @@ Das Licht passt zur Jahreszeit (Winterabende sind früher dunkel, Sommerabende l
 | **bis 2 Uhr, Nacht** | Man kann noch bauen und planen, gearbeitet wird nicht mehr. Um 2 Uhr fallen dem Fürsten die Augen zu, der Tag endet von selbst. |
 | **Nacht-Bericht** | Wolken ziehen kurz zu, dann eine Seite vom Herold: Ernte des Tages, Verkauf vom Marktkarren, Essen, neue Einwohner, verdorbene Vorräte, Ereignisse. Dann beginnt der neue Morgen. |
 
-**Schlafen gehen** (ab 18 Uhr): Wer fertig ist, überspringt den Abend. Das ist auch für Spieler gedacht, die nur kurz spielen wollen.
+**Schlafen gehen** (ab 18 Uhr): Wer fertig ist, überspringt den Abend. Das ist auch für Spieler gedacht, die nur kurz spielen wollen. Mehr als den Rest des Abends kann man nicht überspringen, **jeder Tag wird erlebt** (Wunsch des Nutzers).
+
+**Mithelfen** (Wunsch des Nutzers): Der Fürst hat jeden Morgen **3 Taten**. Tippt man auf eine Landschaft und dann „Mithelfen“, bringt sie sofort einen Korb. Taten gibt es nur während der Arbeitszeit, sie verfallen über Nacht. Später kann es mehr Taten geben (Forschung, Erfolge).
 
 **Wo wird gespeichert?** Nach jedem Nacht-Bericht und beim Schließen der App (mit der Uhrzeit). Beim nächsten Öffnen geht es genau dort weiter, wo man aufgehört hat. Im Hintergrund passiert nichts.
 
@@ -162,7 +164,7 @@ Am Anfang macht man jeden Morgen alles selbst. Mit wachsendem Tal würde das mü
 > **Wenn** [Holz] **über** [50] **dann** [verkaufe] [alles darüber]
 > **Im** [Winter] **setze** [2 Arbeiter] **von** [Acker] **auf** [Wald]
 
-**Größte Komfort-Belohnung:** Mit guten Verwaltern muss man morgens nichts mehr umstellen und kann den Tag nutzen, um zu bauen, zu forschen und große Pläne zu machen. Später kommt **„Bis Sonntag schlafen“**: Die Verwalter führen die restlichen Tage der Woche aus, man sieht die Nacht-Berichte im Schnelldurchlauf und kann jederzeit anhalten. Das ist eine bewusste Entscheidung des Spielers, nichts passiert im Hintergrund.
+**Größte Komfort-Belohnung:** Mit guten Verwaltern muss man morgens nichts mehr umstellen und kann den Tag nutzen, um zu bauen, zu forschen und große Pläne zu machen. Jeden Tag erlebt man aber selbst, Tage überspringen gibt es nicht.
 
 ---
 
@@ -214,7 +216,7 @@ Kloster und Bibliothek bringen **Wissen** pro Tag. In der **Gelehrtenstube** for
 |---|---|
 | Landwirtschaft | Fruchtwechsel (Äcker im Winter halb), Vorratskeller (Getreide verdirbt nicht), Schafzucht |
 | Handwerk | Werkstätten, zweite Kettenstufe (Mehl → Brot, Eisen → Werkzeug), Ausbau auf Stufe 4 und 5 |
-| Verwaltung | mehr Regelplätze, Jahreszeit-Regeln, „Ganzes Jahr planen“ |
+| Verwaltung | mehr Regelplätze, Jahreszeit-Regeln, eine Tat mehr pro Tag |
 | Handel und Wehr | Handelsrouten, Preise halten, Ritterausbildung, Burgbau |
 
 ---
@@ -264,7 +266,7 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 
 ## 13. Bauschritte
 
-1. **Umbau auf Tage:** Uhr mit 5-Minuten-Tagen, **Licht von Morgen bis Nacht** (Fenster und Laternen leuchten abends), Zeit steht bei offenen Fenstern und geschlossener App, Einwohner tragen Körbe, Marktkarren, „Schlafen gehen“, Nacht-Bericht, Jahreszeiten mit 7 Tagen. Antippen nur noch für Info und Arbeiter, kein Offline-Ertrag, kleinere Zahlen. Alter Spielstand wird umgewandelt.
+1. **Umbau auf Tage:** Uhr mit 5-Minuten-Tagen, Mithelfen (3 Taten), **Licht von Morgen bis Nacht** (Fenster und Laternen leuchten abends), Zeit steht bei offenen Fenstern und geschlossener App, Einwohner tragen Körbe, Marktkarren, „Schlafen gehen“, Nacht-Bericht, Jahreszeiten mit 7 Tagen. Antippen nur noch für Info und Arbeiter, kein Offline-Ertrag, kleinere Zahlen. Alter Spielstand wird umgewandelt.
 2. **Essen, Zuzug, Lager, Verderben, Vorschau.** Winter als erste Herausforderung.
 3. **Markt mit wechselnden Preisen**, Kapitel Freiherr mit Aufträgen.
 4. **Gebäude-Stufen 1 bis 5** mit eigenen Bildern, Städte, rote Gebäude, Kapitel Graf.
@@ -272,21 +274,21 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 6. **Ereignisse** (Ereigniskarten aus dem Kartenspiel), Räuber, Wanderhändler.
 7. **Forschung**, Werkstätten und Warenketten, Werkmeister Jost, Kapitel Markgraf.
 8. **Roden**, Ritter, Drache, Hauptmann Ulf, Kapitel Herzog, Burgen.
-9. **Hafen und Handelsrouten**, Kämmerin Ida, „Ganzes Jahr planen“.
+9. **Hafen und Handelsrouten**, Kämmerin Ida.
 10. **Großbauten**, Hofbuch, Spielstand sichern.
 11. **Prüfungen des Königs**, Erfolge, Sammelbuch.
 12. **Zweites Tal** (Rang König).
 
 ---
 
-## 14. Offene Fragen an den Nutzer
+## 14. Entschiedene Fragen
 
-1. **Länge eines Tages und einer Jahreszeit:** 5 Minuten pro Tag und 7 Tage pro Jahreszeit (ein Jahr etwa 2 Stunden 20 Minuten). Passt das, oder lieber mehr Tage pro Jahreszeit (Stardew Valley hat 28)?
-2. **Kein Neustart (keine Krönung mit Zurücksetzen):** Man spielt immer in demselben Tal weiter und steigt über Ränge auf. Einverstanden?
-3. **Antippen:** Soll man gar nicht mehr selbst ernten können, oder soll der Fürst pro Tag ein paar **„Taten“** haben (zum Beispiel 3-mal „Hand anlegen“: eine Landschaft bringt einmal mehr)? Vorschlag: keine Taten, Antippen nur für Info und Arbeiter.
-4. **Markt mit wechselnden Preisen:** Gefällt dir, dass Preise mit der Jahreszeit schwanken und sinken, wenn man viel auf einmal verkauft?
-5. **„Bis Sonntag schlafen“** als Belohnung für gute Verwalter: passt das, oder soll man jeden Tag selbst erleben?
-6. **Hunger:** Wer hungert, arbeitet am nächsten Tag nur halb. Zu streng, zu mild oder gut so?
+1. **Länge:** 5 Minuten pro Tag, 7 Tage pro Jahreszeit. *Passt.*
+2. **Kein Neustart**, Aufstieg über Ränge. *Ja.*
+3. **Antippen:** Der Fürst hat 3 Taten pro Tag zum **Mithelfen**. *Ja.*
+4. **Markt mit wechselnden Preisen** (Jahreszeit, viel auf einmal verkaufen drückt den Preis). *Ja.*
+5. **Tage überspringen:** gibt es nicht, **jeder Tag wird erlebt**. Nur „Schlafen gehen“ ab 18 Uhr.
+6. **Hunger:** am nächsten Tag halbe Arbeit. *Gut so.*
 
 ---
 
