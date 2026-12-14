@@ -1,11 +1,36 @@
 # Kronental – Konzept „Der Fürstenhof“ (Incremental-Modus)
 
-Stand: Dezember 2026. **Noch nichts davon ist gebaut.** Alle Zahlen sind erste Vorschläge. Sie werden mit einer eigenen Simulation eingestellt, so wie die Regeln im Kartenspiel.
+Stand: Dezember 2026. **Gebaut sind Teile der Schritte 1 bis 4** (siehe Abschnitt 0). Alle Zahlen sind erste Vorschläge. Sie werden mit einer eigenen Simulation eingestellt (`npm run hofsim`), so wie die Regeln im Kartenspiel.
 
 **Gewählt hat der Nutzer:**
 - Ein **ganz eigener Modus**, unabhängig vom Kartenspiel (eigener Knopf im Startbild, eigener Spielstand).
 - Die **Gebäude aus dem Kartenspiel bleiben**, aber man bekommt sie nicht über Handkarten, sondern **kauft sie im Shop**.
 - Man soll **automatisieren** können: Am Anfang macht man alles selbst, am Ende läuft das Tal fast allein und man plant nur noch.
+
+**Entscheidungen des Nutzers zu den offenen Fragen (Dezember 2026):**
+- Der Name bleibt **„Der Fürstenhof“**.
+- Im Laden bezahlt man mit **Talern** (manche Dinge kosten zusätzlich Rohstoffe).
+- Die Einwohner **müssen essen** (Getreide).
+- Der **Drache** kommt im Fürstenhof vor.
+- Die **erste Krönung** soll nach etwa **5 Stunden** Spielzeit möglich sein.
+
+---
+
+## 0. Was schon gebaut ist (erste spielbare Version)
+
+- **Startbild:** „Spielen“ → „Der Fürstenhof“ → „Fortsetzen“ oder „Neu beginnen“. Eigener Spielstand (`kronental.hof`), wird alle 10 Sekunden und beim Schließen gespeichert.
+- **Start:** Lichtung mit Siedlung (3 Einwohner), Wald, Acker, Straße und 30 Getreide. Der Herold erklärt das Wichtigste.
+- **Antippen** einer Landschaft erntet (mit Verdopplern daneben mehr) und öffnet ein kleines Fenster mit Ertrag und Arbeitern (+ und −, bis zu 3 je Landschaft). Die goldenen Punkte an der Landschaft zeigen die Arbeiter.
+- **Einwohner** ernten alle 4 Sekunden 1 Rohstoff und essen 1 Getreide pro Minute. Ohne Getreide arbeiten alle halb so schnell.
+- **Markt:** Rohstoffe einzeln (Hälfte oder alles) oder alle auf einmal verkaufen („Alles verkaufen“ lässt Getreide für 5 Minuten übrig). Preise: Holz und Getreide 1, Lehm und Wolle 2, Erz 4 Taler.
+- **Laden** mit drei Reitern: *Land* (Wald, Acker, Hügelland, Weide, Gebirge), *Orte* (Straße, Siedlung), *Gebäude* (Sägewerk, Getreidemühle, Ziegel-Brennerei, Woll-Manufaktur, Eisengießerei, Befestigtes Lager). Jedes weitere Stück kostet mehr. Was noch gesperrt ist, steht dunkel da, mit dem Hinweis, ab wie vielen verdienten Talern es kommt.
+- **Ausbauen:** Gebäude antippen, bis Stufe 10. Verdoppler: Stufe 1 ×2, jede weitere Stufe +50 %. Lager: +100 Platz je Stufe (am Anfang passen 100 von jedem Rohstoff hinein).
+- **Bauregeln:** Landschaften und Gebäude neben einer Siedlung (auch schräg), Straßen an Straßen oder Siedlungen, Siedlungen an einer Straße mit einem Feld Abstand zu anderen Siedlungen.
+- **Ohne dich:** Beim Öffnen wird die verpasste Zeit nachgeholt (halb so schnell, höchstens 8 Stunden), der Herold sagt, was geerntet wurde und ob das Lager voll war.
+- **10 Ziele** für den Anfang (unten links), jedes mit einer kleinen Belohnung in Talern.
+- **Simulation** `tools/hofsim.mjs` (in `npm run check`): ein Computer spielt 3 Stunden, prüft, dass nichts kaputtgeht, die ersten 8 Ziele in der ersten Stunde und 5.000 Taler in 3 Stunden schaffbar sind, und dass 8 Stunden Abwesenheit richtig nachgerechnet werden.
+
+**Noch nicht gebaut:** Städte und rote Gebäude, Verwalter mit Regeln, Forschung, Werkstätten und Waren, Ereignisse (Räuber, Drache, Jahreszeiten ...), Hafen und Handelsrouten, Roden, Krönung. Die Zahlen für das Tempo bis zur Krönung (5 Stunden) werden eingestellt, wenn die Krönung gebaut wird.
 
 ---
 
@@ -227,7 +252,7 @@ Ereignisse machen das Tal lebendig und geben etwas zu tun, auch wenn schon alles
   - Ein zusätzlicher Wanderhändler-Platz
   - Neue Landschaften für das Tal (Küste mit Fischern, Weinberg)
 - Mit jeder Krönung steigt der Titel: Herzog, Großherzog, König, Kaiser. Ab „König“ kommen neue Gebäude dazu, die es nur hier gibt (z. B. Königspalast, Kathedrale).
-- Ziel: erste Krönung nach etwa 3 bis 4 Stunden Spielzeit (über ein paar Tage verteilt), danach jede ein Stück schneller.
+- Ziel (*Entscheidung des Nutzers*): erste Krönung nach etwa **5 Stunden** Spielzeit (über ein paar Tage verteilt), danach jede ein Stück schneller.
 
 ---
 
@@ -239,7 +264,7 @@ Ereignisse machen das Tal lebendig und geben etwas zu tun, auch wenn schon alles
 | 5 bis 15 Minuten | Erste Siedlung, Einwohner als Arbeiter, erstes Sägewerk richtig platzieren |
 | 15 bis 45 Minuten | Kloster, erste Forschung, Stadt, Markt mit Marktfrau Berta (erste Regel) |
 | 45 Minuten bis 2 Stunden | Werkstätten und Waren, Rathaus, Vogt Konrad, erste Ritter gegen den Drachen |
-| 2 bis 4 Stunden | Hafen und Handelsrouten, Roden der äußeren Ringe, Königsstatue, erste Krönung |
+| 2 bis 5 Stunden | Hafen und Handelsrouten, Roden der äußeren Ringe, Königsstatue, erste Krönung nach etwa 5 Stunden |
 | danach | Burgen, violette Gebäude, höhere Titel, Schatzkammer |
 
 ---
@@ -277,7 +302,7 @@ Neu zu zeichnen, im bekannten Stil (von oben, dunkler Umriss, warme Farben):
 - **Daten** in `src/data/hof.js`: Shop-Einträge, Preise, Forschung, Verwalter, Ereignisse. Die Gebäude übernehmen Namen, Farben und Bilder aus `cards.js`, bekommen aber eigene Werte für diesen Modus.
 - **Bildschirm:** neuer Teil in `app.js`, nutzt `world.js` (Welt zeichnen), die Holz-Oberfläche und die Fenster weiter.
 - **Spielstand:** neuer Platz `hof` in `settings.js`, dazu ein eigener Speicher für Kronjuwelen und Schatzkammer (`kronental.hof.krone`), damit der bei einer Krönung bleibt. Gespeichert wird alle 10 Sekunden und beim Schließen.
-- **Simulation** `tools/hofsim.mjs`: Ein Computer-Spieler kauft immer das, was sich am schnellsten lohnt, stellt einfache Regeln ein und spielt 20 Stunden durch. Geprüft wird: Nichts bleibt hängen, die erste Krönung kommt nach 3 bis 5 Stunden, keine Zahl explodiert. Kommt in `npm run check` dazu.
+- **Simulation** `tools/hofsim.mjs`: Ein Computer-Spieler kauft immer das, was sich am schnellsten lohnt, stellt einfache Regeln ein und spielt 20 Stunden durch. Geprüft wird: Nichts bleibt hängen, die erste Krönung kommt nach etwa 5 Stunden, keine Zahl explodiert. Kommt in `npm run check` dazu.
 - **Erfolge:** neue Medaillen für den Fürstenhof (erste Krönung, 1 Mio Taler, 5 Verwalter, Drache 10-mal abgewehrt ...).
 
 ---
@@ -312,11 +337,7 @@ Jeder Schritt ist für sich spielbar, damit du früh ausprobieren und mitreden k
 
 ## 17. Offene Fragen an den Nutzer
 
-1. Gefällt dir der Name **„Der Fürstenhof“**, oder lieber anders (z. B. „Hofverwaltung“, „Das große Tal“)?
-2. **Taler** als Hauptwährung, oder sollen die Gebäude wie im Kartenspiel direkt Rohstoffe kosten?
-3. Sollen die **Einwohner essen müssen**, oder lieber ohne, damit es gemütlicher bleibt?
-4. Soll es den **Drachen** im Fürstenhof geben?
-5. Wie lange bis zur **ersten Krönung**: eher 2 Stunden oder eher 5?
+Alle beantwortet (siehe ganz oben).
 
 ---
 

@@ -22,6 +22,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/audio/sound.js`: alle Klänge und die Musik, im Code erzeugt (keine Tondateien).
 - `src/ui/coach.js`: die Schritte der Lernpartie. `src/data/medals.js`: die Erfolge (Medaillen).
 - `src/net/`: Online mit Raumcode (MQTT, siehe KONZEPT.md 12l).
+- Der Fürstenhof (eigener Incremental-Modus, Konzept in [INCREMENTAL.md](INCREMENTAL.md)): Regeln `src/logic/hof.js`, Daten `src/data/hof.js`, Bildschirm `src/ui/hof.js`, Symbole `src/pixel/hof.js`, eigener Spielstand `kronental.hof`.
 - `src/ui/hud.js`, `src/ui/uiart.js`, `src/style.css`: Holz-Oberfläche und Fenster.
 - `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
 - `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
@@ -35,11 +36,12 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `npm run sim`: je 200 Partien pro Spielart (Klassisch, Experimentell, dazu Allein im Tal und Klassisch gegen den Computer) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden. Die Simulation nutzt einen festen Zufall (gleiche Partien bei jedem Lauf), damit die Prüfung nicht zufällig scheitert; `node tools/sim.mjs 200 7` spielt andere Partien.
 - `npm run build`: fertige Version in `dist/` bauen
 - `npm run cards`: Kartentest für das klassische Spiel (jede Karte, jedes Ereignis, die Bauregeln mit festen Würfeln). Nach Änderungen an Karten oder Regeln ausführen, muss `BESTANDEN` melden.
-- `npm run check`: Kartentest, Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
+- `npm run hofsim`: Simulation für den Fürstenhof (ein Computer spielt 3 Stunden). Nach Änderungen an `src/logic/hof.js` oder `src/data/hof.js` ausführen, muss `BESTANDEN` melden.
+- `npm run check`: Kartentest, Simulation, Fürstenhof-Simulation und Build zusammen (das prüft GitHub auch vor jeder Veröffentlichung)
 - `npm run icons`: App-Symbole neu erzeugen
 
 ## Testen im Browser
-`window.kronental` ist die laufende App (`.g` ist der Spielstand, `.screen` ist `'title'` oder `'game'`). Das Spiel startet im Startbild: „Spielen“ → „Klassisch“ → „Neues Spiel“ tippen (oder direkt `kronental.newGame()`), dann einmal auf den Bildschirm tippen (Spielerwechsel) und die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen (auch Hochformat 768 × 1024). Zum Testen eines frischen Starts vorher `localStorage.clear()`.
+`window.kronental` ist die laufende App (`.g` ist der Spielstand, `.screen` ist `'title'`, `'game'` oder `'hof'`, `.hof.h` ist der Spielstand des Fürstenhofs). Das Spiel startet im Startbild: „Spielen“ → „Klassisch“ → „Neues Spiel“ tippen (oder direkt `kronental.newGame()`), dann einmal auf den Bildschirm tippen (Spielerwechsel) und die Herold-Meldungen wegklicken. Für iPad-Größe 1024 × 768 testen (auch Hochformat 768 × 1024). Zum Testen eines frischen Starts vorher `localStorage.clear()`.
 
 ## Veröffentlichen
 - Alles auf dem Zweig `main` wird automatisch geprüft (`npm run check`) und auf **GitHub Pages** veröffentlicht (`.github/workflows/deploy.yml`). Nach 1–2 Minuten ist die neue Version online. Die iPad-App holt sie beim nächsten Öffnen (eventuell App einmal ganz schließen und neu öffnen).
