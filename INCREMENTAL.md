@@ -1,349 +1,440 @@
-# Kronental – Konzept „Der Fürstenhof“ (Incremental-Modus)
+# Kronental – Konzept „Der Fürstenhof“ (Incremental-Modus), Fassung 2
 
-Stand: Dezember 2026. **Gebaut sind Teile der Schritte 1 bis 4** (siehe Abschnitt 0). Alle Zahlen sind erste Vorschläge. Sie werden mit einer eigenen Simulation eingestellt (`npm run hofsim`), so wie die Regeln im Kartenspiel.
+Stand: Dezember 2026. Diese Fassung richtet das Konzept an der Liste des Nutzers aus, was einen richtig guten Incremental-Modus ausmacht (Kernschleife, Langzeitmotivation, Balancing, Spielgefühl, Bedienung). Was schon gebaut ist, steht in Abschnitt 0. Alle Zahlen sind erste Vorschläge und werden mit der Simulation (`npm run hofsim`) eingestellt.
 
-**Gewählt hat der Nutzer:**
-- Ein **ganz eigener Modus**, unabhängig vom Kartenspiel (eigener Knopf im Startbild, eigener Spielstand).
-- Die **Gebäude aus dem Kartenspiel bleiben**, aber man bekommt sie nicht über Handkarten, sondern **kauft sie im Shop**.
-- Man soll **automatisieren** können: Am Anfang macht man alles selbst, am Ende läuft das Tal fast allein und man plant nur noch.
-
-**Entscheidungen des Nutzers zu den offenen Fragen (Dezember 2026):**
-- Der Name bleibt **„Der Fürstenhof“**.
-- Im Laden bezahlt man mit **Talern** (manche Dinge kosten zusätzlich Rohstoffe).
+**Entscheidungen des Nutzers (bisher):**
+- Ein **ganz eigener Modus**, unabhängig vom Kartenspiel. Name: **„Der Fürstenhof“**.
+- Die **Gebäude aus dem Kartenspiel** bleiben, man **kauft sie im Laden**.
+- Man soll **automatisieren** können.
+- Bezahlt wird mit **Talern** (manches kostet zusätzlich Rohstoffe).
 - Die Einwohner **müssen essen** (Getreide).
-- Der **Drache** kommt im Fürstenhof vor.
-- Die **erste Krönung** soll nach etwa **5 Stunden** Spielzeit möglich sein.
+- Der **Drache** kommt vor.
+- Die **erste Krönung** (erster Neustart mit Belohnung) nach etwa **5 Stunden** Spielzeit.
+
+Offene Fragen an den Nutzer stehen in Abschnitt 18.
+
+---
+
+## Übersicht: die Liste des Nutzers und wo sie im Konzept steht
+
+| Was ein guter Incremental-Modus braucht | Im Fürstenhof | Abschnitt |
+|---|---|---|
+| Einstieg in 10 Sekunden verständlich | Ein leuchtender Wald mit Tipp-Hand, sonst fast nichts auf dem Bildschirm | 2 |
+| Schrittweise Automatik (Arbeiter → Manager → Stratege) | Hand, Einwohner, Verwalter mit Regeln, Autokäufer, Handelsrouten | 4 |
+| Synergien zwischen Verbesserungen | Nachbarschaft auf dem Raster, Gebäude-Synergien, Zunftsiegel (Sätze) | 6 |
+| Aktiv und passiv lohnt sich | Glocken-Fähigkeiten, Antipp-Ereignisse, Minispiele, aber stetige Produktion | 7 |
+| Meilenstein-Sprünge | Stufen 10, 25, 50, 100, 200 bei Landschaften und Gebäuden | 5 |
+| Mehrstufiger Neustart mit Belohnung | Krönung (Kronjuwelen), danach Neues Geschlecht (Wappen) | 9 |
+| Regeländernde neue Ebenen | Forschung, Werkstätten, Verwalter-Regeln, Hofkarten, zweites Tal | 10 |
+| Herausforderungen | 10 Prüfungen des Königs mit dauerhaften Belohnungen | 11 |
+| Erfolge mit echtem Nutzen | 60 Erfolge, je +2 % auf alles, dazu ein Sammelbuch | 12 |
+| Sauberes Verhältnis Kosten und Ertrag | Feste Formeln, Kosten wachsen schneller als der Ertrag, Sprünge durch Meilensteine | 13 |
+| Keine Warte-Wände | Regel: immer eine sinnvolle Entscheidung in Reichweite, wird von der Simulation geprüft | 13 |
+| Fairer Offline-Fortschritt | Schon gebaut, wird ausgebaut (Nachtwache, Verwalter arbeiten weiter) | 14 |
+| Sanfte Bremsen im späten Spiel | Abnehmende Wirkung ab bestimmten Werten (Softcaps) | 13 |
+| Spürbares Feedback | Fliegende Rohstoffe, wachsende Gebäude, Fanfaren bei Meilensteinen | 15 |
+| Passender Klang | Leise Klicks, Münzen, Glocken, große Fanfare nur bei großen Momenten | 15 |
+| Tempo nach dem Neustart | Die ersten 30 Minuten rasen nach einer Krönung in etwa 2 Minuten durch | 9 |
+| Oberfläche erscheint nach und nach | Knöpfe, Reiter und Fenster tauchen erst auf, wenn man sie braucht | 16 |
+| Komfort als Belohnung | ×10 kaufen, Max kaufen, Alles ausbauen, Autokäufer werden freigeschaltet | 16 |
+| Lesbare Zahlen mit Auswahl | Kurz (1,5 Mio), wissenschaftlich (1,5e6), Buchstaben (1,5 aa) | 16 |
+| Statistik und Erklärungen | Hofbuch mit Aufschlüsselung jedes Ertrags, Vorschau vor jedem Kauf | 16 |
+| Spielstand sichern und übertragen | Code zum Kopieren oder als Datei, mit Prüfsumme | 16 |
 
 ---
 
 ## 0. Was schon gebaut ist (erste spielbare Version)
 
-- **Startbild:** „Spielen“ → „Der Fürstenhof“ → „Fortsetzen“ oder „Neu beginnen“. Eigener Spielstand (`kronental.hof`), wird alle 10 Sekunden und beim Schließen gespeichert.
+- **Startbild:** „Spielen“ → „Der Fürstenhof“ → „Fortsetzen“ oder „Neu beginnen“. Eigener Spielstand (`kronental.hof`), alle 10 Sekunden und beim Schließen gespeichert.
 - **Start:** Lichtung mit Siedlung (3 Einwohner), Wald, Acker, Straße und 30 Getreide. Der Herold erklärt das Wichtigste.
-- **Antippen** einer Landschaft erntet (mit Verdopplern daneben mehr) und öffnet ein kleines Fenster mit Ertrag und Arbeitern (+ und −, bis zu 3 je Landschaft). Die goldenen Punkte an der Landschaft zeigen die Arbeiter.
+- **Antippen** einer Landschaft erntet und öffnet ein kleines Fenster mit Ertrag und Arbeitern (bis 3 je Landschaft).
 - **Einwohner** ernten alle 4 Sekunden 1 Rohstoff und essen 1 Getreide pro Minute. Ohne Getreide arbeiten alle halb so schnell.
-- **Markt:** Rohstoffe einzeln (Hälfte oder alles) oder alle auf einmal verkaufen („Alles verkaufen“ lässt Getreide für 5 Minuten übrig). Preise: Holz und Getreide 1, Lehm und Wolle 2, Erz 4 Taler.
-- **Laden** mit drei Reitern: *Land* (Wald, Acker, Hügelland, Weide, Gebirge), *Orte* (Straße, Siedlung), *Gebäude* (Sägewerk, Getreidemühle, Ziegel-Brennerei, Woll-Manufaktur, Eisengießerei, Befestigtes Lager). Jedes weitere Stück kostet mehr. Was noch gesperrt ist, steht dunkel da, mit dem Hinweis, ab wie vielen verdienten Talern es kommt.
-- **Ausbauen:** Gebäude antippen, bis Stufe 10. Verdoppler: Stufe 1 ×2, jede weitere Stufe +50 %. Lager: +100 Platz je Stufe (am Anfang passen 100 von jedem Rohstoff hinein).
-- **Bauregeln:** Landschaften und Gebäude neben einer Siedlung (auch schräg), Straßen an Straßen oder Siedlungen, Siedlungen an einer Straße mit einem Feld Abstand zu anderen Siedlungen.
-- **Ohne dich:** Beim Öffnen wird die verpasste Zeit nachgeholt (halb so schnell, höchstens 8 Stunden), der Herold sagt, was geerntet wurde und ob das Lager voll war.
-- **10 Ziele** für den Anfang (unten links), jedes mit einer kleinen Belohnung in Talern.
-- **Simulation** `tools/hofsim.mjs` (in `npm run check`): ein Computer spielt 3 Stunden, prüft, dass nichts kaputtgeht, die ersten 8 Ziele in der ersten Stunde und 5.000 Taler in 3 Stunden schaffbar sind, und dass 8 Stunden Abwesenheit richtig nachgerechnet werden.
+- **Markt** (verkaufen gegen Taler), **Laden** mit den Reitern Land, Orte, Gebäude (5 Verdoppler und Befestigtes Lager), steigende Preise, Freischalten nach verdienten Talern.
+- **Ausbauen** bis Stufe 10, **10 Ziele** für den Anfang, **Offline-Ertrag** (halb so schnell, höchstens 8 Stunden) mit Zusammenfassung.
+- **Simulation** `tools/hofsim.mjs` in `npm run check`.
 
-**Noch nicht gebaut:** Städte und rote Gebäude, Verwalter mit Regeln, Forschung, Werkstätten und Waren, Ereignisse (Räuber, Drache, Jahreszeiten ...), Hafen und Handelsrouten, Roden, Krönung. Die Zahlen für das Tempo bis zur Krönung (5 Stunden) werden eingestellt, wenn die Krönung gebaut wird.
+**Was sich mit Fassung 2 am Gebauten ändert:** Der Anfang wird noch leerer und klarer (Abschnitt 2), Gebäude haben keine Höchststufe 10 mehr, sondern Meilensteine (Abschnitt 5), Landschaften bekommen auch Stufen, Markt und Laden erscheinen erst, wenn man sie braucht (Abschnitt 16).
 
 ---
 
-## 1. Die Idee in drei Sätzen
+## 1. Die Leitidee: vom Arbeiter zum Strategen
 
-Du bekommst eine kleine Lichtung im Kronental mit einem Wald, einem Acker und einer Hütte. Am Anfang tippst du selbst, um zu ernten und auf dem Markt zu verkaufen. Mit dem Geld kaufst du im **Baumeister-Laden** Landschaften, Gebäude und Leute, bis dein Tal von selbst wächst, und lässt dich am Ende zum Herzog **krönen**, um mit Kronjuwelen noch größer neu anzufangen.
+Der Spieler wechselt im Laufe des Spiels dreimal seine Rolle. Jede Rolle hat ihre eigenen Entscheidungen.
 
-**Was das Spiel besonders macht** (im Vergleich zu anderen Klickspielen):
-- **Wo** du ein Gebäude hinstellst, ist wichtig. Ein Sägewerk wirkt nur auf die Wälder direkt daneben, so wie im Kartenspiel. Gutes Planen schlägt bloßes Kaufen.
-- Die Automatik baust du **selbst zusammen**, mit einfachen Regeln für deine Verwalter („Wenn mehr als 200 Holz, verkaufe die Hälfte“).
-- Man **sieht** das Wachsen: Leute laufen, Wagen fahren, Rauch steigt auf, die Welt bleibt das bekannte Kronental von oben.
+| Rolle | Zeit (erster Durchgang) | Was man tut | Was man entscheidet |
+|---|---|---|---|
+| **Arbeiter** | 0 bis 15 Minuten | Selbst tippen, selbst verkaufen | Was kaufe ich als Nächstes? |
+| **Verwalter** | 15 Minuten bis 2 Stunden | Einwohner verteilen, Gebäude klug stellen, Verwalter-Regeln einrichten | Wo stelle ich was hin? Welche Regel spart mir Arbeit? |
+| **Stratege** | ab 2 Stunden | Forschung wählen, Warenketten planen, Handelsrouten, Krönung abpassen | Welcher Weg bringt am meisten Kronjuwelen? Wann lohnt die Krönung? |
+
+Grober Zeitplan im ersten Durchgang (wird mit der Simulation eingestellt):
+
+| Spielzeit | Was neu dazukommt |
+|---|---|
+| 0:00 | Wald antippen |
+| 0:30 | Markt erscheint, erster Verkauf |
+| 1:00 | Laden erscheint, erster Kauf (ein zweiter Wald) |
+| 3:00 | Einwohner auf Felder setzen |
+| 10:00 | Erstes Gebäude (Sägewerk), Nachbarschaft entdecken |
+| 20:00 | Straße und zweite Siedlung |
+| 45:00 | Stadt, Markt-Gebäude, Marktfrau Berta (erster Verwalter) |
+| 1:00 h | Kloster, Forschung |
+| 1:30 h | Rathaus, Regeln für Verwalter, erste Ereignisse (Räuber, Hirsch) |
+| 2:00 h | Werkstätten und Waren |
+| 2:30 h | Roden (neue Gebiete), Drache |
+| 3:30 h | Hafen und Handelsrouten |
+| 4:00 h | Königsstatue, Ruhm wächst schneller |
+| 5:00 h | **Erste Krönung möglich** |
 
 ---
 
-## 2. Die Währungen
+## 2. Die ersten 10 Sekunden und die ersten 10 Minuten
 
-| Name | Woher | Wofür |
+**Die ersten 10 Sekunden** (ohne Text-Erklärung verständlich):
+- Auf dem Bildschirm ist nur das kleine Dorf, ein **Wald, der sanft golden pulsiert**, und eine kleine **Pixel-Hand**, die darauf tippt.
+- Oben steht nur ein einziges Feld: **Holz 0**.
+- Jeder Tipp lässt ein Holzscheit aus dem Wald in die Leiste fliegen, die Zahl springt hoch.
+- Bei 10 Holz schiebt sich unten der **Markt-Knopf** herein (mit kleinem Glanz). Ein Tipp darauf verkauft alles, die **Taler** erscheinen oben.
+- Bei 20 Talern erscheint der **Laden** mit genau einem Angebot: „Zweiter Wald, 20 Taler“.
+
+So versteht man ohne Lesen: tippen → Holz → verkaufen → Taler → kaufen → mehr Holz.
+
+**Die ersten 10 Minuten:** Der Herold meldet sich erst, wenn etwas Neues kommt, und dann mit **höchstens zwei Sätzen** (zum Beispiel beim ersten Einwohner: „Deine Leute wollen arbeiten. Zieh sie auf ein Feld.“). Die 10 Ziele unten links bleiben, sind aber kürzer formuliert.
+
+---
+
+## 3. Rohstoffe und Währungen
+
+Alles erscheint erst, wenn man es zum ersten Mal hat.
+
+| Name | Woher | Wofür | Erscheint |
+|---|---|---|---|
+| Holz, Getreide | Wald, Acker | Bauen, Essen, Verkaufen | sofort |
+| Lehm, Wolle, Erz | Hügel, Weide, Gebirge | Bauen, Verkaufen | mit der ersten Landschaft |
+| Gold | Goldfluss, Funde | Münzgießerei, besondere Käufe | ab etwa 2 Stunden |
+| **Taler** | Markt, Handelsrouten | Hauptwährung im Laden | ab dem ersten Verkauf |
+| **Einwohner** | Siedlungen, Städte, Burgen | Arbeiten auf Feldern und in Werkstätten | ab dem ersten Kauf |
+| **Waren** (Bretter, Ziegel, Tuch, Mehl, Brot, Eisen, Werkzeug) | Werkstätten | Große Gebäude, teurer Verkauf | ab 2 Stunden |
+| **Wissen** | Kloster, Bibliothek | Forschung | ab 1 Stunde |
+| **Ruhm** | verdiente Taler, Meilensteine, Statue, Drache, Aufträge | bestimmt die Kronjuwelen | ab 1 Stunde |
+| **Kronjuwelen** | Krönung | Schatzkammer, dauerhafte Boni | nach der ersten Krönung |
+| **Wappen** | Neues Geschlecht | Stammbaum, neue Systeme | nach etwa 10 Krönungen |
+
+---
+
+## 4. Automatik in fünf Stufen
+
+Jede Stufe nimmt eine Arbeit ab und gibt eine größere Entscheidung dafür.
+
+1. **Von Hand:** tippen, verkaufen, kaufen.
+2. **Einwohner:** Leute auf Landschaften setzen, sie ernten von selbst. (gebaut)
+3. **Verwalter mit Regeln** (ab dem Rathaus): Regeln zum Antippen, ohne Programmieren:
+   > **Wenn** [Holz] **über** [200] **dann** [verkaufe] [die Hälfte]
+
+   | Verwalter | Kommt mit | Kann |
+   |---|---|---|
+   | Marktfrau Berta | Markt-Gebäude | verkauft nach Regeln (erste Automatik, sehr früh) |
+   | Vogt Konrad | Rathaus | setzt Arbeiter um, verteilt neue Einwohner von selbst |
+   | Werkmeister Jost | erste Werkstatt | steuert, was die Werkstätten herstellen |
+   | Kämmerin Ida | Handelskontor | **Autokäufer**: kauft Landschaften und Ausbaustufen nach Regeln |
+   | Hauptmann Ulf | Schmiede | stellt Ritter auf, fängt Räuber, wehrt den Drachen ab |
+
+4. **Autokäufer:** Kämmerin Ida kauft, was man ihr erlaubt („Baue jede Ausbaustufe, die weniger als 10 % meiner Taler kostet“). Das ist die große Komfort-Belohnung im ersten Durchgang.
+5. **Handelsrouten und Strategie:** Schiffe und Karawanen verkaufen dauerhaft. Man plant nur noch Forschung, Warenketten, Roden und den Zeitpunkt der Krönung.
+
+Verwalter **behalten ihre Regeln über die Krönung hinaus** (Schatzkammer, Abschnitt 9). Der zweite Durchgang fühlt sich dadurch sofort schneller an.
+
+---
+
+## 5. Stufen und Meilenstein-Sprünge
+
+**Neu:** Landschaften und Gebäude haben **Stufen ohne festes Ende**. Jede Stufe bringt etwas, die **Meilensteine** bringen große Sprünge und neue Eigenschaften. An Meilensteinen ändert sich auch das Bild in der Welt.
+
+**Kosten je Stufe:** Startpreis × 1,12 hoch Stufe (jede Stufe 12 % teurer).
+
+**Landschaften** (zum Beispiel Wald):
+
+| Stufe | Wirkung |
+|---|---|
+| jede Stufe | +10 % Ertrag |
+| 10 | **+1 Arbeiterplatz** (4 statt 3), Bild: dichterer Wald |
+| 25 | **Ertrag ×2** |
+| 50 | **Ertrag ×2**, Bild: Wald mit Holzfällerhütte und Holzstapeln |
+| 100 | **Ertrag ×3** und eine **Besonderheit**: Wald findet ab und zu Gold, Acker spart Essen, Gebirge findet Edelsteine (seltene Ware) |
+| 200 | **Ertrag ×5**, Bild: uralter Riesenwald, Acker mit Windmühle |
+
+**Gebäude** (zum Beispiel Sägewerk):
+
+| Stufe | Wirkung |
+|---|---|
+| jede Stufe | Verdoppler-Wirkung +25 % |
+| 10 | Wirkt auf Wälder **bis 2 Felder** entfernt |
+| 25 | Wird zur **Werkstatt** (Holz → Bretter) |
+| 50 | Werkstatt ×2, Bild mit Wasserrad |
+| 100 | Alle Wälder im ganzen Tal +10 % |
+
+**Befestigtes Lager:** jede Stufe +100 Platz, Stufe 10 Räuber stehlen nichts mehr, Stufe 25 Lager ×2, Stufe 50 Waren verderben nie.
+
+---
+
+## 6. Synergien (Dinge, die sich gegenseitig verstärken)
+
+**1. Nachbarschaft auf dem Raster** (gebaut, wird erweitert): Verdoppler wirken auf die Landschaften daneben. Bevor man etwas hinstellt, zeigt eine Vorschau, was es an diesem Platz bringt.
+
+**2. Gebäude-Synergien** (stehen auf dem Gebäude, damit man sie entdeckt):
+- **Getreidemühle:** Einwohner essen 2 % weniger je Mühle (höchstens 40 %).
+- **Woll-Manufaktur:** +1 % Wolle für jede Weide im ganzen Tal.
+- **Schmiede:** jedes Gebirge +5 % je Ritter.
+- **Markt:** Verkaufspreise +1 % je Handelsflotte, jede Handelsflotte verkauft ihren Rohstoff +10 % teurer je Markt-Stufe.
+- **Kloster:** +1 Wissen pro 10 Einwohner. **Bibliothek:** Forschung +5 % je Kloster.
+- **Kirche:** +1 Einwohner je 2 Siedlungen im Umkreis.
+- **Rathaus:** jeder Verwalter arbeitet 5 % schneller je Rathaus-Stufe.
+- **Königsstatue:** +1 % Ruhm für jedes Gebäude ab Stufe 25.
+- **Ritter:** jeder Ritter +2 % Taler aus Turnieren und +1 Stärke gegen den Drachen.
+
+**3. Zunftsiegel (Sätze):** Wer eine Gruppe vollständig hat, bekommt einen großen Bonus. Das lädt zum Sammeln ein.
+- *Alle fünf Verdoppler gebaut:* alle Verdoppler ×1,5.
+- *Alle sechs Handelsflotten:* Fernhandel freigeschaltet, alle Preise +25 %.
+- *Alle acht Ritter:* jedes Turnier bringt doppelt.
+- *Jede Landschaft mindestens Stufe 25:* alle Landschaften ×2.
+
+---
+
+## 7. Aktiv und passiv spielen
+
+Beides lohnt sich. Aktives Spielen soll **höchstens etwa doppelt** so schnell sein, damit Spieler, die nur ab und zu reinschauen, nicht abgehängt werden.
+
+**Passiv:** Einwohner, Verwalter, Handelsrouten, Offline-Ertrag.
+
+**Aktiv:**
+- **Tippen** bleibt nützlich: Forschung „Kräftige Hände“ lässt jeden Tipp 1 % des Ertrags pro Sekunde bringen.
+- **Drei Glocken** (Fähigkeiten mit Wartezeit, oben am Rand als kleine Glocken):
+  - *Erntefest:* 60 Sekunden alle Ernten ×3, dann 15 Minuten warten.
+  - *Markttag:* 5 Minuten Verkaufspreise ×2, dann 30 Minuten warten.
+  - *Fleißige Hände:* 30 Sekunden trifft jeder Tipp alle Landschaften, dann 10 Minuten warten.
+- **Ereignisse zum Antippen:** Räuber (Beute fallen lassen), goldener Hirsch (60 Sekunden alles doppelt), Wanderhändler (Angebote für 60 Sekunden).
+- **Minispiele:**
+  - *Ritterturnier:* einmal pro Stunde. Man tippt im richtigen Moment (wenn die Lanze im goldenen Bereich ist). Belohnung nach Treffern und Ritterstärke.
+  - *Drachenabwehr:* der Drache greift an, man tippt auf seine Feuerbälle, bevor sie landen. Je stärker die Ritter, desto langsamer die Feuerbälle.
+- **Königsaufträge:** alle 30 Minuten ein Auftrag mit Frist („300 Ziegel in 20 Minuten“), Belohnung Ruhm oder Kronjuwelen-Splitter.
+
+---
+
+## 8. Ereignisse und der Drache
+
+| Ereignis | Wann | Was passiert | Schutz und Gegenmittel |
+|---|---|---|---|
+| Räuber | ab 1:30 h, ab und zu | laufen zu einem Lager, stehlen 5 % eines Rohstoffs | antippen, Befestigtes Lager, Hauptmann Ulf |
+| Goldener Hirsch | selten | 60 Sekunden alles doppelt | antippen |
+| Wanderhändler | alle 30 Minuten | 3 besondere Angebote | kaufen oder nicht |
+| Seuche | selten, ab Städten | Landschaften an einer Stadt ernten 5 Minuten nichts | Badhaus, Wasserversorgung |
+| Jahreszeiten | ein Jahr = 1 Stunde | Frühling Weiden, Sommer Gold, Herbst Äcker, Winter Wälder doppelt, im Winter ruhen Äcker | Burgküche, Vorräte |
+| **Glutwurm, der Drache** | ab 2:30 h, jede Stunde | Leiste zeigt, wann er kommt. Ritterstärke gegen Drachenstärke (oder Minispiel) | gewonnen: Drachenschuppen und Ruhm. Verloren: eine Landschaft brennt 10 Minuten. Wasserversorgung löscht schneller |
+
+Offline passieren Räuber und Drache auch, aber man verliert **höchstens die Hälfte** von dem, was in der Zeit geerntet wurde, und der Herold sagt genau, was passiert ist.
+
+---
+
+## 9. Neustart mit Belohnung in zwei Ebenen
+
+### Ebene 1: Die Krönung (Kronjuwelen)
+- Möglich ab **1.000 Ruhm** (etwa 5 Stunden im ersten Durchgang).
+- Ruhm kommt vor allem aus den verdienten Talern (Ruhm = Wurzel aus verdienten Talern geteilt durch 1.000, plus Meilensteine, Statue, Drache und Aufträge).
+- **Kronjuwelen** = Wurzel aus (Ruhm / 100), abgerundet. Erste Krönung also etwa 3, bei 10.000 Ruhm 10.
+- Jedes Kronjuwel: **+10 % auf alle Erträge** (ab 100 Juwelen schwächer, siehe Softcaps).
+- Ein Knopf zeigt jederzeit: „Krönung jetzt: +4 Kronjuwelen“. So entscheidet man selbst, wann es sich lohnt.
+- **Schatzkammer** (Laden für Kronjuwelen, ein kleiner Baum mit drei Ästen):
+  - *Erbe:* Start mit Taler, Start mit einer Stadt, Ziele bleiben geschafft, Verwalter behalten ihre Regeln, Forschung bleibt zur Hälfte.
+  - *Reichtum:* Markt +25 %, Lager ×2, Offline 12 statt 8 Stunden.
+  - *Macht:* Glocken warten kürzer, Drache schwächer, Ritter stärker.
+- **Tempo nach der Krönung:** Durch „Erbe“ rasen die ersten 30 Minuten in etwa **2 Minuten** durch. Die zweite Krönung kommt nach etwa 3 Stunden, ab der fünften nach etwa 1 Stunde.
+- **Titel** steigen mit jeder Krönung: Herzog, Großherzog, König, Kaiser. Jeder Titel schaltet etwas frei (siehe Abschnitt 10).
+
+### Ebene 2: Neues Geschlecht (Wappen)
+- Möglich ab dem Titel **Kaiser** (etwa 10 Krönungen, rund 25 bis 30 Stunden Spielzeit).
+- Alles wird zurückgesetzt, auch Kronjuwelen und Schatzkammer. Dafür gibt es **Wappen**.
+- Wappen öffnen **ganz neue Systeme** (Paradigmenwechsel):
+  - **Zweites Tal (Küste):** ein zweites Tal mit eigenen Landschaften (Fischgründe, Salzwiesen, Weinberge), das **gleichzeitig** läuft. Beide Täler handeln über eine Straße miteinander. Man verwaltet jetzt zwei Produktionsketten.
+  - **Burgen** und die violetten Gebäude.
+  - **Ahnengalerie:** jede Generation bekommt ein eigenes Pixel-Porträt mit Beinamen („Agnes die Reiche“) und einen bleibenden Bonus.
+- Die Wappen-Boni sind so stark, dass die Krönungen danach in Minuten kommen.
+
+**Ausblick Ebene 3 (später):** „Das Königreich“ mit mehreren Tälern und Gesandten. Erst bauen, wenn Ebene 2 Spaß macht.
+
+---
+
+## 10. Neue Ebenen, die die Regeln ändern
+
+| Ebene | Kommt mit | Was sich ändert |
 |---|---|---|
-| **Holz, Lehm, Wolle, Getreide, Erz, Gold** | Landschaften | Bauen, verarbeiten, verkaufen |
-| **Taler** (Silbermünzen) | Verkauf auf dem Markt | Hauptwährung im Shop |
-| **Waren** (Bretter, Ziegel, Tuch, Brot, Eisen) | Werkstätten verarbeiten Rohstoffe | Große Gebäude, Verkauf für viel mehr Taler |
-| **Einwohner** | Siedlungen und Städte, brauchen Brot oder Getreide | Arbeiten auf Landschaften und in Werkstätten |
-| **Wissen** | Kloster und Bibliothek | Forschung (neue Dinge freischalten) |
-| **Ruhm** | Meilensteine, Statue, Drache, Aufträge | Zeigt den Fortschritt, bestimmt die Kronjuwelen |
-| **Kronjuwelen** | Krönung (Neustart) | Dauerhafte Verbesserungen in der Schatzkammer |
-
-Gold ist wie im Kartenspiel etwas Besonderes: Es wird nicht verkauft, sondern in der **Münzgießerei** zu vielen Talern geprägt oder für seltene Dinge gebraucht.
-
----
-
-## 3. Der Kreislauf
-
-```
-Landschaften  →  Rohstoffe  →  (Werkstatt)  →  Waren
-                     ↓                           ↓
-                   Markt  ←──────────────────────┘
-                     ↓
-                   Taler  →  Baumeister-Laden  →  mehr Landschaften, Gebäude, Leute
-                                                        ↓
-                                              alles läuft schneller
-```
-
-Darüber liegen drei Zeitebenen:
-- **Sekunden:** Ernten, verkaufen, Räuber antippen.
-- **Minuten:** Im Shop einkaufen, Gebäude stellen, ausbauen, Verwalter einstellen.
-- **Stunden:** Forschung, neue Gebiete roden, auf die Krönung hinarbeiten.
+| **Nachbarschaft** | erstes Gebäude | Platzierung wird zum Rätsel |
+| **Forschung** | Kloster (1 h) | Baum mit 4 Ästen: Handwerk, Verwaltung, Handel, Wehr |
+| **Verwalter-Regeln** | Rathaus (1:30 h) | man baut die eigene Automatik zusammen |
+| **Werkstätten und Waren** | Sägewerk Stufe 25 (2 h) | Warenketten: Getreide → Mehl → Brot, Erz → Eisen → Werkzeug |
+| **Roden** | 2:30 h | das Tal wird größer (Ringe wie im wachsenden Tal), mit Funden |
+| **Handelsrouten** | Hafen (3:30 h) | dauerhafte Verkäufe mit eigenem Ziel und Preis |
+| **Hofkarten** | Titel Großherzog (2. Krönung) | die gelben Karten aus dem Kartenspiel werden zu Fähigkeiten: 5 Plätze im Hofstaat, jede Krönung bringt eine neue Karte (Alchimist: nächste Ernte ×10, Kundschafter: nächstes Gebiet selbst wählen, Spion: Wanderhändler kommt sofort ...) |
+| **Prüfungen des Königs** | Titel König (3. Krönung) | Herausforderungen, siehe Abschnitt 11 |
+| **Zweites Tal, Burgen, Ahnengalerie** | Neues Geschlecht | zwei Täler gleichzeitig |
 
 ---
 
-## 4. Die vier Stufen der Automatik
+## 11. Prüfungen des Königs (Herausforderungen)
 
-Das Herz des Modus. Jede Stufe nimmt dir eine Arbeit ab und gibt dir dafür eine neue, größere Entscheidung.
+Ein besonderer Durchgang mit Einschränkung. Man startet ihn statt einer normalen Krönung und muss ein Ziel erreichen (meist eine bestimmte Menge Ruhm). Die Belohnung bleibt für immer.
 
-### Stufe 1: Von Hand
-- Antippen einer Landschaft erntet 1 Rohstoff (kleines Holzscheit fliegt in die Leiste).
-- Antippen des **Marktstands** verkauft deinen Vorrat (du wählst, was).
-- Dauert nur die ersten paar Minuten, damit man das Spiel kennenlernt.
-
-### Stufe 2: Arbeiter
-- Jede Siedlung bringt **Einwohner**. Du ziehst sie mit dem Finger auf eine Landschaft, dann erntet sie von selbst.
-- Pro Landschaft passen 3 Arbeiter (mit Ausbau mehr). Ein Arbeiter erntet alle 4 Sekunden.
-- Einwohner brauchen Essen: pro 10 Einwohner 1 Getreide pro Minute (später Brot, das zählt doppelt). Ohne Essen arbeiten sie nur halb so schnell, sie gehen aber nie weg. Hunger ist ärgerlich, nie eine Strafe, die alles kaputtmacht.
-
-### Stufe 3: Verwalter mit Regeln
-- Ab dem **Rathaus** kann man Verwalter einstellen. Jeder Verwalter hat Platz für Regeln.
-- Eine Regel ist ein Satz zum Antippen, kein Programmieren:
-
-  > **Wenn** [Holz] **über** [200] **dann** [verkaufe] [die Hälfte]
-
-  Bausteine: Rohstoff oder Ware, über/unter, eine Zahl, und eine Tat: *verkaufen, verarbeiten, ins Lager, Arbeiter umsetzen, nachkaufen*.
-- Die Verwalter (jeder mit Porträt):
-
-| Verwalter | Kommt mit | Kann |
+| Prüfung | Einschränkung | Belohnung |
 |---|---|---|
-| **Marktfrau Berta** | Markt | Verkauft nach deinen Regeln |
-| **Vogt Konrad** | Rathaus | Setzt Arbeiter um (z. B. „Wenn Getreide unter 50, 2 Arbeiter auf die Äcker“) |
-| **Werkmeister Jost** | erste Werkstatt | Steuert die Werkstätten (was verarbeitet wird) |
-| **Kämmerin Ida** | Handelskontor | Kauft im Shop nach (z. B. „Kaufe Holzfäller, solange sie weniger als 10 % der Taler kosten“) |
-| **Hauptmann Ulf** | Schmiede | Stellt Ritter gegen Räuber und Drachen auf, tippt Räuber von selbst an |
-
-- Jeder Verwalter hat am Anfang **2 Regelplätze**. Mehr gibt es durch Ausbau des Rathauses und durch Forschung (bis 6).
-
-### Stufe 4: Handelswege und Fernhandel
-- Mit dem **Hafen** und den **Handelsflotten** schickt man Schiffe und Karawanen los. Eine Handelsroute verkauft dauerhaft eine Ware zu einem besseren Preis, ganz ohne Markt.
-- Jetzt plant man nur noch große Dinge: welches Gebiet gerodet wird, wohin die Burg kommt, wann man sich krönen lässt.
+| Hungerwinter | Äcker ernten halb so viel | Einwohner essen für immer 20 % weniger |
+| Ohne Markt | kein Markt, nur Handelsflotten und Routen verkaufen | Handelsflotten von Anfang an |
+| Steinzeit | keine Verdoppler | Verdoppler wirken auf 1 Feld weiter |
+| Teure Zeiten | Preise steigen doppelt so schnell | Preise steigen für immer 1 % langsamer |
+| Kleine Lichtung | kein Roden | +2 Bauplätze an jeder Siedlung |
+| Drachenjahr | Drache alle 10 Minuten | Ritter für immer doppelt so stark |
+| Faule Hände | kein Tippen | Einwohner arbeiten 25 % schneller |
+| Eiserne Ordnung | keine Verwalter | ein Verwalter-Regelplatz mehr |
+| Ewiger Winter | immer Winter | Jahreszeiten-Boni doppelt |
+| Bettelfürst | Start ohne Erbe und Schatzkammer | +1 Kronjuwel bei jeder Krönung |
 
 ---
 
-## 5. Der Baumeister-Laden (Shop)
+## 12. Erfolge und Sammelbuch
 
-Ein Holzfenster wie die anderen Fenster im Spiel, mit Reitern oben. Jeder Eintrag zeigt das bekannte Kartenbild, den Preis und was es bringt. Was noch nicht freigeschaltet ist, steht als dunkle Silhouette mit Schloss und dem Hinweis, was man dafür braucht. So sieht man immer, worauf man hinarbeitet.
+- **60 Erfolge** nur für den Fürstenhof (eigene Liste, die Medaillen des Kartenspiels bleiben getrennt). Jeder bringt **+2 % auf alle Erträge**, das steht direkt dabei.
+- Gruppen: Ernte (100 bis 1 Mrd Holz ...), Bauen (erste Stadt, 10 Gebäude auf Stufe 50 ...), Verwaltung (erste Regel, 20 Regeln ...), Abenteuer (Drache 10-mal besiegt, 50 Räuber gefangen ...), Krönung (erste Krönung, Kaiser ...), versteckte Erfolge (Wald genau auf Stufe 77, eine Stunde nur getippt ...).
+- **Sammelbuch:** seltene Funde beim Roden und vom Drachen (alte Krone, Großmutters Spinnrad, Drachenzahn ...). Jedes Stück hat einen kleinen bleibenden Bonus und ein eigenes Pixel-Bild.
 
-**Kaufen und Stellen:** Nach dem Kauf hängt das Gebäude am Finger, passende Plätze leuchten auf (wie heute beim Bauen), Antippen stellt es hin. Man kann Gebäude später für 50 Taler umsetzen.
+---
 
-**Preise:** Jedes weitere Exemplar derselben Sache kostet **15 % mehr** als das vorige. Das ist in solchen Spielen üblich: Es wird immer teurer, aber nie unmöglich.
+## 13. Balancing und Rechnung
 
-**Ausbaustufen:** Jedes gestellte Gebäude kann man durch Antippen ausbauen (Stufe 1 bis 10). Jede Stufe kostet etwa 1,6-mal so viel wie die vorige und verstärkt die Wirkung. Bei Stufe 5 und 10 ändert sich das Bild (z. B. bekommt das Sägewerk ein Wasserrad).
+**Grundregeln:**
+- **Kosten wachsen exponentiell** (jedes Stück 12 bis 20 % teurer).
+- **Ertrag wächst langsamer** (mehr Stück, mehr Stufen), aber **Meilensteine und Synergien** bringen Sprünge. Das gibt das typische Gefühl: kurz warten, dann plötzlich ein Durchbruch.
+- **Ertrag** = Basis × Arbeiter × Stufen-Bonus × Meilensteine × Nachbarschaft × Synergien × Erfolge × Kronjuwelen × Wappen. Genau diese Aufschlüsselung zeigt das Hofbuch (Abschnitt 16).
 
-### Reiter „Land“
-| Eintrag | Startpreis | Wirkung |
-|---|---|---|
-| Wald, Hügel, Weide, Acker, Gebirge | 10 bis 40 Taler | Neue Landschaft, braucht einen freien Platz an einer Siedlung |
-| Goldfluss | 500 Taler | Gold, selten |
-| Gebiet roden | wie im wachsenden Tal, aber in Talern und Holz | Neues 4 × 4 Gebiet mit Fund |
+**Keine Warte-Wände:**
+- Regel: Es gibt **immer** mindestens eine sinnvolle Entscheidung innerhalb von etwa 2 Minuten (erste Stunde) bzw. 10 Minuten (später): eine Ausbaustufe, ein Auftrag, eine Glocke, eine Regel, ein Platz zum Umbauen.
+- Die Simulation misst die **längste Pause zwischen zwei sinnvollen Käufen** und schlägt fehl, wenn sie zu lang ist.
+- Kurz vor der Krönung wird es bewusst etwas langsamer, damit sich die Krönung lohnt. Die Krönungs-Anzeige zeigt dann deutlich „Jetzt lohnt es sich“.
 
-### Reiter „Orte“
-| Eintrag | Wirkung |
+**Sanfte Bremsen (Softcaps):**
+- Mehrere Verdoppler an derselben Landschaft: der zweite zählt nur halb, der dritte ein Viertel.
+- Kronjuwelen über 100: jedes weitere zählt weniger (Wurzel).
+- Gesamt-Multiplikator über 1 Million: wächst nur noch mit der Wurzel weiter.
+- Das Lager ist eine natürliche Grenze, die man mit Ausbau verschiebt.
+
+**Zahlen-Ziele für die Simulation:** erste Krönung nach 4,5 bis 5,5 Stunden mit einem vernünftig spielenden Computer, keine Pause über 10 Minuten, nichts wird größer als etwa 1e100 (damit die normalen Zahlen des Computers reichen).
+
+---
+
+## 14. Offline-Fortschritt
+
+- Schon gebaut: Nachrechnen beim Öffnen, halb so schnell, höchstens 8 Stunden, Zusammenfassung vom Herold.
+- **Neu:**
+  - **Nachtwache** (Forschung und Schatzkammer): Offline-Ertrag bis 100 %, bis 24 Stunden.
+  - **Verwalter arbeiten offline weiter** (verkaufen, kaufen, verteilen). Wer gute Regeln hat, kommt zu einem gut verwalteten Tal zurück.
+  - Die Zusammenfassung zeigt auch, was die Verwalter getan haben, ob Räuber oder Drache da waren und wie viel Ruhm dazukam.
+  - **Glocken laden offline auf**, damit man beim Zurückkommen gleich etwas zu tun hat.
+
+---
+
+## 15. Spielgefühl: Bild und Klang
+
+**Bild:**
+- Rohstoffe **fliegen** beim Tippen und Ernten in die Leiste oben, die Zahl hüpft kurz.
+- Jede Landschaft hat einen kleinen **Erntebalken**, der sich füllt.
+- Gebäude und Landschaften **wechseln ihr Bild** an Meilensteinen (Abschnitt 5), das Dorf wächst sichtbar.
+- **Einwohner laufen** zwischen Feld und Dorf (höchstens 30 Figuren, der Rest wird angedeutet), Wagen fahren über die Straßen, Rauch steigt auf.
+- Meilensteine: **goldenes Funkeln** und ein kurzes Banner („Wald Stufe 25: Ertrag ×2!“).
+- Krönung: Krone schwebt herab, Wolken ziehen zu, das Tal taucht frisch auf.
+
+**Klang** (alles im Code erzeugt, wie im übrigen Spiel):
+- Tippen: leises Holzklopfen, je Rohstoff etwas anders (Holz, Stein, Wolle).
+- Verkaufen: Münzen. Kaufen: Bauklopfen.
+- Meilenstein: kleines Glockenspiel. Krönung: große Fanfare.
+- Nie nervig: schnelle Wiederholungen werden leiser, Klänge und Musik getrennt abschaltbar (gibt es schon).
+
+---
+
+## 16. Bedienung und Komfort
+
+**Oberfläche erscheint nach und nach:**
+
+| Teil | Erscheint |
 |---|---|
-| Straße | Verbindet, nötig für neue Siedlungen. Wagen fahren darauf (Waren kommen schneller zum Markt) |
-| Siedlung | +5 Einwohner, 2 Landschaftsplätze, 2 Ausbauplätze |
-| Stadt | aus einer Siedlung: +10 Einwohner, 4 Ausbauplätze, rote Gebäude erlaubt |
-| Burg | aus einer Stadt (nach Forschung): +20 Einwohner, 6 Plätze, violette Gebäude erlaubt |
+| Holz-Anzeige, pulsierender Wald | sofort |
+| Markt-Knopf | bei 10 Holz |
+| Taler, Laden (nur Reiter „Land“) | beim ersten Verkauf |
+| Einwohner-Anzeige | beim ersten Kauf |
+| Ziele unten links | nach dem ersten Kauf |
+| Reiter „Gebäude“, „Orte“ | ab 60 bzw. 300 verdienten Talern |
+| Hofbuch (Statistik) | ab 1.000 verdienten Talern |
+| Verwalter-Fenster | mit Marktfrau Berta |
+| Gelehrtenstube | mit dem Kloster |
+| Glocken | mit der ersten Forschung „Hofglocken“ |
+| Krönungs-Anzeige | ab 100 Ruhm |
+| Schatzkammer, Hofkarten, Prüfungen | nach der ersten, zweiten, dritten Krönung |
 
-### Reiter „Gebäude“ (alle aus dem Kartenspiel)
-Die Farben bleiben wie bei den Karten: grün an Siedlung oder Stadt, rot nur an Städten, violett nur an Burgen.
+**Komfort als Belohnung:**
+- *×10 kaufen* (Ziel 6), *Max kaufen* (Forschung), *Alles ausbauen* (Rathaus Stufe 10)
+- *Automatisch verkaufen* (Marktfrau Berta), *Autokäufer* (Kämmerin Ida), *Arbeiter automatisch verteilen* (Vogt Konrad)
+- *Schnellreise* zu einem Gebäude über das Hofbuch, *Lesezeichen* für Lieblingsplätze in großen Tälern
 
-**Grüne Gebäude**
-| Gebäude | Rolle im Fürstenhof |
-|---|---|
-| Sägewerk, Ziegel-Brennerei, Woll-Manufaktur, Getreidemühle, Eisengießerei | **Verdoppler** für die Landschaften daneben (wie im Kartenspiel). Ab Stufe 3 auch **Werkstatt**: verarbeitet den Rohstoff zu einer Ware (Bretter, Ziegel, Tuch, Mehl, Eisen) |
-| Befestigtes Lager | +200 Lagerplatz für alle Rohstoffe daneben. Räuber können daraus nichts stehlen |
-| Handelsflotte (je Rohstoff) | Dieser Rohstoff wird **automatisch** verkauft, sobald das Lager voll ist, zu einem besseren Preis. Später nötig für Handelsrouten |
-| Kloster | Bringt **Wissen** (Forschung) |
-| Schmiede | Rüstet Ritter aus: jeder Ritter zählt doppelt. Ab Stufe 3 macht sie aus Eisen **Werkzeug** (alle Arbeiter schneller) |
-| Ritter (Till bis Brandolf) | Kauft man als Personen. Sie schützen vor Räubern und dem Drachen |
+**Zahlenformat** (Einstellungen, erscheint ab 1 Million):
+- *Kurz* (Standard): 999, 1,5 Tsd, 3,4 Mio, 12 Mrd, 1,5 Bio, danach Buchstaben
+- *Wissenschaftlich:* 1,5e6
+- *Buchstaben:* 1,5 a, 1,5 b ... 1,5 aa
 
-**Rote Gebäude (nur an Städten)**
-| Gebäude | Rolle im Fürstenhof |
-|---|---|
-| Markt | Eigener Marktplatz: Verkauf ohne Tippen, bringt Marktfrau Berta |
-| Handelskontor | Bessere Preise (+25 %), bringt Kämmerin Ida |
-| Händlerzunft | Noch bessere Preise (+50 %), schaltet **Aufträge** von Händlern frei |
-| Hafen | Schaltet **Handelsrouten** frei |
-| Münzgießerei | Prägt Gold zu Talern (1 Gold = 50 Taler, mit Ausbau mehr) |
-| Rathaus | Bringt Vogt Konrad, mehr Regelplätze, Offline-Ertrag 75 % statt 50 % |
-| Bibliothek | Viel Wissen |
-| Badhaus | Schützt Landschaften an dieser Stadt vor der Seuche, Einwohner arbeiten 10 % schneller |
-| Wasserversorgung | Schützt das ganze Tal vor der Seuche, löscht Drachenfeuer |
-| Kirche | Einwohner sind zufrieden: +1 Einwohner pro Siedlung im Umkreis |
-| Königsstatue | **Ruhm** jede Minute (wichtig für die Krönung) |
+**Erklärungen und Statistik (Hofbuch):**
+- Jeder Rohstoff antippbar: „Holz: 0,25 pro Arbeiter × 12 Arbeiter × Stufen ×3,2 × Sägewerke ×2,5 × Erfolge ×1,3 × Kronjuwelen ×1,4 = 1.310 pro Minute.“
+- Vor jedem Kauf und jeder Stufe: „+120 Holz pro Minute (+9 %)“ und wie lange es dauert, bis sich das bezahlt macht.
+- Rekorde: schnellste Krönung, meiste Taler pro Minute, Spielzeit, Krönungen, Prüfungen.
 
-**Violette Gebäude (an Burgen, nach Forschung)**
-| Gebäude | Rolle im Fürstenhof |
-|---|---|
-| Bergfried | Ruhm, und der Drache greift seltener an |
-| Thronsaal | +1 Verwalter-Platz |
-| Burggraben | Räuber kommen nie an diese Burg heran |
-| Turnierplatz | Einmal pro Stunde ein **Turnier**: deine Ritter gewinnen Taler und Ruhm |
-| Burgküche | Brot doppelt so nahrhaft, Äcker daneben ernten auch im Winter |
-
-### Reiter „Leute“
-Ritter, Verwalter und mehr Regelplätze. Verwalter kauft man einmal, danach sind sie da.
-
-### Reiter „Wanderhändler“ (wechselt)
-Alle 30 Minuten (echte Zeit) kommt ein Händler mit 3 besonderen Angeboten, z. B. „Ein Goldfluss zum halben Preis“ oder „500 Ziegel gegen 20 Gold“. Das ist der Grund, ab und zu reinzuschauen.
+**Spielstand sichern und übertragen** (Menü → „Spielstand sichern“):
+- *Als Code:* ein langer Text, den man kopiert (zum Beispiel in eine Notiz) und auf einem anderen Gerät bei „Spielstand laden“ einfügt.
+- *Als Datei:* eine kleine Datei zum Speichern in „Dateien“ auf dem iPad.
+- Eine **Prüfsumme** erkennt Tippfehler oder kaputte Codes, bevor etwas überschrieben wird. Vor dem Laden fragt das Spiel nach.
+- Erinnerung (abschaltbar): einmal pro Woche „Magst du deinen Fürstenhof sichern?“.
 
 ---
 
-## 6. Wo man baut: das Raster zählt
+## 17. Technik und Bauschritte
 
-- Die Welt ist die bekannte Lichtung (12 × 12), mit Roden kommen die Ringe dazu wie im wachsenden Tal (bis 36 × 36).
-- Regeln wie in „Experimentell“: Straßen an Straßen, Siedlungen an Straßen, Landschaften und Gebäude an Siedlungen und Städten.
-- **Nachbarschaft lohnt sich:**
-  - Verdoppler wirken auf alle Landschaften ihres Rohstoffs direkt daneben (8 Felder).
-  - Werkstätten arbeiten 25 % schneller, wenn eine Straße daneben liegt.
-  - Ein Lager schützt nur, was daneben liegt.
-  - Die Kirche wirkt auf Siedlungen im Umkreis von 2 Feldern.
-- Beim Antippen eines leuchtenden Platzes zeigt eine kleine Vorschau, was das Gebäude dort bringen würde („+40 Holz pro Minute“). So muss niemand rechnen.
+**Technik:**
+- Regeln weiter in `src/logic/hof.js` (ohne Grafik, ohne DOM), Daten in `src/data/hof.js`, Bildschirm in `src/ui/hof.js`. Mit wachsendem Umfang aufteilen (zum Beispiel `hof/stufen.js`, `hof/verwalter.js`, `hof/krone.js`).
+- Zahlen: Die normalen Zahlen des Computers reichen bis etwa 1e308. Die Softcaps halten alles unter etwa 1e100, damit braucht es keine Zusatz-Bibliothek.
+- Spielstand mit Versionsnummer. Ändert sich der Aufbau, wird der alte Stand **umgewandelt statt gelöscht** (bei so langen Spielen wichtig).
+- Simulation: ein Computer spielt den ersten Durchgang bis zur Krönung und mehrere Krönungen hintereinander. Prüft Tempo, Pausen und dass nichts kaputtgeht.
 
----
-
-## 7. Forschung
-
-Kloster und Bibliothek sammeln Wissen. Im Fenster **„Gelehrtenstube“** liegt ein kleiner Baum mit 4 Ästen. Jede Forschung dauert etwas echte Zeit (1 bis 30 Minuten) und kostet Wissen.
-
-| Ast | Beispiele |
-|---|---|
-| **Handwerk** | Werkstätten freischalten, zweite Verarbeitungsstufe (Mehl → Brot, Eisen → Werkzeug), Werkstatt-Ausbau bis 10 |
-| **Verwaltung** | Mehr Regelplätze, neue Regelbausteine („wenn Drache kommt“, „im Winter“), Offline-Zeit länger |
-| **Handel** | Handelsrouten, bessere Preise, Wanderhändler kommt öfter |
-| **Burgbau** | Burgen, violette Gebäude, stärkere Ritter |
-
----
-
-## 8. Ereignisse
-
-Ereignisse machen das Tal lebendig und geben etwas zu tun, auch wenn schon alles läuft.
-
-| Ereignis | Was passiert | Wie man reagiert |
-|---|---|---|
-| **Räuber** | Kleine Gestalten schleichen zu einem Lager | Antippen: sie lassen Beute fallen. Sonst stehlen sie etwas (Lager und Ritter schützen). Hauptmann Ulf tippt automatisch |
-| **Wanderhändler** | Steht am Weg mit Angeboten | Kaufen oder nicht |
-| **Goldener Hirsch** | Läuft selten über das Bild | Antippen: 60 Sekunden alles doppelt |
-| **Seuche** | Landschaften an einer Stadt ernten 5 Minuten nichts | Badhaus, Wasserversorgung |
-| **Glutwurm, der Drache** | Kommt alle 60 Minuten, die Leiste oben zeigt, wann | Ritterstärke gegen Drachenstärke. Gewonnen: Schuppen (seltene Ware) und Ruhm. Verloren: eine Landschaft brennt 10 Minuten |
-| **Jahreszeiten** | Ein Jahr = 1 Stunde echte Zeit, jede Jahreszeit 15 Minuten | Frühling Weiden, Sommer Gold, Herbst Äcker, Winter Wälder doppelt, Äcker ruhen. Das Tal färbt sich wie heute schon mit |
-| **Königsbote** | Bringt einen Auftrag („Liefere 300 Ziegel“) | Belohnung: Ruhm, Kronjuwelen-Splitter oder seltene Gebäude |
+**Bauschritte** (jeder für sich spielbar):
+1. **Neuer Anfang:** pulsierender Wald, Oberfläche erscheint nach und nach, kürzere Texte, fliegende Rohstoffe.
+2. **Stufen und Meilensteine** für Landschaften und Gebäude, Vorschau vor dem Kauf, ×10 kaufen.
+3. **Städte, rote Gebäude, Marktfrau Berta** mit Regel-Fenster (erste Automatik).
+4. **Hofbuch** mit Aufschlüsselung, Zahlenformat, Spielstand sichern und laden.
+5. **Forschung**, Glocken, Synergien auf den Gebäuden.
+6. **Werkstätten und Waren**, Vogt Konrad, Werkmeister Jost.
+7. **Ereignisse:** Räuber, Hirsch, Wanderhändler, Seuche, Jahreszeiten, Königsaufträge.
+8. **Roden**, Drache mit Minispiel, Hauptmann Ulf, Ritterturnier.
+9. **Hafen, Handelsrouten**, Kämmerin Ida (Autokäufer), Zunftsiegel.
+10. **Erfolge** mit Bonus und Sammelbuch.
+11. **Krönung**, Schatzkammer, Titel. Danach das Tempo auf 5 Stunden einstellen.
+12. **Hofkarten** und **Prüfungen des Königs**.
+13. **Neues Geschlecht:** zweites Tal, Burgen, Ahnengalerie.
 
 ---
 
-## 9. Offline: das Tal arbeitet, während du schläfst
+## 18. Offene Fragen an den Nutzer
 
-- Das iPad lässt Web-Apps im Hintergrund nicht rechnen. Deshalb merkt sich das Spiel beim Schließen die Uhrzeit und rechnet beim Öffnen nach.
-- Offline gibt es **50 %** des normalen Ertrags (mit Rathaus 75 %, mit Forschung bis 100 %), höchstens **8 Stunden** (mit Forschung bis 24).
-- **Verwalter arbeiten offline weiter.** Wer gute Regeln gebaut hat, kommt zu einem vollen Lager und verkauften Waren zurück, wer keine hat, zu vollen Lagern und verschenktem Ertrag. So lohnt sich das Automatisieren richtig.
-- Der Herold zeigt beim Öffnen ein Pergament: „Du warst 6 Stunden fort. Geerntet: 12 Tsd Holz ... Verkauft: ... Räuber vertrieben: 4. Der Drache kam zweimal und wurde abgewehrt.“
-
----
-
-## 10. Krönung (Neustart mit Belohnung)
-
-- Ab **1.000 Ruhm** kann man sich zum **Herzog krönen** lassen. Das Tal versinkt in Wolken (die Wolken vom Spielerwechsel) und beginnt neu als kleine Lichtung.
-- Man bekommt **Kronjuwelen** = Wurzel aus (Ruhm geteilt durch 100), abgerundet. Beim ersten Mal also 3, bei 10.000 Ruhm 10.
-- Jedes Kronjuwel gibt dauerhaft **+10 % auf alle Erträge**.
-- Dazu die **Schatzkammer**, ein eigener Laden nur für Kronjuwelen:
-  - Start mit Markt und 3 Arbeitern
-  - Verwalter behalten ihre Regeln über die Krönung hinaus (sehr wichtig für die Automatik)
-  - Forschung bleibt zur Hälfte erhalten
-  - Ein zusätzlicher Wanderhändler-Platz
-  - Neue Landschaften für das Tal (Küste mit Fischern, Weinberg)
-- Mit jeder Krönung steigt der Titel: Herzog, Großherzog, König, Kaiser. Ab „König“ kommen neue Gebäude dazu, die es nur hier gibt (z. B. Königspalast, Kathedrale).
-- Ziel (*Entscheidung des Nutzers*): erste Krönung nach etwa **5 Stunden** Spielzeit (über ein paar Tage verteilt), danach jede ein Stück schneller.
-
----
-
-## 11. Der Weg durchs Spiel (grober Zeitplan)
-
-| Zeit | Was passiert |
-|---|---|
-| 0 bis 5 Minuten | Tippen auf Wald und Acker, am Marktstand verkaufen, erste Landschaften kaufen |
-| 5 bis 15 Minuten | Erste Siedlung, Einwohner als Arbeiter, erstes Sägewerk richtig platzieren |
-| 15 bis 45 Minuten | Kloster, erste Forschung, Stadt, Markt mit Marktfrau Berta (erste Regel) |
-| 45 Minuten bis 2 Stunden | Werkstätten und Waren, Rathaus, Vogt Konrad, erste Ritter gegen den Drachen |
-| 2 bis 5 Stunden | Hafen und Handelsrouten, Roden der äußeren Ringe, Königsstatue, erste Krönung nach etwa 5 Stunden |
-| danach | Burgen, violette Gebäude, höhere Titel, Schatzkammer |
-
----
-
-## 12. Bedienung auf dem iPad
-
-- **Oben:** Rohstoffleiste wie im Kartenspiel, daneben Taler und Ruhm. Antippen zeigt Ertrag pro Minute und Lagerplatz.
-- **Unten:** statt der Handkarten eine Holzleiste mit vier großen Knöpfen: **Laden**, **Verwalter**, **Gelehrtenstube**, **Herold** (Aufträge und Meldungen).
-- **Welt:** verschieben mit einem Finger, zoomen mit zwei (wie im wachsenden Tal).
-- **Gebäude antippen:** kleines Fenster mit Stufe, Wirkung, „Ausbauen“, „Umsetzen“.
-- **Langes Drücken** auf „Kaufen“ kauft gleich 10 (oder so viele, wie das Geld reicht).
-- Große Zahlen kurz und deutsch: 999, 1,2 Tsd, 45 Tsd, 3,4 Mio, 12 Mrd, 1,5 Bio.
-
----
-
-## 13. Grafik (eigene Pixel-Art)
-
-Neu zu zeichnen, im bekannten Stil (von oben, dunkler Umriss, warme Farben):
-- **Einwohner:** 6 Berufe (Holzfäller, Lehmstecher, Hirtin, Bauer, Bergmann, Goldwäscherin) mit kleinem Laufbild, die zwischen Feld und Ort hin und her gehen.
-- **Wagen und Karren** auf den Straßen, **Schiffe** am Hafen.
-- **Werkstatt-Stufen:** jedes Verdoppler-Gebäude in 3 Bildern (Stufe 1, 5, 10).
-- **Waren-Symbole:** Bretter, Ziegel, Tuch, Mehl, Brot, Eisen, Werkzeug, Drachenschuppe.
-- **Verwalter-Porträts:** Berta, Konrad, Jost, Ida, Ulf.
-- **Marktstand** am Anfang, Laden-Fenster mit Regalen.
-- **Ereignisse:** Räuber zum Antippen, goldener Hirsch, Wanderhändler mit Karren, Königsbote zu Pferd.
-- **Krönung:** Krone schwebt herab, Fanfare, Wolken.
-- Alles andere (Landschaften, Gebäude, Orte, Drache, Jahreszeiten, Wolken) gibt es schon.
-
----
-
-## 14. Technik
-
-- **Eigene Regeldatei** `src/logic/hof.js`, ohne Grafik und ohne DOM (wie `game.js`). Sie bekommt den Spielstand und die vergangene Zeit und rechnet: Ertrag, Essen, Verkauf, Verwalter-Regeln, Ereignisse.
-- **Feste Schritte:** Das Spiel rechnet in Schritten von 1 Sekunde. Offline wird in größeren Schritten (10 Sekunden) nachgerechnet, damit 8 Stunden schnell gehen.
-- **Daten** in `src/data/hof.js`: Shop-Einträge, Preise, Forschung, Verwalter, Ereignisse. Die Gebäude übernehmen Namen, Farben und Bilder aus `cards.js`, bekommen aber eigene Werte für diesen Modus.
-- **Bildschirm:** neuer Teil in `app.js`, nutzt `world.js` (Welt zeichnen), die Holz-Oberfläche und die Fenster weiter.
-- **Spielstand:** neuer Platz `hof` in `settings.js`, dazu ein eigener Speicher für Kronjuwelen und Schatzkammer (`kronental.hof.krone`), damit der bei einer Krönung bleibt. Gespeichert wird alle 10 Sekunden und beim Schließen.
-- **Simulation** `tools/hofsim.mjs`: Ein Computer-Spieler kauft immer das, was sich am schnellsten lohnt, stellt einfache Regeln ein und spielt 20 Stunden durch. Geprüft wird: Nichts bleibt hängen, die erste Krönung kommt nach etwa 5 Stunden, keine Zahl explodiert. Kommt in `npm run check` dazu.
-- **Erfolge:** neue Medaillen für den Fürstenhof (erste Krönung, 1 Mio Taler, 5 Verwalter, Drache 10-mal abgewehrt ...).
-
----
-
-## 15. Bauschritte
-
-Jeder Schritt ist für sich spielbar, damit du früh ausprobieren und mitreden kannst.
-
-1. **Der Kern:** Lichtung, Wald und Acker antippen, Marktstand, Taler, Shop mit Landschaften. Speichern.
-2. **Orte und Einwohner:** Straßen, Siedlungen, Arbeiter auf Landschaften ziehen, Essen.
-3. **Grüne Gebäude:** Verdoppler mit Nachbarschaft, Lager, Handelsflotten, Ausbaustufen.
-4. **Offline-Ertrag** mit Herold-Pergament.
-5. **Städte und rote Gebäude**, Markt mit Marktfrau Berta und dem Regel-Fenster.
-6. **Forschung** (Kloster, Bibliothek, Gelehrtenstube).
-7. **Werkstätten und Waren**, Werkmeister Jost, Vogt Konrad.
-8. **Ereignisse:** Räuber, Hirsch, Wanderhändler, Seuche, Jahreszeiten, Drache mit Rittern und Hauptmann Ulf.
-9. **Hafen und Handelsrouten**, Kämmerin Ida.
-10. **Krönung und Schatzkammer.**
-11. **Burgen und violette Gebäude**, höhere Titel.
-12. **Feinschliff:** Laufende Einwohner, Wagen, Schiffe, Klänge, Medaillen, Lernhilfe für die ersten Minuten.
-
----
-
-## 16. Risiken
-
-- **Zahlen stimmen nicht:** Solche Spiele sind nur gut, wenn es weder zu schnell noch zu langsam geht. Darum die eigene Simulation ab Schritt 1.
-- **Regel-Fenster zu kompliziert:** Die Verwalter-Regeln müssen mit dem Finger in ein paar Sekunden gehen. Zuerst nur „verkaufe über X“, weitere Bausteine erst, wenn das gut klappt.
-- **Zu viel auf dem Bildschirm:** Bei 200 Einwohnern laufen nicht 200 Figuren herum, sondern höchstens 30, der Rest wird angedeutet.
-- **Speichern:** Wenn die App abstürzt, darf höchstens ein paar Sekunden Fortschritt fehlen (alle 10 Sekunden speichern).
-
----
-
-## 17. Offene Fragen an den Nutzer
-
-Alle beantwortet (siehe ganz oben).
+1. **Stufen ohne Ende mit Meilensteinen** (Abschnitt 5) statt Höchststufe 10. Einverstanden?
+2. **Zweite Ebene „Neues Geschlecht“ mit zweitem Tal** (Abschnitt 9): Gefällt dir die Idee mit zwei Tälern gleichzeitig, oder lieber etwas anderes (zum Beispiel nur Burgen und Ahnengalerie)?
+3. **Minispiele** (Ritterturnier, Drachenabwehr): rein freiwillig für Bonus, oder soll der Drache auch ohne Minispiel abgewehrt werden können (nur über Ritterstärke)? Vorschlag: beides, das Minispiel bringt mehr.
+4. **Hofkarten** (gelbe Karten als Fähigkeiten): passt das, oder soll der Fürstenhof ganz ohne Karten auskommen?
+5. **Wie viel schneller darf aktives Spielen sein?** Vorschlag: höchstens etwa doppelt so schnell wie nur passiv.
+6. **Neuer Anfang:** Soll der jetzige Spielstand beim Umbau erhalten bleiben (wird umgewandelt), oder darf er neu beginnen? Vorschlag: erhalten.
 
 ---
 
 ## Anhang: frühere Ideen
 
-Vorher gab es drei Entwürfe zur Auswahl. Der Nutzer hat sich für einen eigenen Modus entschieden. Was davon übernommen ist:
-- **Das lebendige Tal** (Allein im Tal in echter Zeit): Offline-Ertrag, Verwalter, Königsaufträge sind übernommen.
-- **Die Ahnenreihe** (Partien als Generationen mit Stammbaum): nicht übernommen. Die Ahnengalerie mit Porträts wäre aber später eine schöne Idee für die Titel nach jeder Krönung.
-- **Der Fürstenhof** (Klickspiel mit Arbeitern und Krönung): ist die Grundlage für dieses Konzept, ergänzt um Shop, Gebäude aus dem Kartenspiel, Nachbarschaft, Verwalter-Regeln und Werkstätten.
+Vorher gab es drei Entwürfe (Lebendiges Tal, Ahnenreihe, Fürstenhof). Gewählt wurde ein eigener Modus. Übernommen sind daraus Offline-Ertrag, Verwalter, Königsaufträge, die Ahnengalerie (jetzt in Ebene 2) und das Klickspiel mit Krönung als Grundlage.
