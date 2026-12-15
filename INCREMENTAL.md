@@ -14,6 +14,7 @@ Stand: Dezember 2026. **Bauschritt 1 ist gebaut** (Tage mit Uhr und Licht, Mithe
 - Bleiben sollen: **immer weiter wachsen**, **automatisieren**, **Laden mit Gebäuden**.
 
 - **Antworten auf die offenen Fragen (Dezember 2026):** 5 Minuten pro Tag und 7 Tage pro Jahreszeit passen. Kein Neustart. Der Fürst darf **mithelfen** (ein paar Taten pro Tag). Marktpreise dürfen schwanken. **Jeden Tag selbst erleben**, also kein „Bis Sonntag schlafen“. Hunger (am nächsten Tag halbe Arbeit) ist gut so.
+- **Neu (Dezember 2026):** Rohstoffe werden in **weiteren Gebäuden verarbeitet**, Einwohner **tragen** die Waren auf festen Routen, und **besseres Essen und Werkzeug** machen sie schneller. Alles dazu steht in Abschnitt 4b.
 
 ---
 
@@ -79,7 +80,7 @@ Das Licht passt zur Jahreszeit (Winterabende sind früher dunkel, Sommerabende l
 **Wo wird gespeichert?** Nach jedem Nacht-Bericht und beim Schließen der App (mit der Uhrzeit). Beim nächsten Öffnen geht es genau dort weiter, wo man aufgehört hat. Im Hintergrund passiert nichts.
 
 ### Abends ausgewertet
-- **Essen:** Jeder Einwohner isst 1 Getreide (oder Brot) pro Tag. Wer hungert, arbeitet am nächsten Tag nur halb.
+- **Essen:** Jeder Einwohner isst 1 Getreide (oder Brot) pro Tag. Wer hungert, arbeitet am nächsten Tag nur halb. Geplant: Wie gut das Essen ist, bestimmt das Tempo (Essensliste, Abschnitt 4b).
 - **Zuzug:** Gibt es Essen übrig und freie Wohnplätze, ziehen neue Einwohner zu (höchstens 1 je Siedlung pro Tag).
 - **Lager:** Was nicht ins Lager passt, verdirbt über Nacht (Getreide zuerst, Holz und Erz halten).
 
@@ -134,19 +135,150 @@ Beispiel **Sägewerk:**
 | Befestigtes Lager | Lagerplatz, Schutz vor Räubern |
 | Handelsflotte (je Rohstoff) | dieser Rohstoff wird zu einem festen guten Preis verkauft, Preis fällt nicht |
 | Kloster, Bibliothek | Wissen für Forschung |
-| Schmiede | Werkzeug (Arbeiter +1), Ritter stärker |
+| Schmiede | Eisenwerkzeug (Arbeiter schneller, Abschnitt 4b), Ritter stärker |
 | Ritter (Till bis Brandolf) | Schutz vor Räubern und Drache, Turniere |
 | Markt, Handelskontor, Händlerzunft | bessere Preise, Händler-Aufträge, Marktfrau Berta |
 | Rathaus | Verwalter, Regeln |
 | Badhaus, Wasserversorgung, Kirche | Schutz vor Seuche, Zufriedenheit (mehr Zuzug) |
 | Hafen | Handelsrouten |
-| Münzgießerei | Gold → Taler |
+| Münzgießerei | Gold → Taler (Abschnitt 4b) |
 | Königsstatue | Ansehen beim König (schneller zum nächsten Rang) |
 | Burg und violette Gebäude | ab Rang Herzog |
 
 **Nachbarschaft bleibt wichtig:** Vor dem Platzieren zeigt eine Vorschau, was das Gebäude an diesem Platz bringt.
 
 **Orte:** Siedlung (5 Wohnplätze), Stadt (aus Siedlung, 10 Wohnplätze, rote Gebäude), Burg (aus Stadt, ab Herzog). Straßen verbinden, und **Werkstätten und Märkte arbeiten nur, wenn eine Straße sie verbindet** (kleines Logistik-Rätsel).
+
+---
+
+## 4b. Warenketten, Träger, Essen und Werkzeug
+
+*Idee des Nutzers, Dezember 2026. Noch nicht gebaut.* Rohstoffe werden in weiteren Gebäuden verarbeitet, und jemand muss die Waren von Ort zu Ort tragen. Gutes Essen und gutes Werkzeug machen die Einwohner schneller, dadurch lohnen sich lange Ketten.
+
+**Vom Nutzer entschieden:**
+- **Alles wird getragen, auch die Ernte.** Nichts landet mehr von selbst im Vorrat.
+- Ein Träger bekommt eine **Route von A nach B** (Start antippen, Ziel antippen).
+- Träger sind **deine Einwohner**, sie fehlen also an anderer Stelle.
+- Es gibt ein **Arbeiter-Menü** mit den Aufgaben „Arbeiten und Tragen“, „Nur Arbeiten“ und „Nur Tragen“.
+- Waren dienen vier Zwecken: teurer verkaufen, besseres Essen, größere Bauten, schneller arbeiten.
+- **Essensliste:** normales Essen 70 % Tempo, besseres Essen 100 %. Beim **Werkzeug** ähnlich.
+- Auch **Gold** bekommt einen Zweck.
+
+Alles Weitere in diesem Abschnitt (Gebäude, Rezepte, übrige Zahlen) ist ein **Vorschlag** und wird vor dem Einbauen mit der Simulation geprüft.
+
+### Die Ketten
+
+Jeder Pfeil zwischen zwei Orten ist eine Strecke für einen Träger.
+
+**Essen, Kleidung und Geld**
+
+```mermaid
+flowchart LR
+  Acker -->|Getreide| Muehle[Getreidemühle]
+  Muehle -->|Mehl| Baeckerei[Bäckerei]
+  Baeckerei -->|Brot| Essen[Vorrat: besseres Essen]
+  Acker -->|Getreide| Brauhaus
+  Brauhaus -->|Bier| Wirtshaus
+  Wirtshaus --> Zuzug[mehr Einwohner ziehen zu]
+  Weide -->|Wolle| Manufaktur[Woll-Manufaktur]
+  Manufaktur -->|Tuch| Schneiderei
+  Schneiderei -->|Kleider| Markt[Marktkarren]
+  Huegel[Hügelland] -->|Lehm| Toepferei[Töpferei]
+  Toepferei -->|Geschirr| Markt
+  Goldfluss -->|Gold| Muenze[Münzgießerei]
+  Muenze --> Taler
+  Goldfluss -->|Gold| Goldschmiede
+  Goldschmiede -->|Schmuck| Markt
+```
+
+**Handwerk und Bauen**
+
+```mermaid
+flowchart LR
+  Gebirge -->|Erz| Giesserei[Eisengießerei]
+  Giesserei -->|Eisen| Schmiede
+  Wald -->|Holz| Koehlerei[Köhlerei]
+  Koehlerei -->|Holzkohle| Schmiede
+  Koehlerei -->|Holzkohle| Goldschmiede
+  Schmiede -->|Eisenwerkzeug| Leute[Arbeiter sind schneller]
+  Wald -->|Holz| Saegewerk[Sägewerk]
+  Saegewerk -->|Bretter| Tischlerei
+  Tischlerei -->|Holzwerkzeug| Leute
+  Tischlerei -->|Möbel| Markt[Marktkarren]
+  Saegewerk -->|Bretter| Bauhof
+  Huegel[Hügelland] -->|Lehm| Ziegelei[Ziegel-Brennerei]
+  Ziegelei -->|Ziegel| Bauhof
+  Bauhof --> Bauten[Städte und hohe Ausbaustufen]
+```
+
+Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlich machen sie den ersten Schritt der Verarbeitung (Mehl, Tuch, Eisen, Bretter, Ziegel).
+
+| Neues Gebäude | Braucht | Macht daraus | Wofür |
+|---|---|---|---|
+| Bäckerei | Mehl | Brot | besseres Essen, gut für den Winter |
+| Brauhaus | Getreide | Bier | für das Wirtshaus und das Festessen |
+| Wirtshaus | Bier | gute Laune | mehr Zuzug |
+| Schneiderei | Tuch | Kleider | teuer verkaufen |
+| Töpferei | Lehm | Geschirr | verkaufen, leichter Einstieg mit nur einem Schritt |
+| Köhlerei | Holz | Holzkohle | für Schmiede und Goldschmiede |
+| Schmiede | Eisen, Holzkohle | Eisenwerkzeug | schneller arbeiten |
+| Tischlerei | Bretter | Holzwerkzeug oder Möbel | schneller arbeiten oder teuer verkaufen |
+| Bauhof | Bretter, Ziegel | Baustoffe | Städte und hohe Ausbaustufen |
+| Münzgießerei | Gold | Taler | Geld ohne Marktkarren |
+| Goldschmiede | Gold, Holzkohle | Schmuck | teuerste Ware auf dem Marktkarren |
+
+### Arbeiter-Menü und Träger
+
+| Aufgabe | Was der Einwohner macht | Wann gut |
+|---|---|---|
+| **Arbeiten und Tragen** | füllt einen Korb, bringt ihn selbst zum Ziel, geht zurück und arbeitet weiter | am Anfang mit wenigen Leuten |
+| **Nur Arbeiten** | bleibt am Platz und füllt ohne Pause Körbe | wenn ein Träger die Körbe abholt |
+| **Nur Tragen** | läuft seine Route hin und her und nimmt mehrere Körbe auf einmal mit | bei mehreren Arbeitern an einem Ort oder weiten Wegen |
+
+- „Arbeiten und Tragen“ gibt es von Anfang an. „Nur Arbeiten“ und „Nur Tragen“ werden **später freigeschaltet**, zum Beispiel mit der ersten Werkstatt.
+- Auch bei „Arbeiten und Tragen“ ist das Ziel wählbar (Acker direkt zur Mühle statt in den Vorrat).
+- **Bedienung:** Einwohner antippen, Aufgabe wählen, dann im Tal den Ort antippen (beim Tragen Start und Ziel).
+- **Kleiner Stapel:** Vor jedem Feld und jeder Werkstatt ist nur begrenzt Platz. Holt niemand etwas ab, steht dort die Arbeit still. Das Menü warnt dann: „Am Acker stapeln sich Körbe, hier fehlt ein Träger.“
+- **Wege zählen:** Kurze Strecken und Straßen machen das Tragen schneller. So wird wichtig, was neben was steht.
+
+*Rechenbeispiel (ausgedachte Zahlen):* 3 Leute machen beides und schaffen je 3 Körbe, zusammen 9. Arbeiten 2 nur (je 5 Körbe) und 1 trägt, sind es 10, und der Träger hat noch Zeit übrig.
+
+### Essensliste
+
+| Essen | Tempo | Woher |
+|---|---|---|
+| Nichts (Hunger) | 50 % | wie bisher |
+| Getreide | **70 %** | Acker |
+| Brot | **100 %** | Getreidemühle und Bäckerei |
+| Festessen (Brot und Bier) | 110 % | dazu das Brauhaus |
+
+- In der Liste legt man fest, **was zuerst gegessen wird** und **wer das gute Essen bekommt** (zum Beispiel erst die Träger). Ist das Brot alle, gibt es automatisch Getreide.
+- **Achtung beim Einstellen:** Im Spiel arbeitet man mit Getreide heute mit 100 %. Damit der Anfang nicht langsamer wird, füllen sich die Körbe insgesamt schneller, sodass sich Getreide wie heute anfühlt und Brot ein echter Vorteil ist.
+
+### Werkzeugliste
+
+| Werkzeug | Tempo | Woher |
+|---|---|---|
+| Keins | +0 % | |
+| Holzwerkzeug | +10 % | Tischlerei |
+| Eisenwerkzeug | +25 % | Schmiede |
+
+- Werkzeug nutzt sich ab und hält etwa 7 Tage (eine Jahreszeit), so hat die Schmiede immer zu tun.
+- Essen und Werkzeug werden **zusammengezählt**, nicht malgenommen. Getreide ohne Werkzeug sind 70 %, Brot mit Eisenwerkzeug 125 %.
+
+### Gold
+
+Der Goldfluss kommt neu in den Laden. Man wählt, wofür man das Gold nimmt:
+- **Münzgießerei:** sofort Taler.
+- **Goldschmiede:** Schmuck, dauert länger und bringt mehr.
+- **Königsstatue:** großer Bau aus Gold und Ziegeln, bringt dauerhaft mehr Zuzug (zusätzlich zum Ansehen beim König).
+
+### Noch offen
+
+1. Wann werden „Nur Arbeiten“ und „Nur Tragen“ genau freigeschaltet?
+2. Verarbeiten die fünf Erntegebäude von Anfang an oder erst ab Stufe 3 (wie im Beispiel Sägewerk in Abschnitt 4)? Davon hängt ab, wie früh es Ketten gibt.
+3. Wie viel passt auf einen Stapel, und wie viel trägt ein Träger auf einmal?
+4. Welche Gebäude kommen zuerst? Vorschlag: Arbeiter-Menü und Träger, dann die Brotkette, danach Werkzeug, zuletzt Gold.
 
 ---
 
@@ -275,7 +407,7 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 4. **Gebäude-Stufen 1 bis 5** mit eigenen Bildern, Städte, rote Gebäude, Kapitel Graf.
 5. **Marktfrau Berta** und das Regel-Fenster, Rathaus, Vogt Konrad.
 6. **Ereignisse** (Ereigniskarten aus dem Kartenspiel), Räuber, Wanderhändler.
-7. **Forschung**, Werkstätten und Warenketten, Werkmeister Jost, Kapitel Markgraf.
+7. **Forschung**, Werkstätten und Warenketten mit Arbeiter-Menü, Trägern, Essens- und Werkzeugliste (Abschnitt 4b), Werkmeister Jost, Kapitel Markgraf.
 8. **Roden**, Ritter, Drache, Hauptmann Ulf, Kapitel Herzog, Burgen.
 9. **Hafen und Handelsrouten**, Kämmerin Ida.
 10. **Großbauten**, Hofbuch, Spielstand sichern.
@@ -292,6 +424,8 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 4. **Markt mit wechselnden Preisen** (Jahreszeit, viel auf einmal verkaufen drückt den Preis). *Ja.*
 5. **Tage überspringen:** gibt es nicht, **jeder Tag wird erlebt**. Nur „Schlafen gehen“ ab 18 Uhr.
 6. **Hunger:** am nächsten Tag halbe Arbeit. *Gut so.*
+7. **Tragen:** Alles wird getragen, auch die Ernte. Routen gehen von A nach B, Träger sind die eigenen Einwohner (Abschnitt 4b).
+8. **Tempo:** Getreide 70 %, besseres Essen 100 %, Werkzeug macht zusätzlich schneller (Abschnitt 4b).
 
 ---
 
