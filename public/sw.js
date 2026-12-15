@@ -2,7 +2,7 @@
 // Nach dem ersten Öffnen läuft Kronental auch ohne Internet.
 // Die Seite selbst kommt immer zuerst aus dem Netz, damit neue Versionen sofort ankommen;
 // Bilder, Schrift und Code kommen aus dem Speicher (ihre Dateinamen ändern sich bei jeder neuen Version).
-const CACHE = 'kronental-2'; // erhöhen, wenn sich App-Symbole ändern
+const CACHE = 'kronental-3'; // erhöhen, wenn sich App-Symbole ändern
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -20,10 +20,12 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.cache === 'no-store') return; // Suche nach neuer Version (src/main.js): immer direkt ins Netz
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      // no-cache: am Zwischenspeicher des Browsers vorbei immer beim Server nachfragen
+      fetch(req, { cache: 'no-cache' })
         .then(res => {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(req, copy));
