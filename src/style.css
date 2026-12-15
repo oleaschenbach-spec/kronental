@@ -344,6 +344,11 @@ html, body {
 #ui.intitle > #viewtab, #ui.intitle > #viewbanner, #ui.intitle > #quest, #ui.intitle > #testtag, #ui.intitle > #hand, #ui.intitle > #market, #ui.intitle > #tileinfo,
 #ui.intitle > #endturn, #ui.intitle > #dialog { display: none !important; }
 #title { position: absolute; inset: 0; pointer-events: none !important; }
+/* Knopf „Neue Version laden“ im Startbild */
+#title .tupd { margin-top: 2px; animation: updin .5s ease-out both; }
+@keyframes updin { from { opacity: 0; transform: translateY(-6px); } }
+#modal .vnote { text-align: center; }
+#modal .vnote b { color: #fff8a0; }
 #title .tvig { position: absolute; inset: 0; background: radial-gradient(ellipse 72% 68% at 50% 50%, rgba(16,21,14,0) 60%, rgba(16,21,14,.45) 100%); }
 #title .tshade { position: absolute; left: 0; right: 0; }
 #title .tshade.top { top: 0; height: 130px; background: radial-gradient(ellipse 190px 125px at var(--cx, 50%) 0%, rgba(16,21,14,.55), rgba(16,21,14,0)); }

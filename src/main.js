@@ -4,6 +4,13 @@ import '@fontsource/pixelify-sans/600.css';
 import './style.css';
 import { App } from './app.js';
 
+// Nach „Aktualisieren“ hängt ?neu=… an der Adresse (damit wirklich frisch geladen wird): wieder entfernen
+if (location.search.includes('neu=')) {
+  const u = new URL(location.href);
+  u.searchParams.delete('neu');
+  history.replaceState(null, '', u.pathname + u.search + u.hash);
+}
+
 // Erst starten, wenn die Pixel-Schrift geladen ist (sonst springt die Oberfläche).
 const start = () => { window.kronental = new App(); };
 if (document.fonts?.load) {

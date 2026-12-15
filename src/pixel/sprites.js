@@ -940,6 +940,14 @@ export function icon(name, size = 9) {
       case 'pfeilL':
         px(g, '#fff4d6', o + 3, o + 3, 5, 3); for (let i = 0; i < 5; i++) px(g, '#fff4d6', o + 3 - i, o + i, 1, 9 - 2 * i);
         break;
+      case 'erneuern':
+        // Kreispfeil (Aktualisieren): Ring mit Lücke rechts oben, Spitze zeigt im Uhrzeigersinn
+        for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+          const d = Math.hypot(x - 4, y - 4), a = Math.atan2(y - 4, x - 4) * 180 / Math.PI;
+          if (d >= 2.2 && d <= 4.3 && !(a >= -75 && a <= 5)) px(g, x + y > 9 ? '#e2c890' : '#fff4d6', o + x, o + y);
+        }
+        px(g, '#fff4d6', o + 5, o, 1, 5); px(g, '#fff4d6', o + 6, o + 1, 1, 3); px(g, '#fff4d6', o + 7, o + 2, 1, 1);
+        break;
       case 'sonne':
         for (const [dx, dy] of [[0, -4], [0, 4], [-4, 0], [4, 0], [-3, -3], [3, -3], [-3, 3], [3, 3]]) px(g, '#f4a020', o + 4 + dx, o + 4 + dy, 1, 1);
         for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (x * x + y * y <= 5) px(g, x + y < 0 ? '#fff0a0' : '#ffd84a', o + 4 + x, o + 4 + y);

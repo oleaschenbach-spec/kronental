@@ -17,6 +17,7 @@ import { artVersion } from '../pixel/sprites.js';
 import { CWALL_NAMES } from '../pixel/clouds.js';
 import { MEDALS, medalById } from '../data/medals.js';
 import { loadRecords } from '../settings.js';
+import { versionText } from '../update.js';
 
 export const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
 export const ic = (name, cls = '') => img(iconUrl(name), cls);
@@ -890,6 +891,7 @@ export class Hud {
           ${plankBtn('settings', (W - 4) / 2, 22, 'wood', `${ic('zahnrad')}<span>Einstellungen</span>`, 3)}
           ${plankBtn('rules', (W - 4) / 2, 22, 'wood', `${ic('buch')}<span>Regeln</span>`, 4)}
         </div>
+        ${this.titleUpdate()}
       </div>`;
     this.placeTitle(layout);
   }
@@ -1037,6 +1039,7 @@ export class Hud {
         ${plankBtn('settings', W, 24, 'wood', `${medal('zahnrad')}<span>Einstellungen</span>`, 7)}
         ${plankBtn('medals', W, 24, 'wood', `${medal('ruhm')}<span>Erfolge</span>`, 9)}
         ${plankBtn('tomenu', W, 24, 'wood', `${medal('stadt')}<span>Hauptmenü</span>`, 8)}
+        ${this.app.updateInfo ? plankBtn('update', W, 24, 'royal', `${medal('erneuern')}<span>Neue Version laden<small>Das Spiel bleibt gespeichert</small></span>`, 33) : ''}
       </div>
       <div class="note">${this.app.net ? `Online im Raum <b>${this.app.net.code}</b>. Die Partie bleibt auf beiden Geräten gespeichert.` : 'Das Spiel wird nach jedem Schritt automatisch gespeichert.'}</div>`, 'narrow');
   }
@@ -1084,7 +1087,26 @@ export class Hud {
         ${sw('showBot', 'Computer-Züge zeigen', 'Du siehst, was der Computer-Gegner baut')}
         ${sw('test', 'Testmodus: unendlich Rohstoffe', 'Alle Landschaften beider Spieler sind immer voll')}
       </div>
-      <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>`, 'wide');
+      <div class="mbtns">${this.updateButton(104)}${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>
+      <div class="note vnote">${this.versionNote()}</div>`, 'wide');
+  }
+  // Knopf „Aktualisieren“ (blau, wenn eine neue Version online ist)
+  updateButton(w) {
+    const neu = !!this.app.updateInfo;
+    return plankBtn('update', w, 22, neu ? 'royal' : 'wood', `${ic('erneuern')}<span>${neu ? 'Neue Version laden' : 'Aktualisieren'}</span>`, 31);
+  }
+  versionNote() {
+    const u = this.app.updateInfo;
+    return `Deine Version: ${versionText()}${u ? `. <b>Neu online: ${versionText(u)}</b>` : ''}`;
+  }
+  // Knopf im Startbild unter den anderen, sobald eine neue Version online ist
+  titleUpdate() {
+    return this.app.updateInfo ? `<div class="tupd">${plankBtn('update', TITLE_MENU_W, 24, 'royal', `${medal('erneuern')}<span>Neue Version laden<small>Dein Spiel bleibt gespeichert</small></span>`, 32, 'big')}</div>` : '';
+  }
+  showUpdate() {
+    const menu = this.titleShown && this.$('title').querySelector('.tmenu');
+    if (menu && !menu.querySelector('.tupd')) menu.insertAdjacentHTML('beforeend', this.titleUpdate());
+    if (this.$('modal') && !this.$('modalwrap').classList.contains('hidden') && this.$('modal').querySelector('.vnote')) this.settingsModal();
   }
 
   // Alle Karten der Basis-Version: jede Karte mit ihren 3 Bildversionen nebeneinander

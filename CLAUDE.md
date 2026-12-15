@@ -19,6 +19,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/data/cards.js`: alle Karten mit Kosten und Wirkung.
 - `src/app.js`: Startbild, Menüs, Zugablauf (Weitergeben, Tageswechsel, Herold, Bauen, Nachziehen), Speichern/Weiterspielen.
 - `src/settings.js`: Einstellungen, Spielstand und Erfolge im Browser-Speicher (localStorage), ein Spielstand je Platz (`classic`, `exp`, `solo`, `online`, `tut` = Lernpartie). Ändert sich der Aufbau des Spielstands, `SAVE_VERSION` erhöhen.
+- `src/update.js`: Knopf „Aktualisieren“ (Einstellungen, Spielmenü, Startbild). Jede gebaute Version hat eine Kennung (`__BUILD__`, gesetzt in `vite.config.js`) und `version.json`. Die App vergleicht beides beim Start und beim Zurückkehren und lädt auf Knopfdruck frisch (Offline-Speicher leeren, Spielstände bleiben).
 - `src/audio/sound.js`: alle Klänge und die Musik, im Code erzeugt (keine Tondateien).
 - `src/ui/coach.js`: die Schritte der Lernpartie. `src/data/medals.js`: die Erfolge (Medaillen).
 - `src/net/`: Online mit Raumcode (MQTT, siehe KONZEPT.md 12l).
