@@ -1,5 +1,6 @@
 // Pixel-Symbole für den Fürstenhof (9 × 9 im 11 × 11 großen Bild, mit dunklem Umriss wie S.icon)
-import { px, sprite } from './core.js';
+import { px, sprite, cv, hash } from './core.js';
+import { PAL, house, figure, horse, logs, brickstack, woolbale, sacks, rock, nugget, bush } from './sprites.js';
 
 export const HOF_ICONS = new Set(['taler', 'leute', 'laden', 'stufe', 'hunger', 'korb', 'karren', 'hand', 'bett', 'uhr']);
 
@@ -84,4 +85,58 @@ export function icon(name, size = 9) {
       default: break;
     }
   });
+}
+
+// ---------- Marktkarren: Bild mit Lager (links) und beladenem Karren (rechts), 144 × 44 ----------
+// stock / cart: Menge je Rohstoff. Je mehr, desto größer der Haufen (höchstens 4 Stück je Rohstoff).
+const PILE = {
+  holz: (o, x, y) => logs(o, x, y), lehm: (o, x, y) => brickstack(o, x, y), wolle: (o, x, y) => woolbale(o, x, y),
+  getreide: (o, x, y) => sacks(o, x, y), erz: (o, x, y) => { rock(o, x + 3, y, 2); rock(o, x + 7, y, 1); }, gold: (o, x, y) => { nugget(o, x, y); nugget(o, x + 4, y); },
+};
+const pieces = n => (n <= 0 ? 0 : n < 10 ? 1 : n < 25 ? 2 : n < 50 ? 3 : 4);
+export function cartScene(stock, cart) {
+  const W = 144, H = 44;
+  const [c, g] = cv(W, H);
+  // Wiese und Weg
+  const G = PAL.grass;
+  px(g, G[0], 0, 0, W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = hash(x, y * 5) % 41; if (v === 0) px(g, G[1], x, y); else if (v === 1) px(g, G[3], x, y); else if (v === 2) px(g, G[2], x, y); }
+  px(g, PAL.sand[1], 0, 34, W, 8); px(g, PAL.sand[0], 0, 35, W, 6);
+  for (let x = 0; x < W; x += 5) px(g, PAL.sand[2], x + (hash(x, 3) % 3), 36 + (hash(x, 4) % 4), 2, 1);
+  const art = sprite(W, H, o => {
+    // Lager links
+    house(o, 3, 30, PAL.roofs.brown, { w: 22, wh: 10, rh: 9 });
+    bush(o, 32, 30, PAL.leaf, 2);
+    // Ware im Lager (vor dem Haus)
+    let lx = 2;
+    for (const r of ['holz', 'lehm', 'wolle', 'getreide', 'erz', 'gold']) {
+      for (let i = 0; i < Math.min(2, pieces(stock[r] || 0)); i++) { PILE[r](o, lx, 38 - i * 3); }
+      if (stock[r] > 0) lx += 9;
+    }
+    // Pferd und Karren rechts
+    horse(o, 133, 38);
+    px(o, PAL.wood[2], 112, 31, 16, 1);
+    // Karrenkasten
+    px(o, PAL.wood[1], 66, 24, 48, 8); px(o, PAL.wood[0], 66, 24, 48, 2); px(o, PAL.wood[2], 66, 30, 48, 2);
+    for (let x = 70; x < 112; x += 8) px(o, PAL.wood[2], x, 26, 1, 4);
+    px(o, PAL.wood[2], 64, 20, 2, 12); px(o, PAL.wood[2], 114, 20, 2, 12);
+    // Räder
+    for (const wx of [74, 104]) {
+      px(o, '#4a2c14', wx - 5, 31, 11, 11); px(o, PAL.wood[1], wx - 4, 32, 9, 9); px(o, '#4a2c14', wx - 2, 34, 5, 5);
+      px(o, PAL.wood[0], wx - 1, 35, 3, 3); px(o, '#4a2c14', wx, 32, 1, 9); px(o, '#4a2c14', wx - 4, 36, 9, 1);
+    }
+    // Ware auf dem Karren (nebeneinander, Haufen wachsen nach oben)
+    let cx = 68;
+    for (const r of ['holz', 'lehm', 'wolle', 'getreide', 'erz', 'gold']) {
+      const n = pieces(cart[r] || 0);
+      if (!n) continue;
+      for (let i = 0; i < n; i++) PILE[r](o, cx + (i % 2) * 2, 24 - i * 3);
+      cx += 11;
+      if (cx > 104) break;
+    }
+    // Händler neben dem Karren
+    figure(o, 56, 40, { robe: '#3e8a3a', robeD: '#2a6a28', hat: 'cap', hatC: '#8a5a32', belt: '#6a3e1e' });
+  });
+  g.drawImage(art, 0, 0);
+  return c;
 }

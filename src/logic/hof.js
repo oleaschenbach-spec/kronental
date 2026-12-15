@@ -12,7 +12,7 @@
 //   { type: 'road' }                   Straße
 //   { type: 'building', id, lvl }      Gebäude aus dem Kartenspiel (id wie in cards.js), Ausbaustufe 1 bis 5
 import {
-  RES, SHOP, shopItem, PRICE, BASKET_MIN, BASKET, MAX_WORKERS, DEEDS, HUNGRY, BASE_CAP, STORE, HOMES,
+  RES, SHOP, shopItem, PRICE, BASKET_MIN, BASKET, MAX_WORKERS, DEEDS, HELP_BASKETS, HUNGRY, BASE_CAP, STORE, HOMES,
   LEVEL_MAX, GOALS, DAY_MIN, WORK_FROM, WORK_TO, FIRST_CLOCK, DAY_START,
   SEASON_DAYS, SEASON_MULT, SEASON_EAT,
 } from '../data/hof.js';
@@ -184,14 +184,18 @@ export function deedBlock(h, x, y) {
   if (h.res[c.res] >= cap(h)) return 'Das Lager ist voll.';
   return null;
 }
-// Der Fürst hilft mit: die Landschaft bringt sofort einen Korb. Gibt die Menge zurück (oder einen Fehlertext).
-export function help(h, x, y) {
+// Der Fürst hilft mit (Minispiel mit 0 bis 3 Sternen): die Landschaft bringt sofort 1 bis 3 Körbe.
+// Gibt die Menge zurück (oder einen Fehlertext).
+export const helpBaskets = stars => HELP_BASKETS[Math.max(0, Math.min(3, Math.floor(stars) || 0))];
+export function help(h, x, y, stars = 1) {
   const err = deedBlock(h, x, y);
   if (err) return err;
   const c = h.grid[key(x, y)];
+  const n = helpBaskets(stars);
   h.deeds--; h.helped++;
-  h.today.baskets++;
-  return store(h, c.res, basket(h, x, y));
+  h.today.baskets += n;
+  if (stars >= 3) h.perfect = (h.perfect || 0) + 1;
+  return store(h, c.res, basket(h, x, y) * n);
 }
 
 // ---------- Marktkarren ----------

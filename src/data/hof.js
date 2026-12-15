@@ -24,6 +24,8 @@ export const BASKET_MIN = 120;  // ein Arbeiter füllt alle 2 Stunden einen Korb
 export const BASKET = 1;        // so viel ist in einem Korb (ein Gebäude daneben legt etwas dazu)
 export const MAX_WORKERS = 3;   // so viele Arbeiter passen auf eine Landschaft
 export const DEEDS = 3;         // so oft kann der Fürst pro Tag mithelfen
+// Mithelfen ist ein kleines Minispiel (src/ui/minigame.js). So viele Körbe gibt es für 0, 1, 2 oder 3 Sterne:
+export const HELP_BASKETS = [1, 1, 2, 3];
 export const HUNGRY = 0.5;      // nach einer Nacht mit Hunger wird nur halb so schnell gearbeitet
 export const BASE_CAP = 50;     // so viel passt am Anfang von jedem Rohstoff ins Lager
 export const STORE = 50;        // jede Stufe eines Lagers fasst so viel mehr

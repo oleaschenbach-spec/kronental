@@ -715,8 +715,63 @@ html, body {
 #dialog .dline .hofinl, #dialog .dtext .hofinl { white-space: nowrap; }
 .hofgot { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0; font-size: 8px; }
 .hofgot img { display: inline-block !important; vertical-align: -3px; }
-#modal.hofm { width: 236px; }
 #modal.hofs { width: 300px; }
+/* Fürstenhof: Minispiel zum Mithelfen (src/ui/minigame.js) */
+#modal.hofg { width: 290px; }
+#modal .mgwrap { position: relative; width: 272px; height: 153px; margin: 0 auto; border: 1px solid #20180f; box-shadow: 0 0 0 1px #c8861a, 0 2px 0 rgba(32,24,15,.35); touch-action: none; }
+#modal .mgwrap canvas { width: 272px; height: 153px; display: block; image-rendering: pixelated; touch-action: none; cursor: pointer; }
+#modal .mgover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: rgba(32,24,15,.45); color: #fff4d6; text-shadow: 0 1px 0 #20180f; pointer-events: none; text-align: center; }
+#modal .mgover b { font-size: 10px; }
+#modal .mgover small { font-size: 6px; color: #ffe9b8; }
+#modal .mgover.end { background: rgba(32,24,15,.6); }
+#modal .mgover .mggot { display: flex; align-items: center; gap: 2px; font-size: 9px; font-weight: 600; color: #fff6b0; }
+#modal .mgover .mggot img { width: 11px; height: 11px; }
+#modal .mgstars { display: flex; gap: 4px; }
+#modal .mgstars img.st { width: 26px; height: 26px; image-rendering: pixelated; }
+#modal .mgstars img.st.on { animation: starpop .35s ease-out both; }
+#modal .mgstars img.st.on:nth-child(2) { animation-delay: .15s; }
+#modal .mgstars img.st.on:nth-child(3) { animation-delay: .3s; }
+@keyframes starpop { 0% { transform: scale(0); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
+#modal .mgbar { display: flex; align-items: center; gap: 4px; width: 272px; margin: 4px auto 2px; }
+#modal .mgtime { flex: 1; height: 5px; background: #3a2a1a; border: 1px solid #20180f; position: relative; overflow: hidden; }
+#modal .mgtime i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #ffd84a; box-shadow: inset 0 1px 0 #fff6b0; }
+#modal .mgscore { min-width: 46px; text-align: right; font-size: 8px; font-weight: 600; color: #fff4d6; text-shadow: 0 1px 0 #20180f; }
+#modal .mgtable { display: flex; justify-content: center; gap: 8px; font-size: 7px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; margin-bottom: 2px; }
+#modal .mgtable span { display: flex; align-items: center; gap: 1px; }
+#modal .mgtable img.st { width: 7px; height: 7px; image-rendering: pixelated; }
+#modal .mgtable b { margin-left: 2px; }
+/* Fürstenhof: Marktkarren */
+#modal.hofm { width: 310px; }
+#modal .cartscene { position: relative; width: 288px; height: 88px; margin: 0 auto 2px; border: 1px solid #20180f; box-shadow: 0 0 0 1px #c8861a; }
+#modal .cartscene img.scene { width: 288px; height: 88px; display: block; image-rendering: pixelated; }
+#modal .cartscene .lbl { position: absolute; top: 3px; display: flex; align-items: center; gap: 2px; padding: 1px 4px; font-size: 7px; font-weight: 600; color: #fff4d6; text-shadow: 0 1px 0 #20180f; border: 1px solid #20180f; }
+#modal .cartscene .lbl.l { left: 3px; background: #8a5a32; }
+#modal .cartscene .lbl.r { right: 3px; background: #2e6a22; }
+#modal .cartscene .sign { position: absolute; right: 3px; top: 19px; font-size: 6px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; }
+#modal .chead, #modal .crow { display: grid; grid-template-columns: 62px 44px 1fr 40px 36px; align-items: center; gap: 3px; }
+#modal .chead { font-size: 6px; color: #ffe9b8; text-shadow: 0 1px 0 #20180f; padding: 0 4px 1px; text-align: center; }
+#modal .chead .cn { text-align: left; }
+#modal .crows { display: flex; flex-direction: column; gap: 1px; }
+#modal .crow { background: #f4dcaa; border: 1px solid #20180f; padding: 1px 4px; }
+#modal .crow.on { background: #e4f0c8; }
+#modal .crow .cn { display: flex; align-items: center; gap: 3px; font-size: 7px; color: #20180f; }
+#modal .crow .cn > span { display: flex; flex-direction: column; }
+#modal .crow .cn small { font-size: 6px; color: #6a4a2a; display: flex; align-items: center; gap: 1px; }
+#modal .crow .cl, #modal .crow .cc { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 16px; border: 1px solid #20180f; font-size: 8px; }
+#modal .crow .cl { background: #fff4d6; color: #3a2414; }
+#modal .crow .cl.warn { background: #ffd8c8; }
+#modal .crow .cl small { font-size: 5px; color: #a02818; line-height: 1; }
+#modal .crow .cc { background: #fff4d6; color: #8a7a62; }
+#modal .crow.on .cc { background: #4f9a3a; color: #fff; text-shadow: 0 1px 0 #20180f; }
+#modal .crow .cb { display: flex; gap: 2px; justify-content: center; }
+#modal .crow .cb .btn { margin: 0; padding: 1px 3px; display: flex; align-items: center; gap: 1px; font-size: 7px; min-height: 14px; }
+#modal .crow .cb .btn img { width: 7px; height: 7px; }
+#modal .crow .ct { display: flex; align-items: center; justify-content: flex-end; gap: 1px; font-size: 8px; color: #2e6a22; }
+#modal .crow .ct i { color: #a08a6a; font-style: normal; }
+#modal .cempty { font-size: 7px; color: #3a2414; background: #f4dcaa; border: 1px solid #20180f; padding: 6px; text-align: center; }
+#modal .carttotal { background: #f4dcaa; border: 1px solid #20180f; padding: 3px 5px; margin: 4px 0; font-size: 7px; justify-content: flex-start !important; }
+#modal .carttotal.on { background: #e4f0c8; }
+
 #modal .mrows { display: flex; flex-direction: column; gap: 2px; }
 #modal .mrow { display: flex; align-items: center; gap: 4px; background: #f4dcaa; border: 1px solid #20180f; padding: 2px 4px; }
 #modal .mrow .mn { flex: 1; display: flex; flex-direction: column; gap: 1px; font-size: 7px; color: #20180f; }
