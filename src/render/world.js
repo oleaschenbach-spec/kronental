@@ -11,6 +11,7 @@ import { GRID, key, TAL_MIN, TAL_MAX, BLOCK, CLASSIC_X0 } from '../logic/game.js
 import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
 import * as XA from '../pixel/extra.js';
 import * as WK from '../pixel/werk.js';
+import { levelSprite, LEVEL_OWN } from '../pixel/stufen.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -88,7 +89,7 @@ const seasonal = (k, make) => (SEASON < 0 || SEASON === 1 ? cached(k, make) : ca
 // Wachsendes Tal: so groß ist die Welt (Kartenkoordinaten), damit alle drei Ringe hineinpassen
 export const BIG_W = 1008, BIG_H = 1008;
 // v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
-export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
+export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (kind === 'kathedrale' ? levelSprite(kind) : XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
 
 function treeSprite(type, v) {
   return seasonal(`t${type}${v}`, () => sprite(36, 46, g => {
@@ -545,6 +546,8 @@ export class World {
 
   // Bild für ein Feld. Landschaften kommen aus Entwurf 1 (lands.js); landArt kann sie ersetzen (Vergleichsseite).
   artFor(c) {
+    // Fürstenhof: Gebäude wachsen mit ihrer Stufe (lvl)
+    if (c.lvl) return seasonal(`lvl${c.id}_${c.lvl}_${S.artVersion(c.id)}`, () => levelSprite(c.id, c.lvl));
     if (c.type !== 'land') { const k = kindOf(c), v = S.artVersion(k); return seasonal(`cell${k}_${v}`, () => cellArt(k, v)); }
     return this.landArt ? this.landArt(c.res) : seasonal(`land${c.res}`, () => landSprite(1, c.res));
   }
@@ -783,7 +786,9 @@ export class World {
         if (!win) continue;
         const [cx, cy] = k.split(',').map(Number);
         const { x, y } = this.cellPos(cx, cy);
-        for (const [dx, dy, w, h] of win) {
+        // Ab Stufe 3 haben die Häuser oben noch ein Stockwerk mit Fenster
+        const up = c.lvl >= 3 && !LEVEL_OWN.has(c.id) ? win.filter(f => f[2] === 3 && f[3] === 2 && f[0] < 5).slice(0, 1).map(([dx, dy, w, h]) => [dx, WK.upperWindow(c.id, dy), w, h]) : [];
+        for (const [dx, dy, w, h] of LEVEL_OWN.has(c.id) && c.lvl >= 3 ? [] : [...win, ...up]) {
           this.halo(ctx, x + dx + (w >> 1), y + dy + (h >> 1), L.glow * 0.8);
           ctx.fillStyle = `rgba(255,216,74,${Math.min(1, L.glow * 1.2)})`;
           ctx.fillRect(x + dx, y + dy, w, h);

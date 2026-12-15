@@ -241,15 +241,34 @@ function spyglass(ctx, x, y) {
 }
 
 // ---------- Gebäude ----------
+// Ausbaustufe, mit der Häuser gerade gezeichnet werden (Fürstenhof, siehe stufen.js). 0 = ganz normales Haus
+let HOUSE_LVL = 0;
+export const setHouseLevel = n => { HOUSE_LVL = n; };
 export function house(ctx, x, y, roof, o = {}) {
-  const w = o.w || 13, wh = o.wh || 7, rh = o.rh || 8;
+  const L = HOUSE_LVL, floor = L >= 3 ? 6 : 0; // ab Stufe 3 ein Stockwerk mehr
+  const w = o.w || 13, wh = (o.wh || 7) + floor, rh = o.rh || 8;
   const [wl, wd] = PAL.wall;
+  if (L >= 4) {
+    // Türmchen hinter dem Dach
+    const tx = x + 2, ty = y - wh - rh - 5;
+    bricks(ctx, tx, ty, 5, 10, PAL.stone[0], PAL.stone[1], PAL.stone[2]); px(ctx, '#2a1e14', tx + 2, ty + 1, 1, 2);
+    if (L >= 5) { flag(ctx, tx + 2, ty - 10, '#ffd84a'); px(ctx, '#f4c22a', tx, ty, 5, 1); }
+    cone(ctx, tx + 2, ty, 3, 5, roof);
+  }
   px(ctx, wl, x, y - wh, w, wh); px(ctx, wd, x + w - 2, y - wh, 2, wh);
   px(ctx, PAL.beam, x, y - wh, 1, wh); px(ctx, PAL.beam, x + w - 1, y - wh, 1, wh);
   px(ctx, 'rgba(0,0,0,0.22)', x, y - wh, w, 1);
   const dx = x + (o.door ?? w - 6);
   px(ctx, '#5a3418', dx - 1, y - 6, 5, 6); px(ctx, '#8a5428', dx, y - 5, 3, 5); px(ctx, '#6a3e1e', dx + 2, y - 5, 1, 5);
   px(ctx, '#f0c040', dx + 2, y - 3, 1, 1);
+  if (L >= 2) { px(ctx, PAL.stone[1], x, y - 1, dx - 1 - x, 1); px(ctx, PAL.stone[0], x, y - 2, dx - 1 - x, 1); px(ctx, PAL.stone[2], dx + 4, y - 2, Math.max(0, x + w - dx - 4), 2); }
+  if (floor) {
+    // Fachwerk und Fenster im oberen Stock
+    const fy = y - wh + floor;
+    px(ctx, PAL.beam, x, fy, w, 1);
+    for (let i = 0; i < 3; i++) { px(ctx, PAL.beam, x + (w >> 1) - 1 + i, fy - 1 - i, 1, 1); px(ctx, PAL.beam, x + (w >> 1) + 1 - i, fy - 1 - i, 1, 1); }
+    for (const wx of [x + 2, x + w - 5]) { px(ctx, '#5a3418', wx - 1, fy - 5, 5, 4); px(ctx, PAL.glass, wx, fy - 4, 3, 2); px(ctx, '#ffffff', wx, fy - 4, 1, 1); }
+  }
   if (w >= 10) { px(ctx, '#5a3418', x + 1, y - 6, 5, 4); px(ctx, PAL.glass, x + 2, y - 5, 3, 2); px(ctx, '#ffffff', x + 2, y - 5, 1, 1); }
   const top = y - wh - rh;
   for (let i = 0; i < rh; i++) {
@@ -262,6 +281,7 @@ export function house(ctx, x, y, roof, o = {}) {
   }
   px(ctx, roof[0], x + 2, top, w - 4, 1);
   px(ctx, roof[3], x - 1, y - wh - 1, w + 2, 1);
+  if (L >= 5) { px(ctx, '#ffe680', x + 2, top, w - 4, 1); px(ctx, '#f4c22a', x - 1, y - wh - 1, w + 2, 1); }
   if (o.chimney !== false) {
     const cx = x + w - 4;
     px(ctx, PAL.stone[1], cx, top - 2, 3, 4); px(ctx, PAL.stone[2], cx + 2, top - 2, 1, 4); px(ctx, '#3a3a3a', cx, top - 2, 3, 1);

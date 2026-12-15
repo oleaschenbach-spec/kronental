@@ -142,3 +142,26 @@ export function cartScene(stock, cart) {
   g.drawImage(art, 0, 0);
   return c;
 }
+
+// Sturm über dem Tal (Bild im Ereignis-Fenster)
+let stormPic = null;
+export function stormUrl() {
+  if (stormPic) return stormPic;
+  const W = 90, H = 44, [c, g] = cv(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px(g, y < 30 ? ['#5a6478', '#667088', '#727c94'][Math.min(2, Math.floor(y / 11))] : hash(x, y) % 7 === 0 ? '#3a7a32' : '#479a3a', x, y);
+  // Matschweg mit Pfützen
+  for (let y = 33; y < 41; y++) px(g, y === 33 || y === 40 ? '#5a3e26' : '#7a5636', 0, y, W, 1);
+  for (const [x, w] of [[10, 9], [36, 12], [66, 8]]) { px(g, '#8ab0d0', x, 36, w, 2); px(g, '#c8e0f0', x + 1, 36, 3, 1); }
+  g.drawImage(sprite(W, H, s => {
+    house(s, 14, 32, PAL.roofs.red, { w: 13 });
+    // Baum, der sich im Wind biegt
+    for (let i = 0; i < 9; i++) px(s, PAL.trunk, 62 + (i > 5 ? 2 : i > 2 ? 1 : 0), 31 - i, 2, 1);
+    for (const [x, y, w] of [[60, 16, 14], [62, 13, 15], [65, 19, 13], [66, 10, 9]]) { px(s, PAL.leaf[1], x, y, w, 4); px(s, PAL.leaf[2], x, y, w - 4, 1); }
+    // dunkle Wolken
+    for (const [x, y, w] of [[2, 2, 26], [8, 0, 14], [34, 4, 30], [40, 1, 16], [70, 1, 18]]) { px(s, '#3a4256', x, y, w, 5); px(s, '#4e586e', x, y, w - 5, 2); }
+  }), 0, 0);
+  for (let i = 0; i < 70; i++) { const x = hash(i, 5) % W, y = 7 + hash(i, 9) % 34; px(g, '#c8dcf0', x, y); px(g, '#a0b8d4', x - 1, y + 1); px(g, '#a0b8d4', x - 2, y + 2); }
+  px(g, '#ffe680', 52, 9, 2, 4); px(g, '#ffe680', 50, 13, 3, 2); px(g, '#ffe680', 50, 15, 1, 5);
+  for (const [x, y] of [[44, 24], [80, 28], [33, 20]]) { px(g, '#dc9c1e', x, y, 2, 1); px(g, '#b0700c', x + 2, y + 1); }
+  return (stormPic = c.toDataURL());
+}

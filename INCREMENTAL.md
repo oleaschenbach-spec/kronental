@@ -109,7 +109,7 @@ Der Winter ist die große Planungsaufgabe: Wer im Herbst nicht vorsorgt, hungert
 - Höchstens zwei Verdoppler-Stufen auf einer Landschaft. Wachstum kommt vor allem aus **mehr Fläche und besseren Ketten**.
 
 **Stand mit Werkstätten und Trägern (Simulation, ein Computer spielt 3 Jahre, Schlafen um 18 Uhr):** Ende des ersten Jahres rund 5.600 verdiente Taler, nach 3 Jahren rund 84.000. Die Königsstatue steht an Tag 36. Ein Korb hat 1 Rohstoff, ein Gebäude daneben legt je Stufe 1 dazu (nur das beste zählt), Ausbaustufen kosten jeweils das Doppelte.
-**Noch offen:** Ab dem zweiten Jahr sammeln sich weiterhin viele Taler an, weil es dann nicht genug zu kaufen gibt. Das lösen die nächsten Bauschritte (Ränge mit Aufträgen, weitere Großbauten).
+**Gelöst (Dezember 2026):** Ab dem zweiten Jahr sammelten sich sehr viele Taler an (in der Simulation über 70.000). Ränge, Aufträge, neue Gebäude und vor allem die Kathedrale (30.000 Taler und viele Waren) geben ihnen jetzt einen Zweck, siehe Abschnitt 6b. Nach der Kathedrale sammeln sie sich wieder, dafür ist später das zweite Tal gedacht.
 
 ---
 
@@ -327,6 +327,41 @@ Es gibt **keinen Neustart**. Man spielt immer in demselben Tal weiter. Der lange
 
 ---
 
+## 6b. So ist es gebaut: Ränge, Wünsche, Preise, Ereignisse, Stufenbilder (Dezember 2026)
+
+Die Tabellen in den Abschnitten 5, 6 und 7 sind die große Idee. Das hier ist der **Stand im Spiel** (Zahlen in `src/data/hof.js`: `RANKS`, `WISH_…`, `SAT_…`, `EVENTS`).
+
+**Ränge** (Knopf „König“): Jeder Rang hat drei Aufträge. „Liefern“ gibt ab, was da ist, auch in Teilen.
+
+| Rang | Aufträge | Dafür gibt es (beim Erreichen des Rangs) |
+|---|---|---|
+| Freiherr | 10 Einwohner, 4 Gebäude, 15 Bretter | Anfang |
+| Graf | 25 Einwohner, 2 Wünsche, 40 Brot und 20 Geschirr | 150 Taler, **Marktfrau Berta** (belädt abends den Karren), Marktplatz und Badhaus |
+| Markgraf | 1 Stadt, 45 Einwohner, 20 Kleider und 20 Möbel | 500 Taler, **Vogt Konrad** (verteilt jeden Morgen die Freien, im Winter weg von ruhenden Feldern), 4. Tat am Tag, Rathaus |
+| Herzog | Königsstatue, 7 Wünsche, 30 Eisenwerkzeug und 20 Schmuck | 1500 Taler, **Handkarren** (Träger nehmen 6 statt 4 Körbe) |
+| Großherzog | drei Bauabschnitte der **Kathedrale** (200 Ziegel, 200 Baustoffe, 60 Schmuck, 150 Bretter, 30.000 Taler) | 4000 Taler |
+| Erzherzog | höchster Rang | die Kathedrale zum Aufstellen |
+
+In der Simulation: Graf um Tag 14, Markgraf um Tag 35, Herzog um Tag 35 bis 60, Großherzog um Tag 50 bis 90, Kathedrale im dritten oder vierten Jahr.
+
+**Wünsche:** Ab Tag 9 schickt der König immer wieder einen Wunsch: eine Ware, die im Tal wirklich hergestellt wird, 8 Tage Zeit, doppelter Preis. Verpasst man ihn, passiert nichts Schlimmes, und schon Geliefertes wird normal bezahlt.
+
+**Neue Gebäude:** Marktplatz (+5 % Preise je Stufe, Preise fallen langsamer), Badhaus (+3 % Tempo je Stufe, niemand wird krank), Rathaus (je Stufe 1 Zuzug mehr und 20 % mehr Lohn für Wünsche), Kathedrale (+10 % Tempo, 2 Zuzug mehr).
+
+**Marktpreise:** Jede Jahreszeit sind ein Rohstoff und zwei Waren gefragt (anderthalbfacher Preis). Dazu jedes Jahr gleich: Wolle im Sommer, Getreide und Brot im Winter. Verkauft man Waren für 60 Taler Grundpreis, fällt ihr Preis um 5 % (nie unter die Hälfte) und erholt sich jede Nacht um 10 %.
+
+**Ereignisse** (ab Tag 4, an etwa jedem dritten Tag, unten links bleibt ein Schild): Gute Ernte (eine Landschaft doppelt), Baumeister (etwas zum halben Preis), Wanderhändler (drei Tauschangebote), neue Familien, Dorffest (Essen spendieren, 3 Tage 10 % schneller), Sturm (Wege dauern anderthalbmal so lange), Erkältung (Badhaus schützt), Räuber (ab Graf: stehlen die Hälfte von allem über der Grenze, Wachen kosten Taler). Der Zufall steckt im Spielstand (`seed`), neu laden ändert also nichts.
+
+**Stufenbilder** (`src/pixel/stufen.js`): Stufe 2 Pflaster, Sockel und Blumen, Stufe 3 ein Stockwerk mehr, Stufe 4 ein Türmchen, Stufe 5 Goldschmuck und Fahne. Lager, Mühle, Marktplatz, Badhaus, Rathaus, Köhlerei und Bauhof haben eigene Bilder je Stufe.
+
+**Leute:** Das Fenster ist nach Orten geordnet, „Freie Leute verteilen“ gibt allen Freien eine Arbeit (erst genug Essen, dann volle Stapel, dann was der König möchte oder am meisten bringt).
+
+**Träger-Lernpartie** (`src/ui/hofcoach.js`): beginnt, sobald sich zum ersten Mal ein Träger lohnt (meist bei 3 Leuten an einem Feld, dann etwa 13 % mehr am Tag). Der Knopf „Träger einsetzen“ erscheint am Feld nur, wenn es sich lohnt.
+
+**Noch nicht gebaut:** die übrigen Verwalter und Regeln aus Abschnitt 5, Roden, Ritter, Drache, Forschung, Hafen, zweites Tal.
+
+---
+
 ## 7. Ereignisse (am Morgen angekündigt)
 
 An manchen Tagen kommt ein Ereignis, der Herold sagt es am Morgen an, damit man tagsüber reagieren kann. Viele kennt man aus dem Kartenspiel:
@@ -407,10 +442,10 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 
 1. *(gebaut)* **Umbau auf Tage:** Uhr mit 5-Minuten-Tagen, Mithelfen (3 Taten), **Licht von Morgen bis Nacht** (Fenster und Laternen leuchten abends), Zeit steht bei offenen Fenstern und geschlossener App, Einwohner tragen Körbe, Marktkarren, „Schlafen gehen“, Nacht-Bericht, Jahreszeiten mit 7 Tagen. Antippen nur noch für Info und Arbeiter, kein Offline-Ertrag, kleinere Zahlen. Alter Spielstand wird umgewandelt.
 2. **Essen, Zuzug, Lager, Verderben, Vorschau.** Winter als erste Herausforderung.
-3. **Markt mit wechselnden Preisen**, Kapitel Freiherr mit Aufträgen.
-4. **Gebäude-Stufen 1 bis 5** mit eigenen Bildern, Städte, rote Gebäude, Kapitel Graf.
-5. **Marktfrau Berta** und das Regel-Fenster, Rathaus, Vogt Konrad.
-6. **Ereignisse** (Ereigniskarten aus dem Kartenspiel), Räuber, Wanderhändler.
+3. *(gebaut, Abschnitt 6b)* **Markt mit wechselnden Preisen**, Kapitel Freiherr mit Aufträgen.
+4. *(gebaut, Abschnitt 6b)* **Gebäude-Stufen 1 bis 5** mit eigenen Bildern, Städte, rote Gebäude, Kapitel Graf.
+5. *(Berta, Rathaus und Konrad gebaut, Abschnitt 6b)* **Marktfrau Berta** und das Regel-Fenster, Rathaus, Vogt Konrad.
+6. *(gebaut, Abschnitt 6b)* **Ereignisse** (Ereigniskarten aus dem Kartenspiel), Räuber, Wanderhändler.
 7. *(gebaut: Werkstätten und Warenketten mit Arbeiter-Menü, Trägern, Essens- und Werkzeugliste, Städte, Abschnitt 4b)* **Forschung**, Werkmeister Jost, Kapitel Markgraf.
 8. **Roden**, Ritter, Drache, Hauptmann Ulf, Kapitel Herzog, Burgen.
 9. **Hafen und Handelsrouten**, Kämmerin Ida.

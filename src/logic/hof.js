@@ -25,10 +25,12 @@ import {
   LEVEL_MAX, GOALS, DAY_MIN, WORK_FROM, WORK_TO, FIRST_CLOCK, DAY_START,
   SEASON_DAYS, SEASON_MULT, SEASON_EAT, RECIPES, PUB_BEER, PUB_BEDS, WALK, CARRY, STACK, BIN,
   FOODS, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUPS, NAMES, CITY_COST, LEVEL_STUFF,
+  MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, RANKS, WISH_FROM, WISH_DAYS, WISH_PAUSE, WISH_PAY, CARRY_PLUS,
+  SAT, SAT_DROP, SAT_MIN, SAT_BACK, TREND, SEASON_PRICE, EVENT_FROM, CHEER_DAYS, CHEER_TEMPO, ILL_TEMPO, MUD,
 } from '../data/hof.js';
 
 export const GRID = 12;
-export const HOF_VERSION = 3;
+export const HOF_VERSION = 4;
 export const key = (x, y) => `${x},${y}`;
 export const unkey = k => k.split(',').map(Number);
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -36,6 +38,20 @@ const N8 = [...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const inside = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID;
 const isTown = c => !!c && (c.type === 'settlement' || c.type === 'city');
 const zero = () => Object.fromEntries(ALL.map(r => [r, 0]));
+// Zufall mit Gedächtnis (h.seed): Neu laden ändert nichts an dem, was kommt, und die Simulation spielt immer gleich
+function rand(h) { h.seed = (Math.imul(h.seed, 1664525) + 1013904223) >>> 0; return h.seed / 4294967296; }
+const pickOne = (h, a) => a[Math.floor(rand(h) * a.length)];
+// Was ab Fassung 4 dazukam (Ränge, Preise, Ereignisse)
+const fresh4 = () => ({
+  seed: Math.floor(Math.random() * 4294967296),
+  rank: 0, given: {},            // Rang (Nummer in RANKS) und was für seine Aufträge schon geliefert ist: { Auftrag: { Ware: Menge } }
+  wishes: 0, wish: null, nextWish: WISH_FROM,  // erfüllte Wünsche, der aktuelle { give, given, by, pay } und wann der nächste kommt
+  mood: {},                      // Marktpreise: 1 = normal, weniger = gerade zu viel davon verkauft
+  trend: [],                     // gefragte Waren in dieser Jahreszeit
+  event: null, lastEvent: null,  // Ereignis von heute
+  cheer: 0,                      // so viele Tage hält die gute Laune vom Dorffest noch
+  berta: false, konrad: false,   // Verwalter eingeschaltet?
+});
 const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
 
 // ---------- Neues Spiel ----------
@@ -69,6 +85,7 @@ export function createHof() {
     bought: {},          // wie oft jede Sache aus dem Laden gekauft wurde
     grid,
     goal: 0,             // Nummer des aktuellen Ziels (GOALS)
+    ...fresh4(),
   };
   for (let i = 0; i < 3; i++) addFolk(h);
   setJob(h, h.folk[0], 'both', key(6, 5), 'store');
@@ -79,6 +96,8 @@ export function createHof() {
 export function loadable(h) {
   if (!h || !h.grid || typeof h.grid !== 'object' || !h.res || typeof h.taler !== 'number') return null;
   if (h.v === HOF_VERSION) return Array.isArray(h.folk) ? h : null;
+  // Fassung 3 (Werkstätten und Träger): es kommen nur Felder dazu
+  if (h.v === 3) return Array.isArray(h.folk) ? { ...fresh4(), ...h, v: HOF_VERSION, nextWish: h.day + 2, news: 4 } : null;
   if (h.v === 1) return fromV2(fromV1(h));
   if (h.v === 2) return fromV2(h);
   return null;
@@ -148,6 +167,7 @@ export const freePeople = h => freeFolk(h).length;
 export const workersAt = (h, k) => h.folk.filter(f => (f.job === 'both' || f.job === 'work') && f.at === k);
 export const carriersOf = (h, k) => h.folk.filter(f => f.job === 'carry' && (f.at === k || f.to === k));
 export const hungryPeople = h => h.folk.filter(f => f.food === 'hunger').length;
+const level = (h, id) => buildings(h, id)[0]?.lvl || 0;
 export const proud = h => buildings(h, 'denkmal').length > 0;
 export const nameOf = f => NAMES[f.n % NAMES.length] + (f.n >= NAMES.length ? ` ${['II', 'III', 'IV', 'V'][Math.min(3, Math.floor(f.n / NAMES.length) - 1)]}` : '');
 export function cap(h) {
@@ -173,7 +193,7 @@ export function boostOf(h, x, y) {
 export function basket(h, x, y) {
   const c = h.grid[key(x, y)];
   if (!c || c.type !== 'land') return 0;
-  return (BASKET + boostOf(h, x, y)) * seasonMult(h, c.res);
+  return (BASKET + boostOf(h, x, y)) * seasonMult(h, c.res) * (h.event?.type === 'ernte' && h.event.res === c.res ? 2 : 1);
 }
 
 // ---------- Werkstätten ----------
@@ -273,8 +293,15 @@ function addFolk(h) {
   return f;
 }
 export const groupOf = (h, f) => (f.job === 'carry' ? 'carry' : f.job && isShop(h.grid[f.at]) ? 'craft' : f.job ? 'field' : null);
-// Tempo in Prozent: Essen und Werkzeug werden zusammengezählt
-export const tempo = (h, f) => FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) + (proud(h) ? STATUE_TEMPO : 0);
+// Tempo in Prozent: Essen, Werkzeug und alles andere werden zusammengezählt
+// Was für alle im Tal gilt: [[Grund, Prozent]]
+export const tempoAll = h => [
+  ['Königsstatue', proud(h) ? STATUE_TEMPO : 0], ['Badhaus', BATH_TEMPO * level(h, 'badhaus')], ['Kathedrale', level(h, 'kathedrale') ? DOM_TEMPO : 0], ['Dorffest', h.cheer ? CHEER_TEMPO : 0],
+].filter(t => t[1]);
+export const tempo = (h, f) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + tempoAll(h).reduce((n, t) => n + t[1], 0));
+// So viele Körbe nimmt ein Träger auf einmal mit, und so lange dauert ein Feld Weg
+export const carry = h => CARRY + (h.rank >= 3 ? CARRY_PLUS : 0);
+export const walkMin = h => WALK * (h.event?.type === 'sturm' ? MUD : 1);
 // Reihenfolge bei Essen und Werkzeug: nach Gruppe. Wer nichts zu tun hat, kommt zuletzt.
 function ranked(h) {
   const r = f => { const g = groupOf(h, f); return g ? h.prio.indexOf(g) : 9; };
@@ -301,6 +328,7 @@ export function setJob(h, f, job, at = null, to = null) {
   const c = f.at && h.grid[f.at];
   if (f.batch && isShop(c)) for (const [g, n] of Object.entries(RECIPES[c.id][f.bm || 0].in)) c.in[g] = (c.in[g] || 0) + n * f.batch;
   for (const [g, n] of Object.entries(f.load)) h.res[g] = Math.min(cap(h), h.res[g] + n);
+  f.back = null;
   Object.assign(f, { job: job || null, at: job ? at : null, to: job ? to : null, p: 0, batch: 0, load: {}, go: null, t: null, len: null, why: null, s: null, here: null });
   if (job === 'carry') { f.s = 'take'; f.here = spot(h, f, at); } else if (job) { f.s = 'work'; f.here = at; }
   return null;
@@ -327,14 +355,14 @@ export function estimate(h, f) {
   const min = (WORK_TO - WORK_FROM) * tempo(h, f) / 100;
   if (f.job === 'carry') {
     const bin = f.to === 'store' ? null : binOf(h, f.to), g = f.at === 'store' ? Object.keys(bin)[0] : goodOf(h.grid[f.at]);
-    const per = f.at === 'store' ? sum(bin) / BIN * CARRY : CARRY * basketSize(h, f.at);
-    return { n: Math.floor(min / (2 * WALK * distance(h, f.at, f.to)) * per), g };
+    const per = f.at === 'store' ? sum(bin) / BIN * carry(h) : carry(h) * basketSize(h, f.at);
+    return { n: Math.floor(min / (2 * walkMin(h) * distance(h, f.at, f.to)) * per), g };
   }
   const c = h.grid[f.at], g = goodOf(c);
   let cycle = BASKET_MIN;
   if (f.job === 'both') {
-    if (g !== 'taler') cycle += 2 * WALK * distance(h, f.at, f.to);
-    if (isShop(c)) cycle += 2 * WALK * distance(h, f.at, 'store') / CARRY;
+    if (g !== 'taler') cycle += 2 * walkMin(h) * distance(h, f.at, f.to);
+    if (isShop(c)) cycle += 2 * walkMin(h) * distance(h, f.at, 'store') / carry(h);
   }
   return { n: Math.floor(min / cycle * basketSize(h, f.at)), g };
 }
@@ -381,7 +409,7 @@ function startBatch(c) {
 function pickup(h, k) {
   const bin = binOf(h, k), c = h.grid[k], load = {};
   for (const [g, max] of Object.entries(bin)) {
-    const n = Math.floor(Math.min(max * CARRY / BIN, max - (c.in[g] || 0), inStore(h, g)));
+    const n = Math.floor(Math.min(max * carry(h) / BIN, max - (c.in[g] || 0), inStore(h, g)));
     if (n > 0) { load[g] = n; h.res[g] -= n; }
   }
   return load;
@@ -392,7 +420,7 @@ function walk(f, to, then) { f.go = { to, then }; f.s = 'go'; f.t = null; }
 function act(h, f, t, out) {
   const c = h.grid[f.at];
   if (f.s === 'go') {
-    if (f.t === null) f.t = f.len = WALK * way(h, f.here, f.go.to);
+    if (f.t === null) f.t = f.len = walkMin(h) * way(h, f.here, f.go.to);
     if (t < f.t) { f.t -= t; return 0; }
     const rest = t - f.t;
     f.here = f.go.to; f.s = f.go.then; f.go = null; f.t = null;
@@ -426,7 +454,7 @@ function act(h, f, t, out) {
     if (f.at === 'store') load = pickup(h, f.to);
     else {
       const bin = f.to === 'store' ? null : binOf(h, f.to);
-      let room = CARRY * Math.max(1, basketSize(h, f.at));
+      let room = carry(h) * Math.max(1, basketSize(h, f.at));
       for (const [g, n] of Object.entries(c.out)) {
         const k = bin && !(g in bin) ? 0 : Math.min(n, room);
         if (k <= 0) continue;
@@ -505,6 +533,8 @@ export function tick(h, min) {
     }
   }
   h.clock = to;
+  // Marktfrau Berta belädt zum Feierabend den Karren
+  if (h.berta && h.rank >= 1 && from < WORK_TO && to >= WORK_TO) loadAll(h);
   return out;
 }
 // Wo ist jeder gerade? Für die Welt: { f, from, to, k } (k = 0 bis 1 unterwegs) oder { f, at }
@@ -524,6 +554,31 @@ export function problems(h) {
 export function missing(h, k) {
   const c = h.grid[k], r = recipe(c);
   return r ? Object.entries(r.in).find(([g, n]) => (c.in[g] || 0) < n)?.[0] || null : null;
+}
+
+// ---------- Lohnt sich ein Träger? ----------
+// Tagesmenge an einer Landschaft, wenn alle selbst tragen (now) oder einer trägt und die anderen nur arbeiten (then)
+export function teamGain(h, k) {
+  const c = h.grid[k];
+  if (!h.special || c?.type !== 'land' || resting(h, ...unkey(k)) || h.folk.some(f => f.job === 'carry' && f.at === k)) return null;
+  const ws = workersAt(h, k), n = ws.length;
+  if (n < 2 || ws.some(f => f.job !== 'both')) return null;
+  const min = WORK_TO - WORK_FROM, trip = 2 * WALK * distance(h, k, 'store'), size = basketSize(h, k), t = ws.reduce((s, f) => s + tempo(h, f), 0) / n / 100;
+  const now = n * min * t / (BASKET_MIN + trip) * size, then = Math.min((n - 1) * min * t / BASKET_MIN, trip ? min * t / trip * carry(h) : Infinity) * size;
+  return { now, then, g: c.res, ok: then > now * 1.1 };
+}
+// Das Feld, bei dem ein Träger am meisten bringt (oder null)
+export function bestTeam(h) {
+  const l = Object.keys(h.grid).map(k => [k, teamGain(h, k)]).filter(e => e[1]?.ok).sort((a, b) => b[1].then / b[1].now - a[1].then / a[1].now);
+  return l.length ? l[0][0] : null;
+}
+// Einer wird Träger, die anderen arbeiten nur noch
+export function makeTeam(h, k) {
+  if (!teamGain(h, k)) return 'Hier braucht es keinen Träger.';
+  const [f, ...rest] = workersAt(h, k).reverse(), err = setJob(h, f, 'carry', k, f.to || 'store');
+  if (err) return err;
+  for (const o of rest) setJob(h, o, 'work', k, 'store');
+  return null;
 }
 
 // ---------- Mithelfen ----------
@@ -554,21 +609,43 @@ export function help(h, x, y, stars = 1) {
 }
 
 // ---------- Marktkarren ----------
-export const sellPrice = res => PRICE[res] || 0;
-export const cartValue = h => ALL.reduce((n, r) => n + h.cart[r] * sellPrice(r), 0);
+// Der Grundpreis steht in PRICE. Dazu kommen: gefragte Waren und die Jahreszeit, der Marktplatz und die Stimmung
+// (h.mood): Verkauft man viel vom Gleichen, fällt der Preis und erholt sich in den nächsten Nächten wieder.
+export const sells = res => (PRICE[res] || 0) > 0;
+export const moodOf = (h, res) => h.mood[res] ?? 1;
+export const wanted = (h, res) => (h.trend.includes(res) ? TREND : 1) * (SEASON_PRICE[seasonOf(h.day)][res] || 1);
+const basePrice = (h, res) => (PRICE[res] || 0) * wanted(h, res) * (1 + MARKET_BONUS * level(h, 'markt') / 100);
+const moodDrop = (h, res) => SAT_DROP * (PRICE[res] || 0) / (SAT * (1 + 0.5 * level(h, 'markt')));  // je verkauftes Stück
+export const sellPrice = (h, res) => Math.round(basePrice(h, res) * moodOf(h, res) * 10) / 10;
+// So viele Taler bringen n Stück auf einmal (der Preis fällt schon beim Verkaufen)
+export function saleValue(h, res, n) {
+  const m = moodOf(h, res), d = moodDrop(h, res);
+  if (!n || !d) return 0;
+  const k = Math.min(n, Math.max(0, Math.floor((m - SAT_MIN) / d)));
+  return Math.floor(basePrice(h, res) * (k * m - d * k * (k - 1) / 2 + (n - k) * SAT_MIN) + 1e-6);
+}
+export const cartValue = h => ALL.reduce((n, r) => n + saleValue(h, r, h.cart[r]), 0);
+// So viel Getreide soll beim Aufladen liegen bleiben: Essen für 2 Tage, ab Herbst für den ganzen Winter
+export function keepFood(h) {
+  const s = seasonOf(h.day), n = h.folk.length;
+  if (s === 3) return n * 2 * (SEASON_DAYS - dayInSeason(h.day) + 1);
+  return s === 2 ? n * 2 * (SEASON_DAYS + 1) : eatNeed(h) * 2;
+}
 // „Alles aufladen“: fertige Waren und alle Rohstoffe, die keine eigene Werkstatt braucht. Essen, Werkzeug und Zutaten bleiben da.
-export function loadAll(h, keepFood) {
+// Was der König gerade haben möchte, bleibt auch da.
+export function loadAll(h) {
+  const king = kingNeeds(h);
   const used = new Set(Object.values(h.grid).filter(isShop).flatMap(c => RECIPES[c.id].flatMap(r => Object.keys(r.in))));
   let t = 0;
   for (const r of ALL) {
-    if (r === 'getreide') t += used.has(r) ? 0 : load(h, r, Math.max(0, h.res[r] - keepFood));
-    else if (LUXURY.includes(r) || (RES.includes(r) && !used.has(r))) t += load(h, r, h.res[r]);
+    const n = Math.max(0, h.res[r] - (king[r] || 0) - (r === 'getreide' ? keepFood(h) : 0));
+    if (LUXURY.includes(r) || (RES.includes(r) && !used.has(r))) t += load(h, r, n);
   }
   return t;
 }
 // n Stück auf den Karren legen (n < 0: zurück ins Lager). Gibt die bewegte Menge zurück.
 export function load(h, res, n) {
-  if (!sellPrice(res)) return 0;
+  if (!sells(res)) return 0;
   if (n >= 0) {
     n = Math.floor(Math.min(n, h.res[res]));
     if (n <= 0) return 0;
@@ -591,9 +668,17 @@ export function endDay(h) {
   for (const res of ALL) {
     const n = h.cart[res];
     if (!n) continue;
-    const t = n * sellPrice(res);
+    const t = saleValue(h, res, n);
     h.taler += t; h.earned += t; h.sold += n; r.taler += t;
     h.cart[res] = 0;
+    h.mood[res] = Math.max(SAT_MIN, moodOf(h, res) - moodDrop(h, res) * n);
+  }
+  // Die Preise erholen sich
+  for (const res of Object.keys(h.mood)) { h.mood[res] += SAT_BACK; if (h.mood[res] >= 1) delete h.mood[res]; }
+  // Räuber: holen sich die Hälfte von allem, was über der Grenze liegt
+  if (h.event?.type === 'raeuber' && !h.event.done) {
+    r.stolen = {};
+    for (const res of ALL) { const n = Math.floor((h.res[res] - h.event.limit) / 2); if (n > 0) { h.res[res] -= n; r.stolen[res] = n; } }
   }
   // Essen nach der Essensliste
   const meal = planMeals(h);
@@ -614,7 +699,7 @@ export function endDay(h) {
   // Im Winter zieht nur jemand zu, wenn ein Wirtshaus Bier ausschenkt.
   r.space = homes(h) - h.folk.length;
   const spare = season === 0 || h.res.getreide + h.res.brot >= 2;
-  const come = (season === 3 ? 0 : towns(h) + (proud(h) ? 1 : 0)) + pubs;
+  const come = (season === 3 ? 0 : towns(h) + (proud(h) ? 1 : 0) + level(h, 'rathaus')) + pubs + (level(h, 'kathedrale') ? DOM_MOVE : 0);
   r.moved = r.fed && spare ? Math.max(0, Math.min(r.space, come)) : 0;
   for (let i = 0; i < r.moved; i++) addFolk(h);
   // Werkzeug: altes nutzt sich ab, neues wird nach der Reihenfolge verteilt
@@ -629,21 +714,240 @@ export function endDay(h) {
   // Neuer Morgen
   h.day++;
   h.clock = 0;
-  h.deeds = DEEDS;
+  h.deeds = deedsPerDay(h);
   h.today = { got: zero(), baskets: 0 };
   r.newSeason = seasonOf(h.day) !== season ? seasonOf(h.day) : null;
   if (season === 3 && r.newSeason !== null && !h.winterHunger) { h.fedWinters++; r.fedWinter = true; }
   if (r.newSeason === 3) h.winterHunger = false;
+  if (r.newSeason !== null || !h.trend.length) rollTrend(h);
+  if (h.cheer) h.cheer--;
+  kingMorning(h, r);
+  rollEvent(h);
+  r.event = h.event;
+  if (h.konrad && h.rank >= 2) r.konrad = konradMorning(h);
   return r;
 }
 
+// ---------- Der König: Ränge, Aufträge und Wünsche ----------
+export const deedsPerDay = h => DEEDS + (h.rank >= 2 ? 1 : 0);
+export const rankOf = h => RANKS[h.rank];
+const missingOf = (give, given = {}) => Object.fromEntries(Object.entries(give).map(([g, n]) => [g, n - (given[g] || 0)]).filter(e => e[1] > 0));
+// Stand eines Auftrags: { done, have, need } (bei Lieferungen zählt der Wert aller Teile, left = was noch fehlt)
+export function orderState(h, o) {
+  if (!o.give) { const have = Math.min(o.need, o.get(h)); return { done: have >= o.need, have, need: o.need }; }
+  const left = missingOf(o.give, h.given[o.id]), need = sum(o.give);
+  return { done: !Object.keys(left).length, have: need - sum(left), need, left };
+}
+// Was der König noch haben möchte (Aufträge und Wunsch zusammen, ohne Taler)
+export function kingNeeds(h) {
+  const out = {}, add = l => { for (const [g, n] of Object.entries(l)) if (g !== 'taler') out[g] = (out[g] || 0) + n; };
+  for (const o of rankOf(h).orders) if (o.give) add(orderState(h, o).left);
+  if (h.wish) add(missingOf(h.wish.give, h.wish.given));
+  return out;
+}
+export const wishLeft = h => (h.wish ? missingOf(h.wish.give, h.wish.given) : {});
+// Alles abgeben, was da ist. id = Auftrag oder 'wish'. Gibt { got: { Ware: Menge }, done, taler } oder einen Fehlertext zurück.
+export function deliver(h, id) {
+  const o = id === 'wish' ? h.wish : rankOf(h).orders.find(o => o.id === id);
+  if (!o?.give) return 'Hier gibt es nichts zu liefern.';
+  const given = id === 'wish' ? h.wish.given : (h.given[id] ||= {}), got = {};
+  for (const [g, n] of Object.entries(missingOf(o.give, given))) {
+    const k = Math.min(n, Math.floor(have(h, g)));
+    if (k <= 0) continue;
+    got[g] = k; given[g] = (given[g] || 0) + k;
+    if (g === 'taler') h.taler -= k; else h.res[g] -= k;
+  }
+  if (!sum(got)) return 'Davon ist gerade nichts im Vorrat.';
+  const done = !Object.keys(missingOf(o.give, given)).length;
+  let taler = 0;
+  if (done && id === 'wish') {
+    taler = h.wish.pay;
+    h.taler += taler; h.earned += taler;
+    h.wishes++; h.wish = null; h.nextWish = h.day + WISH_PAUSE;
+  }
+  return { got, done, taler };
+}
+// Sind alle Aufträge geschafft, steigt man auf. Gibt den neuen Rang zurück (oder null).
+export function checkRank(h) {
+  const r = rankOf(h);
+  if (!r.orders.length || !r.orders.every(o => orderState(h, o).done)) return null;
+  h.rank++; h.given = {};
+  const n = rankOf(h);
+  h.taler += n.taler; h.earned += n.taler;
+  if (h.rank === 2) h.deeds++;
+  return n;
+}
+// Morgens: ein Wunsch läuft ab, oder ein neuer kommt
+function kingMorning(h, r) {
+  if (h.wish && h.day > h.wish.by) {
+    // Zu spät: Was schon geliefert ist, bezahlt der König zum normalen Preis
+    const t = Object.entries(h.wish.given).reduce((s, [g, n]) => s + Math.floor((PRICE[g] || 0) * n), 0);
+    h.taler += t; h.earned += t;
+    r.wishLost = { taler: t }; h.wish = null; h.nextWish = h.day + WISH_PAUSE;
+  }
+  if (h.wish || h.day < h.nextWish) return;
+  // Etwas, das im Tal wirklich entsteht. Höhere Ränge: lieber Waren als Rohstoffe
+  const busy = g => Object.keys(h.grid).some(k => (h.grid[k].type === 'land' ? h.grid[k].res === g && seasonMult(h, g) > 0 : isShop(h.grid[k]) && RECIPES[h.grid[k].id].some(x => x.out === g)));
+  const goods = ALL.filter(g => sells(g) && !RES.includes(g) && h.made[g] >= 4 && busy(g)), raw = RES.filter(g => sells(g) && h.made[g] >= 10 && busy(g) && (g !== 'getreide' || seasonOf(h.day) < 2));
+  const pool = goods.length && rand(h) < 0.5 + 0.15 * h.rank ? goods : raw.length ? raw : goods;
+  if (!pool.length) return;
+  const g = pickOne(h, pool), worth = 25 + 45 * h.rank ** 1.6 + Math.min(1500, h.earned * 0.012);
+  // Nie mehr, als bisher schon einmal hergestellt wurde (sonst wäre es nicht zu schaffen)
+  const round = x => (x >= 20 ? Math.round(x / 5) * 5 : Math.max(3, Math.round(x)));
+  const n = round(Math.min(40 + 35 * h.rank, worth * (0.8 + rand(h) * 0.5) / PRICE[g], Math.max(6, h.made[g] * 0.4)));
+  h.wish = { give: { [g]: n }, given: {}, by: h.day + WISH_DAYS, pay: Math.ceil(n * PRICE[g] * WISH_PAY * (1 + HALL_BONUS * level(h, 'rathaus') / 100)) + 5 };
+  r.wish = h.wish;
+}
+
+// ---------- Gefragte Waren und Ereignisse ----------
+// Jede Jahreszeit sind ein Rohstoff und zwei Waren gefragt. Es sind Dinge, die man schon herstellt (oder bald herstellen kann).
+function rollTrend(h) {
+  const raw = RES.filter(g => sells(g) && (h.made[g] > 0 || g === 'holz')), goods = ALL.filter(g => sells(g) && !RES.includes(g) && h.made[g] > 0);
+  h.trend = [pickOne(h, raw)];
+  for (let i = 0; i < 2 && goods.length; i++) h.trend.push(goods.splice(Math.floor(rand(h) * goods.length), 1)[0]);
+}
+// Wegen des Wetters und der Leute: an etwa jedem zweiten Tag passiert etwas
+function rollEvent(h) {
+  const last = h.event?.type;
+  for (const f of h.folk) f.ill = false;
+  h.event = null;
+  if (h.day < EVENT_FROM || rand(h) > (last ? 0.3 : 0.6)) return;
+  const pop = h.folk.length, free = homes(h) - pop, s = seasonOf(h.day), limit = Math.max(30, Math.floor(cap(h) / 2));
+  const lands = [...new Set(Object.entries(h.grid).filter(([k, c]) => c.type === 'land' && !resting(h, ...unkey(k)) && workersAt(h, k).length).map(([, c]) => c.res))];
+  const deals = SHOP.filter(i => i.kind === 'building' && i.cost.taler >= 30 && !i.max && unlocked(h, i));
+  const treat = ['brot', 'bier', 'getreide'].find(g => h.res[g] >= Math.ceil(pop / 2) + (g === 'getreide' ? eatNeed(h) : 0));
+  const pool = [
+    [4, 'ernte', () => lands.length && { res: pickOne(h, lands) }],
+    [3, 'baumeister', () => deals.length && { item: pickOne(h, deals).id }],
+    [4, 'haendler', () => ({ offers: rollOffers(h) })],
+    [free >= 1 && s !== 3 ? 3 : 0, 'familie', () => ({ n: Math.min(free, 1 + Math.floor(rand(h) * 3)) })],
+    [treat && pop >= 8 && !h.cheer ? 3 : 0, 'fest', () => ({ res: treat, n: Math.ceil(pop / 2) })],
+    [s === 0 || s === 2 ? 4 : 1, 'sturm', () => ({})],
+    [pop >= 8 && !level(h, 'badhaus') ? (s === 3 ? 5 : 2) : 0, 'krank', () => ({ n: Math.ceil(pop / 5) })],
+    [h.rank >= 1 && ALL.some(g => h.res[g] > limit + 10) ? 4 : 0, 'raeuber', () => ({ limit, pay: 10 + pop * 2 })],
+  ].filter(e => e[0] && e[1] !== h.lastEvent);
+  let w = rand(h) * pool.reduce((n, e) => n + e[0], 0);
+  const e = pool.find(e => (w -= e[0]) < 0) || pool[0], data = e[2]();
+  if (!data) return;
+  h.event = { type: e[1], ...data };
+  h.lastEvent = e[1];
+  if (e[1] === 'familie') for (let i = 0; i < data.n; i++) addFolk(h);
+  if (e[1] === 'krank') { const left = [...h.folk]; for (let i = 0; i < data.n; i++) left.splice(Math.floor(rand(h) * left.length), 1)[0].ill = true; }
+}
+// Drei Angebote des Wanderhändlers: gegen Taler (günstig), gegen etwas, das man viel hat, und er kauft etwas teuer
+function rollOffers(h) {
+  const known = ALL.filter(g => g !== 'gold' && PRICE[g]), own = known.filter(g => h.res[g] >= 5), out = [], size = 12 + h.rank * 25 + h.folk.length;
+  const amount = (g, v) => Math.max(2, Math.round(v / PRICE[g]));
+  const a = pickOne(h, known), n = amount(a, size);
+  out.push({ give: { taler: Math.ceil(n * PRICE[a] * 0.8) }, get: { [a]: n } });
+  if (own.length) {
+    const g = pickOne(h, own), k = Math.min(h.res[g], amount(g, size)), b = pickOne(h, known.filter(x => x !== g));
+    out.push({ give: { [g]: k }, get: { [b]: Math.max(1, Math.round(k * PRICE[g] * 1.2 / PRICE[b])) } });
+    const c = pickOne(h, own), m = Math.min(h.res[c], amount(c, size));
+    out.push({ give: { [c]: m }, get: { taler: Math.ceil(m * PRICE[c] * 1.6) } });
+  }
+  return out;
+}
+// Auf das Ereignis antworten: Angebot i annehmen, das Fest bezahlen oder Wachen aufstellen. Gibt einen Fehlertext oder null zurück.
+export function answerEvent(h, i = 0) {
+  const e = h.event;
+  if (!e) return 'Heute ist nichts Besonderes.';
+  if (e.type === 'haendler') {
+    const o = e.offers[i];
+    if (!o || o.done) return 'Dieses Angebot ist schon weg.';
+    if (!canPay(h, o.give)) return 'Das hast du gerade nicht.';
+    for (const [g, n] of Object.entries(o.get)) if (g !== 'taler' && h.res[g] - (o.give[g] || 0) + n > cap(h)) return 'So viel passt nicht in den Vorrat.';
+    pay(h, o.give);
+    for (const [g, n] of Object.entries(o.get)) { if (g === 'taler') { h.taler += n; h.earned += n; } else h.res[g] += n; }
+    o.done = true;
+    return null;
+  }
+  if (e.done) return 'Das ist schon erledigt.';
+  if (e.type === 'fest') {
+    if (h.res[e.res] < e.n) return 'Dafür reicht der Vorrat nicht.';
+    h.res[e.res] -= e.n; h.cheer = CHEER_DAYS; e.done = true;
+    return null;
+  }
+  if (e.type === 'raeuber') {
+    if (h.taler < e.pay) return 'Dafür reichen die Taler nicht.';
+    h.taler -= e.pay; e.done = true;
+    return null;
+  }
+  return 'Da kannst du nichts tun.';
+}
+
+// ---------- Freie Leute verteilen ----------
+// Gibt allen, die nichts zu tun haben, eine sinnvolle Arbeit: erst genug Essen, dann volle Stapel abholen, dann das, was am meisten bringt.
+// Gibt zurück, wer wohin ging: [{ f, at }]
+export function autoAssign(h) {
+  const out = [], king = kingNeeds(h), winter = seasonOf(h.day) === 3;
+  const day = k => (WORK_TO - WORK_FROM) * 0.7 / (BASKET_MIN + 2 * WALK * distance(h, k, 'store')) * basketSize(h, k);
+  const fits = k => workersAt(h, k).length < MAX_WORKERS;
+  const keys = Object.keys(h.grid);
+  // Wie viel Getreide kommt schon jeden Tag? Im Herbst wird für den Winter vorgesorgt.
+  const grain = () => keys.filter(k => h.grid[k].res === 'getreide').reduce((n, k) => n + day(k) * workersAt(h, k).length, 0);
+  const wantGrain = () => (winter ? 0 : eatNeed(h) * 1.2 + Math.max(0, keepFood(h) - h.res.getreide) / SEASON_DAYS);
+  const used = new Set(Object.values(h.grid).filter(isShop).flatMap(c => RECIPES[c.id].flatMap(r => Object.keys(r.in))));
+  const value = k => {
+    const c = h.grid[k];
+    if (c.type !== 'land' && !isShop(c)) return -1;
+    if (!fits(k) || (c.type === 'land' && resting(h, ...unkey(k)))) return -1;
+    const g = goodOf(c);
+    let v;
+    if (c.type === 'land') v = (PRICE[g] || (used.has('gold') ? 5 : 0.1)) * day(k);
+    else {
+      const r = recipe(c), n = workersAt(h, k).length + 1;
+      // Nur, wenn die Zutaten für ein paar Körbe reichen (auch für die, die hier schon arbeiten)
+      if (!Object.entries(r.in).every(([i, m]) => (c.in[i] || 0) + inStore(h, i) >= m * c.lvl * 2 * n)) return -1;
+      v = Math.max(2, (g === 'taler' ? r.n : PRICE[g] * r.n) - Object.entries(r.in).reduce((s, [i, m]) => s + (PRICE[i] || 3) * m * 0.5, 0)) * c.lvl * 5;
+    }
+    if (g === 'taler') return v;
+    // Was der König möchte oder was fast leer ist, zuerst. Wovon mehr als genug da ist, zuletzt.
+    if ((king[g] || 0) > h.res[g]) v = v * 2 + 30;
+    else if (h.res[g] < 10) v = v * 1.5 + 5;
+    if (h.res[g] >= cap(h) * 0.8) v *= 0.1;
+    return v / (1 + workersAt(h, k).length * 0.2);
+  };
+  for (const f of freeFolk(h)) {
+    let k = null, job = null;
+    if (grain() < wantGrain()) k = keys.filter(k => h.grid[k].res === 'getreide' && value(k) >= 0).sort((a, b) => day(b) - day(a))[0] || null;
+    if (!k && h.special) {
+      const full = problems(h).find(p => p.why === 'stapel' && !h.folk.some(o => o.job === 'carry' && o.at === p.k));
+      if (full) { k = full.k; job = 'carry'; }
+    }
+    if (!k) { const best = keys.map(k => [value(k), k]).filter(e => e[0] >= 0).sort((a, b) => b[0] - a[0])[0]; k = best ? best[1] : null; }
+    if (!k) break;
+    if (!job) job = h.special && h.folk.some(o => o.job === 'carry' && o.at === k) ? 'work' : 'both';
+    if (setJob(h, f, job, k, 'store')) break;
+    out.push({ f, at: k });
+  }
+  return out;
+}
+// Vogt Konrad am Morgen: holt die Leute im Winter von den ruhenden Feldern, schickt sie im Frühling zurück und verteilt alle Freien
+function konradMorning(h) {
+  for (const f of h.folk) {
+    const b = f.back;
+    if (b && h.grid[b.at] && !resting(h, ...unkey(b.at)) && !jobBlock(h, f, b.job, b.at, b.to)) setJob(h, f, b.job, b.at, b.to);
+  }
+  const moved = [];
+  for (const f of h.folk) {
+    if (!f.job || f.at === 'store' || h.grid[f.at].type !== 'land' || !resting(h, ...unkey(f.at)) || stackOf(h, f.at)) continue;
+    const back = { job: f.job, at: f.at, to: f.to };
+    setJob(h, f, null); moved.push([f, back]);
+  }
+  const n = autoAssign(h).length;
+  for (const [f, back] of moved) f.back = back;
+  return n;
+}
+
 // ---------- Laden ----------
-export const unlocked = (h, item) => h.earned >= (item.need || 0);
+export const unlocked = (h, item) => h.earned >= (item.need || 0) && h.rank >= (item.rank || 0);
 export const soldOut = (h, item) => !!item.max && (h.bought[item.id] || 0) >= item.max;
 // Preis für das nächste Stück (jedes weitere kostet etwas mehr, auf ganze Zahlen gerundet)
 export function price(h, item) {
   const f = 1 + (item.add || 0) * (h.bought[item.id] || 0);
-  return Object.fromEntries(Object.entries(item.cost).map(([k, v]) => [k, Math.ceil(v * f)]));
+  const half = h.event?.type === 'baumeister' && h.event.item === item.id ? 0.5 : 1;
+  return Object.fromEntries(Object.entries(item.cost).map(([k, v]) => [k, Math.ceil(v * f * (k === 'taler' ? half : 1))]).filter(e => e[1] > 0));
 }
 export const have = (h, k) => (k === 'taler' ? h.taler : h.res[k] || 0);
 export const canPay = (h, cost) => Object.entries(cost).every(([k, v]) => have(h, k) >= v);
@@ -690,7 +994,7 @@ export function buy(h, id, x, y) {
 // Eine Straße nur, wenn danach noch jede Siedlung eine Straße hat.
 export function removeGain(h, x, y) {
   const c = h.grid[key(x, y)];
-  if (!c || isTown(c)) return null;
+  if (!c || isTown(c) || c.id === 'kathedrale') return null;
   // Die letzte Landschaft bleibt stehen, sonst gäbe es nichts mehr zu verdienen
   if (c.type === 'land' && Object.values(h.grid).filter(o => o.type === 'land').length < 2) return null;
   if (c.type === 'road' && N4.some(([a, b]) => isTown(h.grid[key(x + a, y + b)])
@@ -701,6 +1005,8 @@ export function removeGain(h, x, y) {
 export function remove(h, x, y) {
   const gain = removeGain(h, x, y), k = key(x, y), c = h.grid[k];
   if (gain === null) return 'Das kann man nicht abreißen.';
+  // Im Wirtshaus wohnen Leute: Sie brauchen erst einen anderen Platz
+  if (c.id === 'wirtshaus' && homes(h) - PUB_BEDS * c.lvl < h.folk.length) return 'Im Wirtshaus wohnen noch Leute. Baue erst andere Wohnplätze.';
   // Wer hier zu tun hatte, ist wieder frei. Was hier liegt, kommt in den Vorrat.
   for (const f of h.folk) if (f.at === k || f.to === k) setJob(h, f, null);
   for (const part of [c.in, c.out]) for (const [g, n] of Object.entries(part || {})) h.res[g] = Math.min(cap(h), h.res[g] + n);
@@ -725,7 +1031,7 @@ export function upgradeCost(h, x, y) {
   if (c?.type === 'settlement') return { ...CITY_COST };
   if (!c || c.type !== 'building' || c.lvl >= LEVEL_MAX) return null;
   const item = shopItem(c.id);
-  if (item.max) return null;
+  if (item.max && !item.grow) return null;
   const cost = Object.fromEntries(Object.entries(item.cost).map(([k, v]) => [k, v * 2 ** (k === 'taler' ? c.lvl : Math.min(2, c.lvl))]));
   if (LEVEL_STUFF[c.lvl + 1]) cost.baustoff = LEVEL_STUFF[c.lvl + 1];
   return cost;
@@ -753,4 +1059,4 @@ export function checkGoal(h) {
   return g;
 }
 
-export { SHOP };
+export { SHOP, RANKS };

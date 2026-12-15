@@ -22,11 +22,11 @@ function vase(o, x, y, c = '#c8623a', l = '#ec9468', band = '#ffe0a0') {
   px(o, c, x + 1, y - 6, 2, 1); px(o, c, x, y - 4, 4, 3); px(o, c, x + 1, y - 5, 2, 5); px(o, l, x, y - 4, 1, 2); px(o, band, x, y - 3, 4, 1);
 }
 function table(o, x, y, w) { px(o, PAL.wood[0], x, y - 5, w, 1); px(o, PAL.wood[1], x, y - 4, w, 1); px(o, PAL.wood[2], x + 1, y - 3, 1, 3); px(o, PAL.wood[2], x + w - 2, y - 3, 1, 3); }
-function planks(o, x, y, n = 3) {
+export function planks(o, x, y, n = 3) {
   for (let i = 0; i < n; i++) { px(o, i % 2 ? '#d8a868' : '#ecc488', x + (i % 2), y - 2 - i * 2, 9, 2); px(o, '#a87840', x + (i % 2), y - 1 - i * 2, 9, 1); px(o, '#fff0c8', x + (i % 2) + 8, y - 2 - i * 2, 1, 1); }
 }
 function shirt(o, x, y, c, d) { px(o, c, x, y, 5, 2); px(o, c, x + 1, y + 2, 3, 3); px(o, d, x + 3, y + 1, 1, 4); px(o, d, x + 4, y, 1, 2); }
-function smoke(o, x, y) { for (const [dx, dy, w] of [[0, 0, 3], [1, -3, 4], [-1, -6, 4], [1, -9, 3]]) { px(o, '#a8a8b0', x + dx, y + dy, w, 2); px(o, '#d0d0d8', x + dx, y + dy, w - 1, 1); } }
+export function smoke(o, x, y) { for (const [dx, dy, w] of [[0, 0, 3], [1, -3, 4], [-1, -6, 4], [1, -9, 3]]) { px(o, '#a8a8b0', x + dx, y + dy, w, 2); px(o, '#d0d0d8', x + dx, y + dy, w - 1, 1); } }
 // Schild an einem Pfosten: draw zeichnet das Zeichen darauf
 function sign(o, x, y, draw) {
   px(o, PAL.wood[2], x, y - 17, 1, 17); px(o, PAL.wood[2], x, y - 17, 8, 1);
@@ -137,6 +137,9 @@ export const WERK_WINDOWS = {
   schneiderei: [[3, 9, 3, 2]], toepferei: [[3, 10, 3, 2], [17, 12, 3, 2]], koehlerei: [[9, 16, 2, 3]], tischlerei: [[3, 10, 3, 2]],
   goldschmiede: [[3, 11, 3, 2]],
 };
+
+// Höhe des Fensters im oberen Stock (ab Stufe 3): je nach Wandhöhe des Hauses (siehe house in sprites.js)
+export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9 }[id] || 6);
 
 // ---------- Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
 export const WERK_ICONS = new Set(['mehl', 'brot', 'bier', 'tuch', 'kleider', 'geschirr', 'bretter', 'moebel', 'ziegel', 'baustoff', 'kohle', 'eisen', 'holzw', 'eisenw', 'schmuck',

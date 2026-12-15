@@ -144,6 +144,14 @@ export const SHOP = [
     text: `Fasst ${STORE} mehr von allem, jede Ausbaustufe noch ${STORE} mehr. Hier kann man auch Waren abgeben, das spart Wege.` },
   { id: 'denkmal', tab: 'bau', kind: 'building', card: 'denkmal', name: CARDS.denkmal.name, cost: { taler: 400, gold: 25, ziegel: 20 }, add: 1, need: 1200, max: 1,
     text: `Alle sind stolz: ${STATUE_TEMPO} % mehr Tempo für jeden, und jede Nacht zieht 1 Einwohner mehr zu. Nur einmal.` },
+  { id: 'markt', tab: 'bau', kind: 'building', card: 'markt', name: 'Marktplatz', cost: { taler: 500, bretter: 15, ziegel: 10 }, add: 1, need: 0, rank: 1, max: 1, grow: true,
+    text: 'Je Stufe 5 % bessere Preise, und die Preise fallen langsamer, wenn du viel verkaufst. Nur einmal, bis Stufe 5.' },
+  { id: 'badhaus', tab: 'bau', kind: 'building', card: 'badhaus', name: 'Badhaus', cost: { taler: 400, holz: 20, ziegel: 15 }, add: 1, need: 0, rank: 1, max: 1, grow: true,
+    text: 'Niemand wird mehr krank, und alle arbeiten je Stufe 3 % schneller. Nur einmal, bis Stufe 5.' },
+  { id: 'rathaus', tab: 'bau', kind: 'building', card: 'rathaus', name: 'Rathaus', cost: { taler: 1200, baustoff: 12, bretter: 15 }, add: 1, need: 0, rank: 2, max: 1, grow: true,
+    text: 'Je Stufe zieht jede Nacht 1 Einwohner mehr zu, und der König zahlt 20 % mehr für seine Wünsche. Nur einmal, bis Stufe 5.' },
+  { id: 'kathedrale', tab: 'bau', kind: 'building', card: 'kathedrale', name: 'Kathedrale', cost: { taler: 0 }, add: 0, need: 0, rank: 5, max: 1,
+    text: 'Dein großes Werk! Alle arbeiten 10 % schneller, und jede Nacht ziehen 2 Einwohner mehr zu. Du hast sie schon bezahlt, such nur noch einen Platz aus.' },
   werk('baeckerei', 'Bäckerei', 60, { holz: 15, lehm: 10 }, 120, `Brot macht satt: ${FOOD_TEMPO.brot} % Tempo statt ${FOOD_TEMPO.getreide} %.`),
   werk('toepferei', 'Töpferei', 50, { holz: 10, lehm: 15 }, 120, 'Geschirr verkauft sich gut.'),
   werk('tischlerei', 'Tischlerei', 80, { holz: 20, bretter: 5 }, 200, 'Holzwerkzeug macht schneller, Möbel bringen Taler.'),
@@ -160,9 +168,81 @@ export const SHOP = [
 export const shopItem = id => SHOP.find(s => s.id === id);
 export const TABS = [['land', 'Land'], ['orte', 'Orte'], ['bau', 'Gebäude'], ['werk', 'Werkstätten']];
 // Aus einer Siedlung wird eine Stadt
+// Große Gebäude, die es erst mit einem Rang gibt
+export const MARKET_BONUS = 5;   // Marktplatz: so viel Prozent bessere Preise je Stufe
+export const BATH_TEMPO = 3;     // Badhaus: so viel Prozent Tempo je Stufe (und niemand wird krank)
+export const HALL_BONUS = 20;    // Rathaus: so viel Prozent mehr Lohn für Wünsche des Königs je Stufe
+export const DOM_TEMPO = 10;     // Kathedrale: Tempo für alle
+export const DOM_MOVE = 2;       // Kathedrale: so viele ziehen jede Nacht zusätzlich zu
 export const CITY_COST = { taler: 200, baustoff: 12, getreide: 20 };
 // Für die hohen Ausbaustufen braucht es Baustoffe vom Bauhof (Stufe: Menge)
 export const LEVEL_STUFF = { 4: 6, 5: 12 };
+
+// ---------- Ränge und Aufträge des Königs ----------
+// Jeder Rang hat drei Aufträge. Sind alle geschafft, steigt man auf und bekommt etwas Neues.
+//   need + get: so weit muss das Tal sein (wird von selbst gezählt)      give: muss geliefert werden (auch in Teilen)
+const built = (h, test) => Object.values(h.grid).filter(test).length;
+export const RANKS = [
+  { name: 'Freiherr', orders: [
+    { id: 'leute10', icon: 'leute', text: '10 Einwohner leben in deinem Tal.', need: 10, get: h => h.folk.length },
+    { id: 'haus3', icon: 'laden', text: 'In deinem Tal stehen 4 Gebäude.', need: 4, get: h => built(h, c => c.type === 'building') },
+    { id: 'bretter', icon: 'bretter', text: 'Der König baut eine Brücke. Liefere ihm Bretter.', give: { bretter: 15 } },
+  ] },
+  { name: 'Graf', taler: 150, gift: ['berta', 'Marktfrau Berta', 'Sie belädt den Marktkarren jeden Abend für dich. Du schaltest sie im Fenster „Markt“ ein.'],
+    more: 'Im Laden gibt es jetzt Marktplatz und Badhaus.', orders: [
+      { id: 'leute20', icon: 'leute', text: '25 Einwohner leben in deinem Tal.', need: 25, get: h => h.folk.length },
+      { id: 'wunsch2', icon: 'krone', text: 'Erfülle 2 Wünsche des Königs.', need: 2, get: h => h.wishes },
+      { id: 'mahl', icon: 'brot', text: 'Der König gibt ein Festmahl. Liefere Brot und Geschirr.', give: { brot: 40, geschirr: 20 } },
+    ] },
+  { name: 'Markgraf', taler: 500, gift: ['konrad', 'Vogt Konrad', 'Er gibt jeden Morgen allen freien Leuten eine Arbeit. Im Winter holt er sie von den ruhenden Feldern und schickt sie im Frühling zurück. Du schaltest ihn im Fenster „Leute“ ein.'],
+    more: 'Du kannst jetzt 4-mal am Tag mithelfen, und im Laden gibt es das Rathaus.', orders: [
+      { id: 'stadt1', icon: 'haus', text: 'Aus einer Siedlung ist eine Stadt geworden.', need: 1, get: h => built(h, c => c.type === 'city') },
+      { id: 'leute45', icon: 'leute', text: '45 Einwohner leben in deinem Tal.', need: 45, get: h => h.folk.length },
+      { id: 'hofstaat', icon: 'kleider', text: 'Der Hofstaat braucht neue Kleider und Möbel.', give: { kleider: 20, moebel: 20 } },
+    ] },
+  { name: 'Herzog', taler: 1500, gift: ['handkarren', 'Handkarren', 'Deine Träger nehmen jetzt 6 Körbe auf einmal mit statt 4.'], orders: [
+    { id: 'statue', icon: 'krone', text: 'Die Königsstatue steht in deinem Tal.', need: 1, get: h => built(h, c => c.id === 'denkmal') },
+    { id: 'wunsch7', icon: 'krone', text: 'Erfülle insgesamt 7 Wünsche des Königs.', need: 7, get: h => h.wishes },
+    { id: 'garde', icon: 'eisenw', text: 'Die Garde des Königs braucht Eisenwerkzeug und Schmuck.', give: { eisenw: 30, schmuck: 20 } },
+  ] },
+  { name: 'Großherzog', taler: 4000, gift: ['dom', 'Das große Werk', 'Der König erlaubt dir, eine Kathedrale zu bauen! Die nächsten drei Aufträge sind ihre Bauabschnitte.'], orders: [
+    { id: 'dom1', icon: 'ziegel', text: 'Kathedrale: das Fundament.', give: { ziegel: 200, taler: 5000 } },
+    { id: 'dom2', icon: 'baustoff', text: 'Kathedrale: Mauern und Türme.', give: { baustoff: 200, taler: 10000 } },
+    { id: 'dom3', icon: 'schmuck', text: 'Kathedrale: Dach, Fenster und Glocken.', give: { schmuck: 60, bretter: 150, taler: 15000 } },
+  ] },
+  { name: 'Erzherzog', taler: 0, gift: ['domfertig', 'Die Kathedrale ist bezahlt', 'Du findest sie im Laden unter „Gebäude“. Such ihr einen schönen Platz aus!'], more: 'Höher geht es nicht. Die Wünsche des Königs gehen weiter und werden immer größer.', orders: [] },
+];
+// Wünsche des Königs: eine Ware bis zu einem bestimmten Tag, gut bezahlt
+export const WISH_FROM = 9;      // ab diesem Tag kommt der erste Wunsch
+export const WISH_DAYS = 8;      // so viele Tage hat man Zeit
+export const WISH_PAUSE = 2;     // Tage Ruhe nach einem Wunsch
+export const WISH_PAY = 2;       // so viel Mal den normalen Preis zahlt der König
+export const CARRY_PLUS = 2;     // Handkarren: so viele Körbe mehr
+
+// ---------- Marktpreise ----------
+export const SAT = 60;           // verkauft man Waren für so viele Taler (Grundpreis), fällt ihr Preis um SAT_DROP
+export const SAT_DROP = 0.05;
+export const SAT_MIN = 0.5;      // tiefer fällt ein Preis nie
+export const SAT_BACK = 0.1;     // so viel erholt sich ein Preis jede Nacht
+export const TREND = 1.5;        // gefragte Waren bringen so viel mehr (wechselt mit jeder Jahreszeit)
+export const SEASON_PRICE = [{}, { wolle: 1.5 }, {}, { getreide: 2, brot: 1.5 }];  // jedes Jahr gleich
+
+// ---------- Ereignisse ----------
+export const EVENT_FROM = 4;     // ab diesem Tag
+export const EVENTS = {
+  ernte: { name: 'Gute Ernte', good: true, art: null, text: e => `Heute liegt in jedem Korb doppelt so viel ${RES_NAME[e.res]}.` },
+  baumeister: { name: 'Ein Baumeister ist da', good: true, art: 'bauhof', text: e => `Heute kostet „${shopItem(e.item).name}“ im Laden nur halb so viele Taler.` },
+  haendler: { name: 'Ein Wanderhändler ist da', good: true, art: 'haendler', text: () => 'Er bleibt nur heute und tauscht gern. Jedes Angebot gilt einmal.' },
+  familie: { name: 'Neue Familien', good: true, art: 'settlement', text: e => (e.n === 1 ? 'Ein neuer Einwohner ist heute Nacht ins Tal gezogen.' : `${e.n} neue Einwohner sind heute Nacht ins Tal gezogen.`) },
+  fest: { name: 'Das Dorf möchte feiern', good: true, art: 'markt', text: e => `Spendierst du ${e.n} ${RES_NAME[e.res]}, arbeiten alle 3 Tage lang 10 % schneller.` },
+  sturm: { name: 'Ein Sturm zieht durch', good: false, art: 'wasser', text: () => 'Die Wege sind voller Matsch. Heute dauert jeder Weg anderthalbmal so lange.' },
+  krank: { name: 'Eine Erkältung geht um', good: false, art: 'kraeuterhexe', text: e => `${e.n} Einwohner sind krank und schaffen heute viel weniger. Ein Badhaus schützt davor.` },
+  raeuber: { name: 'Räuber in der Nähe!', good: false, art: 'raubzug', text: e => `Heute Nacht stehlen sie die Hälfte von allem, was über ${e.limit} Stück im Vorrat liegt. Verkaufe es, verarbeite es oder stelle Wachen auf.` },
+};
+export const CHEER_DAYS = 3;
+export const CHEER_TEMPO = 10;
+export const ILL_TEMPO = 30;     // Kranke: so viel Tempo weniger
+export const MUD = 1.5;          // Sturm: Wege dauern so viel Mal länger
 
 // Ziele für die ersten Tage (der Herold gibt eine kleine Belohnung in Talern)
 export const GOALS = [
