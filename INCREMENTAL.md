@@ -14,7 +14,7 @@ Stand: Dezember 2026. **Bauschritt 1 ist gebaut** (Tage mit Uhr und Licht, Mithe
 - Bleiben sollen: **immer weiter wachsen**, **automatisieren**, **Laden mit Gebäuden**.
 
 - **Antworten auf die offenen Fragen (Dezember 2026):** 5 Minuten pro Tag und 7 Tage pro Jahreszeit passen. Kein Neustart. Der Fürst darf **mithelfen** (ein paar Taten pro Tag). Marktpreise dürfen schwanken. **Jeden Tag selbst erleben**, also kein „Bis Sonntag schlafen“. Hunger (am nächsten Tag halbe Arbeit) ist gut so.
-- **Neu (Dezember 2026):** Rohstoffe werden in **weiteren Gebäuden verarbeitet**, Einwohner **tragen** die Waren auf festen Routen, und **besseres Essen und Werkzeug** machen sie schneller. Alles dazu steht in Abschnitt 4b.
+- **Neu (Dezember 2026):** Rohstoffe werden in **weiteren Gebäuden verarbeitet**, Einwohner **tragen** die Waren auf festen Routen, und **besseres Essen und Werkzeug** machen sie schneller. Das ist **gebaut**, alles dazu steht in Abschnitt 4b.
 
 ---
 
@@ -68,7 +68,7 @@ Das Licht passt zur Jahreszeit (Winterabende sind früher dunkel, Sommerabende l
 | Zeit | Was passiert |
 |---|---|
 | **6 Uhr, Morgen** | Die Sonne geht auf. Kurze Meldung vom Herold: Wetter, Ereignis des Tages, Wanderhändler, Auftrag. Die Einwohner gehen aus den Häusern zu ihren Feldern (man sieht sie laufen). |
-| **8 bis 18 Uhr, Arbeitszeit** | Die Einwohner arbeiten. Über jeder Landschaft füllt sich langsam ein kleiner Kreis, ist er voll, tragen sie einen Korb ins Lager (ein Rohstoff fliegt in die Leiste). Werkstätten verarbeiten. Man plant nebenher: umsetzen, bauen, handeln. |
+| **8 bis 18 Uhr, Arbeitszeit** | Die Einwohner arbeiten. Über jeder Landschaft füllt sich langsam ein kleiner Kreis, ist er voll, tragen sie den Korb zur Siedlung oder zum Lager (oder direkt in eine Werkstatt). Träger laufen ihre Routen, Werkstätten verarbeiten. Man plant nebenher: umsetzen, bauen, handeln. |
 | **ab 18 Uhr, Feierabend** | Die Einwohner gehen nach Hause. Der **Marktkarren** fährt los: Was man tagsüber auf den Karren gelegt hat, wird über Nacht verkauft (wie die Versandkiste in Stardew Valley). Ab jetzt geht „Schlafen gehen“. |
 | **bis 2 Uhr, Nacht** | Man kann noch bauen und planen, gearbeitet wird nicht mehr. Um 2 Uhr fallen dem Fürsten die Augen zu, der Tag endet von selbst. |
 | **Nacht-Bericht** | Wolken ziehen kurz zu, dann eine Seite vom Herold: Ernte des Tages, Verkauf vom Marktkarren, Essen, neue Einwohner, verdorbene Vorräte, Ereignisse. Dann beginnt der neue Morgen. |
@@ -80,7 +80,7 @@ Das Licht passt zur Jahreszeit (Winterabende sind früher dunkel, Sommerabende l
 **Wo wird gespeichert?** Nach jedem Nacht-Bericht und beim Schließen der App (mit der Uhrzeit). Beim nächsten Öffnen geht es genau dort weiter, wo man aufgehört hat. Im Hintergrund passiert nichts.
 
 ### Abends ausgewertet
-- **Essen:** Jeder Einwohner isst 1 Getreide (oder Brot) pro Tag. Wer hungert, arbeitet am nächsten Tag nur halb. Geplant: Wie gut das Essen ist, bestimmt das Tempo (Essensliste, Abschnitt 4b).
+- **Essen:** Jeder Einwohner isst 1 Getreide (oder Brot) pro Tag. Was es gab, bestimmt das Tempo am nächsten Tag (Hunger 50 %, Getreide 70 %, Brot 100 %, Festessen 110 %, siehe Essensliste in Abschnitt 4b).
 - **Zuzug:** Gibt es Essen übrig und freie Wohnplätze, ziehen neue Einwohner zu (höchstens 1 je Siedlung pro Tag).
 - **Lager:** Was nicht ins Lager passt, verdirbt über Nacht (Getreide zuerst, Holz und Erz halten).
 
@@ -108,8 +108,8 @@ Der Winter ist die große Planungsaufgabe: Wer im Herbst nicht vorsorgt, hungert
 - **Boni** sind feste kleine Zahlen („+1 Holz je Arbeiter“, „+2 Lagerplatz“) statt Prozenten auf Prozente.
 - Höchstens zwei Verdoppler-Stufen auf einer Landschaft. Wachstum kommt vor allem aus **mehr Fläche und besseren Ketten**.
 
-**Stand nach Bauschritt 1 (Simulation, ein Computer spielt 3 Jahre, Schlafen um 18 Uhr):** Ende des ersten Frühlings 7 Einwohner, 10 Einwohner an Tag 11, Ende des ersten Jahres (gut 1 Stunde 20 Minuten) 15 Einwohner und gut 2.000 verdiente Taler, nach 3 Jahren 45 Einwohner. Ein Korb hat 1 Rohstoff, ein Gebäude daneben legt je Stufe 1 dazu (nur das beste zählt), Ausbaustufen kosten jeweils das Doppelte.
-**Noch offen:** Ab dem zweiten Jahr sammeln sich Taler an, weil es noch nicht genug zu kaufen gibt. Das lösen die nächsten Bauschritte (Städte, Ränge mit Aufträgen, Werkstätten, Großbauten).
+**Stand mit Werkstätten und Trägern (Simulation, ein Computer spielt 3 Jahre, Schlafen um 18 Uhr):** Ende des ersten Jahres rund 5.600 verdiente Taler, nach 3 Jahren rund 84.000. Die Königsstatue steht an Tag 36. Ein Korb hat 1 Rohstoff, ein Gebäude daneben legt je Stufe 1 dazu (nur das beste zählt), Ausbaustufen kosten jeweils das Doppelte.
+**Noch offen:** Ab dem zweiten Jahr sammeln sich weiterhin viele Taler an, weil es dann nicht genug zu kaufen gibt. Das lösen die nächsten Bauschritte (Ränge mit Aufträgen, weitere Großbauten).
 
 ---
 
@@ -119,19 +119,19 @@ Der Laden bleibt wie gebaut (Reiter Land, Orte, Gebäude, gesperrte Dinge dunkel
 
 **Stufen:** Jedes Gebäude hat **5 Stufen**, jede sieht in der Welt anders aus (Holzhütte → Fachwerk → Steinbau → mit Turm → prachtvoll). Jede Stufe bringt eine **neue Fähigkeit**, nicht nur mehr Prozent.
 
-Beispiel **Sägewerk:**
+Beispiel **Sägewerk** (die Werkstatt gibt es ab Stufe 1, Stufe 4 und 5 sind noch Ideen):
 | Stufe | Wirkung |
 |---|---|
 | 1 | Wälder daneben +1 Holz je Korb |
 | 2 | Wälder daneben +2 Holz je Korb |
-| 3 | wird Werkstatt: 2 Holz → 1 Brett (1 Arbeiter) |
+| 3 | Wälder daneben +3 Holz je Korb, dreifache Menge Bretter |
 | 4 | wirkt auch auf Wälder 2 Felder entfernt |
 | 5 | Bretter für Großbauten zählen doppelt |
 
 **Gebäude aus dem Kartenspiel und ihre Rolle:**
 | Gebäude | Rolle im Fürstenhof |
 |---|---|
-| Sägewerk, Ziegel-Brennerei, Woll-Manufaktur, Getreidemühle, Eisengießerei | mehr Ertrag daneben, ab Stufe 3 Werkstatt |
+| Sägewerk, Ziegel-Brennerei, Woll-Manufaktur, Getreidemühle, Eisengießerei | mehr Ertrag daneben, mit Arbeitern auch Werkstatt |
 | Befestigtes Lager | Lagerplatz, Schutz vor Räubern |
 | Handelsflotte (je Rohstoff) | dieser Rohstoff wird zu einem festen guten Preis verkauft, Preis fällt nicht |
 | Kloster, Bibliothek | Wissen für Forschung |
@@ -142,7 +142,7 @@ Beispiel **Sägewerk:**
 | Badhaus, Wasserversorgung, Kirche | Schutz vor Seuche, Zufriedenheit (mehr Zuzug) |
 | Hafen | Handelsrouten |
 | Münzgießerei | Gold → Taler (Abschnitt 4b) |
-| Königsstatue | Ansehen beim König (schneller zum nächsten Rang) |
+| Königsstatue | alle sind stolz: 5 % mehr Tempo und mehr Zuzug, später auch Ansehen beim König |
 | Burg und violette Gebäude | ab Rang Herzog |
 
 **Nachbarschaft bleibt wichtig:** Vor dem Platzieren zeigt eine Vorschau, was das Gebäude an diesem Platz bringt.
@@ -153,7 +153,7 @@ Beispiel **Sägewerk:**
 
 ## 4b. Warenketten, Träger, Essen und Werkzeug
 
-*Idee des Nutzers, Dezember 2026. Noch nicht gebaut.* Rohstoffe werden in weiteren Gebäuden verarbeitet, und jemand muss die Waren von Ort zu Ort tragen. Gutes Essen und gutes Werkzeug machen die Einwohner schneller, dadurch lohnen sich lange Ketten.
+*Idee des Nutzers, gebaut im Dezember 2026.* Rohstoffe werden in weiteren Gebäuden verarbeitet, und jemand muss die Waren von Ort zu Ort tragen. Gutes Essen und gutes Werkzeug machen die Einwohner schneller, dadurch lohnen sich lange Ketten.
 
 **Vom Nutzer entschieden:**
 - **Alles wird getragen, auch die Ernte.** Nichts landet mehr von selbst im Vorrat.
@@ -164,7 +164,7 @@ Beispiel **Sägewerk:**
 - **Essensliste:** normales Essen 70 % Tempo, besseres Essen 100 %. Beim **Werkzeug** ähnlich.
 - Auch **Gold** bekommt einen Zweck.
 
-Alles Weitere in diesem Abschnitt (Gebäude, Rezepte, übrige Zahlen) ist ein **Vorschlag** und wird vor dem Einbauen mit der Simulation geprüft.
+Alle Zahlen stehen in `src/data/hof.js` und sind mit der Simulation geprüft (`npm run hofsim`).
 
 ### Die Ketten
 
@@ -211,49 +211,60 @@ flowchart LR
   Bauhof --> Bauten[Städte und hohe Ausbaustufen]
 ```
 
-Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlich machen sie den ersten Schritt der Verarbeitung (Mehl, Tuch, Eisen, Bretter, Ziegel).
+Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlich machen sie den ersten Schritt der Verarbeitung (Mehl, Tuch, Eisen, Bretter, Ziegel), sobald jemand darin arbeitet.
 
-| Neues Gebäude | Braucht | Macht daraus | Wofür |
+| Gebäude | Rezept je Korb (Stufe 1) | Verkauf je Stück | Wofür |
 |---|---|---|---|
-| Bäckerei | Mehl | Brot | besseres Essen, gut für den Winter |
-| Brauhaus | Getreide | Bier | für das Wirtshaus und das Festessen |
-| Wirtshaus | Bier | gute Laune | mehr Zuzug |
-| Schneiderei | Tuch | Kleider | teuer verkaufen |
-| Töpferei | Lehm | Geschirr | verkaufen, leichter Einstieg mit nur einem Schritt |
-| Köhlerei | Holz | Holzkohle | für Schmiede und Goldschmiede |
-| Schmiede | Eisen, Holzkohle | Eisenwerkzeug | schneller arbeiten |
-| Tischlerei | Bretter | Holzwerkzeug oder Möbel | schneller arbeiten oder teuer verkaufen |
-| Bauhof | Bretter, Ziegel | Baustoffe | Städte und hohe Ausbaustufen |
-| Münzgießerei | Gold | Taler | Geld ohne Marktkarren |
-| Goldschmiede | Gold, Holzkohle | Schmuck | teuerste Ware auf dem Marktkarren |
+| Getreidemühle | 4 Getreide → 4 Mehl | 1 | für die Bäckerei |
+| Bäckerei | 4 Mehl → 4 Brot | 2 | besseres Essen, gut für den Winter |
+| Brauhaus | 3 Getreide → 3 Bier | 3 | für das Wirtshaus und das Festessen |
+| Woll-Manufaktur | 4 Wolle → 2 Tuch | 6 | für die Schneiderei |
+| Schneiderei | 2 Tuch → 1 Kleider | 20 | teuer verkaufen |
+| Töpferei | 3 Lehm → 3 Geschirr | 3 | leichter Einstieg mit nur einem Schritt |
+| Sägewerk | 4 Holz → 2 Bretter | 3 | für Tischlerei, Bauhof und viele Bauten |
+| Tischlerei | 2 Bretter → 1 Holzwerkzeug **oder** 1 Möbel (wählbar) | 8 / 12 | schneller arbeiten oder teuer verkaufen |
+| Ziegel-Brennerei | 4 Lehm → 2 Ziegel | 5 | für Bauhof und viele Bauten |
+| Bauhof | 2 Bretter + 2 Ziegel → 2 Baustoffe | 10 | Städte und die Ausbaustufen 4 und 5 |
+| Köhlerei | 4 Holz → 2 Holzkohle | 3 | für Schmiede und Goldschmiede |
+| Eisengießerei | 4 Erz → 2 Eisen | 8 | für die Schmiede |
+| Schmiede | 1 Eisen + 1 Holzkohle → 1 Eisenwerkzeug | 18 | schneller arbeiten |
+| Münzgießerei | 3 Gold → 15 Taler | direkt | Geld ohne Marktkarren |
+| Goldschmiede | 2 Gold + 1 Holzkohle → 1 Schmuck | 24 | teuerste Ware |
+
+- Jede Ausbaustufe verarbeitet noch einmal so viel je Korb.
+- **Wirtshaus:** braucht keinen Arbeiter, nur jemanden, der Bier bringt. Je Stufe 2 Wohnplätze, und je 3 Bier am Abend zieht 1 Einwohner mehr zu (höchstens 1 je Stufe), auch im Winter.
+- **Stadt:** Eine Siedlung wird mit 200 Talern, 12 Baustoffen und 20 Getreide zur Stadt (10 statt 5 Wohnplätze).
+- **Abreißen:** Landschaften, Gebäude und Straßen kann man abreißen und bekommt die Hälfte der Taler zurück. Orte und die letzte Landschaft bleiben stehen.
 
 ### Arbeiter-Menü und Träger
 
 | Aufgabe | Was der Einwohner macht | Wann gut |
 |---|---|---|
-| **Arbeiten und Tragen** | füllt einen Korb, bringt ihn selbst zum Ziel, geht zurück und arbeitet weiter | am Anfang mit wenigen Leuten |
+| **Arbeiten und Tragen** | füllt einen Korb, bringt ihn selbst zum Ziel, geht zurück und arbeitet weiter (in Werkstätten auch Zutaten aus dem Vorrat holen) | am Anfang mit wenigen Leuten |
 | **Nur Arbeiten** | bleibt am Platz und füllt ohne Pause Körbe | wenn ein Träger die Körbe abholt |
 | **Nur Tragen** | läuft seine Route hin und her und nimmt mehrere Körbe auf einmal mit | bei mehreren Arbeitern an einem Ort oder weiten Wegen |
 
-- „Arbeiten und Tragen“ gibt es von Anfang an. „Nur Arbeiten“ und „Nur Tragen“ werden **später freigeschaltet**, zum Beispiel mit der ersten Werkstatt.
+- „Arbeiten und Tragen“ gibt es von Anfang an. „Nur Arbeiten“ und „Nur Tragen“ kommen mit der **ersten Werkstatt** (auch Sägewerk, Mühle, Ziegel-Brennerei, Manufaktur oder Eisengießerei).
 - Auch bei „Arbeiten und Tragen“ ist das Ziel wählbar (Acker direkt zur Mühle statt in den Vorrat).
-- **Bedienung:** Einwohner antippen, Aufgabe wählen, dann im Tal den Ort antippen (beim Tragen Start und Ziel).
-- **Kleiner Stapel:** Vor jedem Feld und jeder Werkstatt ist nur begrenzt Platz. Holt niemand etwas ab, steht dort die Arbeit still. Das Menü warnt dann: „Am Acker stapeln sich Körbe, hier fehlt ein Träger.“
-- **Wege zählen:** Kurze Strecken und Straßen machen das Tragen schneller. So wird wichtig, was neben was steht.
-
-*Rechenbeispiel (ausgedachte Zahlen):* 3 Leute machen beides und schaffen je 3 Körbe, zusammen 9. Arbeiten 2 nur (je 5 Körbe) und 1 trägt, sind es 10, und der Träger hat noch Zeit übrig.
+- **Vorrat** sind alle Siedlungen, Städte und Lager zusammen. Abgegeben wird beim nächsten davon.
+- **Bedienung:** Knopf „Leute“, Einwohner antippen, Aufgabe wählen, dann im Tal den Ort antippen (beim Tragen Start und Ziel, passende Orte leuchten). Schneller geht es am Feld selbst mit „+“ und „+ Träger“.
+- **Kleiner Stapel:** Vor jedem Feld und jeder Werkstatt ist Platz für **6 Körbe**. Holt niemand etwas ab, steht dort die Arbeit still. Ein Warnzeichen im Tal und ein Satz im Fenster „Leute“ zeigen, wo es hakt.
+- **Träger** nehmen **4 Körbe** auf einmal mit. In eine Werkstatt passen Zutaten für **8 Körbe**.
+- **Wege zählen:** Ein Feld Weg dauert 17 Minuten, über Straßen und Orte nur halb so lange. So wird wichtig, was neben was steht.
 
 ### Essensliste
 
 | Essen | Tempo | Woher |
 |---|---|---|
-| Nichts (Hunger) | 50 % | wie bisher |
+| Nichts (Hunger) | 50 % | |
 | Getreide | **70 %** | Acker |
 | Brot | **100 %** | Getreidemühle und Bäckerei |
 | Festessen (Brot und Bier) | 110 % | dazu das Brauhaus |
 
-- In der Liste legt man fest, **was zuerst gegessen wird** und **wer das gute Essen bekommt** (zum Beispiel erst die Träger). Ist das Brot alle, gibt es automatisch Getreide.
-- **Achtung beim Einstellen:** Im Spiel arbeitet man mit Getreide heute mit 100 %. Damit der Anfang nicht langsamer wird, füllen sich die Körbe insgesamt schneller, sodass sich Getreide wie heute anfühlt und Brot ein echter Vorteil ist.
+- In der Liste legt man fest, **was zuerst gegessen wird**. Brot und Festessen kann man auch abschalten, um sie aufzuheben. Ist das Brot alle, gibt es automatisch Getreide.
+- Eine zweite Liste bestimmt, **wer zuerst drankommt**: Träger, Handwerker oder Feldarbeiter.
+- Jeder isst 1 Getreide (im Winter 2) oder 1 Brot am Tag. Brot spart im Winter also Vorrat.
+- Ein Korb dauert bei 100 % Tempo 50 Minuten. Mit Getreide (70 %) und kurzem Heimweg sind das etwa 2 Stunden je Korb, also so viel wie vor dem Umbau.
 
 ### Werkzeugliste
 
@@ -263,22 +274,15 @@ Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlic
 | Holzwerkzeug | +10 % | Tischlerei |
 | Eisenwerkzeug | +25 % | Schmiede |
 
-- Werkzeug nutzt sich ab und hält etwa 7 Tage (eine Jahreszeit), so hat die Schmiede immer zu tun.
+- Werkzeug wird nachts verteilt (gleiche Reihenfolge wie beim Essen), nutzt sich ab und hält 7 Arbeitstage, so hat die Schmiede immer zu tun.
 - Essen und Werkzeug werden **zusammengezählt**, nicht malgenommen. Getreide ohne Werkzeug sind 70 %, Brot mit Eisenwerkzeug 125 %.
 
 ### Gold
 
-Der Goldfluss kommt neu in den Laden. Man wählt, wofür man das Gold nimmt:
+Den Goldfluss gibt es im Laden ab 700 verdienten Talern. Man wählt, wofür man das Gold nimmt:
 - **Münzgießerei:** sofort Taler.
 - **Goldschmiede:** Schmuck, dauert länger und bringt mehr.
-- **Königsstatue:** großer Bau aus Gold und Ziegeln, bringt dauerhaft mehr Zuzug (zusätzlich zum Ansehen beim König).
-
-### Noch offen
-
-1. Wann werden „Nur Arbeiten“ und „Nur Tragen“ genau freigeschaltet?
-2. Verarbeiten die fünf Erntegebäude von Anfang an oder erst ab Stufe 3 (wie im Beispiel Sägewerk in Abschnitt 4)? Davon hängt ab, wie früh es Ketten gibt.
-3. Wie viel passt auf einen Stapel, und wie viel trägt ein Träger auf einmal?
-4. Welche Gebäude kommen zuerst? Vorschlag: Arbeiter-Menü und Träger, dann die Brotkette, danach Werkzeug, zuletzt Gold.
+- **Königsstatue:** großer Bau aus Gold und Ziegeln, nur einmal. Alle arbeiten 5 % schneller, und jede Nacht zieht 1 Einwohner mehr zu.
 
 ---
 
@@ -407,7 +411,7 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 4. **Gebäude-Stufen 1 bis 5** mit eigenen Bildern, Städte, rote Gebäude, Kapitel Graf.
 5. **Marktfrau Berta** und das Regel-Fenster, Rathaus, Vogt Konrad.
 6. **Ereignisse** (Ereigniskarten aus dem Kartenspiel), Räuber, Wanderhändler.
-7. **Forschung**, Werkstätten und Warenketten mit Arbeiter-Menü, Trägern, Essens- und Werkzeugliste (Abschnitt 4b), Werkmeister Jost, Kapitel Markgraf.
+7. *(gebaut: Werkstätten und Warenketten mit Arbeiter-Menü, Trägern, Essens- und Werkzeugliste, Städte, Abschnitt 4b)* **Forschung**, Werkmeister Jost, Kapitel Markgraf.
 8. **Roden**, Ritter, Drache, Hauptmann Ulf, Kapitel Herzog, Burgen.
 9. **Hafen und Handelsrouten**, Kämmerin Ida.
 10. **Großbauten**, Hofbuch, Spielstand sichern.
@@ -423,7 +427,7 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 3. **Antippen:** Der Fürst hat 3 Taten pro Tag zum **Mithelfen**. *Ja.*
 4. **Markt mit wechselnden Preisen** (Jahreszeit, viel auf einmal verkaufen drückt den Preis). *Ja.*
 5. **Tage überspringen:** gibt es nicht, **jeder Tag wird erlebt**. Nur „Schlafen gehen“ ab 18 Uhr.
-6. **Hunger:** am nächsten Tag halbe Arbeit. *Gut so.*
+6. **Hunger:** am nächsten Tag nur 50 % Tempo. *Gut so.*
 7. **Tragen:** Alles wird getragen, auch die Ernte. Routen gehen von A nach B, Träger sind die eigenen Einwohner (Abschnitt 4b).
 8. **Tempo:** Getreide 70 %, besseres Essen 100 %, Werkzeug macht zusätzlich schneller (Abschnitt 4b).
 

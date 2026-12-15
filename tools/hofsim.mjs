@@ -1,63 +1,169 @@
 // Simulation für den Fürstenhof (src/logic/hof.js): Ein einfacher Computer-Spieler spielt viele Tage.
 // Prüft, dass nichts kaputtgeht (keine negativen Werte, nichts außerhalb des Rasters, nie stecken bleiben)
 // und misst das Tempo: an welchem Tag welches Ziel geschafft ist, wie es nach jeder Jahreszeit aussieht.
+// Davor kommen kleine feste Prüfungen (Tragen, Essensliste, Werkzeug, alte Spielstände) und ein Durcheinander-Test.
 // Aufruf: npm run hofsim   (oder: node tools/hofsim.mjs 4 für 4 Jahre)
 // Beendet sich mit Fehlercode 1, wenn etwas nicht stimmt.
 import * as H from '../src/logic/hof.js';
-import { SHOP, RES, PRICE, GOALS, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec } from '../src/data/hof.js';
+import {
+  SHOP, RES, ALL, GOODS, PRICE, GOALS, RECIPES, LUXURY, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec,
+  BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS,
+} from '../src/data/hof.js';
 
 const YEARS = +(process.argv[2] || 3);
 const DAYS = YEARS * 4 * SEASON_DAYS;
-const h = H.createHof();
+let h = H.createHof();
 const fail = msg => { console.log(`FEHLER an Tag ${h.day}: ${msg}`); console.log('NICHT BESTANDEN'); process.exit(1); };
-const talerValue = cost => Object.entries(cost).reduce((n, [k, v]) => n + (k === 'taler' ? v : v * (PRICE[k] || 1)), 0);
+const talerValue = cost => Object.entries(cost).reduce((n, [k, v]) => n + (k === 'taler' ? v : v * (PRICE[k] || 5)), 0);
 const lands = () => H.cells(h).filter(([, , c]) => c.type === 'land');
+const shops = () => H.cells(h).filter(([, , c]) => H.isShop(c));
 const STEP = 10;  // Minuten Spielzeit pro Schritt
 
 function check() {
-  for (const k of RES) if (!(h.res[k] >= 0) || h.res[k] > H.cap(h) || !(h.cart[k] >= 0)) fail(`${k} = ${h.res[k]} (Karren ${h.cart[k]})`);
+  for (const k of ALL) if (!(h.res[k] >= 0) || h.res[k] > H.cap(h) || !(h.cart[k] >= 0) || !Number.isInteger(h.res[k])) fail(`${k} = ${h.res[k]} (Karren ${h.cart[k]})`);
   if (!(h.taler >= 0)) fail(`Taler = ${h.taler}`);
-  if (H.freePeople(h) < 0) fail('mehr Arbeiter als Einwohner');
-  if (h.people > H.homes(h)) fail('mehr Einwohner als Wohnplätze');
+  if (h.folk.length > H.homes(h)) fail('mehr Einwohner als Wohnplätze');
   if (!(h.deeds >= 0)) fail('Taten negativ');
   if (!(h.clock >= 0 && h.clock <= DAY_MIN)) fail(`Uhr ${h.clock}`);
+  for (const f of h.folk) {
+    if (f.job && f.job !== 'carry' && !h.grid[f.at]) fail(`${H.nameOf(f)} arbeitet im Nichts`);
+    if (!(f.p >= 0 && f.p <= 1)) fail(`Korb ${f.p}`);
+    for (const [g, n] of Object.entries(f.load)) if (!(n > 0) || !Number.isInteger(n)) fail(`${H.nameOf(f)} trägt ${n} ${g}`);
+  }
   for (const [x, y, c] of H.cells(h)) {
+    const k = H.key(x, y);
     if (x < 0 || y < 0 || x >= H.GRID || y >= H.GRID) fail(`Feld außerhalb: ${x},${y}`);
-    if (c.type === 'land' && !(c.w >= 0 && c.w <= MAX_WORKERS && c.p >= 0 && c.p < 1)) fail(`Arbeiter ${c.w}, Korb ${c.p}`);
+    if (H.workersAt(h, k).length > MAX_WORKERS) fail(`zu viele Arbeiter auf ${k}`);
     if (c.type === 'building' && !(c.lvl >= 1 && c.lvl <= LEVEL_MAX)) fail(`Stufe ${c.lvl}`);
+    for (const part of ['in', 'out']) for (const [g, n] of Object.entries(c[part] || {})) if (!(n >= 0) || !Number.isInteger(n)) fail(`${c.id || c.res} ${part} ${g} = ${n}`);
   }
 }
 
+// ---------- Feste Prüfungen ----------
+const day = g => { while (g.clock < WORK_TO) H.tick(g, 1); };
+const same = (a, b, what) => { if (a !== b) fail(`${what}: ${a} statt ${b}`); };
+function rules() {
+  // Ein Einwohner mit Getreide im Bauch: Korb füllen, zum Nachbarort tragen, zurück
+  let g = H.createHof();
+  day(g);
+  const per = (WORK_TO - WORK_FROM) * FOOD_TEMPO.getreide / 100 / (BASKET_MIN + 2 * WALK);
+  same(g.res.getreide, 10 + Math.round(per), 'Ernte am ersten Tag');
+  // Nur Arbeiten: ohne Träger stapelt sich die Ernte und kommt nie an
+  g = H.createHof(); g.special = true;
+  H.setJob(g, g.folk[0], 'work', '6,5');
+  day(g);
+  same(g.res.getreide, 10, 'Ernte ohne Träger');
+  same(H.stackOf(g, '6,5'), H.stackCap(g, '6,5'), 'voller Stapel');
+  H.setJob(g, g.folk[1], 'carry', '6,5', 'store');
+  H.endDay(g); day(g);
+  if (!(g.res.getreide >= 10 - 3 + 6)) fail('der Träger bringt nichts');
+  // Die neuen Aufgaben gibt es erst mit einer Werkstatt
+  g = H.createHof();
+  if (!H.setJob(g, g.folk[1], 'carry', '6,5', 'store')) fail('Träger ohne Werkstatt erlaubt');
+  // Essensliste: Träger zuerst, dann der Rest, und Getreide als Ersatz
+  g = H.createHof(); g.special = true; g.res.brot = 2; g.res.bier = 1;
+  H.setJob(g, g.folk[2], 'carry', '6,5', 'store');
+  H.endDay(g);
+  same(g.folk.slice(0, 3).map(f => f.food).join(), 'brot,getreide,fest', 'Essen');
+  same(g.res.brot + g.res.bier, 0, 'Reste');
+  // Werkzeug: zählt zum Tempo dazu und hält TOOL_DAYS Tage
+  g.res.getreide = 50; g.res.brot = 0; g.res.eisenw = 1;
+  H.endDay(g);
+  same(H.tempo(g, g.folk[2]), FOOD_TEMPO.getreide + TOOL_TEMPO.eisenw, 'Tempo mit Werkzeug');
+  for (let i = 0; i < TOOL_DAYS; i++) { if (!g.folk[2].tool) fail('Werkzeug zu früh kaputt'); H.endDay(g); g.res.getreide = 50; }
+  if (g.folk[2].tool) fail('Werkzeug geht nie kaputt');
+  // Alte Spielstände
+  const old = {
+    v: 2, day: 20, clock: 100, pace: 'normal', people: 12, hungry: true, res: { holz: 30, getreide: 40 }, cart: { holz: 2 }, taler: 99, earned: 900,
+    made: { holz: 3 }, today: { got: {}, baskets: 2 }, bought: { saegewerk: 1 }, goal: 10, deeds: 2, fedWinters: 0,
+    grid: { '5,6': { type: 'settlement' }, '6,6': { type: 'road' }, '4,5': { type: 'land', res: 'holz', w: 3, p: 0.4 }, '4,6': { type: 'building', id: 'saegewerk', lvl: 2 } },
+  };
+  const n = H.loadable(JSON.parse(JSON.stringify(old)));
+  same(n.folk.length, 12, 'Einwohner im alten Spielstand');
+  same(H.workersAt(n, '4,5').length, 3, 'Arbeiter im alten Spielstand');
+  same(H.currentGoal(n).id, 'planks', 'Ziel im alten Spielstand');
+  same(H.currentGoal(H.loadable({ ...old, goal: 4 })).id, 'land', 'frühes Ziel im alten Spielstand');
+  day(n); H.endDay(n);
+  if (!H.loadable({ ...old, v: 1 })) fail('Fassung 1 wird nicht geladen');
+  same(H.loadable({ ...old, v: 99 }), null, 'unbekannte Fassung');
+}
+rules();
+
+// ---------- Durcheinander-Test ----------
+// Zufällige Aufgaben, Wege und Umbauten. Dabei darf nichts verloren gehen oder aus dem Nichts entstehen.
+let seed = 12345;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+// Alles im Tal, in Rohstoffe und Waren gezählt
+const total = g => {
+  let n = h.res[g] + h.cart[g];
+  for (const c of Object.values(h.grid)) n += (c.in?.[g] || 0) + (c.out?.[g] || 0);
+  for (const f of h.folk) n += (f.load[g] || 0) + (f.batch ? (RECIPES[h.grid[f.at].id][f.bm].in[g] || 0) * f.batch : 0);
+  return n;
+};
+function mess() {
+  h = H.createHof();
+  Object.assign(h, { taler: 99999, earned: 99999 });
+  for (const it of SHOP) for (let i = 0; i < (it.kind === 'road' ? 3 : it.kind === 'settlement' ? 2 : 1); i++) {
+    for (const g of ALL) h.res[g] = 50;
+    const spots = H.targets(h, it);
+    // Lager zuerst groß machen, damit alles hineinpasst
+    if (spots.length) { const e = H.buy(h, it.id, ...pick(spots)); if (e) fail(`Aufbau ${it.id}: ${e}`); }
+  }
+  for (let i = 0; i < 400; i++) {
+    const it = pick(SHOP), spots = H.targets(h, it);
+    if (i < 40 && spots.length) { for (const g of ALL) h.res[g] = 50; H.buy(h, it.id, ...pick(spots)); }
+    for (let j = 0; j < 3; j++) {
+      const f = pick(h.folk), places = ['store', ...Object.keys(h.grid)];
+      const before = {}; for (const g of ALL) before[g] = total(g);
+      const err = H.setJob(h, f, pick(['both', 'work', 'carry', 'carry', null]), pick(places), pick(places));
+      if (err && typeof err !== 'string') fail('setJob');
+      for (const g of ALL) if (total(g) > before[g] || (total(g) < before[g] && h.res[g] < H.cap(h))) fail(`Aufgabe wechseln: ${g} ${before[g]} → ${total(g)}`);
+    }
+    const t = shops().filter(([, , c]) => RECIPES[c.id].length > 1);
+    if (t.length) { const [x, y] = pick(t); H.setRecipe(h, x, y, pick([0, 1])); }
+    const made = { ...h.made }, sumBefore = {}; for (const g of ALL) sumBefore[g] = total(g);
+    for (let j = 0; j < 20; j++) H.tick(h, 5 + rnd() * 20);
+    // Rohstoffe: nur so viel mehr, wie geerntet wurde. Waren: nur so viel mehr, wie hergestellt wurde.
+    for (const g of ALL) if (total(g) - sumBefore[g] > h.made[g] - made[g]) fail(`${g} aus dem Nichts: +${total(g) - sumBefore[g]}, hergestellt ${h.made[g] - made[g]}`);
+    for (const g of ['bier', 'brot', 'kleider', 'schmuck']) if (total(g) - sumBefore[g] !== h.made[g] - made[g]) fail(`${g} verschwunden`);
+    check();
+    H.problems(h); h.folk.forEach(f => H.estimate(h, f));
+    if (H.canSleep(h)) { H.endDay(h); check(); }
+    // Ab und zu etwas abreißen
+    if (i % 10 === 9) { const k = pick(Object.keys(h.grid)); if (H.removeGain(h, ...H.unkey(k)) !== null) { const e = H.remove(h, ...H.unkey(k)); if (e) fail(e); check(); } }
+    if (!H.loadable(JSON.parse(JSON.stringify(h)))) fail('Spielstand nicht ladbar');
+  }
+}
+mess();
+
+// ---------- Ein ganzes Spiel ----------
+h = H.createHof();
+
 // Wie viel Getreide soll im Lager liegen? Vor dem Winter: genug für 7 Wintertage
 function foodReserve() {
-  const s = H.seasonOf(h.day);
-  const winter = h.people * 2 * SEASON_DAYS + h.people;
-  if (s === 3) return h.people * 2 * (SEASON_DAYS - H.dayInSeason(h.day) + 1);
+  // Mit Bäckerei reicht weniger: aus 1 Getreide wird 1 Brot, und das macht auch im Winter satt
+  const s = H.seasonOf(h.day), n = Math.ceil(h.folk.length * (hasShop('baeckerei') ? 1.05 : 1.1));
+  const winter = n * 2 * SEASON_DAYS + n;
+  if (s === 3) return n * 2 * (SEASON_DAYS - H.dayInSeason(h.day) + 1);
   if (s === 2 || (s === 1 && H.dayInSeason(h.day) > 3)) return Math.min(H.cap(h), winter);
-  return h.people * 2;
+  return n * 2;
 }
 
+// Bauplan für Straßen und Siedlungen: alle drei Felder ein Ort, so bleibt um jeden herum Platz
+const PLAN = [
+  ['road', 7, 6], ['settlement', 8, 6], ['road', 8, 5], ['road', 8, 4], ['settlement', 8, 3], ['road', 7, 3], ['road', 6, 3], ['settlement', 5, 3],
+  ['road', 8, 7], ['road', 8, 8], ['settlement', 8, 9], ['road', 7, 9], ['road', 6, 9], ['settlement', 5, 9], ['road', 4, 3], ['road', 3, 3], ['settlement', 2, 3],
+  ['road', 4, 9], ['road', 3, 9], ['settlement', 2, 9], ['road', 2, 8], ['road', 2, 7], ['settlement', 2, 6],
+];
+const nextPlan = () => PLAN.find(([, x, y]) => !h.grid[H.key(x, y)]);
 // Bester Platz: Gebäude neben möglichst viele passende Landschaften, Landschaften neben passende Gebäude
 function bestSpot(item) {
-  const spots = H.targets(h, item);
-  if (!spots.length) return null;
-  // Straßen und Siedlungen dorthin, wo viel Platz ist
-  const room = ([x, y]) => {
-    let n = 0;
-    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
-      const X = x + a, Y = y + b;
-      if (X >= 0 && Y >= 0 && X < H.GRID && Y < H.GRID && !h.grid[H.key(X, Y)]) n++;
-    }
-    return n;
-  };
-  if (item.kind === 'road' || item.kind === 'settlement') return spots.sort((a, b) => room(b) - room(a))[0];
+  if (item.kind === 'road' || item.kind === 'settlement') { const p = nextPlan(); return p && p[0] === item.kind ? [p[1], p[2]] : null; }
+  const open = H.targets(h, item).filter(([x, y]) => !PLAN.some(p => p[1] === x && p[2] === y));
+  if (!open.length) return null;
   const score = ([x, y]) => {
     let s = 0;
-    // Den Platz neben der letzten Straße (für die nächste Siedlung) nicht zubauen
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const n = h.grid[H.key(x + a, y + b)];
-      if (n && n.type === 'road') s -= 2;
-    }
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const n = h.grid[H.key(x + a, y + b)];
       if (!n) { s += 0.1; continue; }
@@ -67,107 +173,168 @@ function bestSpot(item) {
     }
     return s;
   };
-  return spots.sort((a, b) => score(b) - score(a))[0];
+  return open.sort((a, b) => score(b) - score(a))[0];
 }
+
+const hasShop = id => H.cells(h).some(([, , c]) => c.id === id);
+const canMake = g => lands().some(([, , c]) => c.res === g) || shops().some(([, , c]) => RECIPES[c.id].some(r => r.out === g));
+// Reihenfolge, in der der Computer die Werkstätten haben will
+const ORDER = ['saegewerk', 'muehle', 'baeckerei', 'ziegelei', 'toepferei', 'tischlerei', 'weberei', 'brauhaus', 'schneiderei', 'wirtshaus', 'giesserei', 'koehlerei', 'bauhof', 'schmiede', 'muenze', 'goldschmiede', 'denkmal'];
 
 // Was will der Computer als Nächstes? (einfache Reihenfolge)
 function wish() {
-  const ls = lands();
-  const roomForWorkers = ls.some(([, , c]) => c.w < MAX_WORKERS);
-  const can = id => { const it = SHOP.find(i => i.id === id); return H.unlocked(h, it) && H.targets(h, it).length ? it : null; };
+  const ls = lands(), free = H.freePeople(h);
+  const can = id => { const it = SHOP.find(i => i.id === id); return it && H.unlocked(h, it) && !H.soldOut(h, it) && bestSpot(it) ? it : null; };
   const list = [];
-  // Lager zu klein (Vorrat für den Winter oder ein Rohstoff ist voll)
-  const spots = H.targets(h, SHOP[0]).length;
-  if (foodReserve() > H.cap(h) * 0.8 && spots >= 3 && can('lager')) list.push(can('lager'));
+  const spots = H.targets(h, SHOP[0]).filter(([x, y]) => !PLAN.some(p => p[1] === x && p[2] === y)).length;
+  if (foodReserve() > H.cap(h) * 0.8 && spots >= 2 && can('lager')) list.push(can('lager'));
+  const places = ls.filter(([x, y]) => !H.resting(h, x, y)).length * MAX_WORKERS + shops().length / 2;
   let noLand = false;
-  if (H.freePeople(h) > 0 && !roomForWorkers) {
-    const food = H.perDay(h).getreide < H.eatNeed(h) * 1.5;
-    const order = food ? ['getreide'] : ['erz', 'wolle', 'lehm', 'holz', 'getreide'];
+  if (places < h.folk.length + 1 && spots > 1) {
+    const order = ls.filter(l => l[2].res === 'getreide').length * 8 < h.folk.length * 1.5 ? ['getreide'] : ['gold', 'erz', 'wolle', 'lehm', 'holz', 'getreide'].sort((a, b) => ls.filter(l => l[2].res === a).length - ls.filter(l => l[2].res === b).length);
     noLand = true;
     for (const r of order) { const it = can(`land_${r}`); if (it) { list.push(it); noLand = false; break; } }
   }
-  if (H.homes(h) - h.people <= 1 || noLand) {
+  if (H.homes(h) - h.folk.length <= 1 || noLand || spots < 2) {
     if (can('settlement')) list.push(can('settlement'));
     else if (can('road')) list.push(can('road'));
   }
-  // Verdoppler: einer für je 3 passende Landschaften (nur, wenn noch Platz für Landschaften bleibt)
-  for (const it of spots >= 3 ? SHOP.filter(i => i.boost) : []) {
-    const n = ls.filter(([, , c]) => c.res === it.boost).length;
-    if (n >= 1 && (h.bought[it.id] || 0) < Math.ceil(n / 3) && can(it.id)) list.push(it);
+  // Von jedem Rohstoff eine Landschaft, sobald Geld da ist
+  if (h.taler > 500) { const r = RES.find(r => !ls.some(([, , c]) => c.res === r) && can(`land_${r}`)); if (r) list.unshift(can(`land_${r}`)); }
+  // Die nächste Werkstatt, deren Zutaten schon da sind
+  for (const id of ORDER) {
+    const it = can(id);
+    if (!it || hasShop(id)) continue;
+    if (RECIPES[id] && !it.boost && !Object.keys(RECIPES[id][0].in).every(canMake)) continue;
+    if (it.boost && !ls.some(([, , c]) => c.res === it.boost)) continue;
+    // Werkstätten zuerst, sobald die Taler reichen
+    if (h.taler >= H.price(h, it).taler && h.folk.length >= 10 && (ls.length > shops().length || h.taler > 3000)) list.unshift(it); else list.push(it);
+    break;
   }
   // Fehlt für den ersten Wunsch ein Rohstoff ganz, erst eine Landschaft dafür kaufen
   if (list[0]) {
-    const miss = Object.keys(list[0].cost).find(k => k !== 'taler' && !ls.some(([, , c]) => c.res === k));
-    if (miss && can(`land_${miss}`)) list.unshift(can(`land_${miss}`));
+    const miss = Object.keys(list[0].cost).find(k => k !== 'taler' && !canMake(k));
+    if (miss) { if (can(`land_${miss}`)) list.unshift(can(`land_${miss}`)); else if (GOODS.includes(miss)) list.shift(); }
   }
   return list;
 }
+const cityCost = () => { const c = H.cells(h).find(([, , c]) => c.type === 'settlement'); return c && hasShop('bauhof') ? H.upgradeCost(h, c[0], c[1]) : null; };
 
-// Arbeiter verteilen: genug auf den Acker, der Rest nach Wert
-function assign() {
-  for (const [x, y, c] of lands()) while (c.w) H.setWorker(h, x, y, -1);
+// So viel möchte der Computer von jeder Ware dahaben (Wünsche, Essen, Werkzeug und alles, was dafür nötig ist)
+function wants() {
+  const w = {}, n = h.folk.length, add = (g, k) => { if (g !== 'taler') w[g] = (w[g] || 0) + k; };
   const want = wish()[0];
-  const cost = want ? H.price(h, want) : {};
-  const value = ([x, y, c]) => {
-    if (H.resting(h, x, y)) return -1;
-    let v = PRICE[c.res] * H.basket(h, x, y);
-    if (cost[c.res] > h.res[c.res]) v += 10;
-    return v;
-  };
-  const winter = H.seasonOf(h.day) === 3;
-  let food = 0;
-  const foodNeed = winter ? 0 : H.eatNeed(h) + Math.max(0, foodReserve() - h.res.getreide) / Math.max(1, (SEASON_DAYS - H.dayInSeason(h.day) + 1));
-  const acker = lands().filter(([x, y, c]) => c.res === 'getreide' && !H.resting(h, x, y)).sort((a, b) => H.basket(h, b[0], b[1]) - H.basket(h, a[0], a[1]));
-  for (const [x, y, c] of acker) {
-    while (food < foodNeed && c.w < MAX_WORKERS && H.freePeople(h) > 0) {
-      H.setWorker(h, x, y, 1);
-      food += (WORK_TO - WORK_FROM) / 120 * H.basket(h, x, y) * (h.hungry ? 0.5 : 1);
-    }
+  if (want) for (const [g, k] of Object.entries(H.price(h, want))) add(g, k);
+  for (const [g, k] of Object.entries(cityCost() || {})) add(g, k);
+  if (hasShop('baeckerei')) add('brot', n * 1.5);
+  if (hasShop('wirtshaus')) add('bier', 6);
+  if (hasShop('schmiede')) add('eisenw', n / 4); else if (hasShop('tischlerei')) add('holzw', n / 4);
+  // Von jeder Ware ein paar
+  for (const g of GOODS) if (canMake(g) && !LUXURY.includes(g) && g !== 'holzw') w[g] = Math.max(w[g] || 0, 8);
+  for (const g of [...GOODS].reverse()) {
+    const s = shops().find(([, , c]) => RECIPES[c.id].some(r => r.out === g));
+    const lack = (w[g] || 0) - h.res[g];
+    if (!s || lack <= 0) continue;
+    const r = RECIPES[s[2].id].find(r => r.out === g);
+    for (const [i, k] of Object.entries(r.in)) add(i, Math.ceil(lack / r.n) * k);
   }
-  while (H.freePeople(h) > 0) {
-    const free = lands().filter(([x, y, c]) => c.w < MAX_WORKERS && value([x, y, c]) >= 0).sort((a, b) => value(b) - value(a));
-    if (!free.length) break;
-    H.setWorker(h, free[0][0], free[0][1], 1);
-  }
+  return w;
 }
 
+// Einwohner verteilen: genug auf den Acker, der Rest nach Nutzen. Geändert wird nur, was sich wirklich ändert.
+function assign() {
+  const w = wants(), plan = [], stock = { ...h.res }, needNow = { ...cityCost() };
+  if (wish()[0]) for (const [g, k] of Object.entries(H.price(h, wish()[0]))) needNow[g] = (needNow[g] || 0) + k;
+  delete needNow.taler;
+  const n = h.folk.length, winter = H.seasonOf(h.day) === 3;
+  const count = {};
+  const room = k => MAX_WORKERS - (count[k] || 0);
+  const put = k => { count[k] = (count[k] || 0) + 1; plan.push(k); };
+  const perDay = k => 5 * H.basketSize(h, k);
+  let food = 0;
+  const foodNeed = winter ? 0 : H.eatNeed(h) + Math.max(0, foodReserve() - h.res.getreide) / Math.max(1, (SEASON_DAYS - H.dayInSeason(h.day) + 1)) + (hasShop('baeckerei') ? n / 2 : 0);
+  const acker = lands().filter(([x, y, c]) => c.res === 'getreide' && !H.resting(h, x, y)).map(([x, y]) => H.key(x, y)).sort((a, b) => perDay(b) - perDay(a));
+  for (const k of acker) while (food < foodNeed && room(k) > 0 && plan.length < n) { put(k); food += perDay(k); }
+  const value = k => {
+    const c = h.grid[k];
+    let v;
+    if (c.type === 'land') {
+      if (H.resting(h, ...H.unkey(k))) return -1;
+      v = (PRICE[c.res] || (hasShop('muenze') ? 5 : 0.1)) * perDay(k);
+    } else {
+      const rs = RECIPES[c.id];
+      const best = rs.findIndex(r => (w[r.out] || 0) > stock[r.out]);
+      if (rs.length > 1) H.setRecipe(h, ...H.unkey(k), best < 0 ? rs.length - 1 : best);
+      const r = H.recipe(c);
+      const ok = Object.entries(r.in).every(([g, m]) => stock[g] - (g === 'getreide' ? foodReserve() : !needNow[r.out] ? needNow[g] || 0 : 0) >= m * 2);
+      if (!ok) return -1;
+      v = ((PRICE[r.out] || 1) * r.n - Object.entries(r.in).reduce((s, [g, m]) => s + (PRICE[g] || 3) * m, 0)) * c.lvl * 4;
+    }
+    const g = H.goodOf(c);
+    if ((needNow[g] || 0) > (stock[g] || 0)) v += 500;
+    else if ((w[g] || 0) > (stock[g] || 0)) v += 100;
+    else if (GOODS.includes(g) && !LUXURY.includes(g)) v = -1;   // nicht auf Vorrat
+    return v;
+  };
+  while (plan.length < n) {
+    const free = Object.keys(h.grid).filter(k => (h.grid[k].type === 'land' || H.isShop(h.grid[k])) && room(k) > 0).map(k => [value(k), k]).filter(f => f[0] >= 0).sort((a, b) => b[0] - a[0]);
+    if (!free.length) break;
+    const k = free[0][1], g = H.goodOf(h.grid[k]);
+    put(k);
+    if (g !== 'taler') stock[g] += perDay(k);
+    for (const [i, m] of Object.entries(H.recipe(h.grid[k])?.in || {})) stock[i] -= m * h.grid[k].lvl * 4;
+  }
+  // Wirtshaus: einer bringt Bier
+  const pub = Object.keys(h.grid).find(k => h.grid[k].id === 'wirtshaus');
+  // Drei Leute an einem Ort: einer davon trägt nur noch
+  const jobs = [];
+  for (const [k, m] of Object.entries(count)) {
+    const team = m === 3 && h.special && H.goodOf(h.grid[k]) !== 'taler' && h.grid[k].type === 'land';
+    for (let i = 0; i < m; i++) jobs.push(team ? (i < 2 ? ['work', k, null] : ['carry', k, 'store']) : ['both', k, 'store']);
+  }
+  if (pub && h.res.bier + (h.grid[pub].in.bier || 0) > 0) { if (jobs.length >= n) jobs.pop(); jobs.push(['carry', 'store', pub]); }
+  const left = [...h.folk];
+  const open = jobs.filter(([j, a, b]) => { const i = left.findIndex(f => f.job === j && f.at === a && (j === 'work' || f.to === b)); if (i < 0) return true; left.splice(i, 1); return false; });
+  for (const f of left) H.setJob(h, f, null);
+  for (const [j, a, b] of open) { const f = left.shift(); const e = H.setJob(h, f, j, a, b); if (e) fail(`Aufgabe ${j} ${a} ${b}: ${e}`); }
+}
+
+const food = c => !c.getreide || h.res.getreide - c.getreide >= foodReserve();
+const ups = () => H.cells(h).filter(([, , c]) => c.type === 'building').map(([x, y, c]) => [x, y, H.upgradeCost(h, x, y), c]).filter(u => u[2] && Object.keys(u[2]).every(g => g === 'taler' || canMake(g)));
 function shop() {
   const want = wish()[0];
   const cost = want ? H.price(h, want) : {};
-  const food = c => !c.getreide || h.res.getreide - c.getreide >= foodReserve();
   // Ist das aktuelle Ziel „Stufe 3“, baut der Computer zuerst ein Gebäude aus (wie ein Spieler, der dem Ziel folgt)
   if (H.currentGoal(h)?.id === 'level') {
-    const best = H.cells(h).filter(([, , c]) => c.type === 'building').sort((a, b) => b[2].lvl - a[2].lvl)
-      .map(([x, y]) => [x, y, H.upgradeCost(h, x, y)]).find(u => u[2]);
+    const best = ups().sort((a, b) => b[3].lvl - a[3].lvl)[0];
     if (best && H.canPay(h, best[2]) && food(best[2])) { H.upgrade(h, best[0], best[1]); return true; }
     if (best) return false;
   }
-  if (want && H.canPay(h, cost) && food(cost)) {
-    const spot = bestSpot(want);
-    if (spot) { const err = H.buy(h, want.id, ...spot); if (err) fail(`Kauf ${want.id}: ${err}`); return true; }
+  const city = cityCost();
+  if (city && H.canPay(h, city) && food(city)) { const c = H.cells(h).find(([, , c]) => c.type === 'settlement'); H.upgrade(h, c[0], c[1]); return true; }
+  // Den ersten Wunsch, der bezahlbar ist (spätere nur, wenn sie dem ersten nichts wegnehmen)
+  for (const it of wish()) {
+    const c = H.price(h, it);
+    if (!H.canPay(h, c) || !food(c) || (it !== want && Object.entries(c).some(([g, k]) => cost[g] && H.have(h, g) - k < cost[g]))) continue;
+    const spot = bestSpot(it);
+    if (spot) { const err = H.buy(h, it.id, ...spot); if (err) fail(`Kauf ${it.id}: ${err}`); return true; }
   }
   // Ausbauen: das günstigste Gebäude, wenn genug übrig ist (nicht auf Kosten des Wunsches)
-  {
-    // Zu wenig Lagerplatz für den Wintervorrat: zuerst ein Lager ausbauen
-    const store = foodReserve() > H.cap(h) * 0.8;
-    const ups = H.cells(h).filter(([, , c]) => c.type === 'building').map(([x, y, c]) => [x, y, H.upgradeCost(h, x, y), store && c.id === 'lager']).filter(u => u[2]);
-    ups.sort((a, b) => b[3] - a[3] || talerValue(a[2]) - talerValue(b[2]));
-    const after = ups[0] && Object.fromEntries(Object.entries(ups[0][2]).map(([k, v]) => [k, v + (cost[k] || 0)]));
-    if (ups[0] && H.canPay(h, after) && food(ups[0][2])) { H.upgrade(h, ups[0][0], ups[0][1]); return true; }
-  }
+  const store = foodReserve() > H.cap(h) * 0.8;
+  const u = ups().sort((a, b) => store * ((b[3].id === 'lager') - (a[3].id === 'lager')) || talerValue(a[2]) - talerValue(b[2]))[0];
+  const after = u && Object.fromEntries(Object.entries(u[2]).map(([k, v]) => [k, v + (cost[k] || 0)]));
+  if (u && H.canPay(h, after) && food(u[2])) { H.upgrade(h, u[0], u[1]); return true; }
   return false;
 }
 
 // Was nicht gebraucht wird, kommt abends auf den Marktkarren
 function loadCart() {
-  const want = wish()[0];
-  const cost = want ? H.price(h, want) : {};
-  const ups = H.cells(h).filter(([, , c]) => c.type === 'building').map(([x, y]) => H.upgradeCost(h, x, y)).filter(Boolean);
-  const up = ups.sort((a, b) => talerValue(a) - talerValue(b))[0] || {};
-  if (H.currentGoal(h)?.id === 'level') Object.assign(cost, ups.sort((a, b) => talerValue(b) - talerValue(a))[0] || {});
-  for (const k of RES) {
-    const keep = Math.max(cost[k] || 0, up[k] || 0, 20) + (k === 'getreide' ? foodReserve() : 0);
-    if (h.res[k] > keep) H.load(h, k, h.res[k] - keep);
+  const w = wants();
+  const up = ups().sort((a, b) => talerValue(a[2]) - talerValue(b[2]))[0]?.[2] || {};
+  const used = new Set(shops().flatMap(([, , c]) => RECIPES[c.id].flatMap(r => Object.keys(r.in))));
+  for (const k of ALL) {
+    const keep = Math.max(w[k] || 0, up[k] || 0, LUXURY.includes(k) ? 0 : used.has(k) ? 25 : 10) + (k === 'getreide' ? foodReserve() : 0);
+    if (h.res[k] > keep) H.load(h, k, Math.floor(h.res[k] - keep));
   }
 }
 
@@ -181,10 +348,11 @@ while (h.day <= DAYS) {
     const best = lands().filter(([x, y]) => !H.deedBlock(h, x, y)).sort((a, b) => PRICE[b[2].res] * H.basket(h, b[0], b[1]) - PRICE[a[2].res] * H.basket(h, a[0], a[1]))[0];
     if (best) { const n = H.help(h, best[0], best[1], i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1); if (typeof n !== 'number') fail(n); }
   }
-  // Der Tag läuft: zwischendurch kaufen
+  // Der Tag läuft: zwischendurch kaufen, mittags noch einmal neu verteilen
   while (h.clock < WORK_TO) {
     H.tick(h, STEP);
     while (shop()) assign();
+    if (h.clock === 420) assign();
     check();
   }
   loadCart();
@@ -199,8 +367,9 @@ while (h.day <= DAYS) {
   if (h.earned > lastEarned) { lastEarned = h.earned; stall = 0; } else if (++stall > 3) fail('3 Tage lang nichts verdient');
   for (const [k, v] of Object.entries(h.bought)) if (!marks[k]) marks[k] = { d: r.day, n: v };
   if (r.newSeason !== null) {
+    const t = Math.round(h.folk.reduce((n, f) => n + H.tempo(h, f), 0) / h.folk.length);
     report.push(`  Ende ${SEASON_NAME[r.season].padEnd(8)} Jahr ${H.yearOf(r.day)} (Tag ${String(r.day).padStart(3)}, ${Math.round(real / 60)} Min): `
-      + `${h.earned} Taler verdient, ${h.taler} da, ${h.people} Einwohner, ${lands().length} Landschaften, `
+      + `${h.earned} Taler verdient, ${h.taler} da, ${h.folk.length} Einwohner, Tempo ${t} %, ${lands().length} Landschaften, `
       + `${H.cells(h).filter(c => c[2].type === 'building').length} Gebäude, Hungertage ${hungryDays}`);
   }
 }
@@ -210,9 +379,14 @@ console.log('Erstes Mal gekauft:');
 for (const [k, v] of Object.entries(marks)) console.log(`  ${k.padEnd(14)} Tag ${v.d}`);
 console.log('Ziele geschafft:');
 for (const g of GOALS) console.log(`  ${g.id.padEnd(8)} ${goalAt[g.id] !== undefined ? `Tag ${goalAt[g.id]}` : '-'}`);
+console.log('Hergestellt: ' + ALL.map(g => `${g} ${h.made[g]}`).join(', '));
 console.log(report.join('\n'));
-// Grobe Tempo-Prüfung: alle Ziele im ersten Jahr, die ersten acht im ersten Frühling und Sommer
-const late = GOALS.find((g, i) => !(goalAt[g.id] <= (i < 8 ? 2 : 4) * SEASON_DAYS));
+// Grobe Tempo-Prüfung: die ersten acht Ziele im ersten Frühling und Sommer, bis „Stufe 3“ alles im ersten Jahr, der Rest bis zum Ende des dritten
+const first = GOALS.findIndex(g => g.id === 'level');
+const late = GOALS.find((g, i) => !(goalAt[g.id] <= (i < 8 ? 2 : i <= first ? 4 : 12) * SEASON_DAYS));
 if (late) fail(`Ziel „${late.text}“ zu spät oder gar nicht geschafft`);
 if (hungryDays > DAYS / 10) fail(`zu viele Hungertage (${hungryDays})`);
+// Jede Ware muss es im Spiel wirklich geben
+const never = GOODS.filter(g => !h.made[g] && !['holzw', 'moebel'].includes(g));
+if (never.length) fail(`nie hergestellt: ${never.join(', ')}`);
 console.log('BESTANDEN');

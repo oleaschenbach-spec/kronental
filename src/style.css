@@ -724,6 +724,59 @@ html, body {
 .hofgot { display: flex; flex-wrap: wrap; gap: 6px; margin: 3px 0; font-size: 8px; }
 .hofgot img { display: inline-block !important; vertical-align: -3px; }
 #modal.hofs { width: 300px; }
+/* Fürstenhof: Leute, Essensliste und Werkzeug */
+#modal.hofl { width: 310px; }
+/* Lange Listen: die Knöpfe unten bleiben immer sichtbar */
+#modal.hofl .mbtns, #modal.hofm .mbtns, #modal.hofs .mbtns { position: sticky; bottom: -7px; z-index: 2; margin: 4px -4px 0; padding: 4px 4px 5px; background: #b87a42; box-shadow: 0 -1px 0 #20180f; }
+#hofbar .slot.ware { background: #f0e0f4; box-shadow: inset 0 -1px 0 #c8a8d4; }
+#hofbar .slot i.eat { color: #8a5a32; }
+#hofplace .pt > img { width: 15px; height: 15px; }
+#hofpanel .pbt, #hofpanel .recs { display: flex; gap: 2px; flex-wrap: wrap; }
+#hofpanel .pbt .btn, #hofpanel .recs .btn { margin: 0; display: flex; align-items: center; gap: 1px; font-size: 6px; padding: 2px 3px; min-height: 13px; }
+#hofpanel .recs .btn { width: 100%; justify-content: center; }
+#hofpanel .btn.tiny.gone { align-self: flex-end; margin: 1px 0 0; display: flex; align-items: center; gap: 1px; font-size: 5px; padding: 1px 3px; opacity: .85; }
+#hofpanel .btn.tiny.gone img { width: 7px; height: 7px; }
+#hofpanel .upl { border-top: 1px solid #d8b47a; padding-top: 2px; margin-top: 1px; }
+#hofpanel .rec { font-size: 7px; }
+#modal .probs { background: #fff0c0; border: 1px solid #20180f; padding: 2px 4px; margin-bottom: 3px; display: flex; flex-direction: column; gap: 1px; font-size: 7px; color: #6a3210; }
+#modal .probs > div { display: flex; align-items: center; gap: 3px; }
+#modal .filter { display: flex; align-items: center; gap: 3px; font-size: 7px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; margin-bottom: 2px; }
+#modal .filter .btn { margin: 0 0 0 auto; }
+#modal .phint { font-size: 6px; color: #ffe9b8; text-shadow: 0 1px 0 #20180f; margin-bottom: 2px; }
+#modal .prows, #modal .frows { display: flex; flex-direction: column; gap: 1px; }
+#modal .prow { display: grid; grid-template-columns: 13px 1fr 46px 62px; align-items: center; gap: 4px; width: 100%; text-align: left; background: #f4dcaa; border: 1px solid #20180f; padding: 2px 4px; min-height: 19px; color: #20180f; }
+#modal .prow.idle { background: #dfeaf8; }
+#modal .prow:active { transform: translateY(1px); }
+#modal .prow .pn { display: flex; flex-direction: column; min-width: 0; font-size: 7px; }
+#modal .prow .pn small { font-size: 6px; color: #6a4a2a; }
+#modal .prow .pn em { font-style: normal; color: #a02818; }
+#modal .prow .pe, #modal .prow .ps { display: flex; align-items: center; justify-content: flex-end; gap: 1px; font-size: 7px; }
+#modal .prow .ps b { min-width: 22px; text-align: right; color: #2e6a22; }
+#modal .jobopts { display: flex; flex-direction: column; gap: 3px; margin: 4px 0; }
+#modal .jobopt { display: flex; align-items: center; gap: 5px; text-align: left; background: #f4dcaa; border: 1px solid #20180f; padding: 4px 5px; box-shadow: inset 0 -1px 0 #d8b47a; }
+#modal .jobopt.on { background: #e4f0c8; }
+#modal .jobopt.lock { opacity: .6; filter: grayscale(.7); }
+#modal .jobopt:active { transform: translateY(1px); }
+#modal .jobopt > img { width: 22px; height: 22px; image-rendering: pixelated; flex: none; }
+#modal .jobopt > span { display: flex; flex-direction: column; gap: 1px; }
+#modal .jobopt b { font-size: 8px; color: #20180f; }
+#modal .jobopt small { font-size: 6px; line-height: 1.3; color: #5a3a1a; }
+#modal .fsec { font-size: 8px; font-weight: 600; color: #fff4d6; text-shadow: 0 1px 0 #20180f; margin: 5px 0 2px; }
+#modal .fsec small { font-size: 6px; font-weight: 400; color: #ffe9b8; margin-left: 3px; }
+#modal .erow { display: flex; align-items: center; gap: 4px; background: #f4dcaa; border: 1px solid #20180f; padding: 2px 4px; font-size: 7px; color: #20180f; }
+#modal .erow.off { opacity: .6; }
+#modal .erow .fi { width: 8px; font-weight: 600; }
+#modal .erow .fn { flex: 1; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+#modal .erow .fn small { display: flex; align-items: center; gap: 1px; font-size: 6px; color: #6a4a2a; }
+#modal .erow .fn small img { width: 7px; height: 7px; }
+#modal .erow .ft { color: #2e6a22; min-width: 26px; text-align: right; }
+#modal .erow .fc { min-width: 36px; text-align: right; font-size: 6px; color: #6a4a2a; }
+#modal .erow .fb { display: flex; gap: 2px; min-width: 56px; justify-content: flex-end; }
+#modal .erow .fb .btn { margin: 0; min-height: 14px; }
+#modal .fnote { display: flex; align-items: center; gap: 3px; background: #e4f0c8; border: 1px solid #20180f; padding: 2px 4px; margin-top: 2px; font-size: 7px; color: #20180f; }
+#modal .fnote.bad { background: #ffd8c8; color: #7a1c12; }
+#modal .ftools { display: flex; flex-direction: column; gap: 1px; background: #f4dcaa; border: 1px solid #20180f; padding: 3px 4px; font-size: 7px; color: #20180f; }
+#modal .ftools span { display: flex; align-items: center; gap: 3px; }
 /* Fürstenhof: Minispiel zum Mithelfen (src/ui/minigame.js) */
 #modal.hofg { width: 290px; }
 #modal .mgwrap { position: relative; width: 272px; height: 153px; margin: 0 auto; border: 1px solid #20180f; box-shadow: 0 0 0 1px #c8861a, 0 2px 0 rgba(32,24,15,.35); touch-action: none; }
@@ -762,7 +815,7 @@ html, body {
 #modal .crows { display: flex; flex-direction: column; gap: 1px; }
 #modal .crow { background: #f4dcaa; border: 1px solid #20180f; padding: 1px 4px; }
 #modal .crow.on { background: #e4f0c8; }
-#modal .crow .cn { display: flex; align-items: center; gap: 3px; font-size: 7px; color: #20180f; }
+#modal .crow .cn { display: flex; align-items: center; gap: 3px; font-size: 7px; color: #20180f; min-width: 0; letter-spacing: -.1px; }
 #modal .crow .cn > span { display: flex; flex-direction: column; }
 #modal .crow .cn small { font-size: 6px; color: #6a4a2a; display: flex; align-items: center; gap: 1px; }
 #modal .crow .cl, #modal .crow .cc { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 16px; border: 1px solid #20180f; font-size: 8px; }

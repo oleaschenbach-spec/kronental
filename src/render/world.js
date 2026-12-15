@@ -10,6 +10,7 @@ import { landSprite } from '../pixel/lands.js';
 import { GRID, key, TAL_MIN, TAL_MAX, BLOCK, CLASSIC_X0 } from '../logic/game.js';
 import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
 import * as XA from '../pixel/extra.js';
+import * as WK from '../pixel/werk.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -33,7 +34,7 @@ const DAYLIGHT = [
 const WINDOWS = {
   settlement: [[2, 10, 3, 2], [13, 17, 3, 2]], city: [[12, 4, 1, 2], [2, 8, 1, 3], [22, 8, 1, 3]],
   saegewerk: [[3, 12, 3, 2]], weberei: [[3, 12, 3, 2]], ziegelei: [[3, 11, 3, 2]], giesserei: [[3, 11, 3, 2]], schmiede: [[3, 11, 3, 2]],
-  muehle: [[12, 12, 1, 1]], lager: [[6, 18, 1, 1]],
+  muehle: [[12, 12, 1, 1]], lager: [[6, 18, 1, 1]], ...WK.WERK_WINDOWS,
 };
 // Kleiner Kreis für den Fortschritt eines Korbs: [dx, dy, Anteil im Uhrzeigersinn ab oben, Rand?]
 const RING = (() => {
@@ -87,7 +88,7 @@ const seasonal = (k, make) => (SEASON < 0 || SEASON === 1 ? cached(k, make) : ca
 // Wachsendes Tal: so groß ist die Welt (Kartenkoordinaten), damit alle drei Ringe hineinpassen
 export const BIG_W = 1008, BIG_H = 1008;
 // v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
-export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : S.cellSprite(kind, v)));
+export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
 
 function treeSprite(type, v) {
   return seasonal(`t${type}${v}`, () => sprite(36, 46, g => {
@@ -472,7 +473,7 @@ export class World {
       list.push({
         y: y0 + C, draw: ctx => {
           ctx.drawImage(this.artFor(c), x0 - S.CELL_OX, y0 - S.CELL_OY);
-          if (c.type === 'land') this.drawPips(ctx, x0, y0, c.stock);
+          if (c.type === 'land' || (c.type === 'building' && c.stock >= 0)) this.drawPips(ctx, x0, y0, c.stock);
         },
       });
     }
@@ -481,7 +482,7 @@ export class World {
       if (c.type !== 'road') continue;
       const [cx, cy] = k.split(',').map(Number);
       const h = hash(cx * 31, cy * 17);
-      if (h % 3 === 0) continue;
+      if (h % 3 === 0 || this.day) continue; // im Fürstenhof laufen echte Einwohner herum
       const x = OX + cx * C + 5 + (h % 12), y = OY + cy * C + 16 + ((h >>> 5) % 3);
       list.push({ y, draw: ctx => ctx.drawImage(villager((h >>> 8) % 4), x - 6, y - 12) });
     }
@@ -689,7 +690,8 @@ export class World {
   }
 
   // ---------- Fürstenhof: Tageszeit ----------
-  // d = { hour (6 bis 26), season (0 bis 3), rings: { 'x,y': Fortschritt 0 bis 1 }, rest: Set der ruhenden Felder }
+  // d = { hour (6 bis 26), season (0 bis 3), rings: { 'x,y': Fortschritt 0 bis 1 }, rest: Set der ruhenden Felder,
+  //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode }], piles: [{ k, res, n }], warn: ['x,y'] }
   // oder null (übriges Spiel, immer heller Tag)
   setDay(d) { this.day = d; }
 
@@ -707,8 +709,32 @@ export class World {
     return { rgb: v.slice(0, 3).map(Math.round), over: v.slice(3, 6).map(Math.round), overA: v[6], glow: v[7], fog: v[8] };
   }
 
+  // Körbe vor den Feldern und die Einwohner bei der Arbeit und unterwegs
+  drawFolk(ctx, sec) {
+    const d = this.day;
+    for (const p of d.piles || []) {
+      const { x, y } = this.cellPos(...p.k.split(',').map(Number));
+      ctx.drawImage(WK.pile(p.res, p.n), x - 2, y + C - 11);
+    }
+    for (const f of [...(d.folk || [])].sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const { x, y } = this.cellPos(f.x, f.y);
+      const step = Math.floor(sec * (f.mode === 'work' ? 2.2 : 5) + f.look * 0.37) % 2;
+      const X = Math.round(x + C / 2 + (f.dx || 0)), Y = Math.round(y + C - 3 + (f.dy || 0));
+      shadow(ctx, X, Y - 1, 3);
+      ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode), X - 8, Y - 14);
+    }
+  }
+  // Warnzeichen über Feldern, bei denen es hakt (hüpft leicht)
+  drawWarn(ctx, sec) {
+    for (const k of this.day.warn || []) {
+      const { x, y } = this.cellPos(...k.split(',').map(Number));
+      ctx.drawImage(cached('warn', () => WK.icon('warnung')), x + 6, y - 8 - (Math.sin(sec * 5) > 0.3 ? 1 : 0));
+    }
+  }
+
   drawDay(ctx, sec) {
     const { W, H } = this, d = this.day, grid = this.grid || {};
+    this.drawFolk(ctx, sec);
     const L = World.light(d.hour, d.season);
     const [r, g, b] = L.rgb;
     // Abdunkeln und einfärben (Morgenrot, Abendgold, Nachtblau)
@@ -786,6 +812,7 @@ export class World {
         ctx.fillRect(ox + dx, oy + dy, 1, 1);
       }
     }
+    this.drawWarn(ctx, sec);
   }
   // Weiches, gestuftes Licht um einen Punkt (Pixel-Stil)
   halo(ctx, x, y, a) {

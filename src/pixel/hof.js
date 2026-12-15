@@ -1,6 +1,7 @@
 // Pixel-Symbole für den Fürstenhof (9 × 9 im 11 × 11 großen Bild, mit dunklem Umriss wie S.icon)
 import { px, sprite, cv, hash } from './core.js';
 import { PAL, house, figure, horse, logs, brickstack, woolbale, sacks, rock, nugget, bush } from './sprites.js';
+import { wareHeap } from './werk.js';
 
 export const HOF_ICONS = new Set(['taler', 'leute', 'laden', 'stufe', 'hunger', 'korb', 'karren', 'hand', 'bett', 'uhr']);
 
@@ -94,6 +95,9 @@ const PILE = {
   getreide: (o, x, y) => sacks(o, x, y), erz: (o, x, y) => { rock(o, x + 3, y, 2); rock(o, x + 7, y, 1); }, gold: (o, x, y) => { nugget(o, x, y); nugget(o, x + 4, y); },
 };
 const pieces = n => (n <= 0 ? 0 : n < 10 ? 1 : n < 25 ? 2 : n < 50 ? 3 : 4);
+const heap = (o, r, x, y) => (PILE[r] ? PILE[r](o, x, y) : wareHeap(o, r, x, y));
+// Die größten Haufen zuerst (es passt nicht alles ins Bild)
+const biggest = (m, n) => Object.entries(m).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(e => e[0]);
 export function cartScene(stock, cart) {
   const W = 144, H = 44;
   const [c, g] = cv(W, H);
@@ -109,9 +113,9 @@ export function cartScene(stock, cart) {
     bush(o, 32, 30, PAL.leaf, 2);
     // Ware im Lager (vor dem Haus)
     let lx = 2;
-    for (const r of ['holz', 'lehm', 'wolle', 'getreide', 'erz', 'gold']) {
-      for (let i = 0; i < Math.min(2, pieces(stock[r] || 0)); i++) { PILE[r](o, lx, 38 - i * 3); }
-      if (stock[r] > 0) lx += 9;
+    for (const r of biggest(stock, 5)) {
+      for (let i = 0; i < Math.min(2, pieces(stock[r])); i++) heap(o, r, lx, 38 - i * 3);
+      lx += 9;
     }
     // Pferd und Karren rechts
     horse(o, 133, 38);
@@ -127,12 +131,10 @@ export function cartScene(stock, cart) {
     }
     // Ware auf dem Karren (nebeneinander, Haufen wachsen nach oben)
     let cx = 68;
-    for (const r of ['holz', 'lehm', 'wolle', 'getreide', 'erz', 'gold']) {
-      const n = pieces(cart[r] || 0);
-      if (!n) continue;
-      for (let i = 0; i < n; i++) PILE[r](o, cx + (i % 2) * 2, 24 - i * 3);
+    for (const r of biggest(cart, 4)) {
+      const n = pieces(cart[r]);
+      for (let i = 0; i < n; i++) heap(o, r, cx + (i % 2) * 2, 24 - i * 3);
       cx += 11;
-      if (cx > 104) break;
     }
     // Händler neben dem Karren
     figure(o, 56, 40, { robe: '#3e8a3a', robeD: '#2a6a28', hat: 'cap', hatC: '#8a5a32', belt: '#6a3e1e' });
