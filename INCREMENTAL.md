@@ -24,7 +24,7 @@ Die erste Version (Dezember 2026) läuft in Echtzeit: Antippen erntet, Einwohner
 | Bisher | Neu |
 |---|---|
 | Echtzeit ohne Tageszeit, offline läuft es weiter | Tage mit 5 Minuten, Licht von Morgen bis Nacht, die Zeit steht, wenn die App zu ist oder ein Fenster offen ist |
-| Antippen erntet | Antippen öffnet Info und Arbeiter, dazu **3 Taten pro Tag** („Mithelfen“: die Landschaft bringt sofort einen Korb) |
+| Antippen erntet | Antippen öffnet Info und Arbeiter, dazu **3 Taten pro Tag** („Mithelfen“: ein kurzes Minispiel bringt 1 bis 3 Körbe) |
 | Offline-Ertrag | gibt es nicht mehr |
 | Preise wachsen 15 % je Stück, Stufen bis 10 | wenige, klare Stufen (1 bis 5) mit sichtbarem Unterschied |
 | 10 Ziele mit Talern | Kapitel mit Aufträgen des Königs |
@@ -74,7 +74,7 @@ Das Licht passt zur Jahreszeit (Winterabende sind früher dunkel, Sommerabende l
 
 **Schlafen gehen** (ab 18 Uhr): Wer fertig ist, überspringt den Abend. Das ist auch für Spieler gedacht, die nur kurz spielen wollen. Mehr als den Rest des Abends kann man nicht überspringen, **jeder Tag wird erlebt** (Wunsch des Nutzers).
 
-**Mithelfen** (Wunsch des Nutzers): Der Fürst hat jeden Morgen **3 Taten**. Tippt man auf eine Landschaft und dann „Mithelfen“, bringt sie sofort einen Korb. Taten gibt es nur während der Arbeitszeit, sie verfallen über Nacht. Später kann es mehr Taten geben (Forschung, Erfolge).
+**Mithelfen** (Wunsch des Nutzers): Der Fürst hat jeden Morgen **3 Taten**. Tippt man auf eine Landschaft und dann „Mithelfen“, startet ein kleines Minispiel, das zum Rohstoff passt (Holz hacken, Ähren schneiden, Ziegel stapeln, Schafe scheren, Erz schlagen, Gold waschen). Je nach Sternen bringt es 1 bis 3 Körbe. Taten gibt es nur während der Arbeitszeit, sie verfallen über Nacht. Später kann es mehr Taten geben (Forschung, Erfolge).
 
 **Wo wird gespeichert?** Nach jedem Nacht-Bericht und beim Schließen der App (mit der Uhrzeit). Beim nächsten Öffnen geht es genau dort weiter, wo man aufgehört hat. Im Hintergrund passiert nichts.
 

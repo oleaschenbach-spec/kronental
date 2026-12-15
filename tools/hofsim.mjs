@@ -135,6 +135,13 @@ function shop() {
   const want = wish()[0];
   const cost = want ? H.price(h, want) : {};
   const food = c => !c.getreide || h.res.getreide - c.getreide >= foodReserve();
+  // Ist das aktuelle Ziel „Stufe 3“, baut der Computer zuerst ein Gebäude aus (wie ein Spieler, der dem Ziel folgt)
+  if (H.currentGoal(h)?.id === 'level') {
+    const best = H.cells(h).filter(([, , c]) => c.type === 'building').sort((a, b) => b[2].lvl - a[2].lvl)
+      .map(([x, y]) => [x, y, H.upgradeCost(h, x, y)]).find(u => u[2]);
+    if (best && H.canPay(h, best[2]) && food(best[2])) { H.upgrade(h, best[0], best[1]); return true; }
+    if (best) return false;
+  }
   if (want && H.canPay(h, cost) && food(cost)) {
     const spot = bestSpot(want);
     if (spot) { const err = H.buy(h, want.id, ...spot); if (err) fail(`Kauf ${want.id}: ${err}`); return true; }
@@ -157,6 +164,7 @@ function loadCart() {
   const cost = want ? H.price(h, want) : {};
   const ups = H.cells(h).filter(([, , c]) => c.type === 'building').map(([x, y]) => H.upgradeCost(h, x, y)).filter(Boolean);
   const up = ups.sort((a, b) => talerValue(a) - talerValue(b))[0] || {};
+  if (H.currentGoal(h)?.id === 'level') Object.assign(cost, ups.sort((a, b) => talerValue(b) - talerValue(a))[0] || {});
   for (const k of RES) {
     const keep = Math.max(cost[k] || 0, up[k] || 0, 20) + (k === 'getreide' ? foodReserve() : 0);
     if (h.res[k] > keep) H.load(h, k, h.res[k] - keep);
@@ -167,11 +175,11 @@ const marks = {}, goalAt = {}, report = [];
 let lastEarned = 0, stall = 0, real = 0, hungryDays = 0;
 while (h.day <= DAYS) {
   assign();
-  // Morgens um 8 Uhr: dreimal mithelfen, auf der wertvollsten Landschaft
+  // Morgens um 8 Uhr: dreimal mithelfen (Minispiel mit 3, 2 und 1 Stern), auf der wertvollsten Landschaft
   while (h.clock < WORK_FROM) H.tick(h, STEP);
   for (let i = 0; i < 3; i++) {
     const best = lands().filter(([x, y]) => !H.deedBlock(h, x, y)).sort((a, b) => PRICE[b[2].res] * H.basket(h, b[0], b[1]) - PRICE[a[2].res] * H.basket(h, a[0], a[1]))[0];
-    if (best) { const n = H.help(h, best[0], best[1]); if (typeof n !== 'number') fail(n); }
+    if (best) { const n = H.help(h, best[0], best[1], i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1); if (typeof n !== 'number') fail(n); }
   }
   // Der Tag läuft: zwischendurch kaufen
   while (h.clock < WORK_TO) {

@@ -22,7 +22,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/audio/sound.js`: alle Klänge und die Musik, im Code erzeugt (keine Tondateien).
 - `src/ui/coach.js`: die Schritte der Lernpartie. `src/data/medals.js`: die Erfolge (Medaillen).
 - `src/net/`: Online mit Raumcode (MQTT, siehe KONZEPT.md 12l).
-- Der Fürstenhof (eigener Incremental-Modus, Konzept in [INCREMENTAL.md](INCREMENTAL.md)): Regeln `src/logic/hof.js`, Daten `src/data/hof.js`, Bildschirm `src/ui/hof.js`, Symbole `src/pixel/hof.js`, eigener Spielstand `kronental.hof`.
+- Der Fürstenhof (eigener Incremental-Modus, Konzept in [INCREMENTAL.md](INCREMENTAL.md)): Regeln `src/logic/hof.js`, Daten `src/data/hof.js`, Bildschirm `src/ui/hof.js`, Minispiele fürs Mithelfen `src/ui/minigame.js`, Symbole `src/pixel/hof.js`, eigener Spielstand `kronental.hof`.
 - `src/ui/hud.js`, `src/ui/uiart.js`, `src/style.css`: Holz-Oberfläche und Fenster.
 - `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
 - `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
