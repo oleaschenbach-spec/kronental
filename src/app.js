@@ -13,6 +13,7 @@ import { NetPlay, newGid, cleanName } from './net/netplay.js';
 import { cleanCode, CODE_LEN, deviceId } from './net/online.js';
 import { Sound } from './audio/sound.js';
 import { HofScreen } from './ui/hof.js';
+import { fetchLatest, isNewer, reloadFresh } from './update.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg' };
@@ -68,10 +69,35 @@ export class App {
     requestAnimationFrame(loop);
     // Wird die App auf dem iPad weggewischt, sofort speichern
     // Kommt sie zurück, verbindet sich eine Online-Partie sofort neu
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); else this.net?.wake(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); else { this.net?.wake(); this.checkUpdate(); } });
     addEventListener('pagehide', () => this.saveNow());
 
     this.showTitle(false);
+    this.updateInfo = null; // neuere Version auf dem Server ({ id, time }) oder null
+    setTimeout(() => this.checkUpdate(), 1500);
+  }
+
+  // ---------- Neue Version ----------
+  // Beim Start und beim Zurückkehren in die App nachschauen, ob eine neue Version online ist
+  async checkUpdate() {
+    if (this.updateChecking) return;
+    this.updateChecking = true;
+    const v = await fetchLatest();
+    this.updateChecking = false;
+    if (!isNewer(v) || this.updateInfo?.id === v.id) return;
+    this.updateInfo = v;
+    this.hud.showUpdate();
+    if (this.screen !== 'title') this.hud.toast('Eine neue Version ist da. Laden kannst du sie im Menü oder in den Einstellungen.');
+  }
+  // Knopf „Aktualisieren“: neue Version holen (der Spielstand bleibt gespeichert)
+  async updateNow() {
+    this.hud.toast('Suche nach einer neuen Version …');
+    const v = await fetchLatest();
+    if (!v) { this.hud.toast('Keine Verbindung zum Internet. Versuch es später nochmal.'); return; }
+    if (!isNewer(v)) { this.hud.toast('Du hast schon die neueste Version.'); return; }
+    this.hud.toast('Neue Version wird geladen …');
+    this.saveNow();
+    setTimeout(() => reloadFresh(), 400);
   }
 
   // ---------- Startbild und Menüs ----------
@@ -679,6 +705,7 @@ export class App {
       case 'rules': hud.helpModal(); break;
       case 'medals': hud.medalsModal(); break;
       case 'settings': hud.settingsModal(); break;
+      case 'update': this.updateNow(); break;
       case 'gallery': hud.galleryModal(d.mode); break;
       case 'gart': case 'gartall': {
         // Bildversion wählen: für eine Karte, für alle, oder (v = 0) zurück zur Standard-Auswahl
