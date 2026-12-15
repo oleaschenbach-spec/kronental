@@ -6,6 +6,9 @@ html, body {
   touch-action: manipulation; overscroll-behavior: none;
 }
 #screen { position: fixed; left: 0; top: 0; }
+/* Misst die vom Gerät verdeckten Ränder (Statusleiste, Ecken) */
+#safeprobe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 #world { position: absolute; left: 0; top: 0; image-rendering: pixelated; touch-action: none; transform-origin: 0 0; }
 #ui { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 8px; line-height: 1; pointer-events: none; }
 #ui > * { pointer-events: auto; }
@@ -92,7 +95,7 @@ html, body {
 #viewbanner { left: 50%; top: 40px; transform: translateX(-50%); padding: 4px 7px; display: flex; align-items: center; gap: 4px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; white-space: nowrap; }
 
 /* Tipp unten links */
-#quest { left: 4px; bottom: 6px; padding: 5px 7px; display: flex; align-items: center; gap: 4px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; max-width: 118px; line-height: 1.2; pointer-events: none; }
+#quest { left: 8px; bottom: 8px; padding: 5px 7px; display: flex; align-items: center; gap: 4px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; max-width: 118px; line-height: 1.2; pointer-events: none; }
 #testtag { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 1px 5px; font-size: 6px; font-weight: 600; color: #fff4d6; background: #a8321e; border: 1px solid #20180f; box-shadow: inset 0 0 0 1px #d8604a; text-shadow: 0 1px 0 #20180f; pointer-events: none; }
 #quest .check { flex: none; width: 6px; height: 6px; background: #f4dcaa; border: 1px solid #20180f; }
 
@@ -169,7 +172,7 @@ html, body {
 @keyframes tipin { from { opacity: 0; transform: translateY(2px); } }
 
 /* Zug beenden */
-#endturn { right: 4px; bottom: 6px; padding: 4px 7px 4px 4px; display: flex !important; align-items: center; gap: 3px; color: #fff4d6 !important; font-weight: 600; text-shadow: 0 1px 0 #20180f; }
+#endturn { right: 8px; bottom: 8px; padding: 4px 7px 4px 4px; display: flex !important; align-items: center; gap: 3px; color: #fff4d6 !important; font-weight: 600; text-shadow: 0 1px 0 #20180f; }
 #endturn:disabled { opacity: .5; }
 #endturn:active:not(:disabled) { transform: translateY(1px); }
 
@@ -682,10 +685,10 @@ html, body {
 #modal .pace .btn { margin: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 #modal .pace .btn i { font-style: normal; font-size: 5px; opacity: .8; }
 #hofpanel .pl .good { color: #2e6a22; font-weight: 600; }
-#hofbtns { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; align-items: center; }
+#hofbtns { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; }
 #hofbtns .pbtn { justify-content: center; gap: 3px; }
 #hofbtns .rbtn:active, #hofbtns .pbtn:active { transform: translateY(1px); }
-#hofgoal { left: 4px; bottom: 6px; max-width: 150px; padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; line-height: 1.25; font-size: 7px; pointer-events: none; }
+#hofgoal { left: 8px; bottom: 8px; max-width: 150px; padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; color: #fff4d6; font-weight: 600; text-shadow: 0 1px 0 #20180f; line-height: 1.25; font-size: 7px; pointer-events: none; }
 #hofgoal .gl { font-size: 6px; color: #ffe9b8; font-weight: 400; }
 #hofgoal .rw { display: flex; align-items: center; gap: 2px; font-size: 7px; }
 #hofplace { left: 50%; top: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 6px; color: #fff4d6; text-shadow: 0 1px 0 #20180f; font-size: 7px; line-height: 1.3; }

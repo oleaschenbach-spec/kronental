@@ -26,6 +26,7 @@ export const PRESETS = [
   { id: 'ewig', name: 'Ewiges Tal', text: 'ohne Ende', icon: 'ruhm', rules: { end: 'endless', tal: true, seasons: true, castles: true } },
 ];
 const ZOOM_MAX = 3; // stärkste Vergrößerung des Spielfelds
+const IPAD_STATUS_BAR = 32; // Höhe der Statusleiste auf dem iPad (Browser-Pixel), wenn sie über dem Spiel liegt
 
 // Name jedes Spielstand-Platzes (Klassisch, Experimentell, Allein im Tal)
 export const SLOT_NAME = { classic: 'Klassisch', exp: 'Experimentell', solo: 'Allein im Tal', online: 'Online', tut: 'Lernpartie' };
@@ -58,6 +59,10 @@ export class App {
 
     this.fit();
     addEventListener('resize', () => this.fit());
+    // iPad: Beim Start und nach dem Drehen stimmen die Maße manchmal erst etwas später
+    addEventListener('orientationchange', () => setTimeout(() => this.fit(), 300));
+    window.visualViewport?.addEventListener('resize', () => this.fit());
+    setTimeout(() => this.fit(), 500);
     this.setupInput();
     const loop = t => { this.world.frame(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
@@ -227,15 +232,39 @@ export class App {
   }
 
   // ---------- Bildschirmgröße ----------
+  // Rand, den das Gerät verdeckt (in Browser-Pixeln). Seit iPadOS 26 liegt die Statusleiste
+  // (Uhrzeit, Datum) bei Apps vom Home-Bildschirm über der Seite, meldet aber oft keinen Rand.
+  // Dann rechnen wir selbst mit ihrer Höhe.
+  safeInsets() {
+    let probe = document.getElementById('safeprobe');
+    if (!probe) {
+      probe = document.createElement('div');
+      probe.id = 'safeprobe';
+      document.body.appendChild(probe);
+    }
+    const cs = getComputedStyle(probe), px = k => parseFloat(cs[k]) || 0;
+    const ins = { t: px('paddingTop'), r: px('paddingRight'), b: px('paddingBottom'), l: px('paddingLeft') };
+    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    const ipad = navigator.maxTouchPoints > 1 && /iPad|Macintosh/.test(navigator.userAgent);
+    const full = Math.abs(innerHeight - (innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height))) < 2;
+    if (standalone && ipad && full && ins.t < 1) ins.t = IPAD_STATUS_BAR;
+    return ins;
+  }
   fit() {
     const dpr = window.devicePixelRatio || 1;
-    const s0 = Math.min(innerWidth / MAP_W, innerHeight / MAP_H);
+    // Das Spiel liegt im freien Bereich unter der Statusleiste
+    const ins = this.safeInsets(), VW = innerWidth - ins.l - ins.r, VH = innerHeight - ins.t;
+    const s0 = Math.min(VW / MAP_W, VH / MAP_H);
     // Möglichst ganze Geräte-Pixel pro Pixel, damit die Pixel-Art scharf bleibt;
     // würde das zu viel Platz verschenken, nehmen wir Viertel-Schritte.
     let s = Math.floor(s0 * dpr) / dpr;
     if (s < s0 * 0.8) s = Math.floor(s0 * 4) / 4;
     if (s0 < 1) s = s0;
-    const w = Math.ceil(innerWidth / s), h = Math.ceil(innerHeight / s);
+    const w = Math.ceil(VW / s), h = Math.ceil(VH / s);
+    const scr = document.getElementById('screen');
+    scr.style.left = `${ins.l}px`;
+    scr.style.top = `${ins.t}px`;
+    this.ox = ins.l; this.oy = ins.t;
     if (this.s === s && this.w === w && this.h === h) return;
     this.s = s; this.w = w; this.h = h;
     const ui = document.getElementById('ui');
@@ -320,7 +349,7 @@ export class App {
     document.addEventListener('pointerdown', () => { this.lastPointer = performance.now(); }, true);
 
     cv.addEventListener('pointerdown', e => {
-      const p = { x: e.clientX, y: e.clientY };
+      const p = { x: (e.clientX - this.ox), y: (e.clientY - this.oy) };
       pts.set(e.pointerId, p);
       try { cv.setPointerCapture(e.pointerId); } catch { /* egal */ }
       if (pts.size === 1) { down = p; pan = startPan(p); pinch = null; }
@@ -328,7 +357,7 @@ export class App {
     });
     cv.addEventListener('pointermove', e => {
       if (pts.has(e.pointerId)) {
-        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        pts.set(e.pointerId, { x: (e.clientX - this.ox), y: (e.clientY - this.oy) });
         if (pinch && pts.size >= 2) {
           const now = pinchState(), f = pinch.from;
           const nz = f.z * now.d / pinch.d;
@@ -337,14 +366,14 @@ export class App {
           return;
         }
         if (pan && this.canPan() && this.canZoom()) {
-          if (!pan.on && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 8) pan.on = true;
-          if (pan.on) { this.setZoom(this.zoom.z, pan.zx + e.clientX - pan.x, pan.zy + e.clientY - pan.y); return; }
+          if (!pan.on && Math.hypot((e.clientX - this.ox) - pan.x, (e.clientY - this.oy) - pan.y) > 8) pan.on = true;
+          if (pan.on) { this.setZoom(this.zoom.z, pan.zx + (e.clientX - this.ox) - pan.x, pan.zy + (e.clientY - this.oy) - pan.y); return; }
         }
         if (e.pointerType !== 'mouse') return;
       }
       // Mit der Maus: Info-Fenster erscheint beim Darüberfahren (auf dem iPad durch Antippen)
       if (e.pointerType !== 'mouse' || e.buttons || !this.canInspect()) return;
-      const cell = this.world.cellAt(...this.toWorld(e.clientX, e.clientY));
+      const cell = this.world.cellAt(...this.toWorld((e.clientX - this.ox), (e.clientY - this.oy)));
       const k = cell && G.key(...cell);
       if (k === this.hud.tileAt) return;
       if (cell && (this.g.players[this.viewIdx].grid[k] || !this.world.inArea(...cell))) this.hud.tileInfo(...cell);
@@ -365,10 +394,10 @@ export class App {
     };
     cv.addEventListener('pointerup', e => {
       if (!lift(e)) return;
-      const tap = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 12 && !(pan && pan.on);
+      const tap = down && Math.hypot((e.clientX - this.ox) - down.x, (e.clientY - this.oy) - down.y) <= 12 && !(pan && pan.on);
       down = null; pan = null;
       if (!tap) return;
-      const cell = this.world.cellAt(...this.toWorld(e.clientX, e.clientY));
+      const cell = this.world.cellAt(...this.toWorld((e.clientX - this.ox), (e.clientY - this.oy)));
       if (cell) this.onTile(...cell, e.pointerType === 'mouse');
       else if (this.screen === 'hof') this.hof.onTile(-1, -1);
       else { this.hud.hideTileInfo(); if (this.mode) this.hud.toast('Tippe auf ein leuchtendes Feld.'); }
@@ -378,7 +407,7 @@ export class App {
     cv.addEventListener('wheel', e => {
       if (!this.canZoom()) return;
       e.preventDefault();
-      this.zoomAt(e.clientX, e.clientY, this.zoom.z * Math.exp(-e.deltaY * 0.0015));
+      this.zoomAt((e.clientX - this.ox), (e.clientY - this.oy), this.zoom.z * Math.exp(-e.deltaY * 0.0015));
     }, { passive: false });
   }
 
