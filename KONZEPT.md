@@ -494,6 +494,25 @@ Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werks
 
 ---
 
+## 12o. Online-Speicher für den Fürstenhof (Dezember 2026)
+
+*Wunsch des Nutzers:* auf allen eigenen Geräten derselbe Fürstenhof. Die Kartenpartien bleiben pro Gerät.
+
+- **Dienst:** Firebase (Google), kostenloser Tarif. Anmeldung mit E-Mail und Passwort (Authentication), der Spielstand liegt als ein Dokument `hof/<uid>` in Firestore (Felder `data` = Spielstand als Text, `t` = Zeitpunkt, `dev` = Gerät). Der Code nutzt nur die REST-Schnittstellen, ohne Zusatzpaket (`src/net/cloud.js`). Die Zugangsdaten stehen in `src/net/cloudconfig.js`. Sind sie leer, gibt es den Knopf nicht.
+- **Regeln in Firestore** (jeder sieht nur seinen eigenen Stand):
+  ```
+  rules_version = '2';
+  service cloud.firestore {
+    match /databases/{database}/documents {
+      match /hof/{uid} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+  ```
+- **Abgleich:** Der Spielstand liegt weiter im Browser, online liegt eine Kopie. Der neuere Stand gewinnt. Hochgeladen wird höchstens einmal pro Minute, beim Verlassen und beim Schließen der App sofort. Beim Öffnen des Fürstenhofs wird der neueste Stand geholt. Kommt die App zurück und hat ein anderes Gerät inzwischen weitergespielt, lädt sie diesen Stand.
+- **Erste Anmeldung:** Liegt auf dem Gerät und online je ein Fürstenhof, wählt man, welcher bleibt.
+
 ## 13. Offene Fragen (für die nächste Runde)
 
 1. ~~Koop oder gegeneinander?~~ → **gegeneinander** (entschieden)
