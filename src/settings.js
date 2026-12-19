@@ -126,9 +126,13 @@ export function loadHof(valid) {
     return null;
   }
 }
-export function saveHof(h) {
-  try { localStorage.setItem(KEY_HOF, JSON.stringify(h)); } catch { /* Speicher voll oder gesperrt */ }
+// Zeitpunkt des letzten Speicherns (für den Online-Speicher: der neuere Stand gewinnt)
+const KEY_HOF_T = storeKey('kronental.hofT');
+export function saveHof(h, t = Date.now()) {
+  try { localStorage.setItem(KEY_HOF, JSON.stringify(h)); localStorage.setItem(KEY_HOF_T, String(t)); } catch { /* Speicher voll oder gesperrt */ }
+  return t;
 }
+export function hofTime() { return Number(localStorage.getItem(KEY_HOF_T) || 0); }
 export function clearHof() {
-  try { localStorage.removeItem(KEY_HOF); } catch { /* egal */ }
+  try { localStorage.removeItem(KEY_HOF); localStorage.setItem(KEY_HOF_T, String(Date.now())); } catch { /* egal */ }
 }

@@ -69,7 +69,7 @@ export class App {
     requestAnimationFrame(loop);
     // Wird die App auf dem iPad weggewischt, sofort speichern
     // Kommt sie zurück, verbindet sich eine Online-Partie sofort neu
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); else { this.net?.wake(); this.checkUpdate(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); else { this.net?.wake(); this.checkUpdate(); this.hof.wake(); } });
     addEventListener('pagehide', () => this.saveNow());
 
     this.showTitle(false);
@@ -231,7 +231,7 @@ export class App {
   saveNow() {
     clearTimeout(this.saveTimer);
     if (this.screen === 'game' && this.g) saveGame(this.g);
-    if (this.screen === 'hof') this.hof.save();
+    if (this.screen === 'hof') this.hof.save(true);
   }
 
   setName(i, value) {

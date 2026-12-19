@@ -11,7 +11,8 @@ import { CARDS } from '../data/cards.js';
 import { C } from '../render/world.js';
 import { cardArtUrl, roundButtonUrl, clockUrl, handUrl } from './uiart.js';
 import { img, ic, head, plankBtn, medal } from './hud.js';
-import { loadHof, saveHof, clearHof } from '../settings.js';
+import { loadHof, saveHof, clearHof, hofTime } from '../settings.js';
+import { cloudOn, account, signIn, signOut, pull, push, deviceId } from '../net/cloud.js';
 import { MiniGame, GAMES, MG_W, MG_H, starUrl } from './minigame.js';
 import { lessonPages, lessonEnd } from './hofcoach.js';
 import { cartScene, stormUrl } from '../pixel/hof.js';
@@ -64,6 +65,8 @@ const UI = `
 `;
 
 const c0 = (h, k) => h.grid[k]?.type;
+const subOf = h => `${dayName(h)}, Jahr ${H.yearOf(h.day)} · ${H.population(h)} Einwohner · ${num(h.taler)} Taler`;
+const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 
 export class HofScreen {
   constructor(app) {
@@ -85,16 +88,23 @@ export class HofScreen {
   // ---------- Startbild ----------
   savedInfo() {
     const h = H.loadable(loadHof(x => !!x));
-    return h ? { h, sub: `${dayName(h)}, Jahr ${H.yearOf(h.day)} · ${H.population(h)} Einwohner · ${num(h.taler)} Taler` } : null;
+    return h ? { h, sub: subOf(h) } : null;
   }
-  startModal() {
-    const info = this.savedInfo(), W = 168;
+  startModal(synced) {
+    // Mit Online-Speicher: erst den neuesten Stand holen, dann das Fenster zeigen
+    if (!synced && cloudOn() && account()) {
+      this.hud.openModal(`${head('Der Fürstenhof', 'krone')}<div class="mtext center">${ic('wolke')} Hole deinen Spielstand ...</div>`, 'narrow');
+      this.syncDown().finally(() => { if (this.app.screen === 'title') this.startModal(true); });
+      return;
+    }
+    const info = this.savedInfo(), W = 168, acc = cloudOn() && account();
     this.hud.openModal(`
       ${head('Der Fürstenhof', 'krone')}
       <div class="mtext">Dein eigenes kleines Tal, ganz ohne Gegner. Führe es Tag für Tag: Verteile deine Einwohner, lass sie ernten und tragen, mach in Werkstätten Brot, Möbel oder Schmuck daraus, verkaufe mit dem Marktkarren und kaufe im Laden neues Land und Gebäude. Ein Tag dauert etwa 5 Minuten, und die Zeit läuft nur, solange du spielst.</div>
       <div class="mlist">
         ${info ? plankBtn('hofcont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>${info.sub}</small></span>`, 31, 'big') : ''}
         ${plankBtn('hofnew', W, 30, info ? 'wood' : 'royal', `${medal('laden')}<span>Neu beginnen<small>Eine kleine Lichtung im Frühling</small></span>`, 32, 'big')}
+        ${cloudOn() ? plankBtn('hofcloud', W, 30, 'wood', `${medal('wolke')}<span>Online-Speicher<small>${acc ? `Angemeldet: ${esc(acc.email)}` : 'Auf allen Geräten gleich spielen'}</small></span>`, 33, 'big') : ''}
       </div>
       <div class="mbtns">${plankBtn('tplay', 72, 22, 'wood', '<span>Zurück</span>', 16)}</div>`, 'narrow');
   }
@@ -142,7 +152,7 @@ export class HofScreen {
   }
   leave() {
     if (!this.h) return;
-    this.save();
+    this.save(true);
     clearInterval(this.timer);
     this.timer = null;
     this.h = null;
@@ -179,7 +189,96 @@ export class HofScreen {
     const z = Math.min(2, Math.max(1, Math.min(app.w, app.h) / (C * 9)));
     app.setZoom(z, app.w * s / 2 - wx * z, app.h * s / 2 - wy * z);
   }
-  save() { if (this.h) saveHof(this.h); }
+  save(now) {
+    if (!this.h) return;
+    saveHof(this.h);
+    this.syncUp(now);
+  }
+
+  // ---------- Online-Speicher (src/net/cloud.js) ----------
+  // Hochladen höchstens einmal pro Minute, beim Verlassen und Schließen sofort
+  syncUp(now) {
+    if (!cloudOn() || !account()) return;
+    const t = hofTime();
+    if (t <= (this.pushedT || 0) || this.pushing) return;
+    if (!now && Date.now() - (this.pushAt || 0) < 60000) return;
+    this.pushAt = Date.now(); this.pushing = true;
+    const h = loadHof(x => !!x);
+    if (!h) { this.pushing = false; return; }
+    push(h, t).then(ok => { if (ok) this.pushedT = t; }).catch(() => {}).finally(() => { this.pushing = false; });
+  }
+  // Neueren Stand aus dem Online-Speicher übernehmen. Gibt true zurück, wenn etwas übernommen wurde.
+  async syncDown() {
+    try {
+      const c = await pull();
+      if (!c || !H.loadable(c.h) || c.t <= hofTime()) return false;
+      saveHof(c.h, c.t);
+      this.pushedT = c.t;
+      return true;
+    } catch { return false; }
+  }
+  // Die App kommt zurück: Hat ein anderes Gerät inzwischen weitergespielt?
+  async wake() {
+    if (!cloudOn() || !account() || this.app.screen !== 'hof' || this.ending) return;
+    let c;
+    try { c = await pull(); } catch { return; }
+    if (!c || c.dev === deviceId() || c.t <= hofTime() || this.app.screen !== 'hof') return;
+    const h = H.loadable(c.h);
+    if (!h) return;
+    saveHof(c.h, c.t);
+    this.pushedT = c.t;
+    this.hud.closeModal();
+    this.game?.stop?.();
+    this.enter(h, false);
+    setTimeout(() => this.hud.toast('Spielstand vom anderen Gerät geladen'), 1200);
+  }
+  cloudModal(err = '', email = '') {
+    const acc = account();
+    if (acc) {
+      this.hud.openModal(`
+        ${head('Online-Speicher', 'wolke')}
+        <div class="mtext">Angemeldet als <b>${esc(acc.email)}</b>. Dein Fürstenhof wird von selbst online gesichert. Melde dich auf deinen anderen Geräten mit derselben E-Mail an, dann spielst du dort genau hier weiter.</div>
+        ${err ? `<div class="cloudmsg">${err}</div>` : ''}
+        <div class="mbtns">${plankBtn('hofcloudout', 80, 22, 'wood', '<span>Abmelden</span>', 42)}${plankBtn('phof', 72, 22, 'royal', '<span>Fertig</span>', 43)}</div>`, 'narrow');
+      return;
+    }
+    this.hud.openModal(`
+      ${head('Online-Speicher', 'wolke')}
+      <div class="mtext">Melde dich auf allen deinen Geräten mit derselben E-Mail an. Dann ist dein Fürstenhof überall gleich. Beim ersten Mal tippst du „Neues Konto“.</div>
+      <div class="cloudform">
+        <label>E-Mail<input id="cloudmail" type="email" value="${esc(email)}" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        <label>Passwort (mindestens 6 Zeichen)<input id="cloudpw" type="password" autocomplete="current-password"></label>
+      </div>
+      <div class="cloudmsg${err ? '' : ' hidden'}" id="cloudmsg">${err}</div>
+      <div class="mbtns">${plankBtn('phof', 64, 22, 'wood', '<span>Zurück</span>', 44)}${plankBtn('hofcloudnew', 80, 22, 'wood', '<span>Neues Konto</span>', 45)}${plankBtn('hofcloudin', 76, 22, 'royal', '<span>Anmelden</span>', 46)}</div>`, 'narrow');
+  }
+  async cloudLogin(create) {
+    const mail = document.getElementById('cloudmail')?.value || '', pw = document.getElementById('cloudpw')?.value || '';
+    const msg = document.getElementById('cloudmsg');
+    if (msg) { msg.textContent = 'Einen Moment ...'; msg.classList.remove('hidden'); }
+    try {
+      await signIn(mail, pw, create);
+    } catch (e) { this.app.sfx.play('nope'); this.cloudModal(e.message, mail); return; }
+    // Erster Abgleich: Gibt es auf beiden Seiten einen Stand, entscheidest du
+    let c = null;
+    try { c = await pull(); } catch { /* dann eben später */ }
+    const local = this.savedInfo(), online = c && H.loadable(c.h);
+    if (local && online) { this.cloudPick = c; this.pickModal(local, online); return; }
+    if (online) { saveHof(c.h, c.t); this.pushedT = c.t; }
+    else if (local) { const t = saveHof(local.h); this.pushedT = 0; await push(local.h, t).then(ok => { if (ok) this.pushedT = t; }).catch(() => {}); }
+    this.app.sfx.play('find');
+    this.cloudModal();
+  }
+  pickModal(local, online) {
+    const W = 168;
+    this.hud.openModal(`
+      ${head('Welcher Fürstenhof?', 'wolke')}
+      <div class="mtext">Auf diesem Gerät und online liegt je ein Fürstenhof. Welchen willst du behalten? Der andere wird überschrieben.</div>
+      <div class="mlist">
+        ${plankBtn('hofkeepcloud', W, 30, 'royal', `${medal('wolke')}<span>Online<small>${subOf(online)}</small></span>`, 47, 'big')}
+        ${plankBtn('hofkeeplocal', W, 30, 'wood', `${medal('haus')}<span>Dieses Gerät<small>${local.sub}</small></span>`, 48, 'big')}
+      </div>`, 'narrow');
+  }
 
   // ---------- Begrüßung ----------
   welcome() {
@@ -980,6 +1079,17 @@ export class HofScreen {
   action(act, d) {
     const h = this.h, hud = this.hud, app = this.app;
     switch (act) {
+      case 'hofcloud': this.cloudModal(); break;
+      case 'hofcloudin': this.cloudLogin(false); break;
+      case 'hofcloudnew': this.cloudLogin(true); break;
+      case 'hofcloudout': signOut(); this.pushedT = 0; this.cloudModal(); break;
+      case 'hofkeepcloud': { const c = this.cloudPick; if (c) { saveHof(c.h, c.t); this.pushedT = c.t; } this.cloudPick = null; app.sfx.play('find'); this.cloudModal(); break; }
+      case 'hofkeeplocal': {
+        this.cloudPick = null;
+        const l = this.savedInfo();
+        if (l) { const t = saveHof(l.h); push(l.h, t).then(ok => { if (ok) this.pushedT = t; }).catch(() => {}); }
+        app.sfx.play('find'); this.cloudModal(); break;
+      }
       case 'hofcont': { const s = this.savedInfo(); if (s) this.enter(s.h, false); break; }
       case 'hofnew':
         if (this.savedInfo()) this.confirmNewModal(!!h);

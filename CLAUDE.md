@@ -22,7 +22,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/update.js`: Knopf „Aktualisieren“ (Einstellungen, Spielmenü, Startbild). Jede gebaute Version hat eine Kennung (`__BUILD__`, gesetzt in `vite.config.js`) und `version.json`. Die App vergleicht beides beim Start und beim Zurückkehren und lädt auf Knopfdruck frisch (Offline-Speicher leeren, Spielstände bleiben).
 - `src/audio/sound.js`: alle Klänge und die Musik, im Code erzeugt (keine Tondateien).
 - `src/ui/coach.js`: die Schritte der Lernpartie. `src/data/medals.js`: die Erfolge (Medaillen).
-- `src/net/`: Online mit Raumcode (MQTT, siehe KONZEPT.md 12l).
+- `src/net/`: Online mit Raumcode (MQTT, siehe KONZEPT.md 12l). `src/net/cloud.js` und `cloudconfig.js`: Online-Speicher für den Fürstenhof (Firebase, siehe KONZEPT.md 12o).
 - Der Fürstenhof (eigener Incremental-Modus, Konzept in [INCREMENTAL.md](INCREMENTAL.md)): Regeln `src/logic/hof.js`, Daten `src/data/hof.js`, Bildschirm `src/ui/hof.js`, Minispiele fürs Mithelfen `src/ui/minigame.js`, Symbole `src/pixel/hof.js`, Werkstätten, Waren und laufende Einwohner `src/pixel/werk.js`, eigener Spielstand `kronental.hof`. Ändert sich der Aufbau des Spielstands, `HOF_VERSION` erhöhen und alte Stände in `loadable()` umwandeln. Warenketten, Träger, Essen und Werkzeug stehen in INCREMENTAL.md, Abschnitt 4b. Ränge und Aufträge des Königs, Marktpreise, Ereignisse und Verwalter stehen in Abschnitt 6b, die Gebäudebilder je Ausbaustufe zeichnet `src/pixel/stufen.js`, die Träger-Lernpartie steht in `src/ui/hofcoach.js`.
 - `src/ui/hud.js`, `src/ui/uiart.js`, `src/style.css`: Holz-Oberfläche und Fenster.
 - `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
