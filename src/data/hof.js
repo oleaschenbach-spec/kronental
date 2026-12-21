@@ -152,6 +152,8 @@ export const SHOP = [
     text: 'Je Stufe zieht jede Nacht 1 Einwohner mehr zu, und der König zahlt 20 % mehr für seine Wünsche. Nur einmal, bis Stufe 5.' },
   { id: 'kathedrale', tab: 'bau', kind: 'building', card: 'kathedrale', name: 'Kathedrale', cost: { taler: 0 }, add: 0, need: 0, rank: 5, max: 1,
     text: 'Dein großes Werk! Alle arbeiten 10 % schneller, und jede Nacht ziehen 2 Einwohner mehr zu. Du hast sie schon bezahlt, such nur noch einen Platz aus.' },
+  { id: 'schreibstube', tab: 'bau', kind: 'building', card: 'bibliothek', name: 'Schreibstube', cost: { taler: 150, holz: 15, bretter: 10 }, add: 1, need: 350, max: 1, grow: true,
+    text: 'Gelehrte schreiben auf, was dein Tal lernt: Jede Nacht gibt es Wissen (je Stufe 2). Mit Wissen schaltest du im Fähigkeitenbaum neue Gebäude frei, ohne Taler. Nur einmal, bis Stufe 5.' },
   werk('baeckerei', 'Bäckerei', 60, { holz: 15, lehm: 10 }, 120, `Brot macht satt: ${FOOD_TEMPO.brot} % Tempo statt ${FOOD_TEMPO.getreide} %.`),
   werk('toepferei', 'Töpferei', 50, { holz: 10, lehm: 15 }, 120, 'Geschirr verkauft sich gut.'),
   werk('tischlerei', 'Tischlerei', 80, { holz: 20, bretter: 5 }, 200, 'Holzwerkzeug macht schneller, Möbel bringen Taler.'),
@@ -166,6 +168,27 @@ export const SHOP = [
   werk('goldschmiede', 'Goldschmiede', 220, { ziegel: 10, eisen: 5 }, 900, 'Schmuck ist die teuerste Ware.'),
 ];
 export const shopItem = id => SHOP.find(s => s.id === id);
+
+// ---------- Fähigkeitenbaum (Wunsch des Nutzers) ----------
+// Alles im Laden mit need > 0 (außer Geschenken des Königs) muss erst im Baum freigeschaltet werden.
+// Das geht mit Talern oder mit Wissen (aus der Schreibstube). Jeder Ast ist eine Kette: erst das Vorige, dann das Nächste.
+export const TECH_FREE = new Set(['land_holz', 'land_getreide', 'road', 'settlement']);
+export const TECH_BRANCHES = [['land', 'Land', 'korb'], ['bau', 'Bauen', 'stufe'], ['werk', 'Handwerk', 'arbeiter']];
+export const isTech = it => !TECH_FREE.has(it.id) && !it.rank && it.id !== 'kathedrale';
+export const techCost = it => ({ taler: Math.max(10, Math.round(it.cost.taler * 0.6 / 5) * 5), wissen: Math.max(2, Math.ceil(it.cost.taler / 20)) });
+// Kette je Ast, sortiert nach need (und Reihenfolge im Laden)
+export const TECH_TREE = TECH_BRANCHES.map(([tab]) => SHOP.filter(it => it.tab === tab || (tab === 'bau' && it.tab === 'orte')).filter(isTech)
+  .map((it, i) => [it, i]).sort((a, b) => a[0].need - b[0].need || a[1] - b[1]).map(([it]) => it));
+export const techBefore = it => { for (const chain of TECH_TREE) { const i = chain.indexOf(it); if (i > 0) return chain[i - 1]; } return null; };
+export const WISSEN = 2;  // Wissen je Stufe der Schreibstube und Nacht
+
+// ---------- Talente der Einwohner (Wunsch des Nutzers) ----------
+// Jeder bringt ein Talent mit (1 Stern in dieser Arbeit) und lernt durch Arbeit dazu (Sterne bei XP_STEPS Arbeitsminuten).
+// Höchstens 3 Sterne, jeder Stern bringt TALENT_TEMPO Prozent mehr Tempo bei dieser Arbeit.
+export const TALENTS = ['holz', 'getreide', 'lehm', 'wolle', 'erz', 'gold', 'werk', 'carry'];
+export const TALENT_NAME = { holz: 'Holzfäller', getreide: 'Bauer', lehm: 'Lehmstecher', wolle: 'Schäfer', erz: 'Bergmann', gold: 'Goldwäscher', werk: 'Handwerker', carry: 'Läufer' };
+export const TALENT_TEMPO = 5;
+export const XP_STEPS = [1800, 6000, 15000];
 export const TABS = [['land', 'Land'], ['orte', 'Orte'], ['bau', 'Gebäude'], ['werk', 'Werkstätten']];
 // Aus einer Siedlung wird eine Stadt
 // Große Gebäude, die es erst mit einem Rang gibt

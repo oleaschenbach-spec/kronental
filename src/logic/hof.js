@@ -27,10 +27,11 @@ import {
   FOODS, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUPS, NAMES, CITY_COST, LEVEL_STUFF,
   MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, RANKS, WISH_FROM, WISH_DAYS, WISH_PAUSE, WISH_PAY, CARRY_PLUS,
   SAT, SAT_DROP, SAT_MIN, SAT_BACK, TREND, SEASON_PRICE, EVENT_FROM, CHEER_DAYS, CHEER_TEMPO, ILL_TEMPO, MUD,
+  isTech, techCost, techBefore, WISSEN, TALENTS, TALENT_TEMPO, XP_STEPS,
 } from '../data/hof.js';
 
 export const GRID = 12;
-export const HOF_VERSION = 4;
+export const HOF_VERSION = 5;
 export const key = (x, y) => `${x},${y}`;
 export const unkey = k => k.split(',').map(Number);
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -51,6 +52,8 @@ const fresh4 = () => ({
   event: null, lastEvent: null,  // Ereignis von heute
   cheer: 0,                      // so viele Tage hält die gute Laune vom Dorffest noch
   berta: false, konrad: false,   // Verwalter eingeschaltet?
+  tech: {},                      // im Fähigkeitenbaum freigeschaltet: { Laden-Eintrag: true }
+  wissen: 0,                     // Wissen aus der Schreibstube
 });
 const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
 
@@ -96,11 +99,22 @@ export function createHof() {
 export function loadable(h) {
   if (!h || !h.grid || typeof h.grid !== 'object' || !h.res || typeof h.taler !== 'number') return null;
   if (h.v === HOF_VERSION) return Array.isArray(h.folk) ? h : null;
+  let n = null;
   // Fassung 3 (Werkstätten und Träger): es kommen nur Felder dazu
-  if (h.v === 3) return Array.isArray(h.folk) ? { ...fresh4(), ...h, v: HOF_VERSION, nextWish: h.day + 2, news: 4 } : null;
-  if (h.v === 1) return fromV2(fromV1(h));
-  if (h.v === 2) return fromV2(h);
-  return null;
+  if (h.v === 4) n = Array.isArray(h.folk) ? h : null;
+  else if (h.v === 3) n = Array.isArray(h.folk) ? { ...fresh4(), ...h, nextWish: h.day + 2, news: 4 } : null;
+  else if (h.v === 1) n = fromV2(fromV1(h));
+  else if (h.v === 2) n = fromV2(h);
+  return n && toV5(n);
+}
+// Fassung 4 -> 5: Fähigkeitenbaum und Talente. Was schon im Laden war, bleibt freigeschaltet.
+function toV5(h) {
+  h.v = HOF_VERSION;
+  h.tech ||= {};
+  for (const it of SHOP) if (isTech(it) && (h.earned >= (it.need || 0) || h.bought[it.id])) h.tech[it.id] = true;
+  h.wissen ||= 0;
+  for (const f of h.folk) { f.talent ||= talentFor(h, f.id); f.xp ||= {}; }
+  return h;
 }
 // Fassung 1 (Echtzeit): Gebautes bleibt stehen, Zahlen werden kleiner, die Zeit beginnt am ersten Frühlingsmorgen
 function fromV1(h) {
@@ -167,7 +181,7 @@ export const freePeople = h => freeFolk(h).length;
 export const workersAt = (h, k) => h.folk.filter(f => (f.job === 'both' || f.job === 'work') && f.at === k);
 export const carriersOf = (h, k) => h.folk.filter(f => f.job === 'carry' && (f.at === k || f.to === k));
 export const hungryPeople = h => h.folk.filter(f => f.food === 'hunger').length;
-const level = (h, id) => buildings(h, id)[0]?.lvl || 0;
+export const level = (h, id) => buildings(h, id)[0]?.lvl || 0;
 export const proud = h => buildings(h, 'denkmal').length > 0;
 export const nameOf = f => NAMES[f.n % NAMES.length] + (f.n >= NAMES.length ? ` ${['II', 'III', 'IV', 'V'][Math.min(3, Math.floor(f.n / NAMES.length) - 1)]}` : '');
 export function cap(h) {
@@ -286,9 +300,24 @@ export function pathOf(h, a, b) {
 }
 
 // ---------- Einwohner ----------
+// Talent eines neuen Einwohners: ergibt sich aus der Nummer (gleich auf allen Geräten)
+function talentFor(h, id) {
+  let x = ((h.seed || 7) ^ (id * 2654435761)) >>> 0;
+  x = Math.imul(x ^ (x >>> 15), 2246822507) >>> 0;
+  return TALENTS[((x ^ (x >>> 13)) >>> 0) % TALENTS.length];
+}
+// Welche Arbeit macht jemand gerade (für Talente)? 'holz' … 'gold', 'werk' oder 'carry'
+export function workKind(h, f) {
+  if (!f.job) return null;
+  if (f.job === 'carry') return 'carry';
+  const c = h.grid[f.at];
+  return c?.type === 'land' ? c.res : c ? 'werk' : null;
+}
+export const starsIn = (f, kind) => Math.min(3, (f.talent === kind ? 1 : 0) + XP_STEPS.filter(m => (f.xp?.[kind] || 0) >= m).length);
+export const starsNow = (h, f) => { const k = workKind(h, f); return k ? starsIn(f, k) : 0; };
 function addFolk(h) {
   const id = h.nextId++;
-  const f = { id, n: id, job: null, at: null, to: null, food: 'getreide', tool: null, s: null, p: 0, batch: 0, bm: 0, load: {}, here: null, go: null, t: null, len: null, why: null };
+  const f = { id, n: id, talent: talentFor(h, id), xp: {}, job: null, at: null, to: null, food: 'getreide', tool: null, s: null, p: 0, batch: 0, bm: 0, load: {}, here: null, go: null, t: null, len: null, why: null };
   h.folk.push(f);
   return f;
 }
@@ -298,7 +327,7 @@ export const groupOf = (h, f) => (f.job === 'carry' ? 'carry' : f.job && isShop(
 export const tempoAll = h => [
   ['Königsstatue', proud(h) ? STATUE_TEMPO : 0], ['Badhaus', BATH_TEMPO * level(h, 'badhaus')], ['Kathedrale', level(h, 'kathedrale') ? DOM_TEMPO : 0], ['Dorffest', h.cheer ? CHEER_TEMPO : 0],
 ].filter(t => t[1]);
-export const tempo = (h, f) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + tempoAll(h).reduce((n, t) => n + t[1], 0));
+export const tempo = (h, f) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + TALENT_TEMPO * starsNow(h, f) + tempoAll(h).reduce((n, t) => n + t[1], 0));
 // So viele Körbe nimmt ein Träger auf einmal mit, und so lange dauert ein Feld Weg
 export const carry = h => CARRY + (h.rank >= 3 ? CARRY_PLUS : 0);
 export const walkMin = h => WALK * (h.event?.type === 'sturm' ? MUD : 1);
@@ -339,7 +368,9 @@ const spot = (h, f, k) => (k !== 'store' ? k : storeNear(h, f.at !== 'store' ? f
 export function setWorker(h, x, y, d) {
   const k = key(x, y);
   if (d > 0) {
-    const f = freeFolk(h)[0];
+    // Wer am besten passt (meiste Sterne für diese Arbeit), kommt zuerst
+    const c = h.grid[k], kind = c?.type === 'land' ? c.res : 'werk';
+    const f = [...freeFolk(h)].sort((a, b) => starsIn(b, kind) - starsIn(a, kind))[0];
     if (workersAt(h, k).length >= MAX_WORKERS) return `Mehr als ${MAX_WORKERS} Arbeiter passen hier nicht hin.`;
     if (!f) return 'Alle Einwohner haben schon etwas zu tun. Neue Siedlungen bringen mehr Wohnplätze.';
     // Holt hier schon ein Träger ab, kann der Neue einfach nur arbeiten
@@ -528,6 +559,8 @@ export function tick(h, min) {
   if (work > 0) {
     for (const f of h.folk) {
       if (!f.job) continue;
+      const kind = workKind(h, f);
+      if (kind) { f.xp ||= {}; f.xp[kind] = (f.xp[kind] || 0) + work; }
       let t = work * tempo(h, f) / 100;
       for (let i = 0; t > 1e-9 && i < 200; i++) t = act(h, f, t, out);
     }
@@ -700,6 +733,9 @@ export function endDay(h) {
     h.cart[res] = 0;
     h.mood[res] = Math.max(SAT_MIN, moodOf(h, res) - moodDrop(h, res) * n);
   }
+  // Die Schreibstube bringt Wissen für den Fähigkeitenbaum
+  const wis = WISSEN * level(h, 'schreibstube');
+  if (wis) { h.wissen = (h.wissen || 0) + wis; r.wissen = wis; }
   // Die Preise erholen sich
   for (const res of Object.keys(h.mood)) { h.mood[res] += SAT_BACK; if (h.mood[res] >= 1) delete h.mood[res]; }
   // Räuber: holen sich die Hälfte von allem, was über der Grenze liegt
@@ -968,7 +1004,29 @@ function konradMorning(h) {
 }
 
 // ---------- Laden ----------
-export const unlocked = (h, item) => h.earned >= (item.need || 0) && h.rank >= (item.rank || 0);
+export const visible = (h, item) => h.earned >= (item.need || 0) && h.rank >= (item.rank || 0);
+export const researched = (h, item) => !isTech(item) || !!h.tech?.[item.id];
+export const unlocked = (h, item) => visible(h, item) && researched(h, item);
+// Fähigkeitenbaum: kann man das jetzt freischalten? Gibt den Grund zurück oder null.
+export function techBlock(h, item) {
+  if (researched(h, item)) return 'Schon freigeschaltet.';
+  if (!visible(h, item)) return `Erst ab ${item.need} verdienten Talern.`;
+  const pre = techBefore(item);
+  if (pre && !researched(h, pre)) return `Erst ${pre.name} freischalten.`;
+  return null;
+}
+// Freischalten mit 'taler' oder 'wissen'
+export function research(h, id, how) {
+  const it = shopItem(id);
+  if (!it) return 'Gibt es nicht.';
+  const err = techBlock(h, it);
+  if (err) return err;
+  const c = techCost(it);
+  if (how === 'wissen') { if ((h.wissen || 0) < c.wissen) return 'Nicht genug Wissen.'; h.wissen -= c.wissen; }
+  else { if (h.taler < c.taler) return 'Nicht genug Taler.'; h.taler -= c.taler; }
+  h.tech[id] = true;
+  return null;
+}
 export const soldOut = (h, item) => !!item.max && (h.bought[item.id] || 0) >= item.max;
 // Preis für das nächste Stück (jedes weitere kostet etwas mehr, auf ganze Zahlen gerundet)
 export function price(h, item) {

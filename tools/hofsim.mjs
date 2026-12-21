@@ -5,7 +5,7 @@
 // Aufruf: npm run hofsim   (oder: node tools/hofsim.mjs 4 für 4 Jahre)
 // Beendet sich mit Fehlercode 1, wenn etwas nicht stimmt.
 import * as H from '../src/logic/hof.js';
-import {
+import { techCost,
   SHOP, RES, ALL, GOODS, PRICE, GOALS, RECIPES, LUXURY, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec, RANKS, EVENTS,
   BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS,
 } from '../src/data/hof.js';
@@ -46,6 +46,26 @@ function check() {
 const day = g => { while (g.clock < WORK_TO) H.tick(g, 1); };
 const same = (a, b, what) => { if (a !== b) fail(`${what}: ${a} statt ${b}`); };
 function rules() {
+  // Fähigkeitenbaum: erst freischalten, dann kaufen, und nur der Reihe nach
+  {
+    const g = neu();
+    g.earned = 1000; g.taler = 1000;
+    if (H.unlocked(g, SHOP.find(i => i.id === 'land_lehm'))) fail('Lehm ohne Freischalten im Laden');
+    if (!H.research(g, 'land_wolle', 'taler')) fail('Wolle vor Lehm freigeschaltet');
+    if (H.research(g, 'land_lehm', 'taler')) fail('Lehm nicht freischaltbar');
+    if (!H.unlocked(g, SHOP.find(i => i.id === 'land_lehm'))) fail('Lehm nach Freischalten nicht im Laden');
+    if (!H.research(g, 'land_wolle', 'wissen')) fail('Wolle ohne Wissen freigeschaltet');
+    // Talente: wer lange gleich arbeitet, bekommt Sterne und wird schneller
+    const f = g.folk[0], t0 = H.tempo(g, f);
+    f.xp = { getreide: 99999 }; f.talent = 'holz';
+    same(H.starsNow(g, f), 3, 'Sterne nach langer Arbeit');
+    if (!(H.tempo(g, f) > t0)) fail('Sterne machen nicht schneller');
+    // Alter Spielstand (Fassung 4): Gekauftes bleibt freigeschaltet, alle bekommen ein Talent
+    const old = JSON.parse(JSON.stringify(neu()));
+    old.v = 4; delete old.tech; old.earned = 200; for (const x of old.folk) { delete x.talent; delete x.xp; }
+    const m = H.loadable(old);
+    if (!m || !m.tech.land_lehm || m.tech.land_erz || m.folk.some(x => !x.talent)) fail('Umwandlung Fassung 4');
+  }
   // Ein Einwohner mit Getreide im Bauch: Korb füllen, zum Nachbarort tragen, zurück
   let g = neu();
   day(g);
@@ -153,6 +173,7 @@ const seen = new Set();   // Ereignisse, die vorgekommen sind
 function mess() {
   h = neu();
   Object.assign(h, { taler: 99999, earned: 99999 });
+  for (const it of SHOP) h.tech[it.id] = true;
   for (const it of SHOP) for (let i = 0; i < (it.kind === 'road' ? 3 : it.kind === 'settlement' ? 2 : 1); i++) {
     for (const g of ALL) h.res[g] = 50;
     const spots = H.targets(h, it);
@@ -363,6 +384,13 @@ function assign() {
 const food = (c, it) => !c.getreide || h.res.getreide - c.getreide >= (it?.kind === 'settlement' && H.seasonOf(h.day) < 2 ? H.eatNeed(h) * 2 : foodReserve());
 const ups = () => H.cells(h).filter(([, , c]) => c.type === 'building').map(([x, y, c]) => [x, y, H.upgradeCost(h, x, y), c]).filter(u => u[2] && Object.keys(u[2]).every(g => g === 'taler' || canMake(g)));
 function shop() {
+  // Fähigkeitenbaum: der Computer schaltet frei, was als Nächstes kommt (zuerst mit Wissen, sonst mit Talern)
+  for (const it of SHOP) {
+    if (H.techBlock(h, it)) continue;
+    const c = techCost(it);
+    if (h.wissen >= c.wissen) { H.research(h, it.id, 'wissen'); return true; }
+    if (h.taler >= c.taler * 2 || (h.taler >= c.taler && it.need <= h.earned / 4)) { H.research(h, it.id, 'taler'); return true; }
+  }
   const want = wish()[0];
   const cost = want ? H.price(h, want) : {};
   // Ist das aktuelle Ziel „Stufe 3“, baut der Computer zuerst ein Gebäude aus (wie ein Spieler, der dem Ziel folgt)
