@@ -47,25 +47,13 @@ function check(g) {
 // maxDays: so lange darf eine Partie dauern; endless: Partie endet nie, es wird nur auf Fehler geprüft.
 const RUNS = [
   { name: 'Klassisch', mode: 'classic', games: GAMES },
-  { name: 'Experimentell (ohne Bausteine)', mode: 'exp', games: GAMES },
-  { name: 'Experimentell: Ein Abend (Jahreszeiten, Burgen)', mode: 'exp', rules: { seasons: true, castles: true }, games: GAMES / 2 },
-  { name: 'Experimentell: Drache gemütlich', mode: 'exp', rules: { dragon: 'cozy', castles: true }, games: GAMES / 4 },
-  { name: 'Experimentell: Drache gefährlich', mode: 'exp', rules: { dragon: 'danger', seasons: true }, games: GAMES / 4 },
-  { name: 'Experimentell: Großes Tal (Ruhm 30)', mode: 'exp', rules: { end: 'fame', seasons: true, castles: true }, games: GAMES / 4, maxDays: 600 },
-  { name: 'Experimentell: Tal mit Siegpunkten', mode: 'exp', rules: { tal: true }, games: GAMES / 4 },
-  { name: 'Experimentell: Gemeinsam', mode: 'exp', rules: { coop: true, seasons: true }, games: GAMES / 4, levels: ['medium', 'medium'], coop: true },
   { name: 'Klassisch: Mensch gegen Computer (mittel)', mode: 'classic', rules: { opp: 'medium' }, games: GAMES / 2, levels: ['easy', 'medium'] },
-  { name: 'Allein im Tal (300 Tage, Drache gemütlich)', mode: 'exp', rules: { opp: 'solo', seasons: true, castles: true, dragon: 'cozy' }, games: Math.max(4, GAMES / 20), endless: 300, levels: ['medium'], solo: true },
-  { name: 'Allein im Tal (300 Tage, Drache gefährlich)', mode: 'exp', rules: { opp: 'solo', dragon: 'danger' }, games: Math.max(4, GAMES / 20), endless: 300, levels: ['medium'], solo: true },
-  { name: 'Experimentell: Ewiges Tal (300 Tage)', mode: 'exp', rules: { end: 'endless', seasons: true, castles: true, dragon: 'cozy' }, games: Math.max(4, GAMES / 20), endless: 300, levels: ['medium', 'medium'] },
 ];
 // Stufen gegeneinander: die höhere soll meistens gewinnen
 const DUELS = [
   // Klassisch liegt alles in einer Reihe, da hat der Klügere weniger Spielraum (gemessen: etwa 66 %)
   { name: 'Klassisch: Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.57, mode: 'classic', games: GAMES },
-  { name: 'Mittel gegen Leicht', levels: ['medium', 'easy'], min: 0.6 },
-  // gemessen mit 1000 Partien: etwa 65 %; 200 Partien, damit der Abstand zur Grenze sicher reicht
-  { name: 'Schwer gegen Mittel', levels: ['hard', 'medium'], min: 0.55, games: GAMES },
+  { name: 'Klassisch: Schwer gegen Mittel', levels: ['hard', 'medium'], min: 0.5, mode: 'classic', games: GAMES },
 ];
 
 let failed = false;

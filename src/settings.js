@@ -47,7 +47,7 @@ export function saveSettings(s) {
 // und 'online' (Partie über einen Raumcode, g.online, siehe src/net/netplay.js).
 // Früher gab es nur einen (freie Fläche = heute „Experimentell“).
 // 'tut': die Lernpartie (Klassisch gegen Müllerin Grete, mit Erklärungen, g.tut)
-export const SLOTS = ['classic', 'exp', 'solo', 'online', 'tut'];
+export const SLOTS = ['classic', 'online', 'tut']; // alte Plätze 'exp' und 'solo' (Experimentell, Allein im Tal) gibt es nicht mehr
 export const slotOf = g => (g.online ? 'online' : g.tut ? 'tut' : g.mode === 'exp' && g.opts?.opp === 'solo' ? 'solo' : g.mode || 'classic');
 const saveKey = mode => `${KEY_SAVE}.${mode}`;
 function migrateOldSave() {

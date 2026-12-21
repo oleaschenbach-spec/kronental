@@ -18,7 +18,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/logic/bot.js`: einfacher Computer-Spieler (für die Simulation und die zufällige Spielszene im Startbild).
 - `src/data/cards.js`: alle Karten mit Kosten und Wirkung.
 - `src/app.js`: Startbild, Menüs, Zugablauf (Weitergeben, Tageswechsel, Herold, Bauen, Nachziehen), Speichern/Weiterspielen.
-- `src/settings.js`: Einstellungen, Spielstand und Erfolge im Browser-Speicher (localStorage), ein Spielstand je Platz (`classic`, `exp`, `solo`, `online`, `tut` = Lernpartie). Ändert sich der Aufbau des Spielstands, `SAVE_VERSION` erhöhen.
+- `src/settings.js`: Einstellungen, Spielstand und Erfolge im Browser-Speicher (localStorage), ein Spielstand je Platz (`classic`, `online`, `tut` = Lernpartie). Ändert sich der Aufbau des Spielstands, `SAVE_VERSION` erhöhen.
 - `src/update.js`: Knopf „Aktualisieren“ (Einstellungen, Spielmenü, Startbild). Jede gebaute Version hat eine Kennung (`__BUILD__`, gesetzt in `vite.config.js`) und `version.json`. Die App vergleicht beides beim Start und beim Zurückkehren und lädt auf Knopfdruck frisch (Offline-Speicher leeren, Spielstände bleiben).
 - `src/audio/sound.js`: alle Klänge und die Musik, im Code erzeugt (keine Tondateien).
 - `src/ui/coach.js`: die Schritte der Lernpartie. `src/data/medals.js`: die Erfolge (Medaillen).
@@ -29,12 +29,12 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
 - `public/`: App-Datei (`manifest.webmanifest`), Offline-Speicher (`sw.js`), App-Symbole (`icons/`).
 - `tools/sim.mjs`: Simulation mit zwei Bots. `tools/cardtest.mjs`: Kartentest Klassisch. `tools/icons.mjs`: erzeugt die App-Symbole aus der Pixel-Art.
-- `stile*.html`, `landschaften.html`, `archiv/`: alte Entwürfe, nicht Teil der App.
+- Spielarten im Menü: Lernpartie, Klassisch (gegen Mensch, Computer oder online), Der Fürstenhof, Online. Die alten Spielarten „Experimentell“ und „Allein im Tal“ wurden entfernt (ihre Regeln stecken noch ungenutzt in `game.js`).
 
 ## Befehle
 - `npm install` (einmal am Anfang)
 - `npm run dev`: Spiel lokal starten (http://localhost:5173)
-- `npm run sim`: je 200 Partien pro Spielart (Klassisch, Experimentell, dazu Allein im Tal und Klassisch gegen den Computer) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden. Die Simulation nutzt einen festen Zufall (gleiche Partien bei jedem Lauf), damit die Prüfung nicht zufällig scheitert; `node tools/sim.mjs 200 7` spielt andere Partien.
+- `npm run sim`: je 200 Partien Klassisch (auch gegen den Computer und die Computer-Stufen gegeneinander) simulieren. **Nach jeder Regeländerung ausführen**, muss `BESTANDEN` melden. Die Simulation nutzt einen festen Zufall (gleiche Partien bei jedem Lauf), damit die Prüfung nicht zufällig scheitert; `node tools/sim.mjs 200 7` spielt andere Partien.
 - `npm run build`: fertige Version in `dist/` bauen
 - `npm run cards`: Kartentest für das klassische Spiel (jede Karte, jedes Ereignis, die Bauregeln mit festen Würfeln). Nach Änderungen an Karten oder Regeln ausführen, muss `BESTANDEN` melden.
 - `npm run hofsim`: Simulation für den Fürstenhof (ein Computer spielt 3 Jahre im Tal, Tag für Tag). Nach Änderungen an `src/logic/hof.js` oder `src/data/hof.js` ausführen, muss `BESTANDEN` melden.

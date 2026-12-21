@@ -10,7 +10,6 @@ import {
 } from './uiart.js';
 import { cleanCode, CODE_LEN } from '../net/online.js';
 import { dragonBig, dragonShadow } from '../pixel/extra.js';
-import { PRESETS } from '../app.js';
 import { kindOf, C } from '../render/world.js';
 import { CMAP_NAMES, CMAP_TEXT } from '../render/classicmaps.js';
 import { artVersion } from '../pixel/sprites.js';
@@ -886,7 +885,7 @@ export class Hud {
       </div>
       <div class="tmenu" style="--mw:${W}px">
         ${info ? plankBtn('tcont', W, 30, 'royal', `${medal('pfeil')}<span>Fortsetzen<small>${info.modeName} · ${info.sub}</small></span>`, 1, 'big') : ''}
-        ${plankBtn('tplay', W, info ? 26 : 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Spielen<small>Klassisch, allein, online …</small></span>`, 2, 'big')}
+        ${plankBtn('tplay', W, info ? 26 : 30, info ? 'wood' : 'royal', `${medal('krone')}<span>Spielen<small>Klassisch, Fürstenhof, online …</small></span>`, 2, 'big')}
         <div class="trow">
           ${plankBtn('settings', (W - 4) / 2, 22, 'wood', `${ic('zahnrad')}<span>Einstellungen</span>`, 3)}
           ${plankBtn('rules', (W - 4) / 2, 22, 'wood', `${ic('buch')}<span>Regeln</span>`, 4)}
@@ -916,8 +915,6 @@ export class Hud {
       <div class="mlist">
         ${plankBtn('ptut', W, 28, loadRecords().games ? 'wood' : 'royal', `${medal('lehrer')}<span>Lernpartie<small>Schritt für Schritt erklärt</small></span>`, 24, 'big')}
         ${plankBtn('pclassic', W, 28, loadRecords().games ? 'royal' : 'wood', `${medal('krone')}<span>Klassisch<small>Wie in den Regeln: eine Reihe</small></span>`, 11, 'big')}
-        ${plankBtn('pexp', W, 28, 'wood', `${medal('trank')}<span>Experimentell<small>Freie Fläche, neue Ideen</small></span>`, 12, 'big')}
-        ${plankBtn('psolo', W, 28, 'wood', `${medal('axt')}<span>Allein im Tal<small>Endlos bauen, ohne Gegner</small></span>`, 19, 'big')}
         ${plankBtn('phof', W, 28, 'wood', `${medal('laden')}<span>Der Fürstenhof<small>Aufbauen, verkaufen, automatisieren</small></span>`, 30, 'big')}
         ${plankBtn('ponline', W, 28, 'wood', `${medal('taube')}<span>Online<small>Zwei Geräte, mit Raumcode</small></span>`, 20, 'big')}
       </div>
@@ -930,10 +927,6 @@ export class Hud {
     const M = {
       classic: { title: 'Klassisch', icon: 'krone', sub: 'Mensch, Computer oder online',
         about: 'Wie in den Regeln: Siedlungen und Straßen liegen in einer Reihe, du baust nach links und rechts. Landschaften liegen schräg darüber und darunter, Ausbauten direkt über und unter dem Ort. Du spielst gegen einen zweiten Menschen am selben Gerät, gegen den Computer oder online gegen jemanden auf einem anderen Gerät. Vor dem Start suchst du dir eine Landschaft aus.' },
-      exp: { title: 'Experimentell', icon: 'trank', sub: 'Bausteine wählen',
-        about: 'Freie Fläche: Du baust in alle Richtungen. Im Baukasten wählst du dazu Bausteine: Computer-Gegner, Jahreszeiten, Burgen, wachsendes Tal, Drache und gemeinsames Spiel.' },
-      solo: { title: 'Allein im Tal', icon: 'axt', sub: 'Jahreszeiten, Burgen, Drache',
-        about: 'Nur du und dein Fürstentum, ohne Gegner und ohne Ende. Du rodest den Wald, findest Schätze, sammelst Titel und Ruhm. Die Chronik hält fest, was du geschafft hast (Punkteleiste oben links antippen).' },
     }[mode];
     this.openModal(`
       ${head(M.title, M.icon)}
@@ -973,60 +966,6 @@ export class Hud {
       <div class="mbtns">${plankBtn('pmode', 72, 22, 'wood', '<span>Zurück</span>', 17)}${plankBtn('setupgo', 96, 22, 'royal', `${ic('pfeil')}<span>Los geht's</span>`, 18)}</div>`, 'setup');
   }
 
-  // Allein im Tal: Jahreszeiten, Burgen und Drache wählen (das wachsende Tal ist immer dabei, ohne Ende)
-  soloSetupModal() {
-    const r = this.set.solo;
-    const sw = (k, label, sub, icon) => `<button class="srow" data-act="solorule" data-k="${k}" data-v="${!r[k]}">
-      ${ic(icon)}<span>${label}<small>${sub}</small></span><i class="sw ${r[k] ? 'on' : ''}"><b>${r[k] ? 'An' : 'Aus'}</b></i></button>`;
-    const dragon = [['off', 'Aus'], ['cozy', 'Gemütlich'], ['danger', 'Gefährlich']].map(([v, l]) =>
-      `<button class="vtile ${r.dragon === v ? 'sel' : ''}" data-act="solorule" data-k="dragon" data-v='"${v}"'>${ic(v === 'off' ? 'haken' : 'drache')}<b>${l}</b></button>`).join('');
-    this.openModal(`
-      ${head('Allein im Tal', 'axt')}
-      <div class="mtext">Das Tal wächst mit dir: Rode den Wald rundherum, und du hast immer mehr Platz. Es gibt kein Ende, du spielst, so lange du magst.</div>
-      <div class="sgrid">
-        <div class="spanel">
-          ${sw('seasons', 'Jahreszeiten', 'Frühling bis Winter, jede bringt etwas anderes', 'blatt')}
-          ${sw('castles', 'Burgen', 'Aus der Stadt wird eine Burg, mit violetten Karten', 'burg')}
-        </div>
-        <div class="spanel"><div class="shead">Drache</div><div class="vtiles">${dragon}</div>
-          <div class="snote">Ohne Gegner fordert dich der Drache heraus.</div></div>
-      </div>
-      <div class="mbtns">${plankBtn('pmode', 72, 22, 'wood', '<span>Zurück</span>', 17)}${plankBtn('setupgo', 96, 22, 'royal', `${ic('pfeil')}<span>Los geht's</span>`, 18)}</div>`, 'wide setup');
-  }
-
-  // Baukasten für „Experimentell“: fertige Zusammenstellungen oder einzelne Bausteine
-  setupModal() {
-    const r = G.normRules(this.set.rules);
-    const same = pr => JSON.stringify(G.normRules(pr.rules)) === JSON.stringify(r);
-    const tile = (k, v, label, sub, icon) => `<button class="vtile ${r[k] === v ? 'sel' : ''}" data-act="rule" data-k="${k}" data-v='${JSON.stringify(v)}'>${icon}<b>${label}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
-    const sw = (k, label, sub, icon) => `<button class="srow" data-act="rule" data-k="${k}" data-v="${!r[k]}">
-      ${ic(icon)}<span>${label}<small>${sub}</small></span><i class="sw ${r[k] ? 'on' : ''}"><b>${r[k] ? 'An' : 'Aus'}</b></i></button>`;
-    const opp = ['human', 'easy', 'medium', 'hard'].map(o => o === 'human'
-      ? tile('opp', 'human', 'Mensch', '2 Spieler', img(crestUrl(1), 'otile'))
-      : tile('opp', o, G.BOTS[o].title, G.BOTS[o].name, img(portraitUrl(`bot-${o}`), 'otile'))).join('');
-    const end = [['vp', 'Siegpunkte', `${this.set.winVp} Punkte`, 'krone'], ['fame', 'Ruhm 30', 'großes Tal', 'ruhm'], ['endless', 'Endlos', 'kein Ende', 'titel']]
-      .map(([v, l, sub, i]) => tile('end', v, l, sub, ic(i))).join('');
-    const dragon = [['off', 'Aus'], ['cozy', 'Gemütlich'], ['danger', 'Gefährlich']].map(([v, l]) => tile('dragon', v, l, '', ic(v === 'off' ? 'haken' : 'drache'))).join('');
-    const bot = r.opp !== 'human' ? `<div class="snote">${G.BOTS[r.opp].text}</div>` : '';
-    this.openModal(`
-      ${head('Baukasten', 'trank')}
-      <div class="presets">${PRESETS.map(pr => `<button class="ptile ${same(pr) ? 'sel' : ''}" data-act="preset" data-id="${pr.id}">${ic(pr.icon)}<b>${pr.name}</b><span>${pr.text}</span></button>`).join('')}</div>
-      <div class="sgrid">
-        <div class="spanel"><div class="shead">Gegner</div><div class="vtiles opp">${opp}</div>${bot}</div>
-        <div class="spanel"><div class="shead">Ziel</div><div class="vtiles">${end}</div></div>
-      </div>
-      <div class="sgrid">
-        <div class="spanel">
-          ${sw('seasons', 'Jahreszeiten', 'Frühling bis Winter, jede bringt etwas anderes', 'blatt')}
-          ${sw('castles', 'Burgen', 'Aus der Stadt wird eine Burg, mit violetten Karten', 'burg')}
-          ${sw('tal', 'Wachsendes Tal', 'Wald roden, Funde, Titel, mehr Platz', 'axt')}
-          ${sw('coop', 'Gemeinsam', 'Zu zweit gegen Drache und Unruhe', 'geschenk')}
-        </div>
-        <div class="spanel"><div class="shead">Drache</div><div class="vtiles">${dragon}</div>
-          ${r.coop ? '<div class="snote">Gemeinsam ist der Drache immer dabei.</div>' : ''}</div>
-      </div>
-      <div class="mbtns">${plankBtn('pmode', 72, 22, 'wood', '<span>Zurück</span>', 17)}${plankBtn('setupgo', 96, 22, 'royal', `${ic('pfeil')}<span>Los geht's</span>`, 18)}</div>`, 'wide setup');
-  }
 
   // Menü während des Spiels
   menuModal() {
@@ -1136,8 +1075,7 @@ export class Hud {
         ${group('green', 'Grüne Ausbauten · an Siedlung oder Stadt')}
         ${group('red', 'Rote Ausbauten · nur an einer Stadt')}
         ${group('yellow', 'Gelbe Aktionskarten · kostenlos')}
-        ${group('violet', 'Violette Burgausbauten · nur an einer Burg (Experimentell)')}
-      </div>
+              </div>
       <div class="mbtns">${plankBtn('settings', 72, 22, 'royal', '<span>Zurück</span>', 13)}</div>`, 'xwide');
     if (cmp && this.gscroll) { this.root.querySelector('#modal .gallery').scrollTop = this.gscroll; this.gscroll = 0; }
   }
@@ -1150,7 +1088,7 @@ export class Hud {
         <p>${ic('sonne')}<span>Nach jedem Zug bricht ein <b>neuer Tag</b> an. Ein Teil deiner Landschaften trägt dann Ernte, und der Herold verkündet ein Ereignis. Tippe auf die Uhr, um die Meldung noch einmal zu sehen.</span></p>
         <p>${ic('holz')}<span>Die goldenen Punkte zeigen, wie viele Rohstoffe auf einer Landschaft liegen (höchstens 3).</span></p>
         <p>${img(buildIconUrl('settlement'), 'hicon')}<span>Baue Straßen, Siedlungen (1 Punkt) und Städte (2 Punkte). Jede Siedlung bringt 2 neue Landschaften. Jeder hat 10 Straßen, 5 Siedlungen und 4 Städte im Vorrat.</span></p>
-        <p>${ic('stadt')}<span><b>Klassisch</b> liegen Siedlungen und Straßen in einer Reihe: Du baust nach links und rechts, Landschaften kommen schräg darüber und darunter, Ausbauten direkt über und unter den Ort. <b>Experimentell</b> baust du frei in alle Richtungen.</span></p>
+        <p>${ic('stadt')}<span><b>Klassisch</b> liegen Siedlungen und Straßen in einer Reihe: Du baust nach links und rechts, Landschaften kommen schräg darüber und darunter, Ausbauten direkt über und unter den Ort.</span></p>
         <p>${ic('karte')}<span>Grüne Karten legst du neben deine Siedlungen (2 Plätze) und Städte (4 Plätze), rote nur an Städte. <b>Gelbe Aktionskarten</b> sind kostenlos: einmal ausspielen, danach kommen sie unter den Stapel.</span></p>
         <p>${ic('auslage')}<span><b>Die Auslage:</b> 5 Karten liegen immer offen. Am Ende deines Zugs suchst du dir daraus Karten bis zu deinem Handkartenlimit (3) aus. Für 1 Gold gibt es einmal pro Zug 5 neue Karten. Oder du <b>durchsuchst den Stapel</b> und nimmst dir eine beliebige Karte für 2 Rohstoffe deiner Wahl (mit Rathaus 1).</span></p>
         <p>${ic('tausch')}<span>Einmal pro Zug darfst du eine Handkarte gegen eine Karte der Auslage tauschen (runder Knopf oben rechts).</span></p>
@@ -1160,10 +1098,8 @@ export class Hud {
         <p>${ic('kampf')}<span>Raubzug, Feuerteufel und Schwarzer Ritter: Du würfelst. Bei 1 bis 5 gewinnst du, bei einer 6 dein Gegner. Hält er Bischof oder Kräuterhexe auf der Hand, wirken sie von selbst, dann gewinnst du nur bei 1 und 2.</span></p>
         <p>${ic('schwert')}<span>Die größte Rittermacht und die größte Handelsmacht ${ic('handel', 'inl')} bringen je 1 Punkt (jeweils mindestens 3).</span></p>
         <p>${ic('handel')}<span>Handel mit der Bank: 3 gleiche gegen 1 beliebigen. Handelsflotten tauschen ihren Rohstoff 2:1, die Münzgießerei Gold 1:1.</span></p>
-        <p>${ic('bot')}<span><b>Gegen den Computer:</b> Klassisch und Experimentell kannst du auch gegen Müllerin Grete (leicht), Kaufherr Anselm (mittel) oder Herzog Raban (schwer) spielen.</span></p>
+        <p>${ic('bot')}<span><b>Gegen den Computer:</b> Klassisch kannst du auch gegen Müllerin Grete (leicht), Kaufherr Anselm (mittel) oder Herzog Raban (schwer) spielen.</span></p>
         <p>${ic('taube')}<span><b>Online:</b> Zwei Geräte, auch in verschiedenen WLANs. Einer tippt auf „Raum erstellen“ und sagt seinem Mitspieler den Code aus 4 Buchstaben, der andere tippt auf „Raum beitreten“ und gibt ihn ein. Jeder sieht nur seine eigenen Handkarten. Bricht die Verbindung kurz ab, geht es danach einfach weiter; die Partie bleibt auf beiden Geräten gespeichert.</span></p>
-        <p>${ic('axt')}<span><b>Allein im Tal:</b> ohne Gegner und ohne Ende. Karten, die sonst den Gegner treffen, bringen dir etwas (der Spion holt eine Karte aus der Auslage, Raubzug und Schwarzer Ritter bringen Rohstoffe). Ritter- und Handelsmacht hast du ab 3 Punkten. Nur hier zählt die Uhr die Tage.</span></p>
-        <p>${ic('trank')}<span><b>Experimentell</b> gibt es Bausteine: <b>Computer-Gegner</b> (leicht, mittel, schwer), <b>Jahreszeiten</b> (jede lässt eine Landschaft doppelt ernten, im Winter ruhen Äcker und Weiden), <b>Burgen</b> (aus einer Stadt, 3 Punkte, 6 Plätze, violette Karten), <b>wachsendes Tal</b> (Wald roden, Funde, Titel und Ruhm), den <b>Drachen</b> (alle 10 Tage ein Angriff, Ritterstärke wehrt ihn ab) und <b>Gemeinsam</b> (zu zweit gegen die Unruhe).</span></p>
       </div>
       <div class="mbtns">${plankBtn('back', 72, 22, 'royal', '<span>Zurück</span>', 11)}</div>`);
   }
