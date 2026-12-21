@@ -301,7 +301,10 @@ export class App {
     const ui = document.getElementById('ui');
     ui.style.width = `${w}px`;
     ui.style.height = `${h}px`;
-    ui.style.transform = `scale(${s})`;
+    // zoom statt transform: scale. Mit scale malt Safari die Oberfläche als kleines Bild und vergrößert es,
+    // solange darin etwas animiert ist (Glanz auf Knöpfen, Meldungen). Das sieht dann unscharf aus.
+    // zoom zeichnet alles gleich in voller Auflösung.
+    if ('zoom' in ui.style) { ui.style.transform = ''; ui.style.zoom = String(s); } else ui.style.transform = `scale(${s})`;
     if (this.screen === 'title' && this.hud.titleShown) this.titleLayout = this.layoutTitle(!!this.savedInfo());
     this.world.resize(w, h);
     this.sizeCanvas();

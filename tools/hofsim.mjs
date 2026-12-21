@@ -14,7 +14,8 @@ const YEARS = +(process.argv[2] || 3);
 const DAYS = YEARS * 4 * SEASON_DAYS;
 const SEED = +(process.argv[3] || 4711);
 // Neues Spiel mit festem Zufall
-const neu = () => Object.assign(H.createHof(), { seed: SEED });
+// Die ersten Einwohner bekommen ihr Talent beim Erstellen zufällig: für feste Prüfungen hier ohne Talent
+const neu = () => { const g = Object.assign(H.createHof(), { seed: SEED }); for (const f of g.folk) f.talent = null; return g; };
 let h = neu();
 const fail = msg => { console.log(`FEHLER an Tag ${h.day}: ${msg}`); console.log('NICHT BESTANDEN'); process.exit(1); };
 const talerValue = cost => Object.entries(cost).reduce((n, [k, v]) => n + (k === 'taler' ? v : v * (PRICE[k] || 5)), 0);
