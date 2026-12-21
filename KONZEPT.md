@@ -513,6 +513,20 @@ Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werks
 - **Abgleich:** Der Spielstand liegt weiter im Browser, online liegt eine Kopie. Der neuere Stand gewinnt. Hochgeladen wird höchstens einmal pro Minute, beim Verlassen und beim Schließen der App sofort. Beim Öffnen des Fürstenhofs wird der neueste Stand geholt. Kommt die App zurück und hat ein anderes Gerät inzwischen weitergespielt, lädt sie diesen Stand.
 - **Erste Anmeldung:** Liegt auf dem Gerät und online je ein Fürstenhof, wählt man, welcher bleibt.
 
+## 12p. Fürstenhof: Verbesserungen nach dem Spielen (Dezember 2026)
+
+*Wünsche des Nutzers:*
+- **Immer scharf:** Die Welt wird nicht mehr per CSS vergrößert (das hat auf dem iPad beim Zoomen und Verschieben kurz unscharf gezeichnet). Sie malt in eine unsichtbare Fläche, `App.present()` überträgt sie jedes Bild ohne Glätten auf `#world`, das so groß ist wie der Bildschirm in Geräte-Pixeln.
+- **Bewohner an den Häusern:** Ein Schild zeigt „Bewohner/Plätze“ (gold = voll). Die Häuser werden der Reihe nach gefüllt.
+- **Neue Einwohner** laufen am Morgen von links ins Tal zu ihrem Haus, dazu kommt eine Meldung.
+- **Schönere Einwohner:** verschiedene Haut- und Haarfarben, Frisuren, Hüte, Kopftücher, Kleider, Arme und Schuhe (`walker` in `src/pixel/werk.js`).
+- **Lager-Balken** unter jeder Ware in der Leiste (grün, gelb, orange, rot = voll).
+- **Info-Fenster:** Kasten „Verbraucht am Tag / Macht am Tag / Lagert“ für Felder, Werkstätten, Lager und Siedlungen.
+- **Wege:** Beim angetippten Feld zeigen wandernde Punkte die Wege der Leute (Gold = Träger, Weiß = Arbeiter).
+- **Marktfrau Berta einstellen:** pro Ware verkaufen ja/nein, wie viel immer im Lager bleibt, und ab welchem Preis (immer, ab normal = 100 %, nur teuer = 130 % vom Grundpreis). Gespeichert in `h.bertaRules`, ohne Regel gilt dasselbe wie „Alles aufladen“.
+- **Essen und Werkzeug:** Überblick oben: wer heute Abend was bekommt (Balken), wie lange der Vorrat reicht, Werkzeug in Benutzung und im Vorrat.
+- *Geplant (Paket 2):* Fähigkeitenbaum für Gebäude (Freischalten mit Talern und später Forschung, erst dann im Laden) und Talente der Arbeiter (bringen eins mit und lernen dazu).
+
 ## 13. Offene Fragen (für die nächste Runde)
 
 1. ~~Koop oder gegeneinander?~~ → **gegeneinander** (entschieden)

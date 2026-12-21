@@ -3,7 +3,7 @@
 // Die Zeit läuft nur, solange gespielt wird und kein Fenster offen ist (Tage mit fester Länge, siehe INCREMENTAL.md).
 import * as H from '../logic/hof.js';
 import {
-  SHOP, TABS, RES, ALL, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, GOALS, shopItem, DAY_MIN, WORK_FROM, WORK_TO,
+  SHOP, PRICE, TABS, RES, ALL, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, GOALS, shopItem, DAY_MIN, WORK_FROM, WORK_TO,
   PACES, paceSec, SEASON_NAME, SEASON_TEXT, SEASON_DAYS, SEASON_EAT, STORE, HOMES, HELP_BASKETS, RECIPES, PUB_BEER, PUB_BEDS,
   FOODS, FOOD_NAME, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUP_NAME, JOB_NAME, RANKS, EVENTS, CHEER_TEMPO, MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, WISH_DAYS,
 } from '../data/hof.js';
@@ -41,6 +41,12 @@ const artFor = item => cardArtUrl(item.kind === 'land' ? LAND_KIND[item.res] : i
 const cellOf = (h, k) => h.grid[k];
 const placeName = (h, k) => { if (k === 'store') return 'Vorrat'; const c = cellOf(h, k); return !c ? '?' : c.type === 'land' ? LAND_NAME[c.res] : c.type === 'building' ? shopItem(c.id).name : c.type === 'city' ? 'Stadt' : 'Siedlung'; };
 const things = o => Object.entries(o).filter(([, n]) => n > 0).map(([g, n]) => `<span class="hofinl"><b>${num(n)}</b> ${ic(g)}</span>`).join(' ');
+// Kasten „Verbraucht / Macht / Lagert“ im Info-Fenster: inp und out sind { Ware: Menge am Tag }
+const flowHtml = (inp, out, store) => {
+  const row = (lbl, cls, o) => `<div class="fl ${cls}"><span>${lbl}</span><b>${Object.entries(o).map(([g, n]) => `${num(n)}${ic(g, 'inl')}`).join(' ')}</b></div>`;
+  const parts = [Object.keys(inp).length ? row('Verbraucht am Tag', 'in', inp) : '', Object.keys(out).length ? row('Macht am Tag', 'out', out) : '', store ? `<div class="fl st"><span>Lagert</span><b>${store}</b></div>` : ''].join('');
+  return parts ? `<div class="flow">${parts}</div>` : '';
+};
 const recipeHtml = (r, m = 1) => `${Object.entries(r.in).map(([g, n]) => `${n * m}${ic(g, 'inl')}`).join(' + ')} <b>→ ${r.n * m}</b>${ic(r.out, 'inl')}`;
 // Aufgabe in einem Satz
 const jobText = (h, f) => (!f.job ? 'Hat nichts zu tun' : f.job === 'carry' ? `${placeName(h, f.at)} → ${placeName(h, f.to)}`
@@ -123,7 +129,7 @@ export class HofScreen {
       app.screen = 'hof';
       app.world.ambient = false;
       this.h = h;
-      this.placing = null; this.pick = null; this.sel = null; this.open = null; this.ending = false;
+      this.placing = null; this.pick = null; this.sel = null; this.open = null; this.ending = false; this.known = null;
       app.world.theme = 'free';
       app.world.setShift(0, 0);
       app.world.setSeason(H.seasonOf(h.day));
@@ -520,7 +526,41 @@ export class HofScreen {
       folk.push({ x: ax + (bx - ax) * q, y: ay + (by - ay) * q, dx: (f.id * 5) % 7 - 3, dy: (f.id * 3) % 4 - 1, look: f.id, left: bx < ax, res, mode: 'walk' });
     }
     const warn = H.problems(h).filter(p => busy || p.why !== 'zutat').map(p => p.k);
-    this.world.setDay({ hour, season, rings, rest, piles, folk, warn });
+    // Wer wohnt wo? Die Häuser werden der Reihe nach gefüllt (die Neuen ziehen ins letzte Haus mit Platz)
+    const houses = Object.entries(h.grid).map(([k, c]) => [k, (HOMES[c.type] || 0) + (c.type === 'building' && c.id === 'wirtshaus' ? PUB_BEDS * c.lvl : 0)])
+      .filter(([, m]) => m > 0).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
+    const order = [...h.folk].sort((a, b) => a.id - b.id), homeOf = {}, homes = [];
+    let i = 0;
+    for (const [k, max] of houses) {
+      let n = 0;
+      while (n < max && i < order.length) { homeOf[order[i++].id] = k; n++; }
+      homes.push({ k, n, max });
+    }
+    // Neue Einwohner kommen am Morgen von links ins Tal gelaufen und gehen zu ihrem Haus
+    if (!this.known || this.knownDay === undefined) { this.known = new Set(h.folk.map(f => f.id)); this.arrive = {}; }
+    for (const f of h.folk) if (!this.known.has(f.id)) { this.known.add(f.id); this.arrive[f.id] = h.clock; this.newcomers = (this.newcomers || 0) + 1; }
+    this.knownDay = h.day;
+    if (this.newcomers) { const n = this.newcomers; this.newcomers = 0; if (n) this.hud.toast(`${n === 1 ? 'Ein neuer Einwohner kommt' : `${n} neue Einwohner kommen`} ins Tal!`); }
+    for (const [id, t0] of Object.entries(this.arrive)) {
+      const f = h.folk.find(x => x.id === +id), k = homeOf[id], q = (h.clock - t0) / 80;
+      if (!f || !k || q >= 1 || q < 0) { delete this.arrive[id]; continue; }
+      const [hx, hy] = H.unkey(k), sx = hx - 7;
+      folk.push({ x: sx + (hx - sx) * q, y: hy + 0.2, dx: ((+id * 5) % 7) - 3, dy: 1, look: +id, left: false, res: 'tuch', mode: 'walk' });
+    }
+    this.homesNow = homes;
+    // Angetipptes Feld: Wege der Leute, die hier arbeiten oder tragen (gestrichelt, wandernd)
+    const routes = [];
+    if (this.sel) {
+      const sk = H.key(...this.sel);
+      for (const f of h.folk) {
+        if (!f.job || f.job === 'work' || (f.at !== sk && f.to !== sk)) continue;
+        const a = f.at === 'store' ? H.storeNear(h, f.to) : f.at, b = f.to === 'store' ? H.storeNear(h, a) : f.to;
+        if (!a || !b || a === b) continue;
+        const path = H.pathOf(h, a, b);
+        if (path.length > 1 && !routes.some(r => r.path.join() === path.join())) routes.push({ path: path.map(H.unkey), carry: f.job === 'carry' });
+      }
+    }
+    this.world.setDay({ hour, season, rings, rest, piles, folk, warn, homes, routes });
     const k = `${H.clockText(h)}|${h.day}|${H.canSleep(h)}`;
     if (k === this.clockKey) return;
     this.clockKey = k;
@@ -541,14 +581,15 @@ export class HofScreen {
     const slot = (k, cls) => {
       const eat = meal.use[k], lack = short && k === 'getreide';
       const tip = `${got[k] ? `<i>+${num(got[k])}</i>` : ''}${eat || lack ? `<i class="${lack ? 'bad' : 'eat'}">−${lack ? H.eatNeed(h) : eat}</i>` : ''}`;
-      return `<span class="slot ${cls} ${h.res[k] >= cap ? 'hfull' : ''} ${lack ? 'miss' : ''}" title="${RES_NAME[k]}">${ic(k)}<b>${num(h.res[k])}</b>${tip}</span>`;
+      const f = Math.min(1, h.res[k] / cap), lvl = f >= 1 ? 'full' : f >= 0.8 ? 'high' : f >= 0.5 ? 'mid' : 'low';
+      return `<span class="slot ${cls} ${h.res[k] >= cap ? 'hfull' : ''} ${lack ? 'miss' : ''}" title="${RES_NAME[k]}">${ic(k)}<b>${num(h.res[k])}</b>${tip}<span class="fill ${lvl}"><u style="width:${Math.round(f * 100)}%"></u></span></span>`;
     };
     const html = `<span class="slot tal">${ic('taler')}<b>${num(h.taler)}</b></span>
       <span class="slot ${hungry ? 'miss' : ''}" title="Freie Einwohner / alle Einwohner">${ic(hungry ? 'hunger' : 'leute')}<b>${free}/${H.population(h)}</b></span>
       ${deeds}
       <span class="sep"></span>
       ${raw.map(k => slot(k, '')).join('')}${goods.map(k => slot(k, 'ware')).join('')}
-      <span class="cap">heute · Lager ${num(cap)}</span>`;
+      <span class="cap">Lager: ${num(cap)} je Ware</span>`;
     if (html !== this.barHtml) { this.barHtml = html; this.$('hofbar').innerHTML = html; }
   }
   updateGoal() {
@@ -741,14 +782,26 @@ export class HofScreen {
     }).join('');
     const prio = h.prio.map((g, i) => `<div class="erow"><span class="fi">${i + 1}.</span>${ic({ carry: 'traeger', craft: 'arbeiter', field: 'korb' }[g])}<span class="fn"><b>${GROUP_NAME[g]}</b><small>${h.folk.filter(f => H.groupOf(h, f) === g).length} Leute</small></span>
       <span class="fb"><button class="btn tiny blue" data-act="hofprioup" data-k="${g}" ${i > 0 ? '' : 'disabled'}>Hoch</button></span></div>`).join('');
-    const tools = TOOLS.map(k => `<span>${ic(k)} ${RES_NAME[k]} <b>+${TOOL_TEMPO[k]} %</b>: ${h.folk.filter(f => f.tool?.k === k).length} im Einsatz, ${h.res[k]} im Vorrat</span>`).join('');
-    return `<div class="fsec">Essensliste <small>Jeder bekommt abends das Erste, was da ist. Es bestimmt das Tempo am nächsten Tag.</small></div>
+    // Überblick: wer bekommt heute Abend was, und wie lange reicht der Vorrat?
+    const pop = h.folk.length, need = { fest: { brot: 1, bier: 1 }, brot: { brot: 1 }, getreide: { getreide: grain } };
+    const lasts = k => { const n = count(k); if (!n) return ''; const d = Math.min(...Object.entries(need[k]).map(([g, m]) => Math.floor(h.res[g] / (m * n)))); return d >= 30 ? 'reicht lange' : `reicht ${d} ${d === 1 ? 'Tag' : 'Tage'}`; };
+    const bar = [...FOODS.filter(k => count(k)).map(k => [k, count(k)]), ...(meal.hungry ? [['hunger', meal.hungry]] : [])]
+      .map(([k, n]) => `<span class="fb_${k}" style="flex:${n}">${ic(k)}<b>${n}</b></span>`).join('');
+    const over = `<div class="fover">
+        <div class="ftitle">Heute Abend für ${pop} Einwohner</div>
+        <div class="fbar">${bar || '<span>-</span>'}</div>
+        <div class="flist">${[...FOODS.filter(k => count(k)).map(k => `<span>${ic(k)}<b>${FOOD_NAME[k]}</b>: ${count(k)} Leute, Tempo ${FOOD_TEMPO[k]} %, <i>${lasts(k)}</i></span>`),
+          meal.hungry ? `<span class="bad">${ic('hunger')}<b>Hunger</b>: ${meal.hungry} Leute, Tempo ${FOOD_TEMPO.hunger} %</span>` : ''].join('')}</div>
+        <div class="ftitle">Werkzeug <small>wird nachts verteilt und hält ${TOOL_DAYS} Arbeitstage</small></div>
+        <div class="flist">${TOOLS.map(k => { const use = h.folk.filter(f => f.tool?.k === k).length; return `<span>${ic(k)}<b>${RES_NAME[k]}</b> (+${TOOL_TEMPO[k]} %): ${use} in Benutzung, ${h.res[k]} im Vorrat</span>`; }).join('')}
+          <span>${ic('leute')}Ohne Werkzeug: <b>${h.folk.filter(f => !f.tool).length}</b> Leute${TOOLS.some(k => h.res[k] > 0) ? ' (bekommen heute Nacht welches)' : ''}</span></div>
+      </div>`;
+    return `${over}<div class="fsec">Essensliste <small>Jeder bekommt abends das Erste, was da ist. Es bestimmt das Tempo am nächsten Tag.</small></div>
       <div class="erows">${menu}</div>
       <div class="fnote ${meal.hungry ? 'bad' : ''}">${ic(meal.hungry ? 'hunger' : 'leute')}<span>${meal.hungry ? `Nach jetzigem Stand bleiben heute Abend <b>${meal.hungry}</b> hungrig (${FOOD_TEMPO.hunger} % Tempo).` : 'Nach jetzigem Stand werden heute Abend alle satt.'}</span></div>
       <div class="fsec">Wer kommt zuerst dran? <small>Gilt für gutes Essen und für Werkzeug.</small></div>
       <div class="erows">${prio}</div>
-      <div class="fsec">Werkzeug <small>Wird nachts verteilt, hält ${TOOL_DAYS} Arbeitstage und zählt zum Tempo dazu.</small></div>
-      <div class="ftools">${tools}</div>`;
+`;
   }
   confirmRemove() {
     const h = this.h, [x, y] = this.sel, gain = H.removeGain(h, x, y), n = H.workersAt(h, H.key(x, y)).length;
@@ -817,7 +870,7 @@ export class HofScreen {
       const sm = H.seasonMult(h, c.res);
       title = LAND_NAME[c.res];
       body = `${rest ? '<div class="pl warn">Ruht im Winter</div>' : `<div class="pl">Ein Korb: <b>${b}</b> ${ic(c.res, 'inl')}${boost ? ` <span class="good">(+${boost} Gebäude)</span>` : ''}${sm > 1 ? ' <span class="good">(doppelt)</span>' : ''}</div>
-        ${n ? `<div class="pl">Am Tag etwa <b>${sum}</b> ${ic(c.res, 'inl')}</div>` : ''}`}
+        ${flowHtml({}, n ? { [c.res]: sum } : {}, stack ? `${stack}/${H.stackCap(h, k)} ${ic(c.res, 'inl')} im Stapel` : '')}`}
         ${warn}${crew}
         <button class="btn small blue" data-act="hofdeed" ${block ? 'disabled' : ''}>${ic('hand')}Mithelfen: ${GAMES[c.res]?.name || 'Ernten'}</button>
         <div class="pl small">${block || `Noch ${h.deeds}-mal heute`}</div>${gone}`;
@@ -827,7 +880,7 @@ export class HofScreen {
       title = it.max && !it.grow ? it.name : `${it.name} · Stufe ${c.lvl}`;
       let eff = '', next = '';
       if (it.boost) { eff += `<div class="pl">${RES_NAME[it.boost]} daneben: <b>+${c.lvl}</b> je Korb</div>`; next = `+${c.lvl + 1} je Korb`; }
-      if (it.store) { eff += `<div class="pl">Lager: <b>+${STORE * c.lvl}</b> von allem. Hier wird auch abgegeben.</div>`; next = `+${STORE * (c.lvl + 1)}`; }
+      if (it.store) { eff += `<div class="pl">Lager: <b>+${STORE * c.lvl}</b> von allem. Hier wird auch abgegeben.</div>${flowHtml({}, {}, `+${STORE * c.lvl} Platz für jede Ware (gesamt ${num(H.cap(h))})`)}`; next = `+${STORE * (c.lvl + 1)}`; }
       if (c.id === 'wirtshaus') {
         eff += `<div class="pl"><b>${PUB_BEDS * c.lvl}</b> Wohnplätze. Je ${PUB_BEER} ${ic('bier', 'inl')} am Abend zieht 1 Einwohner mehr zu (bis ${c.lvl}).</div><div class="pl">Im Keller: <b>${c.in.bier || 0}</b>/${H.binOf(h, k).bier} ${ic('bier', 'inl')}</div>
           <button class="btn tiny" data-act="hofbeer" ${H.freePeople(h) ? '' : 'disabled'}>${ic('traeger')}Bier bringen lassen</button>`;
@@ -842,7 +895,8 @@ export class HofScreen {
         const list = RECIPES[c.id], bin = H.binOf(h, k);
         eff += list.length > 1 ? `<div class="recs">${list.map((r, i) => `<button class="btn tiny ${i === (c.make || 0) ? 'blue' : ''}" data-act="hofrecipe" data-i="${i}">${recipeHtml(r, c.lvl)}</button>`).join('')}</div>` : `<div class="pl rec">${recipeHtml(list[0], c.lvl)}</div>`;
         eff += `<div class="pl small">Zutaten: ${Object.entries(bin).map(([g, m]) => `${c.in[g] || 0}/${m} ${ic(g, 'inl')}`).join(' ')}</div>
-          ${n ? `<div class="pl">Am Tag bis <b>${sum}</b> ${ic(H.goodOf(c), 'inl')}</div>` : ''}`;
+          ${(() => { const r = list[c.make || 0], made = n ? sum : 0, inp = {}; for (const [g, m] of Object.entries(r.in)) if (made) inp[g] = Math.ceil(made / r.n * m); return flowHtml(inp, made ? { [r.out]: made } : {}, `${Object.entries(bin).map(([g, m]) => `${c.in[g] || 0}/${m}${ic(g, 'inl')}`).join(' ')}`); })()}
+          ${n ? '' : '<div class="pl small">Setze Arbeiter ein, dann wird hier etwas hergestellt.</div>'}`;
         next = [next, `${c.lvl + 1}-fache Menge`].filter(Boolean).join(', ');
       }
       body = `${eff}${warn}${shop ? crew : ''}${up ? `<div class="pl small upl">Stufe ${c.lvl + 1}: ${next}</div>
@@ -851,7 +905,9 @@ export class HofScreen {
     } else if (c.type === 'settlement' || c.type === 'city') {
       const up = H.upgradeCost(h, x, y);
       title = c.type === 'city' ? 'Stadt' : 'Siedlung';
-      body = `<div class="pl">Hier ist Platz für <b>${HOMES[c.type]}</b> Einwohner.</div>
+      const lives = (this.homesNow || []).find(p => p.k === k);
+      body = `<div class="pl">Hier wohnen <b>${lives ? lives.n : '?'}</b> von ${HOMES[c.type]} Einwohnern.</div>
+        ${flowHtml({}, {}, `Vorrat des Tals (bis ${num(H.cap(h))} je Ware)`)}
         <div class="pl small">Im ganzen Tal: ${H.population(h)} von ${H.homes(h)} Wohnplätzen belegt.</div>${warn}
         <div class="pl small">Hier werden alle Körbe abgegeben (Vorrat). Landschaften und Gebäude stehen rundherum, auch schräg.</div>
         ${up ? `<div class="pl small upl">Zur Stadt ausbauen: ${HOMES.city} Wohnplätze</div><div class="pc">${costHtml(h, up)}</div>
@@ -948,10 +1004,34 @@ export class HofScreen {
       <div class="chead"><span class="cn">Ware</span><span class="cl">Bleibt im Lager</span><span class="cb">aufladen</span><span class="cc">Wird verkauft</span><span class="ct">Taler</span></div>
       <div class="crows">${rows}</div>
       <div class="carttotal ${value ? 'on' : ''}">${ic('karren')}<span>${value ? `Heute Nacht verkauft der Händler alles auf dem Karren für <b>${num(value)} Taler</b>.` : 'Der Karren ist noch leer. Lade auf, was du verkaufen willst.'}</span></div>
-      ${h.rank >= 1 ? `<button class="btn small ${h.berta ? 'blue' : ''}" data-act="hofberta">Marktfrau Berta: ${h.berta ? 'belädt jeden Abend um 18 Uhr' : 'aus (tippe zum Einschalten)'}</button>` : ''}
+      ${h.rank >= 1 ? `<div class="bertarow"><button class="btn small ${h.berta ? 'blue' : ''}" data-act="hofberta">Marktfrau Berta: ${h.berta ? 'belädt jeden Abend um 18 Uhr' : 'aus (tippe zum Einschalten)'}</button><button class="btn small" data-act="hofbertaset">${ic('zahnrad')}Einstellen</button></div>` : ''}
       <div class="mbtns">${any ? plankBtn('hofunloadall', 76, 22, 'wood', `${ic('pfeilL')}<span>Alles zurück</span>`, 47) : ''}${plankBtn('hofclose', 60, 22, 'wood', '<span>Fertig</span>', 33)}${plankBtn('hofloadall', 104, 22, 'royal', `${ic('karren')}<span>Alles aufladen</span>`, 34)}</div>
       <div class="note">Die Taler bekommst du am Morgen. „Alles aufladen“ lässt Essen, Werkzeug, alles für deine Werkstätten und alles, was der König möchte, im Lager.</div>`, 'hofm');
     if (st) document.getElementById('modal').scrollTop = st;
+  }
+
+  // Marktfrau Berta einstellen: pro Ware verkaufen ja/nein, wie viel bleibt, ab welchem Preis
+  bertaModal() {
+    const h = this.h;
+    this.open = 'berta';
+    const list = SOLD.filter(r => h.res[r] >= 1 || h.made[r] > 0 || h.bertaRules?.[r] || (RES.includes(r) && H.cells(h).some(([, , c]) => c.res === r)));
+    const minName = { 0: 'immer', 100: 'ab normal', 130: 'nur teuer' };
+    const rows = list.map(r => {
+      const q = H.bertaRule(h, r), p = H.sellPrice(h, r), ok = !q.min || p >= PRICE[r] * q.min / 100;
+      return `<div class="brow ${q.on ? 'on' : ''}">
+        <span class="cn">${ic(r)}<span><b>${RES_NAME[r]}</b><small>jetzt ${dec(p)} ${ic('taler', 'inl')}</small></span></span>
+        <button class="btn tiny ${q.on ? 'blue' : ''}" data-act="hofbr" data-r="${r}" data-f="on">${q.on ? 'Verkaufen' : 'Behalten'}</button>
+        <span class="bk"><button class="btn tiny" data-act="hofbr" data-r="${r}" data-f="keep" data-d="-10" ${q.keep > 0 ? '' : 'disabled'}>−</button><b>${q.keep}</b><button class="btn tiny" data-act="hofbr" data-r="${r}" data-f="keep" data-d="10">+</button></span>
+        <span class="bm">${H.BERTA_MIN.map(m => `<button class="btn tiny ${q.min === m ? 'blue' : ''}" data-act="hofbr" data-r="${r}" data-f="min" data-m="${m}">${minName[m]}</button>`).join('')}</span>
+        <span class="bs ${q.on && ok ? 'go' : ''}">${!q.on ? 'nein' : ok ? 'heute ja' : 'zu billig'}</span>
+      </div>`;
+    }).join('') || '<div class="cempty">Noch keine Waren.</div>';
+    this.hud.openModal(`
+      ${head('Marktfrau Berta', 'karren')}
+      <div class="mtext">Berta legt jeden Abend um 18 Uhr Waren auf den Karren. Hier sagst du ihr, was sie verkauft, wie viel immer im Lager bleibt und ab welchem Preis. Essen für die nächsten Tage und was der König möchte, lässt sie sowieso da.</div>
+      <div class="bhead"><span class="cn">Ware</span><span>Verkaufen?</span><span>Bleibt immer</span><span>Preis</span><span>Heute</span></div>
+      <div class="crows">${rows}</div>
+      <div class="mbtns">${plankBtn('hofbertareset', 84, 22, 'wood', '<span>Wie am Anfang</span>', 61)}${plankBtn('hofmarket', 64, 22, 'royal', '<span>Fertig</span>', 62)}</div>`, 'hofm');
   }
 
   // ---------- Der König: Rang, Aufträge, Wunsch ----------
@@ -1080,6 +1160,15 @@ export class HofScreen {
     const h = this.h, hud = this.hud, app = this.app;
     switch (act) {
       case 'hofcloud': this.cloudModal(); break;
+      case 'hofbertaset': this.bertaModal(); break;
+      case 'hofbertareset': delete h.bertaRules; this.save(); this.bertaModal(); break;
+      case 'hofbr': {
+        const q = H.bertaRule(h, d.r);
+        if (d.f === 'on') H.setBertaRule(h, d.r, { on: !q.on });
+        else if (d.f === 'keep') H.setBertaRule(h, d.r, { keep: q.keep + Number(d.d) });
+        else H.setBertaRule(h, d.r, { min: Number(d.m) });
+        app.sfx.play('click'); this.save(); this.bertaModal(); break;
+      }
       case 'hofcloudin': this.cloudLogin(false); break;
       case 'hofcloudnew': this.cloudLogin(true); break;
       case 'hofcloudout': signOut(); this.pushedT = 0; this.cloudModal(); break;

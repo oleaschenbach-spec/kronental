@@ -40,8 +40,13 @@ const ACTION_NOTE = {
 
 export class App {
   constructor() {
+    // Die Welt malt in eine unsichtbare Fläche (512 × 384 logische Pixel). Sichtbar ist nur #world:
+    // Sie ist so groß wie der Bildschirm in echten Geräte-Pixeln, und wir übertragen die Welt jedes Bild
+    // selbst ohne Glätten (present). So bleibt die Pixel-Art beim Zoomen und Verschieben immer scharf,
+    // auch auf dem iPad (dort hat das Vergrößern per CSS das Bild zwischendurch weich gezeichnet).
     this.canvas = document.getElementById('world');
-    this.world = new World(this.canvas);
+    this.vctx = this.canvas.getContext('2d');
+    this.world = new World(document.createElement('canvas'));
     this.settings = loadSettings();
     setArtVersions(this.settings.art);
     this.sfx = new Sound(this.settings);
@@ -65,7 +70,7 @@ export class App {
     window.visualViewport?.addEventListener('resize', () => this.fit());
     setTimeout(() => this.fit(), 500);
     this.setupInput();
-    const loop = t => { this.world.frame(t); requestAnimationFrame(loop); };
+    const loop = t => { this.world.frame(t); this.present(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
     // Wird die App auf dem iPad weggewischt, sofort speichern
     // Kommt sie zurück, verbindet sich eine Online-Partie sofort neu
@@ -314,9 +319,22 @@ export class App {
   canPan() { return this.zoom.z > 1 || this.world.big; }
   // Die Bildfläche ist so groß wie die Welt (normal: wie der Bildschirm)
   sizeCanvas() {
-    const W = (this.world.W || this.w) * this.s, H = (this.world.H || this.h) * this.s;
-    this.canvas.style.width = `${W}px`;
-    this.canvas.style.height = `${H}px`;
+    const VW = this.w * this.s, VH = this.h * this.s, dpr = window.devicePixelRatio || 1;
+    this.canvas.style.width = `${VW}px`;
+    this.canvas.style.height = `${VH}px`;
+    const bw = Math.round(VW * dpr), bh = Math.round(VH * dpr);
+    if (this.canvas.width !== bw || this.canvas.height !== bh) { this.canvas.width = bw; this.canvas.height = bh; }
+    this.dpr = dpr;
+  }
+  // Welt auf den Bildschirm übertragen (mit Zoom und Verschiebung), Pixel scharf
+  present() {
+    const src = this.world.canvas, c = this.vctx, d = this.dpr || 1, { z, x, y } = this.zoom || { z: 1, x: 0, y: 0 };
+    if (!src.width) return;
+    c.imageSmoothingEnabled = false;
+    const k = this.s * z * d;
+    const dw = Math.round(src.width * k), dh = Math.round(src.height * k), dx = Math.round(x * d), dy = Math.round(y * d);
+    if (dx > 0 || dy > 0 || dx + dw < this.canvas.width || dy + dh < this.canvas.height) { c.fillStyle = '#10150e'; c.fillRect(0, 0, this.canvas.width, this.canvas.height); }
+    c.drawImage(src, dx, dy, dw, dh);
   }
   zoomMin() {
     if (!this.world.big) return 1;
@@ -341,7 +359,6 @@ export class App {
     y = Math.round(fitAxis(y, VH, ch));
     const was = this.zoom || {};
     this.zoom = { z, x, y };
-    this.canvas.style.transform = z === 1 && !x && !y ? '' : `translate(${x}px, ${y}px) scale(${z})`;
     if (this.hud) {
       const hx = -Math.round((cw - VW) / 2), hy = -Math.round((ch - VH) / 2);
       this.hud.zoomed(big ? z !== 1 || Math.abs(x - hx) > 4 || Math.abs(y - hy) > 4 : z > 1);

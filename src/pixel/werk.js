@@ -264,34 +264,70 @@ export function icon(name, size = 9) {
 export const wareIcon = name => (WERK_ICONS.has(name) ? icon(name) : S.icon(name));
 
 // ---------- Leute, die man im Tal herumlaufen sieht ----------
-const SHIRTS = [['#d8463a', '#6a3e1e'], ['#3e64d0', '#e0b050'], ['#4f9a3a', '#2a1a10'], ['#8a50c8', '#6a3e1e'], ['#e0a020', '#2a1a10'], ['#3aa8a0', '#a04a1e']];
 // Farbe des Korbinhalts
 const FILL = {
   holz: '#a8703a', lehm: '#c8623a', wolle: '#ffffff', getreide: '#f0c040', erz: '#8a8e9a', gold: '#ffd84a', mehl: '#f8f2e2', brot: '#d88a3a', bier: '#e0982a', tuch: '#4a72d0', kleider: '#e8443a',
   geschirr: '#e08a5a', bretter: '#ecc488', moebel: '#c08548', ziegel: '#d85a40', baustoff: '#c87a5a', kohle: '#2a2a32', eisen: '#b8bec8', holzw: '#d8a868', eisenw: '#d8dce6', schmuck: '#6ad0ff',
 };
 const cache = {};
-// look = Nummer (Hemd, Haare), step = 0 oder 1 (Beine), left = schaut nach links, res = was im Korb liegt (oder null), mode = 'walk' | 'work' | 'stand'
+// Aussehen der Einwohner: Kleidung, Haut, Haare und Kopf ergeben sich aus der Nummer (look)
+const CLOTH = [['#d8463a', '#a02e26'], ['#3e64d0', '#2a4498'], ['#4f9a3a', '#356c26'], ['#8a50c8', '#62369a'], ['#e0a020', '#a8740e'], ['#3aa8a0', '#267670'], ['#c8643a', '#944422'], ['#6a7a8a', '#4a5866']];
+const SKIN = [['#f2c49c', '#d8a47a'], ['#e0aa7a', '#c08a5a'], ['#b87a4e', '#966040'], ['#f6d2b0', '#dcb08e']];
+const HAIR = ['#6a3e1e', '#2a1a10', '#e0b050', '#a04a1e', '#8a8a8a', '#4a2a14'];
+const LEGS = ['#5a4a3a', '#3a4a6a', '#6a5a3a', '#4a3a2a'];
+// Kopfbedeckung/Frisur: 0 kurz, 1 Zopf, 2 Kappe, 3 Strohhut, 4 Kopftuch, 5 Locken
+const STYLES = 6;
+// look = Nummer, step = 0 oder 1 (Beine), left = schaut nach links, res = was im Korb liegt (oder null), mode = 'walk' | 'work' | 'stand'
 export function walker(look, step, left, res, mode = 'walk') {
-  const k = [look % SHIRTS.length, step, left, res, mode].join();
+  const k = [look, step, left, res, mode].join();
   if (cache[k]) return cache[k];
-  const [shirt, hair] = SHIRTS[look % SHIRTS.length];
+  const v = n => Math.floor(look / n) % 997;
+  const [cl, clD] = CLOTH[look % CLOTH.length], [sk, skD] = SKIN[v(3) % SKIN.length], hair = HAIR[v(5) % HAIR.length];
+  const legs = LEGS[v(7) % LEGS.length], style = v(2) % STYLES, dress = v(11) % 3 === 0;
   const base = sprite(16, 16, o => {
-    const x = 8, y = 14;
-    if (mode !== 'walk') { px(o, '#3a2a1a', x - 1, y - 2, 1, 2); px(o, '#3a2a1a', x + 1, y - 2, 1, 2); }
-    else if (step) { px(o, '#3a2a1a', x - 2, y - 2, 1, 2); px(o, '#3a2a1a', x + 2, y - 2, 1, 2); }
-    else { px(o, '#3a2a1a', x, y - 2, 1, 2); px(o, '#3a2a1a', x + 1, y - 2, 1, 1); }
+    const x = 8, y = 15;
     const up = mode === 'walk' && !step ? 1 : 0;
-    px(o, shirt, x - 2, y - 6 - up, 5, 4); px(o, 'rgba(0,0,0,0.25)', x - 2, y - 6 - up, 1, 4);
-    px(o, '#f2c49c', x - 1, y - 9 - up, 3, 3); px(o, hair, x - 1, y - 10 - up, 3, 1); px(o, hair, x - 2, y - 9 - up, 1, 2); px(o, '#2a1a10', x + 1, y - 8 - up, 1, 1);
+    // Beine und Schuhe
+    if (dress) {
+      px(o, cl, x - 2, y - 5 - up, 5, 3 + up); px(o, clD, x - 2, y - 3, 5, 1);
+      if (mode === 'walk') { px(o, '#3a2a1a', step ? x - 2 : x - 1, y - 1, 2, 1); px(o, '#3a2a1a', step ? x + 1 : x + 1, y - 1, 2, 1); }
+      else { px(o, '#3a2a1a', x - 1, y - 1, 1, 1); px(o, '#3a2a1a', x + 1, y - 1, 1, 1); }
+    } else if (mode === 'walk' && step) {
+      px(o, legs, x - 2, y - 4, 2, 3); px(o, legs, x + 1, y - 4, 2, 3);
+      px(o, '#2a1a10', x - 3, y - 1, 2, 1); px(o, '#2a1a10', x + 2, y - 1, 2, 1);
+    } else {
+      px(o, legs, x - 1, y - 4 - up, 3, 3 + up); px(o, 'rgba(0,0,0,0.25)', x, y - 4 - up, 1, 3 + up);
+      px(o, '#2a1a10', x - 1, y - 1, 1, 1); px(o, '#2a1a10', x + 1, y - 1, 1, 1);
+    }
+    // Körper mit Gürtel
+    const by = y - 8 - up;
+    px(o, cl, x - 2, by, 5, 4); px(o, clD, x - 2, by + 3, 5, 1);
+    if (!dress) px(o, '#5a3a1a', x - 2, by + 3, 5, 1);
+    px(o, 'rgba(255,255,255,0.25)', x - 1, by, 2, 1);
+    // Arme (schwingen beim Gehen)
+    const sw = mode === 'walk' ? (step ? 1 : -1) : 0;
+    px(o, clD, x - 3, by + 1 + Math.max(0, sw), 1, 2); px(o, sk, x - 3, by + 3 + Math.max(0, sw), 1, 1);
+    if (mode !== 'work') { px(o, clD, x + 3, by + 1 + Math.max(0, -sw), 1, 2); px(o, sk, x + 3, by + 3 + Math.max(0, -sw), 1, 1); }
+    // Kopf
+    const hy = by - 4;
+    px(o, sk, x - 1, hy, 4, 4); px(o, skD, x + 2, hy + 1, 1, 3);
+    px(o, '#2a1a10', x + 1, hy + 2, 1, 1); px(o, '#e08a7a', x + 2, hy + 3, 1, 1);
+    if (style === 0) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 2); }
+    else if (style === 1) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 4); px(o, hair, x - 3, hy + 2, 1, 3); }
+    else if (style === 2) { px(o, cl, x - 1, hy - 1, 4, 2); px(o, clD, x + 2, hy, 2, 1); px(o, hair, x - 2, hy + 1, 1, 1); }
+    else if (style === 3) { px(o, '#f0d070', x - 3, hy, 8, 1); px(o, '#e0b850', x - 1, hy - 2, 4, 2); px(o, '#a8501e', x - 1, hy - 1, 4, 1); }
+    else if (style === 4) { px(o, '#f4ecd8', x - 2, hy - 1, 5, 2); px(o, '#f4ecd8', x - 2, hy + 1, 1, 3); px(o, '#c8b898', x - 2, hy + 3, 1, 1); }
+    else { px(o, hair, x - 2, hy - 1, 6, 2); px(o, hair, x - 2, hy + 1, 1, 2); px(o, hair, x - 1, hy - 2, 1, 1); px(o, hair, x + 1, hy - 2, 1, 1); }
     if (res) {
       // Korb auf dem Rücken
-      px(o, '#8a5a32', x - 6, y - 6 - up, 4, 4); px(o, '#c08548', x - 6, y - 5 - up, 4, 1); px(o, FILL[res] || '#ffd84a', x - 6, y - 8 - up, 4, 2); px(o, 'rgba(255,255,255,0.4)', x - 6, y - 8 - up, 2, 1);
+      px(o, '#8a5a32', x - 6, by, 4, 4); px(o, '#c08548', x - 6, by + 1, 4, 1); px(o, '#6e4422', x - 6, by + 3, 4, 1);
+      px(o, FILL[res] || '#ffd84a', x - 6, by - 2, 4, 2); px(o, 'rgba(255,255,255,0.4)', x - 6, by - 2, 2, 1);
+      px(o, '#5a3a1a', x - 3, by, 1, 3);
     }
     if (mode === 'work') {
       // Werkzeug schwingt auf und ab
-      if (step) { px(o, '#8a5a32', x + 3, y - 9, 1, 5); px(o, '#c8ccd6', x + 2, y - 10, 4, 2); }
-      else { px(o, '#8a5a32', x + 3, y - 5, 4, 1); px(o, '#c8ccd6', x + 6, y - 6, 2, 4); }
+      if (step) { px(o, sk, x + 3, by, 1, 1); px(o, '#8a5a32', x + 3, by - 4, 1, 5); px(o, '#c8ccd6', x + 2, by - 5, 4, 2); px(o, '#ffffff', x + 3, by - 5, 1, 1); }
+      else { px(o, sk, x + 3, by + 2, 1, 1); px(o, '#8a5a32', x + 3, by + 2, 4, 1); px(o, '#c8ccd6', x + 6, by + 1, 2, 4); }
     }
   });
   if (!left) return (cache[k] = base);
