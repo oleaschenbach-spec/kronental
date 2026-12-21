@@ -1,10 +1,38 @@
 // Pixel-Grafiken für Startbild und Menüs: Schriftzug, Krone, Stoffband, Holzbretter, Goldecken.
 import { cv, px, hash, vnoise, outline, sprite, OUT } from './core.js';
 
-// ---------- Schriftzug „KRONENTAL“ ----------
+// ---------- Schriftzug „CROWNLET“ ----------
 // Eigene Buchstaben, 12 Kästchen hoch. Jedes Kästchen wird 2 × 2 Pixel groß,
 // die Schattierung (Goldverlauf, Lichtkante, Tiefe) kommt pixelgenau dazu.
 const GLYPHS = {
+  C: [
+    '..#######.',
+    '.#########',
+    '###.....##',
+    '###.....##',
+    '###.......',
+    '###.......',
+    '###.......',
+    '###.......',
+    '###.....##',
+    '###.....##',
+    '.#########',
+    '..#######.',
+  ],
+  W: [
+    '####.....####',
+    '.###.....###.',
+    '.###.....###.',
+    '.###.....###.',
+    '.###..#..###.',
+    '.###.###.###.',
+    '.###.###.###.',
+    '.###########.',
+    '.#####.#####.',
+    '.####...####.',
+    '.###.....###.',
+    '.##.......##.',
+  ],
   K: [
     '#####.#####',
     '.###...###.',
@@ -128,7 +156,7 @@ const GOLD = [
 const DEPTH = ['#9a5208', '#8a4806', '#7a3e06', '#6a3406'];
 
 // Liefert das fertige Bild, eine Maske der Goldflächen (für den Glanz) und Funkelpunkte.
-export function titleLogo(word = 'KRONENTAL') {
+export function titleLogo(word = 'CROWNLET') {
   const S = 2, H = 12, GAP = 1, ARCH = 6, D = DEPTH.length, PAD = 3;
   const gl = [...word].map(ch => GLYPHS[ch]);
   const gw = gl.map(rows => Math.max(...rows.map(r => r.replace(/\.+$/, '').length)));
@@ -184,7 +212,7 @@ export function titleLogo(word = 'KRONENTAL') {
   for (let y = 0; y < HH; y++) for (let x = 0; x < W; x++) if (F(x, y) >= 0) mg.fillRect(x, y, 1, 1);
 
   // Funkelpunkte an Ecken einzelner Buchstaben
-  const sparks = [[0, 1, 1], [2, 4, 0], [4, 16, 2], [6, 20, 0], [8, 1, 1]].map(([i, dx, dy]) => [tops[i][0] + dx, tops[i][1] + dy]);
+  const sparks = [[0, 1, 1], [2, 4, 0], [4, 16, 2], [5, 14, 0], [7, 1, 1]].map(([i, dx, dy]) => [tops[i][0] + dx, tops[i][1] + dy]);
   return { art, mask: m, w: W + 2, h: HH + 3, sparks, top: PAD };
 }
 
