@@ -6,6 +6,7 @@
 - Wenn der Nutzer etwas selbst tun muss (z. B. auf GitHub einen Knopf drücken), erkläre jeden Schritt genau.
 
 ## Was das Spiel ist
+Das Spiel heißt **Crownlet** (Logo, App-Name, Fenstertitel). Das Tal im Spiel heißt weiter Kronental („Herzog von Kronental“). Speicher-Namen (`kronental.*`), `window.kronental` und der Name des Repositorys bleiben, damit Spielstände erhalten bleiben.
 Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Online mit Raumcode ist geplant). Die Mechanik orientiert sich am Catan-Kartenspiel, aber mit **eigenem Namen, eigenen Karten und eigener Grafik**. Alle Regeln und Entscheidungen stehen in [KONZEPT.md](KONZEPT.md) (Abschnitt 12c ist der aktuelle Regelstand, die Kartenfunktionen stehen in 12k).
 
 ## Gestaltung (wichtig, vom Nutzer so gewünscht)

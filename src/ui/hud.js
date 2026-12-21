@@ -1144,7 +1144,7 @@ export class Hud {
 
   helpModal() {
     this.openModal(`
-      ${head('So spielt man Kronental', 'buch')}
+      ${head('So spielt man Crownlet', 'buch')}
       <div class="help">
         <p>${ic('krone')}<span>Wer zuerst <b>${this.winVp()} Siegpunkte</b> hat, wird Herzog von Kronental.</span></p>
         <p>${ic('sonne')}<span>Nach jedem Zug bricht ein <b>neuer Tag</b> an. Ein Teil deiner Landschaften trägt dann Ernte, und der Herold verkündet ein Ereignis. Tippe auf die Uhr, um die Meldung noch einmal zu sehen.</span></p>
