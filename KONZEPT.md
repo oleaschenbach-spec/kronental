@@ -525,7 +525,9 @@ Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werks
 - **Wege:** Beim angetippten Feld zeigen wandernde Punkte die Wege der Leute (Gold = Träger, Weiß = Arbeiter).
 - **Marktfrau Berta einstellen:** pro Ware verkaufen ja/nein, wie viel immer im Lager bleibt, und ab welchem Preis (immer, ab normal = 100 %, nur teuer = 130 % vom Grundpreis). Gespeichert in `h.bertaRules`, ohne Regel gilt dasselbe wie „Alles aufladen“.
 - **Essen und Werkzeug:** Überblick oben: wer heute Abend was bekommt (Balken), wie lange der Vorrat reicht, Werkzeug in Benutzung und im Vorrat.
-- *Geplant (Paket 2):* Fähigkeitenbaum für Gebäude (Freischalten mit Talern und später Forschung, erst dann im Laden) und Talente der Arbeiter (bringen eins mit und lernen dazu).
+- **Fähigkeitenbaum** (`TECH_TREE` in `src/data/hof.js`): Alles im Laden außer Holz, Getreide, Straße, Siedlung und den Geschenken des Königs muss erst freigeschaltet werden. Drei Äste (Land, Bauen, Handwerk), jeder eine Kette nach `need`. Sichtbar wird ein Eintrag wie bisher ab `need` verdienten Talern. Freischalten kostet 60 % des Ladenpreises in Talern oder ein Zwanzigstel davon in **Wissen**. Wissen kommt aus der neuen **Schreibstube** (2 je Stufe und Nacht). `h.tech`, `h.wissen`, `research()`, `techBlock()`.
+- **Talente** (`TALENTS`): Jeder Einwohner bringt ein Talent mit (1 Stern in dieser Arbeit, aus der Nummer berechnet) und sammelt Arbeitsminuten je Arbeit (`f.xp`). Sterne bei 1800, 6000 und 15000 Minuten, höchstens 3, jeder Stern +5 % Tempo bei dieser Arbeit. Mit „+“ kommt der Einwohner mit den meisten Sternen für diese Arbeit.
+- Spielstand Fassung 5: Alte Stände behalten alles, was sie schon im Laden hatten, und alle Einwohner bekommen ein Talent.
 
 ## 13. Offene Fragen (für die nächste Runde)
 
