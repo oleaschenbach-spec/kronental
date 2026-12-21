@@ -83,6 +83,32 @@ function shadow(ctx, x, y, w) {
 
 const cache = {};
 const cached = (k, make) => (cache[k] ||= make());
+
+// Winzige Pixel-Ziffern (3 × 5) für Schilder in der Welt
+const DIG = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111',
+  6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111', '/': '001001010100100' };
+function digits(o, text, x, y, col) {
+  for (const ch of text) {
+    const g = DIG[ch];
+    if (g) for (let i = 0; i < 15; i++) if (g[i] === '1') px(o, col, x + (i % 3), y + Math.floor(i / 3), 1, 1);
+    x += 4;
+  }
+}
+// Schild über einem Haus: Männchen und „Bewohner/Plätze“ (grün = Platz frei, gold = voll)
+function homeTag(n, max) {
+  return cached(`home${n}/${max}`, () => {
+    const t = `${n}/${max}`, w = 9 + t.length * 4;
+    return sprite(w, 9, o => {
+      const full = n >= max;
+      px(o, full ? '#e8b030' : '#f4dcaa', 1, 1, w - 2, 7);
+      px(o, full ? '#ffd86a' : '#fff4d6', 1, 1, w - 2, 1);
+      px(o, full ? '#a8701a' : '#c8a070', 1, 7, w - 2, 1);
+      // Männchen
+      px(o, '#f2c49c', 3, 2, 2, 2); px(o, '#6a3e1e', 3, 2, 2, 1); px(o, full ? '#7a3a10' : '#3e64d0', 2, 4, 4, 3);
+      digits(o, t, 8, 2, '#20180f');
+    });
+  });
+}
 // Jahreszeit der Welt (0–3, -1 = keine): färbt Bäume, Felder und Gebäude (siehe pixel/extra.js)
 let SEASON = -1;
 const seasonal = (k, make) => (SEASON < 0 || SEASON === 1 ? cached(k, make) : cached(`${k}~s${SEASON}`, () => XA.seasonize(cached(k, make), SEASON)));
@@ -724,7 +750,34 @@ export class World {
       const step = Math.floor(sec * (f.mode === 'work' ? 2.2 : 5) + f.look * 0.37) % 2;
       const X = Math.round(x + C / 2 + (f.dx || 0)), Y = Math.round(y + C - 3 + (f.dy || 0));
       shadow(ctx, X, Y - 1, 3);
-      ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode), X - 8, Y - 14);
+      ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode), X - 8, Y - 15);
+    }
+  }
+  // Wege der Leute am angetippten Feld: wandernde Punkte von Feldmitte zu Feldmitte (Gold = Träger, Weiß = Arbeiter)
+  drawRoutes(ctx, sec) {
+    for (const r of this.day.routes || []) {
+      const pts = r.path.map(([cx, cy]) => { const p = this.cellPos(cx, cy); return [p.x + C / 2, p.y + C / 2]; });
+      let off = (sec * 10) % 6;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay);
+        for (let d = off; d < len; d += 6) {
+          const x = Math.round(ax + (bx - ax) * d / len), y = Math.round(ay + (by - ay) * d / len);
+          ctx.fillStyle = '#20180f'; ctx.fillRect(x - 1, y - 1, 4, 4);
+          ctx.fillStyle = r.carry ? '#ffd84a' : '#fff4d6'; ctx.fillRect(x, y, 2, 2);
+        }
+        off = (off - len % 6 + 6) % 6;
+      }
+      const [ex, ey] = pts[pts.length - 1];
+      ctx.fillStyle = '#20180f'; ctx.fillRect(Math.round(ex) - 3, Math.round(ey) - 3, 7, 7);
+      ctx.fillStyle = r.carry ? '#ffd84a' : '#fff4d6'; ctx.fillRect(Math.round(ex) - 2, Math.round(ey) - 2, 5, 5);
+    }
+  }
+  // Wie viele in den Häusern wohnen (Schild oben rechts am Feld)
+  drawHomes(ctx) {
+    for (const p of this.day.homes || []) {
+      const { x, y } = this.cellPos(...p.k.split(',').map(Number));
+      const t = homeTag(p.n, p.max);
+      ctx.drawImage(t, x + C - t.width + 3, y - 4);
     }
   }
   // Warnzeichen über Feldern, bei denen es hakt (hüpft leicht)
@@ -817,7 +870,7 @@ export class World {
         ctx.fillRect(ox + dx, oy + dy, 1, 1);
       }
     }
-    this.drawWarn(ctx, sec);
+    this.drawRoutes(ctx, sec); this.drawHomes(ctx); this.drawWarn(ctx, sec);
   }
   // Weiches, gestuftes Licht um einen Punkt (Pixel-Stil)
   halo(ctx, x, y, a) {

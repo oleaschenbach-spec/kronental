@@ -534,7 +534,7 @@ export function tick(h, min) {
   }
   h.clock = to;
   // Marktfrau Berta belädt zum Feierabend den Karren
-  if (h.berta && h.rank >= 1 && from < WORK_TO && to >= WORK_TO) loadAll(h);
+  if (h.berta && h.rank >= 1 && from < WORK_TO && to >= WORK_TO) bertaLoad(h);
   return out;
 }
 // Wo ist jeder gerade? Für die Welt: { f, from, to, k } (k = 0 bis 1 unterwegs) oder { f, at }
@@ -642,6 +642,33 @@ export function loadAll(h) {
     if (LUXURY.includes(r) || (RES.includes(r) && !used.has(r))) t += load(h, r, n);
   }
   return t;
+}
+// Marktfrau Berta: eigene Regeln pro Ware in h.bertaRules = { Ware: { on, keep, min } }.
+// on: verkaufen ja/nein, keep: so viel bleibt immer im Lager, min: nur ab diesem Preis (Prozent vom Grundpreis, 0 = immer).
+// Ohne Regel macht sie dasselbe wie „Alles aufladen“.
+export const BERTA_MIN = [0, 100, 130];
+export function bertaDefault(h, r) {
+  const used = new Set(Object.values(h.grid).filter(isShop).flatMap(c => RECIPES[c.id].flatMap(x => Object.keys(x.in))));
+  return { on: LUXURY.includes(r) || (RES.includes(r) && !used.has(r)), keep: 0, min: 0 };
+}
+export const bertaRule = (h, r) => h.bertaRules?.[r] || bertaDefault(h, r);
+export function bertaLoad(h) {
+  const king = kingNeeds(h);
+  let t = 0;
+  for (const r of ALL) {
+    if (!sells(r)) continue;
+    const q = bertaRule(h, r);
+    if (!q.on) continue;
+    if (q.min && sellPrice(h, r) < PRICE[r] * q.min / 100) continue;
+    const n = h.res[r] - Math.max(q.keep || 0, king[r] || 0, r === 'getreide' ? keepFood(h) : 0);
+    if (n > 0) t += load(h, r, n);
+  }
+  return t;
+}
+export function setBertaRule(h, r, patch) {
+  h.bertaRules ||= {};
+  h.bertaRules[r] = { ...bertaRule(h, r), ...patch };
+  h.bertaRules[r].keep = Math.max(0, Math.min(999, h.bertaRules[r].keep | 0));
 }
 // n Stück auf den Karren legen (n < 0: zurück ins Lager). Gibt die bewegte Menge zurück.
 export function load(h, res, n) {

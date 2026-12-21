@@ -922,3 +922,53 @@ html, body {
 #modal .cloudform input { padding-right: 4px; }
 #modal .cloudmsg { font-size: 7px; color: #3a2414; background: #ffd8c8; border: 1px solid #20180f; padding: 3px 5px; margin: 2px 0; }
 #modal .cloudmsg.hidden { display: none; }
+
+/* Marktfrau Berta einstellen */
+#modal .bertarow { display: flex; gap: 3px; justify-content: center; margin: 3px 0; }
+#modal .bertarow .btn { margin: 0; display: flex; align-items: center; gap: 2px; }
+#modal .bhead, #modal .brow { display: grid; grid-template-columns: 62px 46px 52px 1fr 36px; align-items: center; gap: 3px; }
+#modal .bhead { font-size: 6px; color: #ffe9b8; text-shadow: 0 1px 0 #20180f; padding: 3px 4px 1px; text-align: center; }
+#modal .bhead .cn { text-align: left; }
+#modal .brow { background: #f4dcaa; border: 1px solid #20180f; padding: 1px 4px; color: #20180f; }
+#modal .brow.on { background: #e4f0c8; }
+#modal .brow .cn { display: flex; align-items: center; gap: 3px; font-size: 7px; }
+#modal .brow .cn > span { display: flex; flex-direction: column; }
+#modal .brow .cn small { font-size: 6px; color: #6a4a2a; display: flex; align-items: center; gap: 1px; }
+#modal .brow .btn { margin: 0; padding: 1px 3px; font-size: 6px; min-height: 13px; }
+#modal .brow .bk { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 8px; }
+#modal .brow .bk b { min-width: 14px; text-align: center; }
+#modal .brow .bm { display: flex; gap: 1px; justify-content: center; }
+#modal .brow .bs { font-size: 6px; text-align: center; color: #a02818; }
+#modal .brow .bs.go { color: #2e6a22; font-weight: 600; }
+
+/* Info-Fenster: Verbraucht / Macht / Lagert */
+#hofpanel .flow { margin: 2px 0; border: 1px solid #20180f; background: #fff4d6; }
+#hofpanel .fl { display: flex; justify-content: space-between; align-items: center; gap: 3px; padding: 1px 3px; font-size: 6px; color: #3a2414; }
+#hofpanel .fl b { display: flex; align-items: center; gap: 1px; font-size: 7px; flex-wrap: wrap; justify-content: flex-end; }
+#hofpanel .fl.in { background: #ffe0d0; }
+#hofpanel .fl.out { background: #e4f0c8; }
+#hofpanel .fl.st { background: #e8e0f4; }
+
+/* Lager-Balken unter jeder Ware in der Leiste */
+#hofbar .slot { position: relative; }
+#hofbar .slot .fill { position: absolute; left: 1px; right: 1px; bottom: -3px; height: 2px; background: #3a2a1a; border: 1px solid #20180f; display: block; }
+#hofbar .slot .fill u { display: block; height: 100%; text-decoration: none; }
+#hofbar .slot .fill.low u { background: #6ab04a; }
+#hofbar .slot .fill.mid u { background: #e8c040; }
+#hofbar .slot .fill.high u { background: #f08a30; }
+#hofbar .slot .fill.full u { background: #e0402a; }
+#hofbar { row-gap: 5px; padding-bottom: 5px; }
+
+/* Essen und Werkzeug: Überblick */
+#modal .fover { background: #fff4d6; border: 1px solid #20180f; padding: 3px 4px; margin-bottom: 4px; color: #3a2414; }
+#modal .fover .ftitle { font-size: 7px; font-weight: 600; margin: 2px 0 1px; }
+#modal .fover .fbar { display: flex; height: 12px; border: 1px solid #20180f; margin-bottom: 2px; }
+#modal .fover .fbar span { display: flex; align-items: center; justify-content: center; gap: 1px; font-size: 7px; color: #fff; text-shadow: 0 1px 0 #20180f; min-width: 18px; border-right: 1px solid #20180f; }
+#modal .fover .fbar span:last-child { border-right: 0; }
+#modal .fover .fb_fest { background: #c8862a; } #modal .fover .fb_brot { background: #d8a04a; }
+#modal .fover .fb_getreide { background: #a8a040; } #modal .fover .fb_hunger { background: #c0402a; }
+#modal .fover .flist { display: flex; flex-direction: column; gap: 1px; font-size: 6px; }
+#modal .fover .flist span { display: flex; align-items: center; gap: 2px; }
+#modal .fover .flist i { color: #2e6a22; font-style: normal; }
+#modal .fover .flist .bad { color: #a02818; }
+#modal .fover .ftitle small { font-weight: 400; font-size: 6px; color: #6a4a2a; }
