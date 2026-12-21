@@ -538,3 +538,6 @@ Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werks
 4. ~~Rasterform?~~ → **freie Fläche, begrenzt** (Lichtung, Startwert ca. 12 × 12)
 5. ~~Handkarten?~~ → **wie im Original** (3 Karten, Nachziehen aus mehreren Stapeln nach Wahl)
 6. ~~Name und Welt?~~ → **Kronental** (gemütliches Mittelalter-Tal, zwei Fürstenhäuser). Vor einer Veröffentlichung prüfen, ob der Name frei ist.
+
+## 12z. Aufgeräumt (Dezember 2026)
+Im Spiel gibt es nur noch: **Lernpartie**, **Klassisch** (gegen Mensch am selben Gerät, gegen den Computer oder online mit Raumcode), **Online** und **Der Fürstenhof**. Die Spielarten *Experimentell* und *Allein im Tal* sind aus dem Menü, den Regeln und der Simulation entfernt, alte Spielstände davon werden nicht mehr angeboten. Ihre Regeln stecken noch ungenutzt in `src/logic/game.js`. Die alten Entwürfe (`stile*.html`, `landschaften.html`, `archiv/`, `EXPERIMENTELL.md`) sind gelöscht.
