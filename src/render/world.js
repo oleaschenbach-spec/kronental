@@ -4,7 +4,9 @@
 //
 // Damit das Neuzeichnen auf dem iPad schnell bleibt, wird alles, was sich nie ändert
 // (Gelände, Wald oberhalb und unterhalb der Lichtung, Wolken), nur einmal gezeichnet.
-import { cv, px, hash, vnoise, bayer, sprite, hexRgb } from '../pixel/core.js';
+import { cv, px, hash, vnoise, bayer, sprite, hexRgb, castShadow, OUT } from '../pixel/core.js';
+import { LOOK, PAL, tone, mixHex, lookCache } from '../pixel/look.js';
+import { meadow, meadowColors, waterTone, tuft, bankPal } from '../pixel/nature.js';
 import * as S from '../pixel/sprites.js';
 import { landSprite } from '../pixel/lands.js';
 import { GRID, key, TAL_MIN, TAL_MAX, BLOCK, CLASSIC_X0 } from '../logic/game.js';
@@ -74,15 +76,14 @@ function segDist(x, y, x1, y1, x2, y2) {
 }
 
 function shadow(ctx, x, y, w) {
-  ctx.fillStyle = 'rgba(20,60,10,0.25)';
+  ctx.fillStyle = 'rgba(24,50,34,0.24)';
   for (let dy = -1; dy <= 1; dy++) {
     const ww = Math.round(w * (dy === 0 ? 1 : 0.7));
     ctx.fillRect(Math.round(x - ww), Math.round(y + dy), ww * 2, 1);
   }
 }
 
-const cache = {};
-const cached = (k, make) => (cache[k] ||= make());
+const cached = lookCache(); // jedes Bild wird je Look einmal gezeichnet
 
 // Winzige Pixel-Ziffern (3 × 5) für Schilder in der Welt
 const DIG = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111',
@@ -117,19 +118,40 @@ export const BIG_W = 1008, BIG_H = 1008;
 // v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
 export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (kind === 'kathedrale' ? levelSprite(kind) : XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
 
+// Bilder für Bäume, Büsche, Felsen und Berge: 64 x 64, der Fußpunkt liegt bei (32, 58)
 function treeSprite(type, v) {
-  return seasonal(`t${type}${v}`, () => sprite(36, 46, g => {
-    if (type === 'pine') S.pine(g, 18, 43, 15 + v * 2);
-    else if (type === 'autumn') S.treeRound(g, 18, 43, 5 + v, S.PAL.leafAutumn);
-    else if (type === 'abush') S.bush(g, 18, 43, S.PAL.leafAutumn, 3 + v);
-    else if (type === 'bush') S.bush(g, 18, 43, S.PAL.leaf, 2 + v);
-    else if (type === 'hay') S.haystack(g, 18, 43);
-    else if (type === 'rock') S.rock(g, 18, 43, 2 + v);
-    else if (type === 'peak') S.peak(g, 18, 43, 14 + v * 2, 8 + v);
-    else S.treeRound(g, 18, 43, 5 + v);
-  }));
+  // Berge ohne Linie am Fuß, sie gehen in den Felsboden über
+  const fin = c => { if (type === 'peak') c.getContext('2d').clearRect(0, 58, 64, 6); return c; };
+  return seasonal(`t${type}${v}`, () => fin(sprite(64, 64, g => {
+    if (type === 'pine') S.pine(g, 32, 58, 16 + v * 3);
+    else if (type === 'autumn') S.treeRound(g, 32, 58, 5 + v, PAL.leafAutumn);
+    else if (type === 'blossom') S.treeRound(g, 32, 58, 5 + (v >> 1), PAL.blossom);
+    else if (type === 'treeB') S.treeRound(g, 32, 58, 5 + v, PAL.leafB);
+    else if (type === 'abush') S.bush(g, 32, 58, PAL.leafAutumn, 3 + (v >> 1));
+    else if (type === 'bush') S.bush(g, 32, 58, v ? PAL.leaf : PAL.leafB, 2 + v);
+    else if (type === 'hay') S.haystack(g, 32, 58);
+    else if (type === 'rock') S.rock(g, 32, 58, 2 + v);
+    else if (type === 'peak') S.peak(g, 32, 58, 18 + v * 9, 11 + v * 4);
+    else S.treeRound(g, 32, 58, 5 + v);
+  })));
 }
-const treeItem = (x, y, type, v, sh = 0) => ({ y, draw: g => { if (sh) shadow(g, x, y, sh); g.drawImage(treeSprite(type, v), x - 18, y - 43); } });
+// Einzelne Laubbäume wechseln je nach Look die Farbe: helleres Grün, Blüten, Herbstlaub
+function mixTree(x, y, type) {
+  if (type !== 'tree') return type;
+  const h = hash(Math.round(x) + 71, Math.round(y) - 13), r = (h % 1000) / 1000;
+  if (r < LOOK.blossom) return 'blossom';
+  if (r < LOOK.blossom + LOOK.autumn * (vnoise(x, y, 60) > 0.5 ? 1.5 : 0.4)) return 'autumn';
+  return (h >>> 12) % 5 < 2 ? 'treeB' : 'tree';
+}
+// Schattenwurf eines Bildes, dessen linke obere Ecke bei (x, y) liegt (gesammelt gezeichnet, siehe drawShades)
+const shadeFor = (k, img, foot, x, y) => {
+  const s = cached(`shade${k}`, () => castShadow(img, foot));
+  return g => g.drawImage(s.c, x + s.ox, y + s.oy);
+};
+const treeItem = (x, y, kind, v) => {
+  const type = mixTree(x, y, kind), X = Math.round(x) - 32, Y = Math.round(y) - 58, img = treeSprite(type, v);
+  return { x, y, draw: g => g.drawImage(img, X, Y), shade: shadeFor(`t${type}${v}`, img, 58, X, Y) };
+};
 
 const SHIRTS = [['#d8463a', '#6a3e1e'], ['#3e64d0', '#e0b050'], ['#4f9a3a', '#2a1a10'], ['#8a50c8', '#6a3e1e'], ['#e0a020', '#2a1a10']];
 const villager = i => cached('v' + i, () => sprite(12, 14, o => S.villager(o, 6, 12, SHIRTS[i][0], SHIRTS[i][1])));
@@ -145,7 +167,14 @@ export class World {
     this.hide = null;
     this.pop = null;
     this.parts = [];
-    this.groundKey = null;
+    this.tap = null;     // angetipptes Feld (leuchtet sofort auf)
+    this.bad = null;     // Feld, auf dem etwas nicht geht (wackelt kurz rot)
+    this.ghost = null;   // Vorschau: { cell, art } so sähe das Gebäude hier aus
+    this.dirty = true;   // die Welt hat sich geändert, nächstes Bild sofort zeichnen
+    this.targetsAt = 0; this.targetWait = []; this.targetKey = '';
+    this.lastT = 0;
+    this.groundSet = null; // Was auf dem Boden schon gemalt ist (Feld → Art), null = alles neu
+    this.sceneSet = null;  // Was in der Szene schon gemalt ist (Feld → Kennung), null = alles neu
     this.sceneKey = null;
     this.theme = 'free'; // 'free' = freie Fläche (Experimentell), 1–4 = Hintergründe für Klassisch (classicmaps.js)
     this.season = -1;    // Jahreszeit (Experimentell, Baustein „Jahreszeiten“)
@@ -154,10 +183,17 @@ export class World {
   }
 
   // Jahreszeit setzen; ändert sich etwas, wird alles neu gezeichnet
-  setSeason(s) {
+  // (later: Es folgt gleich ein resize, dann hier nicht schon einmal malen)
+  setSeason(s, later = false) {
     if (s === this.season) return;
     this.season = s; SEASON = s;
     this.cloudArt = null;
+    this.stale = true;
+    if (this.W && !later) this.resize(this.vw, this.vh);
+  }
+  // Der Look wurde gewechselt (Einstellungen → Grafik): alles neu zeichnen
+  relook() {
+    this.cloudArt = null; this.birdArt = null; this.fogKey = null;
     if (this.W) this.resize(this.vw, this.vh);
   }
   // Wachsendes Tal an/aus (die Welt wird groß, siehe BIG_W)
@@ -204,8 +240,10 @@ export class World {
     this.ey = Math.floor((h - MAP_H) / 2) + (this.sy || 0);
     const [sc, sctx] = cv(w, h);
     this.scene = sc; this.sctx = sctx;
-    this.groundKey = null;
+    this.groundSet = null;
+    this.sceneSet = null;
     this.sceneKey = null;
+    this.dirty = true; this.stale = false;
     this.buildBase();
     this.buildOuter();
     this.rebuild();
@@ -214,9 +252,20 @@ export class World {
   setGrid(grid, { targets = [], hide = null } = {}) {
     if (this.big && !this.tal) this.tal = { blocks: [], cleared: new Set(), key: '' };
     this.grid = grid;
+    // Neue Bauplätze: Sie tauchen als kleine Welle auf (siehe frame)
+    const tk = targets.map(([x, y]) => key(x, y)).join(';');
+    if (tk !== this.targetKey) {
+      this.targetKey = tk; this.targetsAt = performance.now();
+      const n = targets.length || 1, mx = targets.reduce((a, t) => a + t[0], 0) / n, my = targets.reduce((a, t) => a + t[1], 0) / n;
+      this.targetWait = targets.map(([x, y]) => Math.min(170, Math.hypot(x - mx, y - my) * 32));
+      if (!targets.length) this.ghost = null;
+    }
     this.targets = targets;
-    this.hide = hide;
+    // Federt gerade ein Gebäude ein, bleibt sein Feld verdeckt, auch wenn dazwischen etwas anderes passiert
+    if (this.pop && this.popSig(grid[this.pop.k]) !== this.pop.sig) this.pop = null;
+    this.hide = hide || this.pop?.k || null;
     this.targetSet = new Set(targets.map(([x, y]) => key(x, y)));
+    this.dirty = true;
     this.rebuild();
   }
 
@@ -237,14 +286,9 @@ export class World {
     const img = new ImageData(W, H);
     const d = img.data, kind = new Uint8Array(W * H);
     const sp = XA.seasonPal(this.season);
-    const G = sp.grass.map(hexRgb), WA = sp.water.map(hexRgb), SA = S.PAL.sand.map(hexRgb);
-    const EDGE = hexRgb(this.season === 3 ? '#a8bccc' : '#2e6a22');
+    const G = meadowColors(sp.grass), P = bankPal(sp);
     const big = this.big;
     const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
-    const water = (x, y) => {
-      if (y % 5 === 0 && hash(x >> 2, y) % 6 === 0) return WA[2];
-      return vnoise(x, y, 18) + bayer(x, y) * 0.3 > 0.62 ? WA[4] : WA[0];
-    };
     for (let cy = 0; cy < H; cy++) {
       const y = cy - ey;
       const sx = big ? 1e9 : shoreX(y), rv = big ? -1e9 : rx(y);   // nur einmal pro Zeile berechnen
@@ -254,17 +298,16 @@ export class World {
         const sd = x - sx;
         if (sd >= -1) {
           kind[k] = 2;
-          put(i, sd < 0 ? EDGE : sd < 3 ? SA[0] : sd < 4 ? WA[3] : sd < 7 ? WA[1] : water(x, y));
+          put(i, sd < 0 ? P.EDGE : sd < 4 ? P.SA[0] : sd < 5 ? P.SA[1] : sd < 6 ? P.WA[3] : sd < 9 ? P.WA[1] : waterTone(x, y, P.WA));
           continue;
         }
         const rd = Math.abs(x - rv);
         if (rd < 7.5) {
           kind[k] = 2;
-          put(i, rd >= 6.5 ? EDGE : rd >= 5.5 ? WA[3] : rd >= 4 ? WA[1] : water(x, y));
+          put(i, rd >= 6.5 ? P.EDGE : rd >= 5.5 ? P.SA[1] : rd >= 4.6 ? P.WA[2] : rd >= 3.4 ? P.WA[1] : waterTone(x, y, P.WA));
           continue;
         }
-        const v = vnoise(x, y, 22) + bayer(x, y) * 0.22;
-        put(i, v > 0.6 ? G[0] : G[1]);
+        put(i, meadow(x, y, G));
       }
     }
     this.base = { data: d, kind };
@@ -275,98 +318,125 @@ export class World {
     const { W, H, ex, ey, T } = this;
     const img = new ImageData(W, H);
     const d = img.data, kind = new Uint8Array(W * H);
-    const rgb = a => a.map(hexRgb);
-    const G = rgb(S.PAL.grass);
-    const P = {
-      WA: rgb(S.PAL.water), SA: rgb(S.PAL.sand), EDGE: hexRgb('#2e6a22'), HEDGE: hexRgb('#3c8a2c'),
-      WH: rgb(S.PAL.wheat), CROP: rgb(S.PAL.leaf), SOIL: [hexRgb('#8a5a32'), hexRgb('#a8743e')],
-    };
+    const sp = XA.seasonPal(this.season), G = meadowColors(sp.grass), P = bankPal(sp);
     for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
       const x = cx - ex, y = cy - ey, i = (cy * W + cx) * 4;
       const r = T.base(x, y, P);
       let c;
       if (r) { kind[cy * W + cx] = r[0]; c = r[1]; }
-      else c = vnoise(x, y, 22) + bayer(x, y) * 0.22 > 0.6 ? G[0] : G[1];
+      else c = meadow(x, y, G);
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
     }
     this.base = { data: d, kind };
   }
 
-  // ---------- Boden mit Wegen, Halmen und Blumen (neu, wenn sich das Fürstentum ändert) ----------
+  // ---------- Boden mit Wegen, Halmen und Blumen ----------
+  // Beim ersten Mal wird alles gemalt. Danach nur noch die Umgebung der Felder, die sich geändert haben
+  // (das spart beim Bauen den größten Teil der Arbeit).
   drawGround() {
-    const { W, H, ex, ey } = this;
-    const grid = this.grid;
-    const gk = Object.entries(grid).map(([k, c]) => k + c.type[0]).sort().join(';');
-    if (gk === this.groundKey) return;
-    this.groundKey = gk;
+    const now = new Map(Object.entries(this.grid).map(([k, c]) => [k, this.isPath(k, c) ? c.type[0] : '#']));
+    const old = this.groundSet;
+    this.groundSet = now;
+    const changed = old ? [...new Set([...old.keys(), ...now.keys()])].filter(k => old.get(k) !== now.get(k)) : null;
+    if (changed && !changed.length) return;
+    if (!changed || changed.length > 14) {
+      const [gc, ctx] = cv(this.W, this.H);
+      this.ground = gc; this.gctx = ctx;
+      this.kind = new Uint8Array(this.W * this.H);
+      this.paintGround(0, 0, this.W, this.H);
+      return;
+    }
+    // Ein Wegstück reicht bis in die Mitte der Nachbarfelder: ein Feld Rand rundherum
+    for (const k of changed) {
+      const p = this.cellPos(...k.split(',').map(Number)), m = C + 10;
+      const x0 = Math.max(0, p.x - m), y0 = Math.max(0, p.y - m), x1 = Math.min(this.W, p.x + C + m), y1 = Math.min(this.H, p.y + C + m);
+      if (x1 > x0 && y1 > y0) this.paintGround(x0, y0, x1, y1);
+    }
+  }
 
-    const img = new ImageData(new Uint8ClampedArray(this.base.data), W, H);
-    const d = img.data;
-    const kind = this.kind = new Uint8Array(this.base.kind);
+  // Führt hier ein Weg entlang? (Eine Straße, die gerade erst gebaut wird, noch nicht)
+  isPath(k, c) { return PATHY.has(c.type) && !(c.type === 'road' && k === this.hide); }
+
+  // Einen Ausschnitt des Bodens malen (von x0, y0 bis vor x1, y1)
+  paintGround(x0, y0, x1, y1) {
+    const { W, H, ex, ey, kind } = this;
+    const grid = this.grid, w = x1 - x0, hgt = y1 - y0;
+    const img = new ImageData(w, hgt), d = img.data, base = this.base;
+    for (let y = y0; y < y1; y++) {
+      d.set(base.data.subarray((y * W + x0) * 4, (y * W + x1) * 4), (y - y0) * w * 4);
+      kind.set(base.kind.subarray(y * W + x0, y * W + x1), y * W + x0);
+    }
     const sp = XA.seasonPal(this.season);
-    const SA = (this.season === 3 ? ['#e2dccc', '#cfc6b2', '#b8ae98'] : S.PAL.sand).map(hexRgb), PSH = hexRgb(this.season === 3 ? '#c8d6e6' : this.season === 2 ? '#8a9a34' : '#4c9e2e');
+    const SA = (sp.sand || PAL.sand).map(hexRgb), PSH = hexRgb(sp.grass[2]);
     const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; };
 
     // Wege: Abstand zum nächsten Wegstück, nur rund um die Wege berechnet
     const segs = [];
     for (const [k, c] of Object.entries(grid)) {
-      if (!PATHY.has(c.type)) continue;
+      if (!this.isPath(k, c)) continue;
       const [x, y] = k.split(',').map(Number);
       const cx = OX + x * C + 12, cy = OY + y * C + 14;
       if (c.type === 'road') segs.push([cx, cy, cx, cy, 4.5]);
       for (const [a, b] of [[1, 0], [0, 1]]) {
-        const n = grid[key(x + a, y + b)];
-        if (n && PATHY.has(n.type)) segs.push([cx, cy, OX + (x + a) * C + 12, OY + (y + b) * C + 14, 4.5]);
+        const nk = key(x + a, y + b), n = grid[nk];
+        if (n && this.isPath(nk, n)) segs.push([cx, cy, OX + (x + a) * C + 12, OY + (y + b) * C + 14, 4.5]);
       }
     }
     if (this.T) segs.push(...this.T.paths({ X0: -ex - 12, X1: W - ex + 12, Y0: -ey - 12, Y1: H - ey + 12 }));
     else if (!this.big) segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]);
-    const pv = new Float32Array(W * H).fill(99);
+    const pv = new Float32Array(w * hgt).fill(99);
     const touched = [];
-    for (const [x1, y1, x2, y2, r] of segs) {
-      const minX = Math.max(0, Math.floor(Math.min(x1, x2) - r - 3 + ex)), maxX = Math.min(W - 1, Math.ceil(Math.max(x1, x2) + r + 3 + ex));
-      const minY = Math.max(0, Math.floor(Math.min(y1, y2) - r - 3 + ey)), maxY = Math.min(H - 1, Math.ceil(Math.max(y1, y2) + r + 3 + ey));
+    for (const [ax, ay, bx, by, r] of segs) {
+      const minX = Math.max(x0, Math.floor(Math.min(ax, bx) - r - 3 + ex)), maxX = Math.min(x1 - 1, Math.ceil(Math.max(ax, bx) + r + 3 + ex));
+      const minY = Math.max(y0, Math.floor(Math.min(ay, by) - r - 3 + ey)), maxY = Math.min(y1 - 1, Math.ceil(Math.max(ay, by) + r + 3 + ey));
       for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
-        const k = y * W + x;
-        if (kind[k] === 2) continue;
-        const v = segDist(x - ex, y - ey, x1, y1, x2, y2) - r;
+        if (kind[y * W + x] === 2) continue;
+        const k = (y - y0) * w + x - x0, v = segDist(x - ex, y - ey, ax, ay, bx, by) - r;
         if (v < pv[k]) { if (pv[k] === 99) touched.push(k); pv[k] = v; }
       }
     }
     for (const k of touched) {
-      const p = pv[k];
-      if (p >= 2) continue;
-      const x = (k % W) - ex, y = Math.floor(k / W) - ey;
-      if (p < 1) { kind[k] = 1; put(k * 4, p >= 0 ? SA[2] : hash(x, y) % 9 === 0 ? SA[1] : SA[0]); }
+      const X = x0 + (k % w), Y = y0 + Math.floor(k / w), x = X - ex, y = Y - ey;
+      // Weich ausgetretener Weg: heller in der Mitte, zum Rand dunkler, der Rand leicht unruhig
+      const p = pv[k] + (vnoise(x, y, 5) - 0.5) * 1.5;
+      if (p >= 1.7) continue;
+      if (p < 0.8) { kind[Y * W + X] = 1; put(k * 4, p >= -0.2 ? SA[2] : p > -2.4 || hash(x, y) % 41 === 0 ? SA[1] : SA[0]); }
       else put(k * 4, PSH);
     }
-    const [gc, ctx] = cv(W, H);
-    ctx.putImageData(img, 0, 0);
+    const ctx = this.gctx;
+    ctx.putImageData(img, x0, y0);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0, y0, w, hgt); ctx.clip();
 
-    // Grashalme und Blumen
+    // Grashalme und Blumen stehen in kleinen Gruppen, dazwischen bleibt die Wiese ruhig
     const isGrass = (x, y) => x >= 0 && y >= 0 && x < W && y < H && kind[y * W + x] === 0;
-    const g0 = (-ex % 6 + 6) % 6, g1 = (-ey % 6 + 6) % 6;
-    for (let gy = g1; gy < H; gy += 6) for (let gx = g0; gx < W; gx += 6) {
+    const free = (x, y) => isGrass(x - 1, y) && isGrass(x + 2, y) && isGrass(x, y - 1) && isGrass(x, y + 1);
+    const start = (off, step) => ((-off % step) + step) % step - step;
+    for (let gy = start(ey, 8); gy < H; gy += 8) for (let gx = start(ex, 8); gx < W; gx += 8) {
+      if (gx + 14 < x0 || gx - 8 > x1 || gy + 14 < y0 || gy - 8 > y1) continue;
       const h = hash(gx - ex, gy - ey);
-      if (h % 3) continue;
-      const x = gx + (h % 5), y = gy + ((h >>> 4) % 5);
-      if (!isGrass(x, y) || !isGrass(x + 2, y)) continue;
-      const c = (h >>> 8) % 4 === 0 ? sp.grass[3] : sp.grass[2];
-      px(ctx, c, x, y); px(ctx, c, x + 1, y - 1); px(ctx, c, x + 2, y);
+      if (vnoise(gx - ex, gy - ey, 26) < 0.56 || h % 5 < 2) continue;
+      const x = gx + (h % 6), y = gy + ((h >>> 4) % 6);
+      if (free(x, y)) tuft(ctx, x, y, (h >>> 8) % 4 === 0 ? sp.grass[3] : sp.grass[2], h >>> 11);
     }
-    const FL = [['#ffffff', '#ffd84a'], ['#ffd84a', '#f08a20'], ['#ff7aa8', '#ffffff'], ['#8ab8ff', '#ffffff'], ['#ff5a4a', '#ffd84a']];
-    const f0 = (-ex % 11 + 11) % 11, f1 = (-ey % 11 + 11) % 11;
-    for (let gy = f1 + 2; gy < H; gy += 11) for (let gx = f0 + 2; gx < W; gx += 11) {
+    const FL = [['#ffffff', '#ffd24a'], ['#ffdc58', '#e88a28'], ['#ff94b4', '#ffffff'], ['#ffffff', '#ffd24a'], ['#a08af0', '#ffe9a0']];
+    const patch = Math.round(34 / Math.sqrt(LOOK.flowers));
+    for (let gy = start(ey, patch); gy < H + patch; gy += patch) for (let gx = start(ex, patch); gx < W + patch; gx += patch) {
+      if (gx + patch + 12 < x0 || gx - 12 > x1 || gy + patch + 9 < y0 || gy - 9 > y1) continue;
       const h = hash((gx - ex) * 3, (gy - ey) * 7);
-      if (h % 4 || (h >>> 13) % 100 >= sp.flowers * 100) continue;
-      const x = gx + (h % 7), y = gy + ((h >>> 5) % 7);
-      if (!isGrass(x - 1, y) || !isGrass(x + 1, y) || !isGrass(x, y - 1) || !isGrass(x, y + 1)) continue;
-      const cell = this.cellAt(x, y);
-      if (cell && grid[key(...cell)]) continue;
-      const [p, c] = FL[(h >>> 9) % FL.length];
-      px(ctx, p, x - 1, y); px(ctx, p, x + 1, y); px(ctx, p, x, y - 1); px(ctx, sp.grass[2], x, y + 1); px(ctx, c, x, y);
+      if (h % 100 >= 46 * Math.min(2, sp.flowers)) continue;
+      const [p, c] = FL[(h >>> 9) % FL.length], n = 2 + (h >>> 13) % 4;
+      const mx = gx + (h >>> 3) % patch, my = gy + (h >>> 6) % patch;
+      for (let i = 0; i < n; i++) {
+        const q = hash(mx - ex + i * 17, my - ey + i * 5), x = mx + (q % 17) - 8, y = my + ((q >>> 5) % 11) - 5;
+        if (!free(x, y)) continue;
+        const cell = this.cellAt(x, y);
+        if (cell && grid[key(...cell)]) continue;
+        if ((q >>> 9) % 3) { px(ctx, p, x - 1, y); px(ctx, p, x + 1, y); px(ctx, p, x, y - 1); px(ctx, sp.grass[2], x, y + 1); px(ctx, c, x, y); }
+        else { px(ctx, p, x, y); px(ctx, sp.grass[2], x, y + 1); }
+      }
     }
-    this.ground = gc;
+    ctx.restore();
   }
 
   // ---------- Landschaft außerhalb der Lichtung (nur einmal je Bildschirmgröße) ----------
@@ -375,7 +445,7 @@ export class World {
   buildOuter() {
     const { ex, ey } = this;
     const list = [];
-    const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
+    const add = (x, y, type, v) => list.push(treeItem(x, y, type, v));
     const X0 = -ex - 20, X1 = this.W - ex + 20, Y0 = -ey - 6, Y1 = this.H - ey + 46;
     if (this.T) this.T.outer({ X0, X1, Y0, Y1 }, add, o => list.push(o));
     else if (this.big) this.outerTal(add, { X0, X1, Y0, Y1 });
@@ -390,68 +460,94 @@ export class World {
     const layer = items => {
       const [c, g] = cv(this.W, this.H);
       g.translate(ex, ey);
+      this.drawShades(g, items);
       for (const o of items) o.draw(g);
       return [c, g];
     };
     this.backLayer = layer(back)[0];
-    const [fc, fg] = layer(front);
-    fg.setTransform(1, 0, 0, 1, 0, 0);
-    this.drawEdgeClouds(fg);
-    this.frontLayer = fc;
+    this.frontLayer = layer(front)[0];
+    this.findGlints(list);
+  }
+
+  // Schatten aller Objekte in einer Schicht, damit sie sich nicht gegenseitig verdunkeln
+  // (r = nur dieser Ausschnitt { x, y, w, h })
+  drawShades(g, items, r = { x: 0, y: 0, w: this.W, h: this.H }) {
+    const [c, s] = this.shadeCv && this.shadeCv[0].width === this.W && this.shadeCv[0].height === this.H ? this.shadeCv : (this.shadeCv = cv(this.W, this.H));
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.clearRect(r.x, r.y, r.w, r.h);
+    s.translate(this.ex, this.ey);
+    for (const o of items) o.shade?.(s);
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalAlpha = LOOK.shade.a;
+    g.drawImage(c, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+    g.restore();
+  }
+
+  // Stellen im Wasser, an denen es glitzert (nicht unter Brücken, Booten und Bäumen)
+  findGlints(list) {
+    const { W, H, ex, ey } = this, kind = this.base.kind;
+    this.glints = [];
+    if (this.season === 3) return;
+    const things = list.map(o => [o.x ?? o.draw.x, o.y]).filter(o => o[0] !== undefined);
+    for (let gy = 6; gy < H - 4; gy += 15) for (let gx = 8; gx < W - 8; gx += 21) {
+      const h = hash(gx, gy + 31), x = gx + (h % 13) - 6, y = gy + ((h >>> 5) % 9) - 4;
+      if ((h >>> 9) % 3 === 0) continue;
+      const wet = (a, b) => a >= 0 && b >= 0 && a < W && b < H && kind[b * W + a] === 2;
+      if (![[-3, 0], [5, 0], [0, -6], [0, 6]].every(([a, b]) => wet(x + a, y + b))) continue;
+      if (things.some(([tx, ty]) => Math.abs(tx + ex - x) < 18 && y - ty - ey < 5 && y - ty - ey > -42)) continue;
+      this.glints.push([x, y, (h >>> 12) % 100 / 16, 2 + (h >>> 17) % 3]);
+    }
   }
 
   // Wachsendes Tal: hinter dem dritten Ring Berge und dichter Wald
   outerTal(add, { X0, X1, Y0, Y1 }) {
     const L = OX + TAL_MIN * C - 4, R = OX + TAL_MAX * C + 4, T = OY + TAL_MIN * C - 4, B = OY + TAL_MAX * C + 10;
-    const sx = Math.floor(X0 / 10) * 10, sy = Math.floor(Y0 / 10) * 10;
-    for (let gy = sy; gy < Y1; gy += 10) for (let gx = sx; gx < X1; gx += 10) {
+    const G = LOOK.gap, sx = Math.floor(X0 / G) * G, sy = Math.floor(Y0 / G) * G;
+    for (let gy = sy; gy < Y1; gy += G) for (let gx = sx; gx < X1; gx += G) {
       const h = hash(gx, gy + 555);
       const x = gx + (h % 7) - 3, y = gy + ((h >>> 3) % 7) - 3;
       if (x > L && x < R && y > T && y < B) continue;
       const far = Math.max(L - x, x - R, T - y, y - B);
       const n = vnoise(x, y, 40);
-      if (y < T && far > 30 && n > 0.45) add(x, y, 'peak', (h >>> 9) % 3);
-      else add(x, y, n < 0.5 ? 'pine' : 'tree', (h >>> 12) % 3, 6);
+      if (y < T && far > 30 && n > 0.45) { if ((Math.round(gx / G) + Math.round(gy / G)) % 2 === 0) add(x, y, 'peak', (h >>> 9) % 3); } else add(x, y, n < 0.5 ? 'pine' : 'tree', (h >>> 12) % 3);
     }
   }
 
   // Freie Fläche (Experimentell): Berge oben links, Wald, Fluss mit Brücke, Meer rechts
   outerFree(list, add, { X0, X1, Y0, Y1 }) {
-    // Berge oben links
-    for (let y = 6 - Math.ceil((6 - Y0) / 10) * 10; y < 150; y += 10) {
-      const row = Math.round((y - 6) / 10);
-      for (let x = X0 + (row & 1) * 7; x < rx(y) - 13; x += 14) add(x, y, 'peak', hash(x, y) % 3);
-    }
-    for (let y = 4 - Math.ceil((4 - Y0) / 10) * 10; y < 34; y += 10) {
-      const row = Math.round((y - 4) / 10);
-      for (let x = rx(y) + 16 + (row & 1) * 7; x < OX + 40; x += 14) add(x, y, 'peak', hash(Math.round(x), y) % 3);
+    // Berge oben links (nur zwei bis drei klare Reihen am Rand, davor Wald)
+    const mtn = (x, y) => isMountain(x, y) && (x < rx(y) - 26 ? y < 96 + 14 * Math.sin(x / 23) : y < 38);
+    for (let y = 14 - Math.ceil((14 - Y0) / 17) * 17; y < 112; y += 17) {
+      const row = Math.round((y - 14) / 17);
+      for (let x = Math.floor(X0 / 27) * 27 + (row & 1) * 13; x < OX + 40; x += 27) if (mtn(x, y) && Math.abs(x - rx(y)) > 22) add(x, y, 'peak', hash(x, y) % 3);
     }
     // Wald, Wiese, Deko
-    const sx = Math.floor(X0 / 9) * 9, sy = Math.floor(Y0 / 9) * 9;
-    for (let gy = sy; gy < Y1; gy += 9) for (let gx = sx; gx < X1; gx += 9) {
+    const G = LOOK.gap, sx = Math.floor(X0 / G) * G, sy = Math.floor(Y0 / G) * G;
+    for (let gy = sy; gy < Y1; gy += G) for (let gx = sx; gx < X1; gx += G) {
       const h = hash(gx, gy + 999);
       const x = gx + (h % 7) - 3, y = gy + ((h >>> 3) % 7) - 3;
       if (inClearing(x, y + 8, 4)) continue;
-      if (x > shoreX(y) - 9 || Math.abs(x - rx(y)) < 12) continue;
+      if (x > shoreX(y) - 9 || Math.abs(x - rx(y)) < 13) continue;
       if (x < OX + 4 && x > rx(ry) - 30 && Math.abs(y - ry) < 11) continue;
       if (x <= rx(ry) - 30 && Math.abs(y - (ry + 3)) < 11) continue;
-      if (isMountain(x, y)) continue;
+      if (mtn(x, y - 6)) continue;
       const r = (h >>> 7) % 100;
       const n = vnoise(x, y, 46);
       let type = null;
       if (y > OY + N * C + 4) {
-        if (r < 18) type = 'autumn'; else if (r < 30) type = 'abush'; else if (r < 36) type = 'hay'; else if (r < 44) type = 'tree'; else if (r < 50) type = 'bush';
+        if (r < 34) type = n < 0.4 ? 'pine' : 'tree'; else if (r < 42) type = 'bush'; else if (r < 45) type = 'hay';
       } else if (x < OX) {
-        if (r < 88) type = n < 0.55 ? 'pine' : (n > 0.72 ? 'autumn' : 'tree');
+        if (r < 88) type = n < 0.52 ? 'pine' : 'tree';
       } else if (y < OY) {
-        if (r < 80) type = n > 0.62 ? 'autumn' : n < 0.38 ? 'pine' : 'tree';
-      } else if (r < 30) type = r < 12 ? 'bush' : r < 20 ? 'tree' : 'rock';
+        if (r < 80) type = n < 0.4 ? 'pine' : 'tree';
+      } else if (r < 22) type = r < 9 ? 'bush' : r < 18 ? 'tree' : 'rock';
       if (!type) continue;
-      add(x, y, type, (h >>> 12) % 3, ['tree', 'autumn', 'pine'].includes(type) ? 6 : 0);
+      add(x, y, type, (h >>> 12) % 3);
     }
     // Brücke und ein Wanderer auf dem Pfad
     const bx = Math.round(rx(ry));
-    list.push({ y: ry + 6, draw: g => g.drawImage(cached('bridge', () => sprite(30, 20, o => S.bridge(o, 15, 10))), bx - 15, ry - 10) });
+    list.push({ x: bx, y: ry + 6, draw: g => g.drawImage(cached('bridge', () => sprite(30, 20, o => S.bridge(o, 15, 10))), bx - 15, ry - 10) });
     list.push({ y: ry + 2, draw: g => g.drawImage(villager(4), OX - 26, ry - 10) });
   }
 
@@ -459,19 +555,24 @@ export class World {
   rebuild() {
     if (!this.scene) return;
     // Nichts geändert? Dann bleibt das fertige Bild stehen.
-    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '');
+    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '') + '|' + !!this.day;
     if (sk === this.sceneKey) return;
     this.sceneKey = sk;
+    this.dirty = true;
+    const r = this.changedArea();
+    if (!r) return;
     this.drawGround();
-    const g = this.sctx;
-    g.clearRect(0, 0, this.W, this.H);
-    g.drawImage(this.ground, 0, 0);
-    g.drawImage(this.backLayer, 0, 0);
+    const g = this.sctx, cut = (img, x = 0, y = 0) => g.drawImage(img, r.x, r.y, r.w, r.h, r.x + x, r.y + y, r.w, r.h);
+    g.save();
+    g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
+    g.clearRect(r.x, r.y, r.w, r.h);
+    cut(this.ground);
+    cut(this.backLayer);
     g.save();
     g.translate(this.ex, this.ey);
 
     const list = this.outerMid.slice();
-    const add = (x, y, type, v, sh = 0) => list.push(treeItem(x, y, type, v, sh));
+    const add = (x, y, type, v) => list.push(treeItem(x, y, type, v));
     const grid = this.grid;
 
     // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen).
@@ -486,27 +587,29 @@ export class World {
       const border = this.big ? [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !this.inArea(cx + a, cy + b))
         : cx === c0 || cy === r0 || cx === N - 1 || cy === r1;
       const x = OX + cx * C + 6 + (h % 12), y = OY + cy * C + 10 + ((h >>> 4) % 12);
-      if (border && h % 3 === 0) add(x, y, h % 2 ? 'tree' : 'pine', (h >>> 6) % 2, 6);
-      else if (h % 5 === 0) add(x, y, 'bush', (h >>> 6) % 2);
-      else if (h % 7 === 0) add(x, y, 'rock', 0);
-      else if (h % 11 === 0) add(x, y, 'hay', 0);
+      if (border && h % 3 === 0) add(x, y, h % 2 ? 'tree' : 'pine', (h >>> 6) % 2);
+      else if (h % 7 === 0) add(x, y, 'bush', (h >>> 6) % 2);
+      else if (h % 17 === 0) add(x, y, 'rock', 0);
+      else if (h % 23 === 0) add(x, y, 'hay', 0);
     }
 
     // Felder des Fürstentums
     for (const [k, c] of Object.entries(grid)) {
       if (c.type === 'road' || k === this.hide) continue;
       const [cx, cy] = k.split(',').map(Number);
-      const x0 = OX + cx * C, y0 = OY + cy * C;
+      const x0 = OX + cx * C, y0 = OY + cy * C, img = this.artFor(c);
       list.push({
+        // Gebäude werfen einen Schatten (bei Landschaften steckt er schon im Bild, siehe build() in lands.js)
+        shade: c.type === 'land' ? null : shadeFor(`c${this.artKey(c)}`, img, S.CELL_OY + C - 1, x0 - S.CELL_OX, y0 - S.CELL_OY),
         y: y0 + C, draw: ctx => {
-          ctx.drawImage(this.artFor(c), x0 - S.CELL_OX, y0 - S.CELL_OY);
+          ctx.drawImage(img, x0 - S.CELL_OX, y0 - S.CELL_OY);
           if (c.type === 'land' || (c.type === 'building' && c.stock >= 0)) this.drawPips(ctx, x0, y0, c.stock);
         },
       });
     }
     // Leute auf den Wegen
     for (const [k, c] of Object.entries(grid)) {
-      if (c.type !== 'road') continue;
+      if (c.type !== 'road' || k === this.hide) continue;
       const [cx, cy] = k.split(',').map(Number);
       const h = hash(cx * 31, cy * 17);
       if (h % 3 === 0 || this.day) continue; // im Fürstenhof laufen echte Einwohner herum
@@ -517,10 +620,53 @@ export class World {
     if (this.big && this.tal) this.addWild(list, add);
 
     list.sort((a, b) => a.y - b.y);
-    for (const d of list) d.draw(g);
+    // Beim Teilbild alles weglassen, was sicher darüber oder darunter liegt
+    const top = r.y - this.ey - 4, low = r.y + r.h - this.ey + 70;
+    const near = r.h < this.H ? list.filter(o => o.y > top && o.y < low) : list;
+    this.drawShades(g, near, r);
+    for (const d of near) d.draw(g);
     if (this.big && this.tal) this.drawFog(g);
     g.restore();
-    g.drawImage(this.frontLayer, 0, 0);
+    cut(this.frontLayer);
+    this.drawLight(g);
+    g.restore();
+  }
+
+  // Welcher Ausschnitt der Szene muss neu gemalt werden? Alles beim ersten Mal, sonst nur rund um die Felder,
+  // die sich geändert haben (null = nichts zu tun)
+  changedArea() {
+    const all = { x: 0, y: 0, w: this.W, h: this.H }, tag = `${this.tal?.key || ''}|${!!this.day}`;
+    const now = new Map(Object.entries(this.grid).map(([k, c]) => [k, JSON.stringify(c)]));
+    if (this.hide) now.set(this.hide, '-');
+    for (const k of this.targetSet) now.set(k, (now.get(k) || '') + '*');
+    const old = this.sceneSet;
+    this.sceneSet = now; now.tag = tag;
+    if (!old || old.tag !== tag || this.big) return all;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const k of new Set([...old.keys(), ...now.keys()])) {
+      if (old.get(k) === now.get(k)) continue;
+      const p = this.cellPos(...k.split(',').map(Number));
+      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + C); y1 = Math.max(y1, p.y + C);
+    }
+    if (x1 < x0) return null;
+    // Platz für hohe Dächer (oben), Schatten und Bäume (seitlich), Wege in die Nachbarfelder
+    x0 = Math.max(0, x0 - 52); y0 = Math.max(0, y0 - 64); x1 = Math.min(this.W, x1 + 52); y1 = Math.min(this.H, y1 + 40);
+    return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+
+  // Lichtstimmung über der ganzen Landschaft (Look „Abendgold“: tiefe Sonne von rechts oben)
+  drawLight(g) {
+    const L = LOOK.light;
+    if (!L) return;
+    g.save();
+    for (const [mode, from, mid, to] of L) {
+      const lg = g.createLinearGradient(this.W, 0, this.W * 0.12, this.H);
+      lg.addColorStop(0, from); lg.addColorStop(0.45, mid); lg.addColorStop(1, to);
+      g.globalCompositeOperation = mode;
+      g.fillStyle = lg;
+      g.fillRect(0, 0, this.W, this.H);
+    }
+    g.restore();
   }
 
   // Wachsendes Tal: dichter Wald auf allen ungerodeten Gebieten, Räuberlager
@@ -531,14 +677,14 @@ export class World {
       if (b.state === 'camp') {
         const art = cached('camp', () => XA.robberCamp(S4 - 8, S4 - 14));
         list.push({ y: y0 + S4 - 8, draw: g => g.drawImage(art, x0 + 4, y0 + 8) });
-        for (const [dx, dy] of [[4, 10], [S4 - 6, 12], [6, S4 - 2], [S4 - 8, S4]]) add(x0 + dx, y0 + dy, 'pine', 1, 6);
+        for (const [dx, dy] of [[4, 10], [S4 - 6, 12], [6, S4 - 2], [S4 - 8, S4]]) add(x0 + dx, y0 + dy, 'pine', 1);
         continue;
       }
       for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
         const h = hash(b.bx * 97 + i * 7, b.by * 89 + j * 11);
         const x = x0 + 6 + i * 10 + (h % 5) - 2, y = y0 + 12 + j * 10 + ((h >>> 4) % 5) - 2;
         const t = (h >>> 9) % 10;
-        add(x, y, t < 4 ? 'pine' : t < 8 ? 'tree' : t < 9 ? 'autumn' : 'bush', (h >>> 13) % 3, t < 8 ? 6 : 0);
+        add(x, y, t < 4 ? 'pine' : t < 9 ? 'tree' : 'bush', (h >>> 13) % 3);
       }
     }
   }
@@ -571,41 +717,39 @@ export class World {
   }
 
   // Bild für ein Feld. Landschaften kommen aus Entwurf 1 (lands.js); landArt kann sie ersetzen (Vergleichsseite).
+  artKey(c) { return c.lvl ? `lvl${c.id}_${c.lvl}_${S.artVersion(c.id)}` : `cell${kindOf(c)}_${S.artVersion(kindOf(c))}`; }
   artFor(c) {
     // Fürstenhof: Gebäude wachsen mit ihrer Stufe (lvl)
-    if (c.lvl) return seasonal(`lvl${c.id}_${c.lvl}_${S.artVersion(c.id)}`, () => levelSprite(c.id, c.lvl));
-    if (c.type !== 'land') { const k = kindOf(c), v = S.artVersion(k); return seasonal(`cell${k}_${v}`, () => cellArt(k, v)); }
+    if (c.lvl) return seasonal(this.artKey(c), () => levelSprite(c.id, c.lvl));
+    if (c.type !== 'land') { const k = kindOf(c), v = S.artVersion(k); return seasonal(this.artKey(c), () => cellArt(k, v)); }
     return this.landArt ? this.landArt(c.res) : seasonal(`land${c.res}`, () => landSprite(1, c.res));
   }
 
   // Goldene Punkte: so viele Rohstoffe liegen auf der Landschaft (0 bis 3)
   drawPips(ctx, x0, y0, stock) {
-    px(ctx, '#20180f', x0 + C - 15, y0 + C - 6, 14, 6);
-    px(ctx, '#5a3a22', x0 + C - 14, y0 + C - 5, 12, 4);
+    const x = x0 + C - 15, y = y0 + C - 6, [G0, G1, , G3] = LOOK.ui.gold;
+    px(ctx, LOOK.ui.pip, x + 1, y, 12, 6); px(ctx, LOOK.ui.pip, x, y + 1, 14, 4);
     for (let i = 0; i < 3; i++) {
-      px(ctx, i < stock ? '#ffd84a' : '#2e2016', x0 + C - 13 + i * 4, y0 + C - 4, 2, 2);
-      if (i < stock) px(ctx, '#fff6c0', x0 + C - 13 + i * 4, y0 + C - 4, 1, 1);
+      const X0 = x + 2 + i * 4;
+      if (i >= stock) { px(ctx, LOOK.ui.pipOff, X0, y + 2, 2, 2); continue; }
+      px(ctx, G1, X0, y + 1, 2, 4); px(ctx, G1, X0 - 1, y + 2, 4, 2);
+      px(ctx, G0, X0, y + 1, 1, 2); px(ctx, G3, X0 + 1, y + 4, 1, 1);
     }
   }
 
-  drawEdgeClouds(g) {
-    const { W, H } = this;
-    const list = [[W - 34, 18, 20, 3], [W, H * 0.4, 24, 5], [W - 42, H + 8, 30, 7], [40, H + 8, 28, 9], [-14, H * 0.6, 20, 11], [W * 0.58, H + 16, 18, 13], [10, -6, 16, 15]];
-    for (const [x, y, s, seed] of list) S.cloud(g, Math.round(x), Math.round(y), s, seed);
-  }
-
   // ---------- Effekte ----------
+  // Neu Gebautes fällt ein kleines Stück herab, landet mit Staub und federt nach (siehe drawPop).
   // Vorher setGrid(..., { hide: k }) aufrufen, damit das Feld nicht doppelt erscheint.
-  popCell(k, c) {
-    this.pop = { k, art: this.artFor(c), t0: performance.now() };
-    const [cx, cy] = k.split(',').map(Number);
-    const { x, y } = this.cellPos(cx, cy);
-    this.dust(x + 12, y + 18, '#e8d9b0', 12);
+  // wait: so lange (ms) steht dort erst die blasse Vorschau (z. B. bis Karte oder Rohstoffe angekommen sind)
+  popCell(k, c, { wait = 0, cheer = false } = {}) {
+    this.pop = { k, sig: this.popSig(c), road: c.type === 'road', art: c.type === 'road' ? null : this.artFor(c), t0: performance.now() + wait, cheer, land: c.type === 'land' };
+    this.ghost = null;
   }
+  popSig(c) { return c ? `${c.type}${c.id || c.res || ''}${c.lvl || ''}` : ''; }
   dust(x, y, col, n = 10) {
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      this.parts.push({ x, y, vx: Math.cos(a) * 0.9, vy: Math.sin(a) * 0.5 - 0.2, life: 30 + (i % 3) * 6, col });
+      const a = (i / n) * Math.PI * 2, v = 0.75 + (i % 3) * 0.22;
+      this.parts.push({ x, y, vx: Math.cos(a) * v * 1.3, vy: Math.sin(a) * v * 0.6 - 0.25, life: 26 + (i % 4) * 5, drag: 0.93, col });
     }
   }
   sparkle(cx, cy) {
@@ -614,6 +758,29 @@ export class World {
       this.parts.push({ x: x + C - 9 + (i % 4) - 2, y: y + C - 4, vx: (i - 3.5) * 0.15, vy: -0.6 - (i % 3) * 0.25, life: 34, col: i % 2 ? '#ffd84a' : '#fff6c0' });
     }
   }
+  // Goldene Funken im Kreis (Städte, Burgen, alles mit Siegpunkten)
+  burst(cx, cy, n = 16) {
+    const { x, y } = this.cellPos(cx, cy);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.2, v = i % 2 ? 1.5 : 1;
+      this.parts.push({ x: x + C / 2, y: y + 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 0.7, g: 0.045, drag: 0.97, life: 34 + (i % 4) * 5, col: ['#fff6c0', '#ffd84a', '#ffffff', '#f0a030'][i % 4] });
+    }
+  }
+  // Finger liegt auf einem Feld: Es leuchtet sofort auf (up = losgelassen, dann läuft ein Ring nach außen)
+  touch(cell) { this.tap = cell ? { cell, t0: performance.now(), up: 0 } : null; this.dirty = true; }
+  release(ring = true) { if (!this.tap) return; if (ring) this.tap.up = performance.now(); else this.tap = null; this.dirty = true; }
+  // Hier geht es nicht: Feld wackelt kurz rot
+  deny(cell) { this.bad = { cell, t0: performance.now() }; this.dirty = true; }
+  // Blasse Vorschau auf einem Bauplatz (c: Feld wie im Spielstand, null = keine)
+  setGhost(cell, c) {
+    const k = cell ? key(...cell) + (c?.type || '') + (c?.id || c?.res || '') : null;
+    if (k === (this.ghost?.k ?? null)) return false;
+    this.ghost = cell ? { k, cell, road: c?.type === 'road', art: c && c.type !== 'road' ? this.artFor(c) : null } : null;
+    this.dirty = true;
+    return true;
+  }
+  // Bewegt sich gerade etwas, das flüssig aussehen muss? Sonst reichen halb so viele Bilder (spart Akku).
+  live(t) { return this.dirty || !!this.pop || !!this.tap || !!this.bad || this.parts.length > 0 || (this.targets.length > 0 && t - this.targetsAt < 420); }
 
   // Startbild: Wolken und ihre Schatten ziehen langsam über das Tal, ab und zu funkelt eine Landschaft.
   drawAmbient(ctx, t) {
@@ -722,7 +889,7 @@ export class World {
   // d = { hour (6 bis 26), season (0 bis 3), rings: { 'x,y': Fortschritt 0 bis 1 }, rest: Set der ruhenden Felder,
   //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode }], piles: [{ k, res, n }], warn: ['x,y'] }
   // oder null (übriges Spiel, immer heller Tag)
-  setDay(d) { this.day = d; }
+  setDay(d) { const was = !!this.day; this.day = d; if (was !== !!d) this.rebuild(); }
 
   // Licht zur Uhrzeit: Farbe zum Abdunkeln (multiplizieren), Fensterlicht (0 bis 1), Nebel (0 bis 1)
   static light(hour, season) {
@@ -735,6 +902,8 @@ export class World {
     const [h0, ...a] = K[i], [h1, ...b] = K[i + 1];
     const k = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
     const v = a.map((x, j) => x + (b[j] - x) * k);
+    // Auf Schnee sieht oranges Abendlicht nach Wüste aus: im Winter ist es kühler und rosa
+    if (season === 3 && v[0] > v[2]) { v[2] += (v[0] - v[2]) * 0.7; v[4] = Math.max(v[4], 175); v[5] = Math.max(v[5], 190); }
     return { rgb: v.slice(0, 3).map(Math.round), over: v.slice(3, 6).map(Math.round), overA: v[6], glow: v[7], fog: v[8] };
   }
 
@@ -762,14 +931,14 @@ export class World {
         const [ax, ay] = pts[i], [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay);
         for (let d = off; d < len; d += 6) {
           const x = Math.round(ax + (bx - ax) * d / len), y = Math.round(ay + (by - ay) * d / len);
-          ctx.fillStyle = '#20180f'; ctx.fillRect(x - 1, y - 1, 4, 4);
-          ctx.fillStyle = r.carry ? '#ffd84a' : '#fff4d6'; ctx.fillRect(x, y, 2, 2);
+          ctx.fillStyle = tone('#20180f'); ctx.fillRect(x - 1, y - 1, 4, 4);
+          ctx.fillStyle = tone(r.carry ? '#ffd84a' : '#fff4d6'); ctx.fillRect(x, y, 2, 2);
         }
         off = (off - len % 6 + 6) % 6;
       }
       const [ex, ey] = pts[pts.length - 1];
-      ctx.fillStyle = '#20180f'; ctx.fillRect(Math.round(ex) - 3, Math.round(ey) - 3, 7, 7);
-      ctx.fillStyle = r.carry ? '#ffd84a' : '#fff4d6'; ctx.fillRect(Math.round(ex) - 2, Math.round(ey) - 2, 5, 5);
+      ctx.fillStyle = tone('#20180f'); ctx.fillRect(Math.round(ex) - 3, Math.round(ey) - 3, 7, 7);
+      ctx.fillStyle = tone(r.carry ? '#ffd84a' : '#fff4d6'); ctx.fillRect(Math.round(ex) - 2, Math.round(ey) - 2, 5, 5);
     }
   }
   // Wie viele in den Häusern wohnen (Schild oben rechts am Feld)
@@ -866,7 +1035,7 @@ export class World {
       const ox = x + C - 6, oy = y + 5, rest = d.rest && d.rest.has(k);
       for (const [dx, dy, a, edge] of RING) {
         const on = !rest && a < p;
-        ctx.fillStyle = edge ? '#20180f' : on ? (a < p - 0.12 ? '#ffd84a' : '#fff2a0') : rest ? '#9ab0c8' : '#3a2a1a';
+        ctx.fillStyle = tone(edge ? '#20180f' : on ? (a < p - 0.12 ? '#ffd84a' : '#fff2a0') : rest ? '#9ab0c8' : '#3a2a1a');
         ctx.fillRect(ox + dx, oy + dy, 1, 1);
       }
     }
@@ -880,29 +1049,100 @@ export class World {
     ctx.fillRect(x - 3, y - 2, 6, 4); ctx.fillRect(x - 2, y - 3, 4, 6);
   }
 
-  // Ein Bild pro Bildschirm-Aktualisierung
+  // Goldene Ecken um ein Feld (g = Abstand nach außen)
+  corners(ctx, x, y, g, col) {
+    x -= g; y -= g;
+    const n = C + g * 2;
+    for (const [ax, ay] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const bx = ax ? x + n - 7 : x, by = ay ? y + n - 7 : y;
+      ctx.fillStyle = tone('#20180f');
+      ctx.fillRect(bx - 1, ay ? by + 4 : by - 1, 9, 4); ctx.fillRect(ax ? bx + 4 : bx - 1, by - 1, 4, 9);
+      ctx.fillStyle = col;
+      ctx.fillRect(bx, ay ? by + 5 : by, 7, 2); ctx.fillRect(ax ? bx + 5 : bx, by, 2, 7);
+    }
+  }
+  // Bild eines Felds, gestaucht oder gestreckt um die Mitte der Unterkante, dy = Höhe über dem Boden
+  drawArt(ctx, art, x, y, sx, sy, dy = 0, a = 1) {
+    const ax = S.CELL_OX + C / 2, ay = S.CELL_OY + C;
+    if (a < 1) ctx.globalAlpha = a;
+    ctx.drawImage(art, Math.round(x + C / 2 - ax * sx), Math.round(y + C - ay * sy + dy), Math.round(S.CELL_W * sx), Math.round(S.CELL_H * sy));
+    if (a < 1) ctx.globalAlpha = 1;
+  }
+  // Vorschau einer Straße: ein runder Fleck Weg
+  drawRoadGhost(ctx, x, y, a) {
+    ctx.globalAlpha = a;
+    ctx.fillStyle = PAL.sand[1]; ctx.fillRect(x + 7, y + 8, 10, 12); ctx.fillRect(x + 6, y + 9, 12, 10);
+    ctx.fillStyle = PAL.sand[0]; ctx.fillRect(x + 8, y + 9, 8, 9); ctx.fillRect(x + 7, y + 10, 10, 7);
+    ctx.globalAlpha = 1;
+  }
+  // Neu Gebautes: blasse Vorschau, kurzer Fall, Landung mit Staub, Nachfedern
+  drawPop(ctx, t) {
+    const p = this.pop, d = t - p.t0, FALL = 120, SPRING = 380;
+    const [cx, cy] = p.k.split(',').map(Number), { x, y } = this.cellPos(cx, cy);
+    if (p.road) {
+      // Der Weg gehört zum Boden: Beim Aufkommen der Steine staubt es, dann ist er da
+      if (d < 0) { this.drawRoadGhost(ctx, x, y, 0.6); return; }
+      this.dust(x + 12, y + 14, '#f4e0b0', 14);
+      this.touch([cx, cy]); this.release();
+      this.pop = null; this.hide = null; this.rebuild();
+      return;
+    }
+    if (d < 0) { this.drawArt(ctx, p.art, x, y, 1, 1, 0, 0.45); return; }
+    if (d < FALL) {
+      const k = d / FALL, h = p.land ? 8 : 15;
+      ctx.fillStyle = `rgba(20,30,10,${0.1 + 0.2 * k})`;
+      const w = Math.round(8 + 10 * k); ctx.fillRect(x + 12 - (w >> 1), y + C - 4, w, 3);
+      this.drawArt(ctx, p.art, x, y, 0.94, 1.08, -h * (1 - k * k), Math.min(1, 0.45 + k));
+      return;
+    }
+    if (!p.landed) {
+      p.landed = true;
+      this.dust(x + 12, y + 19, '#e8d9b0', 14);
+      if (p.cheer) this.burst(cx, cy);
+    }
+    // Gedämpfte Feder: erst gestaucht, dann ein kleines Stück gestreckt, dann ruhig
+    const k = Math.min(1, (d - FALL) / SPRING), q = Math.exp(-4.2 * k) * Math.cos(k * 11) * (1 - k);
+    this.drawArt(ctx, p.art, x, y, 1 + 0.17 * q, 1 - 0.22 * q);
+    if (k >= 1) { this.pop = null; this.hide = null; this.rebuild(); }
+  }
+
+  // Ein Bild zeichnen
   frame(t) {
     const ctx = this.ctx;
     if (!this.scene) return;
+    // Vergangene Zeit in sechzigstel Sekunden, damit Staub auf jedem Gerät gleich schnell fliegt
+    const step = Math.min(3, Math.max(0, (t - this.lastT) / 16.67));
+    this.lastT = t; this.dirty = false;
     ctx.drawImage(this.scene, 0, 0);
+    // Wasser glitzert: kurze Lichtstriche, die auf- und abtauchen
+    for (const [x, y, ph, w] of this.glints || []) {
+      const v = Math.sin(t / 900 + ph);
+      if (v < 0.35) continue;
+      ctx.fillStyle = v > 0.8 ? PAL.water[3] : PAL.water[2];
+      ctx.fillRect(x - (v > 0.8 ? 1 : 0), y, w + (v > 0.8 ? 2 : 0), 1);
+    }
     if (this.ambient) this.drawAmbient(ctx, t);
     else if (this.season === 0 || this.season === 2 || this.season === 3) this.drawSeasonFx(ctx, t / 1000);
     if (this.day) this.drawDay(ctx, t / 1000);
 
-    // Leuchtende Bauplätze (pulsieren sanft)
+    // Leuchtende Bauplätze: erscheinen als Welle von der Mitte aus und pulsieren dann sanft
     if (this.targets.length) {
-      const a = 0.6 + 0.4 * Math.sin(t / 260);
-      for (const [cx, cy] of this.targets) {
-        const { x, y } = this.cellPos(cx, cy);
-        ctx.fillStyle = `rgba(255,250,200,${0.22 + 0.16 * a})`;
+      const a = 0.6 + 0.4 * Math.sin(t / 260), gk = this.ghost && key(...this.ghost.cell);
+      this.targets.forEach(([cx, cy], i) => {
+        const k = Math.max(0, Math.min(1, (t - this.targetsAt - this.targetWait[i]) / 190));
+        if (!k) return;
+        const { x, y } = this.cellPos(cx, cy), on = gk === key(cx, cy), e = 1 - (1 - k) * (1 - k);
+        ctx.fillStyle = `rgba(255,244,170,${(on ? 0.62 : 0.3 + 0.22 * a) * e})`;
         ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
-        ctx.fillStyle = `rgba(255,248,200,${0.55 + 0.45 * a})`;
-        for (const [ax, ay] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-          const bx = x + (ax ? C - 5 : 0), by = y + (ay ? C - 5 : 0);
-          ctx.fillRect(bx + (ax ? 1 : 0), by + (ay ? 4 : 0), 4, 1);
-          ctx.fillRect(bx + (ax ? 4 : 0), by, 1, 5);
-        }
-      }
+        // Goldene Ecken mit dunklem Rand, damit sie auf jeder Wiese auffallen
+        this.corners(ctx, x, y, on ? 1 : k < 1 ? -Math.round(5 * (1 - e)) : 0, on || a > 0.72 ? '#fff6c4' : '#ffd84a');
+      });
+    }
+    // So sähe es hier aus (Finger oder gezogene Karte über dem Bauplatz)
+    if (this.ghost) {
+      const { x, y } = this.cellPos(...this.ghost.cell);
+      if (this.ghost.art) this.drawArt(ctx, this.ghost.art, x, y, 1, 1, -2 + Math.round(Math.sin(t / 170)), 0.72);
+      else if (this.ghost.road) this.drawRoadGhost(ctx, x, y, 0.85);
     }
 
     // Angetipptes Feld (Info-Fenster): goldener Rahmen, dazugehörige Felder leuchten leicht
@@ -914,36 +1154,47 @@ export class World {
       }
       const { x, y } = this.cellPos(...this.focus.cell);
       const a = 0.75 + 0.25 * Math.sin(t / 300);
-      ctx.fillStyle = '#20180f';
+      ctx.fillStyle = tone('#20180f');
       ctx.fillRect(x - 1, y - 1, C + 2, 1); ctx.fillRect(x - 1, y + C, C + 2, 1); ctx.fillRect(x - 1, y, 1, C); ctx.fillRect(x + C, y, 1, C);
       ctx.fillStyle = `rgba(255,216,74,${a})`;
       ctx.fillRect(x, y, C, 1); ctx.fillRect(x, y + C - 1, C, 1); ctx.fillRect(x, y + 1, 1, C - 2); ctx.fillRect(x + C - 1, y + 1, 1, C - 2);
     }
 
-    // Neu gebautes Feld springt hervor
-    if (this.pop) {
-      const p = this.pop;
-      const k = Math.min(1, (t - p.t0) / 380);
-      const s1 = 1.70158, e = 1 + (s1 + 1) * Math.pow(k - 1, 3) + s1 * Math.pow(k - 1, 2);
-      const sc = 0.35 + 0.65 * e;
-      const [cx, cy] = p.k.split(',').map(Number);
-      const { x, y } = this.cellPos(cx, cy);
-      // Skaliert um den Fußpunkt der Zelle (Mitte unten)
-      const ax = S.CELL_OX + C / 2, ay = S.CELL_OY + C;
-      const fx = Math.round(x + C / 2 - ax * sc), fy = Math.round(y + C - ay * sc);
-      ctx.drawImage(p.art, fx, fy, Math.round(S.CELL_W * sc), Math.round(S.CELL_H * sc));
-      if (k >= 1) {
-        this.pop = null;
-        this.hide = null;
-        this.rebuild();
+    if (this.pop) this.drawPop(ctx, t);
+
+    // Finger auf einem Feld: heller Schein, beim Loslassen ein Ring nach außen
+    if (this.tap) {
+      const { x, y } = this.cellPos(...this.tap.cell), k = this.tap.up ? (t - this.tap.up) / 240 : 0;
+      if (k >= 1) this.tap = null;
+      else {
+        const f = 1 - Math.max(0, k), g = Math.round(Math.max(0, k) * 6);
+        ctx.fillStyle = `rgba(255,255,255,${0.26 * f})`;
+        ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
+        ctx.fillStyle = `rgba(255,250,214,${0.85 * f})`;
+        const n = C + g * 2, X = x - g, Y = y - g;
+        ctx.fillRect(X + 2, Y, n - 4, 1); ctx.fillRect(X + 2, Y + n - 1, n - 4, 1); ctx.fillRect(X, Y + 2, 1, n - 4); ctx.fillRect(X + n - 1, Y + 2, 1, n - 4);
+        ctx.fillRect(X + 1, Y + 1, 1, 1); ctx.fillRect(X + n - 2, Y + 1, 1, 1); ctx.fillRect(X + 1, Y + n - 2, 1, 1); ctx.fillRect(X + n - 2, Y + n - 2, 1, 1);
+      }
+    }
+    if (this.bad) {
+      const { x, y } = this.cellPos(...this.bad.cell), k = Math.max(0, (t - this.bad.t0) / 320);
+      if (k >= 1) this.bad = null;
+      else {
+        const dx = Math.round(Math.sin(k * 20) * 2.4 * (1 - k));
+        ctx.fillStyle = `rgba(214,60,44,${0.42 * (1 - k)})`;
+        ctx.fillRect(x + 1 + dx, y + 1, C - 2, C - 2);
+        ctx.fillStyle = `rgba(255,214,200,${0.8 * (1 - k)})`;
+        ctx.fillRect(x + dx, y, C, 1); ctx.fillRect(x + dx, y + C - 1, C, 1); ctx.fillRect(x + dx, y, 1, C); ctx.fillRect(x + C - 1 + dx, y, 1, C);
       }
     }
 
     // Staub und Funken
     if (this.parts.length) {
       for (const q of this.parts) {
-        q.x += q.vx; q.y += q.vy; q.life--;
-        ctx.fillStyle = q.col;
+        const dr = q.drag ? q.drag ** step : 1;
+        q.vx *= dr; q.vy = q.vy * dr + (q.g || 0) * step;
+        q.x += q.vx * step; q.y += q.vy * step; q.life -= step;
+        ctx.fillStyle = tone(q.col);
         ctx.fillRect(Math.round(q.x), Math.round(q.y), q.life > 12 ? 2 : 1, q.life > 12 ? 2 : 1);
       }
       this.parts = this.parts.filter(q => q.life > 0);

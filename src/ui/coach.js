@@ -16,7 +16,7 @@ export const COACH = [
       { title: 'Willkommen in Crownlet!', text: `Ich bin der Herold und zeige dir in dieser Lernpartie alles Wichtige. Du spielst gegen Müllerin Grete. Wer zuerst <b>${G.winTarget(g)} Siegpunkte</b> hat, gewinnt.` },
       { title: 'Dein Fürstentum', text: 'In der Mitte liegen deine 2 Siedlungen mit einer Straße dazwischen. Rundherum sind 6 Landschaften: Wald, Hügelland, Weide, Acker, Gebirge und Goldfluss. Die goldenen Punkte zeigen, wie viele Rohstoffe auf einer Landschaft liegen (höchstens 3).' },
       { title: 'Deine Rohstoffe', text: 'Oben links siehst du, wie viele Rohstoffe du von jeder Sorte hast. Jeden Morgen ernten einige deiner Landschaften neue dazu.', glow: '#resbar' },
-      { title: 'Bauen', text: `Links ist die Bauleiste. Ein heller Knopf heißt: Das kannst du dir leisten. Tippe auf einen Knopf und dann auf ein leuchtendes Feld. Probier es gleich mit einer <b>Straße</b> (${cost('road')}).`, glow: '#buildbar' },
+      { title: 'Bauen', text: `Links ist die Bauleiste. Ein heller Knopf heißt: Das kannst du dir leisten. Tippe auf einen Knopf und dann auf ein leuchtendes Feld, oder zieh ihn direkt dorthin. Probier es gleich mit einer <b>Straße</b> (${cost('road')}).`, glow: '#buildbar' },
     ],
   },
   {

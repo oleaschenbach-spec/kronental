@@ -1,5 +1,6 @@
 // Pixel-Grafiken für Startbild und Menüs: Schriftzug, Krone, Stoffband, Holzbretter, Goldecken.
-import { cv, px, hash, vnoise, outline, sprite, OUT } from './core.js';
+import { cv, px, hash, outline, sprite } from './core.js';
+import { LOOK, mixHex } from './look.js';
 
 // ---------- Schriftzug „CROWNLET“ ----------
 // Eigene Buchstaben, 12 Kästchen hoch. Jedes Kästchen wird 2 × 2 Pixel groß,
@@ -147,17 +148,21 @@ const GLYPHS = {
   ],
 };
 
-// Goldverlauf von oben nach unten (eine Farbe pro Pixelzeile), mit heller Spiegelung in der Mitte
-const GOLD = [
-  '#fffbe6', '#fff3b0', '#fff3b0', '#fff3b0', '#ffe680', '#ffe680', '#ffe680', '#ffe680',
-  '#ffd84a', '#ffd84a', '#ffd84a', '#f4bc30', '#fff6c8', '#ffd84a', '#ffd84a', '#ffd84a',
-  '#f4b42c', '#f4b42c', '#f4b42c', '#e49a20', '#e49a20', '#e49a20', '#cc7a16', '#cc7a16',
-];
-const DEPTH = ['#9a5208', '#8a4806', '#7a3e06', '#6a3406'];
+// Verlauf von oben nach unten (eine Farbe pro Pixelzeile) aus den sieben Stufen des Looks,
+// mit einer hellen Spiegelung in der Mitte
+const DEEP = 4;
+function logoRows() {
+  const L = LOOK.ui.logo, n = 24;
+  return Array.from({ length: n }, (_, r) => {
+    const t = (r / (n - 1)) * (L.length - 1), i = Math.min(L.length - 2, Math.floor(t));
+    return r === 11 ? mixHex(L[4], L[5], 0.5) : r === 12 ? L[1] : mixHex(L[i], L[i + 1], Math.round((t - i) * 2) / 2);
+  });
+}
 
 // Liefert das fertige Bild, eine Maske der Goldflächen (für den Glanz) und Funkelpunkte.
 export function titleLogo(word = 'CROWNLET') {
-  const S = 2, H = 12, GAP = 1, ARCH = 6, D = DEPTH.length, PAD = 3;
+  const S = 2, H = 12, GAP = 1, ARCH = 6, D = DEEP, PAD = 3;
+  const U = LOOK.ui, ROWS = logoRows();
   const gl = [...word].map(ch => GLYPHS[ch]);
   const gw = gl.map(rows => Math.max(...rows.map(r => r.replace(/\.+$/, '').length)));
   const cells = gw.reduce((a, b) => a + b, 0) + GAP * (gl.length - 1);
@@ -184,24 +189,26 @@ export function titleLogo(word = 'CROWNLET') {
   for (let y = 0; y < HH; y++) for (let x = 0; x < W; x++) {
     const r = F(x, y);
     if (r >= 0) {
-      let col = GOLD[r];
-      if (F(x, y - 1) < 0 || F(x - 1, y) < 0) col = r < 12 ? '#fffbe6' : '#fff0a0';       // Lichtkante oben/links
-      else if (F(x, y + 1) < 0 || F(x + 1, y) < 0) col = r < 12 ? '#e8a422' : '#b0620c';  // Schattenkante unten/rechts
+      let col = ROWS[r];
+      if (F(x, y - 1) < 0 || F(x - 1, y) < 0) col = r < 12 ? U.logoHi : U.logo[1]; // Lichtkante oben/links
+      else if (F(x, y + 1) < 0 || F(x + 1, y) < 0) col = r < 12 ? U.logo[5] : U.logoLo; // Schattenkante unten/rechts
       px(g, col, x, y);
       continue;
     }
     // Tiefe: die Buchstaben sind dicke Goldplatten
-    for (let k = 1; k <= D; k++) if (F(x, y - k) >= 0) { px(g, DEPTH[k - 1], x, y); break; }
+    for (let k = 1; k <= D; k++) if (F(x, y - k) >= 0) { px(g, U.depth[k - 1], x, y); break; }
   }
-  outline(c);
-  outline(c, '#3a2414'); // zweiter, etwas hellerer Rand: der Schriftzug wirkt kräftiger
+  // Erst ein dunkler Rand, darum ein heller: Der Schriftzug steht wie ein Aufkleber klar über der Landschaft
+  outline(c, U.logoLine);
+  outline(c, U.logoRim);
+  outline(c, U.logoLine);
 
   // Weicher Schatten nach unten rechts, damit der Schriftzug über jeder Landschaft lesbar ist
   const [art, ag] = cv(W + 2, HH + 3);
   const [sh, sg] = cv(W, HH);
   sg.drawImage(c, 0, 0);
   sg.globalCompositeOperation = 'source-in';
-  sg.fillStyle = 'rgba(16,21,14,0.5)';
+  sg.fillStyle = U.logoShade;
   sg.fillRect(0, 0, W, HH);
   ag.drawImage(sh, 2, 3);
   ag.drawImage(c, 0, 0);
@@ -251,99 +258,97 @@ export function titleCrown() {
   });
 }
 
-// ---------- Rotes Stoffband (mit eingeschnittenen Enden) ----------
+// ---------- Stoffband (mit eingeschnittenen Enden) ----------
 // w = Breite des Mittelstücks, h = Höhe; das Bild ist breiter, weil die Enden nach hinten fallen.
 export const RIBBON_TAIL = 12;
 export function ribbon(w, h = 14) {
-  const T = RIBBON_TAIL, W = w + T * 2 + 2, H = h + 7;
-  return sprite(W, H, g => {
+  const T = RIBBON_TAIL, W = w + T * 2 + 2, H = h + 7, [hi, light, base, low, dark, seam] = LOOK.ui.ribbon;
+  const tails = sprite(W, H, g => {
     for (const flip of [false, true]) {
       const p = (c, x, y, ww = 1, hh = 1) => px(g, c, flip ? W - x - ww : x, y, ww, hh);
       // hinteres Ende mit Kerbe
-      const y0 = 6, y1 = H - 2, mid = (y0 + y1) / 2;
+      const y0 = 5, y1 = H - 2, mid = (y0 + y1) / 2;
       for (let y = y0; y <= y1; y++) {
         const notch = Math.max(0, 5 - Math.round(Math.abs(y - mid) * 1.3));
-        const col = y === y0 ? '#c8453a' : y === y1 ? '#6e1a16' : y === y1 - 1 ? '#8a2420' : '#a02c26';
-        p(col, 1 + notch, y, T + 3 - notch, 1);
+        p(y === y0 ? base : y === y1 ? dark : low, 1 + notch, y, T + 3 - notch, 1);
       }
       // Falte, wo das Band nach hinten umschlägt
-      for (let i = 0; i < 4; i++) p('#4a100c', T + 1, h + 1 + i, 4 - i, 1);
-      p(OUT, T + 1, 1, 1, h);
+      for (let i = 0; i < 4; i++) p(dark, T + 1, h + 1 + i, 4 - i, 1);
     }
-    // Mittelstück
-    px(g, '#d8463a', T + 2, 1, w - 2, h);
-    px(g, '#f2765e', T + 2, 1, w - 2, 1);
-    px(g, '#e85a48', T + 2, 2, w - 2, 1);
-    px(g, '#b8382e', T + 2, h - 1, w - 2, 1);
-    px(g, '#a83028', T + 2, h, w - 2, 1);
-    // feine Goldnaht oben und unten
-    for (let x = T + 4; x < T + w - 2; x += 2) { px(g, '#f4c22a', x, 3, 1, 1); px(g, '#c8901a', x, h - 2, 1, 1); }
   });
+  const front = sprite(W, H, g => {
+    const cut = LOOK.tree === 'kugel' ? 1 : 0; // im Bilderbuch mit runden Ecken
+    for (let y = 1; y <= h; y++) {
+      const e = cut && (y === 1 || y === h) ? 1 : 0;
+      px(g, y === 1 ? hi : y < h * 0.45 ? light : y < h - 1 ? base : low, T + 2 + e, y, w - 2 - e * 2, 1);
+    }
+    // feine Naht oben und unten
+    if (LOOK.tree === 'krone') { px(g, seam, T + 4, 3, w - 6, 1); px(g, seam, T + 4, h - 2, w - 6, 1); }
+    else for (let x = T + 4; x < T + w - 2; x += 3) { px(g, seam, x, 3, 2, 1); px(g, seam, x, h - 2, 2, 1); }
+  });
+  tails.getContext('2d').drawImage(front, 0, 0);
+  return tails;
 }
 
-// ---------- Holzbretter als Knöpfe ----------
-// kind: 'wood' (Holz mit Eisennägeln) oder 'royal' (blau bemalt mit Goldrand)
-const PLANK = {
-  wood: { base: '#c08548', dark: '#ab703a', light: '#cf975c', hi: '#e6b072', lo: '#8a5428', edge: '#9a6232' },
-  royal: { base: '#4f7ac8', dark: '#4369b6', light: '#5f8ad6', hi: '#8ab0f0', lo: '#2a4a90', edge: '#33559e' },
-};
+// ---------- Bretter als Knöpfe ----------
+// kind: 'wood' (normal) oder 'royal' (hervorgehoben). Farben und Ecken kommen aus dem Look:
+// Sonnental glattes Holz, Bilderbuch runde helle Knöpfe, Abendgold dunkles Holz mit Goldlinie.
+const ROUND = { wolke: [2, 1], kugel: [5, 3, 2, 1, 1], krone: [2, 1] };
 export function plank(w, h, kind = 'wood', seed = 1) {
-  const P = PLANK[kind];
+  const P = LOOK.ui.plank[kind], R = ROUND[LOOK.tree];
   const [c, g] = cv(w, h);
-  const royal = kind === 'royal';
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-    let col;
-    if (royal) {
-      // bemaltes Holz: obere Hälfte heller, nur wenige feine Striche
-      const v = vnoise(x * 0.3 + seed * 31, y * 9 + seed * 7, 9);
-      col = y < h / 2 ? (v > 0.86 ? P.base : P.light) : (v > 0.88 ? P.base : v < 0.12 ? P.edge : P.dark);
-      if (y === Math.floor(h / 2)) col = P.base;
-    } else {
-      const v = vnoise(x * 0.45 + seed * 31, y * 5 + seed * 7, 7);
-      col = v > 0.74 ? P.dark : v < 0.2 ? P.light : P.base;
+  const ins = y => R[Math.min(y, h - 1 - y)] || 0;
+  const inside = (x, y) => y >= 0 && y < h && x >= ins(y) && x < w - ins(y);
+  for (let y = 0; y < h; y++) for (let x = ins(y); x < w - ins(y); x++) {
+    const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+    const t = y / h;
+    let col = edge ? P.line : t < 0.46 ? P.top : t < 0.72 ? P.base : P.low;
+    if (!edge) {
+      if (!inside(x, y - 2)) col = P.hi;                                       // Lichtkante oben
+      else if (!inside(x, y + 2) || !inside(x, y + 3)) col = P.lo;             // Kante unten
+      else if (P.grain) {
+        // wenige lange, ruhige Maserstriche
+        const row = hash(y, seed * 7 + 3), x0 = row % w, len = w * (0.25 + ((row >>> 9) % 40) / 100);
+        if (row % 4 === 0 && ((x - x0 + w) % w) < len) col = P.grain;
+      }
     }
-    if (y === 1) col = P.hi;
-    else if (y === h - 2) col = P.lo;
-    else if (y === h - 3) col = P.edge;
-    else if (x === 1) col = P.hi;
-    else if (x === w - 2) col = P.edge;
     px(g, col, x, y);
   }
-  // Astlöcher im Holz
-  if (!royal) {
-    for (let i = 0; i < 2; i++) {
-      const hh = hash(seed * 17 + i, w + h);
-      const kx = 14 + (hh % Math.max(1, w - 28)), ky = 4 + ((hh >>> 8) % Math.max(1, h - 9));
-      px(g, P.dark, kx - 1, ky, 4, 1); px(g, P.lo, kx, ky, 2, 1); px(g, P.light, kx - 1, ky - 1, 3, 1);
-    }
+  // Zierlinie innen, an den Ecken eingezogen
+  if (P.rim) {
+    const y1 = h - 5;
+    px(g, P.rim, 5, 2, w - 10, 1); px(g, P.rim, 5, y1, w - 10, 1);
+    px(g, P.rim, 2, 5, 1, h - 12); px(g, P.rim, w - 3, 5, 1, h - 12);
+    if (LOOK.tree === 'kugel') for (const x of [4, w - 5]) { px(g, P.rim, x, 3, 1, 1); px(g, P.rim, x, y1 - 1, 1, 1); }
+    else for (const x of [4, w - 5]) { px(g, P.rim, x, 3, 1, 2); px(g, P.rim, x, y1 - 2, 1, 2); px(g, P.rim, x < w / 2 ? 3 : w - 4, 4, 1, 1); px(g, P.rim, x < w / 2 ? 3 : w - 4, y1 - 1, 1, 1); }
+  } else if (LOOK.tree === 'wolke') {
+    // kleine Goldnägel
+    const [G0, G1, , G3] = LOOK.ui.gold, ny = h > 18 ? [4, h - 7] : [Math.floor(h / 2) - 1];
+    for (const y of ny) for (const x of [4, w - 6]) { px(g, G1, x, y, 2, 2); px(g, G0, x, y, 1, 1); px(g, G3, x + 1, y + 1, 1, 1); }
   }
-  // Goldrand beim blauen Brett
-  if (royal) {
-    px(g, '#ffe680', 2, 2, w - 4, 1); px(g, '#f4c22a', 2, 3, 1, h - 6);
-    px(g, '#c08a10', 2, h - 3, w - 4, 1); px(g, '#c08a10', w - 3, 3, 1, h - 6);
-  }
-  // Nägel in den Ecken
-  const nail = (x, y) => {
-    if (royal) { px(g, '#ffe680', x, y, 2, 2); px(g, '#c08a10', x + 1, y + 1, 1, 1); px(g, '#fffbe6', x, y, 1, 1); }
-    else { px(g, '#8e929e', x, y, 2, 2); px(g, '#e0e2e8', x, y, 1, 1); px(g, '#4a4e58', x + 1, y + 1, 1, 1); }
-  };
-  const ny = h > 18 ? [4, h - 6] : [Math.floor(h / 2) - 1];
-  for (const y of ny) { nail(4, y); nail(w - 6, y); }
-  // Umriss mit abgerundeten Ecken
-  px(g, OUT, 1, 0, w - 2, 1); px(g, OUT, 1, h - 1, w - 2, 1); px(g, OUT, 0, 1, 1, h - 2); px(g, OUT, w - 1, 1, 1, h - 2);
   return c;
 }
 
-// ---------- Goldene Eckbeschläge für Fenster ----------
+// ---------- Eckbeschläge für Fenster ----------
 // rot: 0 oben links, 1 oben rechts, 2 unten rechts, 3 unten links
 export function cornerPiece(rot) {
-  const base = sprite(11, 11, g => {
-    px(g, '#f4c22a', 1, 1, 8, 3); px(g, '#f4c22a', 1, 1, 3, 8);
-    px(g, '#ffe680', 1, 1, 8, 1); px(g, '#ffe680', 1, 1, 1, 8);
-    px(g, '#c08a10', 4, 3, 5, 1); px(g, '#c08a10', 3, 4, 1, 5);
-    px(g, '#fffbe6', 2, 2, 1, 1);
-    // Zierspitzen
-    px(g, '#f4c22a', 9, 2, 1, 1); px(g, '#f4c22a', 2, 9, 1, 1);
+  const [G0, G1, G2] = LOOK.ui.gold;
+  const base = LOOK.tree === 'kugel' ? sprite(11, 11, g => {
+    // Bilderbuch: eine kleine Blüte mit zwei Blättern
+    const B = LOOK.pal.blossom, L = LOOK.pal.leaf;
+    px(g, L[1], 7, 3, 2, 1); px(g, L[2], 8, 2, 1, 1); px(g, L[1], 3, 7, 1, 2); px(g, L[2], 2, 8, 1, 1);
+    for (const [x, y] of [[4, 2], [2, 4], [6, 4], [4, 6]]) { px(g, B[2], x - 1, y, 2, 2); px(g, B[3], x - 1, y, 1, 1); }
+    px(g, G1, 4, 4, 1, 1); px(g, B[2], 3, 4, 1, 1); px(g, G1, 3, 4, 2, 2);
+  }) : LOOK.tree === 'krone' ? sprite(11, 11, g => {
+    // Abendgold: geschwungener Winkel mit Raute
+    px(g, G1, 1, 1, 9, 1); px(g, G1, 1, 1, 1, 9); px(g, G0, 1, 1, 5, 1); px(g, G0, 1, 1, 1, 5);
+    px(g, G1, 3, 3, 3, 1); px(g, G1, 3, 3, 1, 3); px(g, G0, 4, 4, 1, 1); px(g, G2, 6, 4, 1, 1); px(g, G2, 4, 6, 1, 1);
+    px(g, G2, 9, 2, 1, 1); px(g, G2, 2, 9, 1, 1);
+  }) : sprite(11, 11, g => {
+    // Sonnental: schlichter Goldwinkel mit runden Enden
+    px(g, G1, 1, 1, 8, 3); px(g, G1, 1, 1, 3, 8);
+    px(g, G0, 1, 1, 8, 1); px(g, G0, 1, 1, 1, 8);
+    px(g, G2, 4, 3, 5, 1); px(g, G2, 3, 4, 1, 5);
   });
   const [c, g] = cv(11, 11);
   g.translate(5.5, 5.5);
@@ -352,22 +357,37 @@ export function cornerPiece(rot) {
   return c;
 }
 
-// ---------- Holzmaserung zum Kacheln (Fensterhintergrund) ----------
+// ---------- Muster zum Kacheln (Fensterhintergrund) ----------
 export function woodTile() {
-  const W = 64, H = 16;
-  const [c, g] = cv(W, H);
-  px(g, '#c08548', 0, 0, W, H);
-  for (let y = 0; y < H - 1; y++) {
-    const n = 2 + (hash(y, 77) % 2);
-    for (let i = 0; i < n; i++) {
-      const hh = hash(y * 13 + i, 91);
-      const x0 = hh % W, len = 5 + ((hh >>> 8) % 20);
-      const col = (hh >>> 16) % 3 === 0 ? '#cb9054' : '#b67b40';
-      for (let k = 0; k < len; k++) px(g, col, (x0 + k) % W, y);
-    }
+  const T = LOOK.ui.tile;
+  if (T.kind === 'punkte') {
+    // zarte Tupfen wie auf Geschenkpapier
+    const [c, g] = cv(16, 16);
+    px(g, T.base, 0, 0, 16, 16);
+    for (const [x, y] of [[3, 3], [11, 11]]) { px(g, T.line, x, y - 1, 2, 4); px(g, T.line, x - 1, y, 4, 2); }
+    return c;
   }
-  px(g, '#a26a36', 0, H - 1, W, 1); // Fuge zwischen zwei Brettern
-  px(g, '#ce9a60', 0, 0, W, 1);
+  if (T.kind === 'damast') {
+    // dunkler Stoff mit feinen Rauten
+    const [c, g] = cv(20, 20);
+    px(g, T.base, 0, 0, 20, 20);
+    for (let i = 0; i < 20; i++) { px(g, T.grain, i, (i + 10) % 20, 1, 1); px(g, T.grain, i, (30 - i - 1) % 20, 1, 1); }
+    for (const [x, y] of [[0, 0], [10, 10]]) for (const [dx, dy] of [[0, -1], [-1, 0], [0, 0], [1, 0], [0, 1]]) px(g, dx || dy ? T.hi : T.line, (x + dx + 20) % 20, (y + dy + 20) % 20, 1, 1);
+    return c;
+  }
+  // glatte Bretter mit wenigen Maserstrichen
+  const W = 96, H = 48, [c, g] = cv(W, H);
+  px(g, T.base, 0, 0, W, H);
+  for (let y = 0; y < H; y++) {
+    const r = y % 16, hh = hash(y, 91);
+    if (r === 15) { px(g, T.line, 0, y, W, 1); continue; }
+    if (r === 0) { px(g, T.hi, 0, y, W, 1); continue; }
+    if (hh % 3) continue;
+    const x0 = hh % W, len = 14 + ((hh >>> 8) % 34);
+    for (let k = 0; k < len; k++) px(g, T.grain, (x0 + k) % W, y);
+  }
+  // Stöße zwischen den Brettern
+  for (const [x, y] of [[20, 0], [66, 16], [42, 32]]) px(g, T.line, x, y, 1, 15);
   return c;
 }
 

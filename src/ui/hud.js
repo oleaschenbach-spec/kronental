@@ -1,4 +1,5 @@
 // Bedienoberfläche aus Holz (HTML über der Pixel-Welt, in logischen Pixeln).
+import { morph, morphNumbers, forget, move, bump, refuse, setupPress, calm, SPRING, OUT } from './feel.js';
 import * as G from '../logic/game.js';
 import { CARDS, COLOR_NAME, DECK, CASTLE_DECK } from '../data/cards.js';
 import {
@@ -6,7 +7,7 @@ import {
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
-  cmapPreviewUrl, cloudPreviewUrl, dragonHeadUrl, pigeonUrl,
+  cmapPreviewUrl, lookPreviewUrl, cloudPreviewUrl, dragonHeadUrl, pigeonUrl, url,
 } from './uiart.js';
 import { cleanCode, CODE_LEN } from '../net/online.js';
 import { dragonBig, dragonShadow } from '../pixel/extra.js';
@@ -17,6 +18,7 @@ import { CWALL_NAMES } from '../pixel/clouds.js';
 import { MEDALS, medalById } from '../data/medals.js';
 import { loadRecords } from '../settings.js';
 import { versionText } from '../update.js';
+import { LOOKS } from '../pixel/look.js';
 
 export const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
 export const ic = (name, cls = '') => img(iconUrl(name), cls);
@@ -87,7 +89,7 @@ const BUILD_GAIN = {
 const DRAGON_NAME = { cozy: 'gemütlich', danger: 'gefährlich' };
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
 
-const TEMPLATE = `
+const template = () => `
   <div id="top">
     <div id="player" class="frame">
       <div class="portrait"><img id="crest" alt=""></div>
@@ -125,6 +127,7 @@ const TEMPLATE = `
   <button id="endturn" class="frame blue" data-act="end">${ic('mond')}<span>Zug beenden</span></button>
   <div id="dialog" class="hidden" data-act="dnext"></div>
   <div id="floats"></div>
+  <div id="flying"></div>
   <div id="dragonfly" class="hidden"></div>
   <div id="thinking" class="frame hidden"></div>
   <div id="netbox" class="hidden"></div>
@@ -141,17 +144,20 @@ export class Hud {
   constructor(app) {
     this.app = app;
     this.root = document.getElementById('ui');
-    this.root.innerHTML = TEMPLATE;
+    this.root.innerHTML = template();
     this.$ = id => document.getElementById(id);
     // Holzmaserung und Goldecken für die Fenster
-    this.root.style.setProperty('--wood', `url(${woodUrl()})`);
+    this.root.style.setProperty('--woodimg', `url(${woodUrl()})`);
     for (let r = 0; r < 4; r++) this.root.style.setProperty(`--cn${r}`, `url(${cornerUrl(r)})`);
     // Grüner Filz unter der Auslage
-    this.root.style.setProperty('--felt', `url(${feltUrl(32, 32)})`);
+    this.root.style.setProperty('--feltimg', `url(${feltUrl(32, 32)})`);
     this.trade = { give: null, get: null };
     this.swapSel = { give: null, get: null }; // Auswahl beim Wanderhändler
     this.tip = null; // Bauleisten-Hinweis ohne Baumodus (z. B. wenn Rohstoffe fehlen)
+    setupPress(this.root);
+    this.root.addEventListener('pointerdown', () => { this.skipClick = false; }, true);
     this.root.addEventListener('click', e => {
+      if (this.skipClick) { this.skipClick = false; return; } // das war ein Ziehen, kein Antippen
       const el = e.target.closest('[data-act]');
       if (!el || el.disabled) return;
       e.stopPropagation();
@@ -183,8 +189,15 @@ export class Hud {
   get g() { return this.app.g; }
 
   // ---------- Alles neu anzeigen ----------
+  // Geändert wird nur, was wirklich anders ist (morph in feel.js). Das ist schnell, und Karten, Zahlen und Balken
+  // können sich weich bewegen, weil sie als Element stehen bleiben.
+  put(id, html) { return morph(this.$(id), html); }
+  text(id, t) { const el = this.$(id); if (el.textContent !== t) el.textContent = t; }
+  pic(id, src) { const el = this.$(id); if (el.getAttribute('src') !== src) el.src = src; }
   update() {
     const app = this.app, g = this.g;
+    // Im Startbild ist von der Leiste nichts zu sehen
+    if (app.screen === 'title') { this.put('status', ''); this.netUpdate(); return; }
     // cur: wessen Karten und Vorrat unten stehen (am Gerät: Spieler am Zug, online: der eigene Platz)
     const cur = app.seat(), vi = app.viewIdx;
     const me = g.players[cur], viewed = g.players[vi];
@@ -196,33 +209,36 @@ export class Hud {
     // Online: der andere ist am Zug (oder die Verbindung wird erst abgeglichen)
     const waiting = !!app.net && game && !app.myTurn() && g.winner === null;
     // Spieler oben links: Siegpunkte, im wachsenden Tal Ruhm, gemeinsam die Teampunkte
-    this.$('crest').src = crestUrl(vi, G.isBot(g, vi) ? G.botLevel(g) : null);
-    this.$('pname').textContent = viewed.name;
+    this.pic('crest', crestUrl(vi, G.isBot(g, vi) ? G.botLevel(g) : null));
+    this.text('pname', viewed.name);
     const goal = G.goalOf(g), team = ro.coop;
     const v = team ? G.teamScore(g) : G.scoreOf(g, vi);
-    this.$('vpicon').src = iconUrl(ro.tal ? 'ruhm' : 'krone');
+    this.pic('vpicon', iconUrl(ro.tal ? 'ruhm' : 'krone'));
     this.$('vpfill').style.width = goal ? `${Math.min(100, (v / goal) * 100)}%` : '100%';
     this.$('vpfill').classList.toggle('gold', !!ro.tal);
-    this.$('vptext').textContent = team ? `Team ${v} / ${goal}` : goal ? `${v} / ${goal}` : `Ruhm ${v}`;
+    this.text('vptext', team ? `Team ${v} / ${goal}` : goal ? `${v} / ${goal}` : `Ruhm ${v}`);
     if (ro.tal) this.$('player').dataset.act = 'fame'; else delete this.$('player').dataset.act;
     this.$('player').title = ro.tal ? 'Ruhm und Titel' : '';
     const t = G.totals(viewed);
-    this.$('resbar').innerHTML = G.RES.map(r => `<span class="slot" title="${G.RES_NAME[r]}">${ic(r)}<b>${t[r]}</b></span>`).join('');
-    this.$('powers').innerHTML =
+    // Beim Wechsel zum anderen Fürstentum sind es andere Zahlen: dann hüpft nichts
+    const same = this.shownOf === `${game}${vi}`, nums = same ? morphNumbers : morph;
+    this.shownOf = `${game}${vi}`;
+    nums(this.$('resbar'), G.RES.map(r => `<span class="slot" data-res="${r}" title="${G.RES_NAME[r]}">${ic(r)}<b>${t[r]}</b></span>`).join(''));
+    nums(this.$('powers'),
       `<span class="slot ${g.knightOwner === vi || g.team?.knight ? 'owner' : ''}" title="Rittermacht (Stärke)">${ic('schwert')}<b>${G.strength(viewed)}</b></span>` +
-      `<span class="slot ${g.millOwner === vi || g.team?.trade ? 'owner' : ''}" title="Handelsmacht">${ic('handel')}<b>${G.tradePoints(viewed)}</b></span>`;
+      `<span class="slot ${g.millOwner === vi || g.team?.trade ? 'owner' : ''}" title="Handelsmacht">${ic('handel')}<b>${G.tradePoints(viewed)}</b></span>`);
 
     // Den Tag zeigt die Uhr nur allein im Tal; im Duell zählt das Spiel die Tage unsichtbar weiter
     const days = game && G.showDays(g);
     this.$('daytext').classList.toggle('hidden', !days);
-    this.$('daytext').textContent = days ? `TAG ${Math.max(1, g.day)}` : '';
+    this.text('daytext', days ? `TAG ${Math.max(1, g.day)}` : '');
     // Jahreszeit unter der Uhr: Symbol, Name und 8 Punkte für die Tage
     const si = game ? G.seasonOf(g) : -1, sb = this.$('season');
     sb.classList.toggle('hidden', si < 0);
     if (si >= 0) {
       const S = G.SEASONS[si], d = G.seasonDay(g);
       sb.className = `frame s${si}`;
-      sb.innerHTML = `<div class="sname">${ic(S.icon)}<span>${S.name}</span></div><div class="sdots">${Array.from({ length: G.SEASON_LEN }, (_, k) => `<i class="${k < d ? 'on' : ''}"></i>`).join('')}</div><div class="syear">Jahr ${G.yearOf(g)}</div>`;
+      this.put('season', `<div class="sname">${ic(S.icon)}<span>${S.name}</span></div><div class="sdots">${Array.from({ length: G.SEASON_LEN }, (_, k) => `<i class="${k < d ? 'on' : ''}"></i>`).join('')}</div><div class="syear">Jahr ${G.yearOf(g)}</div>`);
     }
     // Drache und Unruhe links unter dem Spieler
     let st = '';
@@ -237,18 +253,18 @@ export class Hud {
         <span class="pips">${Array.from({ length: G.UNREST_MAX }, (_, k) => `<i class="${k < g.unrest ? 'on' : ''}"></i>`).join('')}</span>
         <span class="pow"><b>${g.unrest}/${G.UNREST_MAX}</b></span></button>`;
     }
-    this.$('status').innerHTML = st + this.netBar();
+    this.put('status', st + this.netBar());
 
     // Bauleiste
     this.$('buildbar').classList.toggle('off', !own || waiting);
     const kinds = BUILD.filter(([k]) => (k !== 'castle' || ro.castles) && (k !== 'clear' || ro.tal));
-    this.$('buildbar').innerHTML = kinds.map(([k, name]) => {
+    this.put('buildbar', kinds.map(([k, name]) => {
       const clear = k === 'clear';
       const ok = canAct && (clear ? G.validTargets(g, cur, { kind: 'clear' }).length > 0 : me.stacks[k] > 0 && G.canAfford(me, G.COST[k]));
       const sel = (mode && mode.kind === k) || (!mode && this.tip === k);
       return `<button class="bslot ${sel ? 'sel' : ''} ${ok ? '' : 'dim'}" data-act="build" data-kind="${k}">
         ${img(buildIconUrl(k))}<span>${name}</span>${clear ? '' : `<i class="left">${me.stacks[k]}</i>`}</button>`;
-    }).join('');
+    }).join(''));
     // Mehr als 3 Knöpfe: Leiste mittig halten, Hinweis rechts daneben statt darunter
     const barH = kinds.length * 33 + 5;
     this.$('buildbar').style.marginTop = `${-Math.round(barH / 2)}px`;
@@ -284,33 +300,35 @@ export class Hud {
         ${mode ? '<button class="btn small" data-act="cancel">Abbrechen</button>' : ''}`;
     }
     tip.classList.toggle('hidden', !tipHtml || !own);
-    tip.innerHTML = tipHtml;
+    morph(tip, tipHtml);
 
     // Pfeil zum anderen Fürstentum
     const other = 1 - vi;
-    this.$('viewtab').innerHTML = own
+    this.put('viewtab', own
       ? `${ic('wolke')}<span>${g.players[other].name}</span><span class="mini">${ic(ro.tal ? 'ruhm' : 'krone')}${G.scoreOf(g, other)}</span>${ic('pfeil')}`
-      : `${ic('pfeilL')}<span>Zurück</span>`;
+      : `${ic('pfeilL')}<span>Zurück</span>`);
     this.$('viewtab').disabled = !!g.pendingLand.length || !!app.busy;
     this.$('viewtab').classList.toggle('hidden', G.isSolo(g)); // allein gibt es kein zweites Fürstentum
     const vb = this.$('viewbanner');
     vb.classList.toggle('hidden', own);
-    vb.innerHTML = `${ic('wolke')} Fürstentum von ${viewed.name} – nur ansehen`;
+    morph(vb, `${ic('wolke')} Fürstentum von ${viewed.name} – nur ansehen`);
 
     // Aufgabe / Tipp unten links
-    this.$('quest').innerHTML = `<span class="check"></span>${app.hint()}`;
+    this.put('quest', `<span class="check"></span>${app.hint()}`);
     this.$('quest').classList.toggle('hidden', !this.set.hints);
     this.$('testtag').classList.toggle('hidden', !this.set.test);
 
     // Handkarten des Spielers am Zug
     const limit = G.handLimit(me);
     const tt = G.totals(me);
-    this.$('hand').innerHTML = me.hand.map((id, i) => {
+    const seen = {};
+    const cards = me.hand.map(id => `${cur}.${id}.${seen[id] = (seen[id] || 0) + 1}`); // Kennung je Karte (gleiche Karten durchgezählt)
+    const html = me.hand.map((id, i) => {
       const c = CARDS[id], cost = G.cardCost(me, id);
       const yellow = c.color === 'yellow';
       const ok = canAct && (yellow ? G.canPlayAction(g, cur, i) : G.canAfford(me, cost));
       const sel = mode && (mode.kind === 'card' || mode.kind === 'stars') && mode.idx === i;
-      return cardFace(id, { cost, have: tt, cls: `${sel ? 'sel' : ''} ${ok ? '' : 'dim'}`, attrs: `data-act="card" data-idx="${i}"` });
+      return cardFace(id, { cost, have: tt, cls: `${sel ? 'sel' : ''} ${ok ? '' : 'dim'}`, attrs: `data-act="card" data-key="${cards[i]}" data-idx="${i}"` });
     }).join('') + `<div class="handinfo frame">${me.hand.length}/${limit}</div>`;
     // Beim Platzieren rutschen die Karten nach unten, damit keine Bauplätze verdeckt sind
     const hand = this.$('hand');
@@ -319,26 +337,28 @@ export class Hud {
     // Viele Karten schieben sich übereinander, damit sie nebeneinander passen
     const n = me.hand.length;
     const ml = n > 1 ? Math.min(4, Math.floor((310 - 70 * n) / (n - 1))) : 4;
-    hand.style.setProperty('--ml', `${ml}px`);
+    this.dealHand(hand, html, cards.join(), `${ml}px`);
 
     // Offene Auslage: am Zugende zieht man daraus nach
     const mk = this.$('market');
     const drawing = g.phase === 'draw' && own && !app.busy && !waiting;
     mk.classList.toggle('hidden', !drawing);
-    if (drawing) {
-      const need = limit - me.hand.length;
-      mk.innerHTML = `<div class="ttl">${ic('auslage')}<span>Wähle ${need > 1 ? `noch <b>${need} Karten</b>` : '<b>1 Karte</b>'} aus der Auslage</span></div>
-        <div class="row">${g.market.map((id, mi) => cardFace(id, { cost: G.cardCost(me, id), have: tt, attrs: `data-act="mpick" data-mi="${mi}"` })).join('')}</div>
+    if (!drawing) { mk.textContent = ''; forget(mk); }
+    else {
+      const need = limit - me.hand.length, twin = {};
+      const mkey = id => `m.${id}.${twin[id] = (twin[id] || 0) + 1}`;
+      morph(mk, `<div class="ttl">${ic('auslage')}<span>Wähle ${need > 1 ? `noch <b>${need} Karten</b>` : '<b>1 Karte</b>'} aus der Auslage</span></div>
+        <div class="row">${g.market.map((id, mi) => cardFace(id, { cost: G.cardCost(me, id), have: tt, attrs: `data-act="mpick" data-key="${mkey(id)}" data-mi="${mi}"` })).join('')}</div>
         <div class="foot"><span class="deck">${img(cardBackUrl(), 'mini')}<b>${g.deck.length}</b> im Stapel</span>
           <button class="btn tiny" data-act="mrefresh" ${G.canRefresh(g, cur) ? '' : 'disabled'}>${ic('gold')}<span>1 Gold: 5 neue Karten</span></button>
-          <button class="btn tiny" data-act="msearch" ${G.canSearch(g, cur) ? '' : 'disabled'}>${ic('lupe')}<span>Stapel durchsuchen: ${G.searchCost(g, cur) ? `${G.searchCost(g, cur)} Rohstoff${G.searchCost(g, cur) > 1 ? 'e' : ''}` : 'frei'}</span></button></div>`;
+          <button class="btn tiny" data-act="msearch" ${G.canSearch(g, cur) ? '' : 'disabled'}>${ic('lupe')}<span>Stapel durchsuchen: ${G.searchCost(g, cur) ? `${G.searchCost(g, cur)} Rohstoff${G.searchCost(g, cur) > 1 ? 'e' : ''}` : 'frei'}</span></button></div>`);
     }
 
     const et = this.$('endturn');
     et.classList.toggle('hidden', !waiting && (g.phase !== 'action' || !own || g.winner !== null));
     et.classList.toggle('wait', waiting);
     const etHtml = waiting ? `${ic('taube')}<span>${app.net.synced ? `${g.players[1 - cur].name} ist am Zug` : 'Warte auf Abgleich'}</span>` : `${ic('mond')}<span>Zug beenden</span>`;
-    if (et.dataset.html !== etHtml) { et.innerHTML = etHtml; et.dataset.html = etHtml; }
+    morph(et, etHtml);
     et.disabled = !canAct;
     this.netUpdate();
     this.$('tradeBtn').disabled = !canAct;
@@ -347,6 +367,104 @@ export class Hud {
     this.$('giftBtn').classList.toggle('hidden', !(game && ro.coop));
     this.$('giftBtn').disabled = !canAct || !G.canGift(g);
   }
+
+  // Handkarten anpassen: Karten, die bleiben, gleiten an ihren neuen Platz, neue kommen dazu geflogen
+  // (aus der Auslage, sonst von unten)
+  dealHand(hand, html, keys, ml) {
+    if (keys === this.handKeys) { morph(hand, html); hand.style.setProperty('--ml', ml); return; }
+    const mid = () => hand.offsetWidth / 2, was = new Map([...hand.querySelectorAll('.card')].map(el => [el.dataset.key, el.offsetLeft - mid()]));
+    this.handKeys = keys;
+    morph(hand, html);
+    hand.style.setProperty('--ml', ml);
+    const from = this.cardFrom;
+    this.cardFrom = null;
+    if (calm() || !hand.offsetWidth) return;
+    let n = 0;
+    for (const el of hand.querySelectorAll('.card')) {
+      const old = was.get(el.dataset.key), now = el.offsetLeft - mid();
+      if (old !== undefined) { if (Math.abs(old - now) > 0.5) move(el, [{ translate: `${old - now}px 0` }, { translate: '0 0' }], 260); continue; }
+      const p = from && this.spot(el);
+      if (p) move(el, [{ translate: `${from.x - p.x}px ${from.y - p.y}px`, scale: 1.02 }, { translate: '0 0', scale: 1 }], 380);
+      else move(el, [{ translate: '0 70px', opacity: 0 }, { translate: '0 0', opacity: 1 }], 300, SPRING, { delay: 45 * n++, fill: 'backwards' });
+    }
+  }
+
+  // ---------- Fliegen, Ziehen ----------
+  // Mitte eines Elements in logischen Pixeln der Oberfläche (rechnet das Vergrößern der Oberfläche heraus,
+  // egal wie der Browser es misst)
+  spot(el) {
+    const r = el?.getBoundingClientRect();
+    if (!r || !r.width) return null;
+    const b = this.root.getBoundingClientRect(), f = b.width / this.app.w || 1;
+    return { x: (r.left - b.left + r.width / 2) / f, y: (r.top - b.top + r.height / 2) / f };
+  }
+  // Mitte eines Felds in der Welt, in Pixeln der Oberfläche
+  tileSpot(x, y) {
+    const p = this.app.toScreen(this.app.world.cellPos(x, y));
+    return { x: p.x + C * p.z / 2, y: p.y + C * p.z / 2 };
+  }
+  // Etwas fliegt in einem kleinen Bogen von a nach b, danach done()
+  fly(html, a, b, { ms = 260, delay = 0, arc = 14, size = 1, done } = {}) {
+    if (!a || !b) return;
+    if (calm() || document.hidden) { done && done(); return; }
+    const el = document.createElement('div');
+    el.className = 'fly';
+    el.innerHTML = html;
+    el.style.left = `${a.x}px`; el.style.top = `${a.y}px`;
+    this.$('flying').appendChild(el);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    move(el, [
+      { translate: '0 0', scale: 0.5 * size, opacity: 0 },
+      { translate: `${dx * 0.12}px ${dy * 0.12 - arc * 0.7}px`, scale: 1.25 * size, opacity: 1, offset: 0.25 },
+      { translate: `${dx * 0.55}px ${dy * 0.55 - arc}px`, scale: 1.1 * size, opacity: 1, offset: 0.62 },
+      { translate: `${dx}px ${dy}px`, scale: 0.8 * size, opacity: 1 },
+    ], ms, 'ease-in-out', { delay, fill: 'both' });
+    setTimeout(() => { if (!el.isConnected) return; el.remove(); done && done(); }, ms + delay);
+  }
+  // Alles, was gerade fliegt, sofort wegnehmen (nach „Rückgängig“ kommt es nicht mehr an)
+  clearFlying() { this.$('flying').replaceChildren(); }
+  // Rohstoff kommt oben in der Leiste an: Das Symbol hüpft
+  arrive(res, k = 0) {
+    const el = this.root.querySelector(`[data-res="${res}"] img`);
+    bump(el);
+    this.app.sfx.play('collect', { step: k });
+  }
+  // Ausgespielte Karte fliegt aus der Hand auf ihr Feld
+  flyCard(el, to, ms) {
+    const a = this.spot(el);
+    if (!a || calm()) return;
+    const c = el.cloneNode(true);
+    c.className = `${el.className.replace(/\b(sel|dim)\b/g, '')} flycard`;
+    c.removeAttribute('data-act');
+    c.style.left = `${a.x - 34}px`; c.style.top = `${a.y - 48}px`;
+    this.$('flying').appendChild(c);
+    move(c, [{ translate: '0 0', scale: 1 }, { translate: `${(to.x - a.x) * 0.5}px ${(to.y - a.y) * 0.6 - 10}px`, scale: 0.62, opacity: 1, offset: 0.55 }, { translate: `${to.x - a.x}px ${to.y - a.y}px`, scale: 0.16, opacity: 0.6 }], ms, 'ease-in', { fill: 'forwards' });
+    setTimeout(() => c.remove(), ms);
+  }
+
+  // Bild unter dem Finger beim Ziehen einer Karte oder eines Bauknopfs
+  dragStart(art, road, el) {
+    const f = document.createElement('div');
+    f.className = `dragfig ${road ? 'road' : ''}`;
+    f.innerHTML = road ? img(buildIconUrl('road')) : `<img src="${art.toDataURL()}" alt="">`;
+    this.$('flying').appendChild(f);
+    f.from = this.spot(el);
+    el.classList.add('taken');
+    move(f, [{ scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1 }], 160, SPRING);
+    return f;
+  }
+  dragTo(f, x, y) { f.at = { x, y }; f.style.translate = `${x}px ${y}px`; }
+  // Losgelassen: el = zurück zu diesem Knopf (nicht gebaut), null = gebaut
+  dragEnd(f, el) {
+    this.root.querySelectorAll('.taken').forEach(n => n.classList.remove('taken'));
+    const a = f.at, b = el && (this.spot(el) || f.from);
+    if (!b || !a || calm()) { f.remove(); return; }
+    move(f, [{ translate: `${a.x}px ${a.y}px`, opacity: 1 }, { translate: `${b.x}px ${b.y}px`, scale: 0.5, opacity: 0.2 }], 200, OUT, { fill: 'forwards' });
+    setTimeout(() => f.remove(), 200);
+  }
+  noClick() { this.skipClick = true; }
+  // Knopf oder Karte schüttelt kurz den Kopf (geht gerade nicht)
+  refuse(sel) { refuse(this.root.querySelector(sel)); }
 
   // Der Computer ist am Zug (name = null blendet aus)
   thinking(name, level) {
@@ -358,7 +476,7 @@ export class Hud {
   // Der Drache fliegt über das Tal (beim Angriff)
   dragonFly() {
     const el = this.$('dragonfly');
-    this.dragonUrls ||= [dragonBig(0).toDataURL(), dragonBig(1).toDataURL(), dragonShadow().toDataURL()];
+    this.dragonUrls = [url('dragon0', () => dragonBig(0)), url('dragon1', () => dragonBig(1)), url('dragons', dragonShadow)];
     const [a, b, sh] = this.dragonUrls;
     el.innerHTML = `<img class="dshadow" src="${sh}" alt=""><div class="dbody"><img class="f1" src="${a}" alt=""><img class="f2" src="${b}" alt=""></div>`;
     const { w, h } = this.app;
@@ -375,6 +493,10 @@ export class Hud {
     el.innerHTML = msg;
     const box = this.$('toasts');
     box.appendChild(el);
+    // Dieselbe Meldung steht schon da: nur neu anstupsen statt stapeln
+    const twin = [...box.children].find(t => t !== el && !t.classList.contains('out') && t.dataset.msg === msg);
+    el.dataset.msg = msg;
+    if (twin) twin.remove();
     while (box.children.length > 3) box.firstChild.remove();
     setTimeout(() => el.classList.add('out'), 2600);
     setTimeout(() => el.remove(), 3000);
@@ -465,7 +587,7 @@ export class Hud {
     show();
   }
   heraldOpen() { return !this.$('dialog').classList.contains('hidden'); }
-  modalOpen() { return !this.$('modalwrap').classList.contains('hidden'); }
+  modalOpen() { const c = this.$('modalwrap').classList; return !c.contains('hidden') && !c.contains('closing'); }
   overlayOpen() { return !this.$('overlay').classList.contains('hidden'); }
   // Lernpartie: ein Teil der Oberfläche leuchtet golden (sel: CSS-Auswahl, null = keiner)
   coachGlow(sel) {
@@ -476,6 +598,7 @@ export class Hud {
   clouds(mid, done) {
     const c = this.$('clouds'), f = this.set.fast ? 0.6 : 1;
     this.app.sfx.play('clouds');
+    this.app.cloudsReady();
     c.style.setProperty('--cd', `${0.55 * f}s`);
     c.classList.add('in');
     setTimeout(() => {
@@ -486,21 +609,42 @@ export class Hud {
       }, 180);
     }, 600 * f);
   }
-  setCloudImages(left, right) {
-    const [l, r] = this.root.querySelectorAll('#clouds .cl');
-    l.src = left; r.src = right;
-  }
+  setCloudImage(i, src) { this.root.querySelectorAll('#clouds .cl')[i].src = src; }
 
   // ---------- Fenster ----------
   // size: '' (normal), 'narrow' (Menü) oder 'wide' (Einstellungen)
+  // Dasselbe Fenster nochmal (z. B. nach einer Auswahl) wird nur angepasst: Es bleibt an seiner Stelle stehen.
   openModal(html, size = '') {
     this.lobby = null; // Online-Fenster setzen das danach selbst
-    const m = this.$('modal');
+    const m = this.$('modal'), w = this.$('modalwrap'), open = this.modalOpen();
+    const name = /class="(?:mtitle|mhead)"[^]*?<\/div>/.exec(html)?.[0].replace(/<[^>]*>/g, '').trim() || '';
+    const again = open && name && name === this.modalName && !html.includes('<canvas') && !m.querySelector('canvas');
+    this.modalName = name;
     m.className = `frame ${size}`;
-    m.innerHTML = html;
-    this.$('modalwrap').className = '';
+    if (again) morph(m, html);
+    else { forget(m); m.innerHTML = html; m.scrollTop = 0; }
+    this.stopFade();
+    w.className = '';
+    if (!open) {
+      move(w, [{ opacity: 0 }, { opacity: 1 }], 130, 'ease-out');
+      move(m, [{ scale: 0.93, translate: '0 7px' }, { scale: 1, translate: '0 0' }], 230, SPRING);
+    } else if (!again) move(m, [{ opacity: 0.35, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], 150);
   }
-  closeModal() { this.$('modalwrap').className = 'hidden'; }
+  closeModal() {
+    const w = this.$('modalwrap');
+    if (!this.modalOpen()) return;
+    this.stopFade();
+    this.fades = [move(w, [{ opacity: 1 }, { opacity: 0 }], 110, 'ease-in', { fill: 'forwards' }),
+      move(this.$('modal'), [{ scale: 1, translate: '0 0' }, { scale: 0.96, translate: '0 5px' }], 110, 'ease-in', { fill: 'forwards' })].filter(Boolean);
+    if (!this.fades.length) { w.className = 'hidden'; return; }
+    w.className = 'closing'; // zählt schon als zu (siehe modalOpen), blendet nur noch aus
+    this.modalT = setTimeout(() => { w.className = 'hidden'; this.stopFade(); }, 110);
+  }
+  stopFade() {
+    clearTimeout(this.modalT);
+    for (const a of this.fades || []) a.cancel();
+    this.fades = [];
+  }
 
   // Handel: mit der Bank oder (Reiter „Mit …“) mit dem Mitspieler
   tradeModal() {
@@ -890,9 +1034,17 @@ export class Hud {
           ${plankBtn('settings', (W - 4) / 2, 22, 'wood', `${ic('zahnrad')}<span>Einstellungen</span>`, 3)}
           ${plankBtn('rules', (W - 4) / 2, 22, 'wood', `${ic('buch')}<span>Regeln</span>`, 4)}
         </div>
+        ${plankBtn('looknext', W, 22, 'wood', `${ic('pinsel')}<span>Grafik: ${LOOKS[this.set.look].name}</span>`, 5, 'lnext')}
         ${this.titleUpdate()}
       </div>`;
     this.placeTitle(layout);
+    this.titleInfo = info;
+  }
+  // Nach einem Wechsel des Looks: Schriftzug und Bänder neu aufbauen (die Schrift ist unterschiedlich breit)
+  relook() {
+    if (!this.titleShown) return;
+    this.showTitle(this.titleInfo, this.app.titleLayout);
+    this.$('title').classList.add('calm');
   }
   placeTitle(layout) {
     const t = this.$('title');
@@ -993,41 +1145,39 @@ export class Hud {
       <span>${label}<small>${sub}</small></span><i class="sw ${s[k] ? 'on' : ''}"><b>${s[k] ? 'An' : 'Aus'}</b></i></button>`;
     this.openModal(`
       ${head('Einstellungen', 'zahnrad')}
-      <div class="sgrid">
+      <div class="spanel">
+        <div class="shead">Grafik</div>
+        <div class="looks">${[1, 2, 3].map(v => `<button class="maptile look ${s.look === v ? 'sel' : ''}" data-act="set" data-k="look" data-v="${v}">${img(lookPreviewUrl(v))}<b>${LOOKS[v].name}</b><small>${LOOKS[v].text}</small></button>`).join('')}</div>
+      </div>
+      <div class="sgrid three">
         <div class="spanel">
           <div class="shead">Spieler</div>
           <div class="names">${name(0)}${name(1)}</div>
-          <div class="snote">Tippe auf einen Namen, um ihn zu ändern.</div>
         </div>
         <div class="spanel">
           <div class="shead">Siegpunkte zum Gewinnen</div>
           <div class="vtiles">${tiles}</div>
           ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="snote">Gilt ab dem nächsten Spiel (jetzt ${G.winTarget(this.g)}).</div>` : ''}
         </div>
-      </div>
-      <div class="sgrid">
         <div class="spanel">
-          <div class="shead">Kartenbilder</div>
-          <div class="srow2">${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
-          <div class="shead tonhead">Ton</div>
-          <div class="vtiles ton">${[['music', 'note', 'Musik'], ['sound', 'glocke', 'Klänge']].map(([k, icn, label]) =>
-            `<button class="vtile ${s[k] ? 'sel' : ''}" data-act="set" data-k="${k}" data-v="${!s[k]}">${ic(icn)}<span>${label}: <b>${s[k] ? 'An' : 'Aus'}</b></span></button>`).join('')}</div>
-        </div>
-        <div class="spanel">
-          <div class="shead">Wolken beim Spielerwechsel</div>
+          <div class="shead">Wolken beim Wechsel</div>
           <div class="vtiles clouds">${[1, 2, 3].map(v => `<button class="vtile ${s.cwall === v ? 'sel' : ''}" data-act="set" data-k="cwall" data-v="${v}">${img(cloudPreviewUrl(v), 'cwic')}<span>${CWALL_NAMES[v]}</span></button>`).join('')}</div>
         </div>
       </div>
       <div class="spanel">
         <div class="shead">Spielgefühl</div>
-        ${sw('fast', 'Schnelle Übergänge', 'Nacht und Wolken ziehen schneller vorbei')}
-        ${sw('hints', 'Tipps anzeigen', 'Hinweise unten links im Spiel')}
-        ${sw('shake', 'Wackeln bei Räubern', 'Der Bildschirm bebt bei einem Überfall')}
-        ${sw('showBot', 'Computer-Züge zeigen', 'Du siehst, was der Computer-Gegner baut')}
-        ${sw('test', 'Testmodus: unendlich Rohstoffe', 'Alle Landschaften beider Spieler sind immer voll')}
+        <div class="switches">
+          ${sw('fast', 'Schnelle Übergänge', 'Nacht und Wolken gehen schneller')}
+          ${sw('hints', 'Tipps anzeigen', 'Hinweise unten links im Spiel')}
+          ${sw('shake', 'Wackeln bei Räubern', 'Der Bildschirm bebt beim Überfall')}
+          ${sw('showBot', 'Computer-Züge zeigen', 'Du siehst, was der Computer baut')}
+          ${sw('music', 'Musik', 'Ruhige Musik im Hintergrund')}
+          ${sw('sound', 'Klänge', 'Töne beim Tippen, Bauen und Ernten')}
+          ${sw('test', 'Testmodus', 'Unendlich Rohstoffe für beide')}
+          <div class="plain">${plankBtn('gallery', 116, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
+        </div>
       </div>
-      <div class="mbtns">${this.updateButton(104)}${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>
-      <div class="note vnote">${this.versionNote()}</div>`, 'wide');
+      <div class="mbtns"><div class="note vnote">${this.versionNote()}</div>${this.updateButton(104)}${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>`, 'xwide settings');
   }
   // Knopf „Aktualisieren“ (blau, wenn eine neue Version online ist)
   updateButton(w) {
@@ -1045,7 +1195,7 @@ export class Hud {
   showUpdate() {
     const menu = this.titleShown && this.$('title').querySelector('.tmenu');
     if (menu && !menu.querySelector('.tupd')) menu.insertAdjacentHTML('beforeend', this.titleUpdate());
-    if (this.$('modal') && !this.$('modalwrap').classList.contains('hidden') && this.$('modal').querySelector('.vnote')) this.settingsModal();
+    if (this.$('modal') && this.modalOpen() && this.$('modal').querySelector('.vnote')) this.settingsModal();
   }
 
   // Alle Karten der Basis-Version: jede Karte mit ihren 3 Bildversionen nebeneinander
@@ -1059,7 +1209,7 @@ export class Hud {
     const group = (color, title) => {
       const ids = Object.keys(CARDS).filter(id => CARDS[id].color === color && count[id]);
       const body = cmp && color !== 'violet'
-        ? ids.map(id => `<div class="grow">${ART_VERSIONS.map(v => `<button class="gcard ${artVersion(id) === v ? 'cur' : ''}" data-act="gart" data-id="${id}" data-v="${v}">${cardFace(id, { tag: 'div', cls: 'still', art: v })}${v === 3 ? n(id) : ''}</button>`).join('')}</div>`).join('')
+        ? ids.map(id => `<div class="garow">${ART_VERSIONS.map(v => `<button class="gcard ${artVersion(id) === v ? 'cur' : ''}" data-act="gart" data-id="${id}" data-v="${v}">${cardFace(id, { tag: 'div', cls: 'still', art: v })}${v === 3 ? n(id) : ''}</button>`).join('')}</div>`).join('')
         : `<div class="cards">${ids.map(id => `<div class="gcard">${cardFace(id, { tag: 'div', cls: 'still' })}${n(id)}</div>`).join('')}</div>`;
       return `<div class="ghead ${color}">${title} <small>${ids.reduce((s, id) => s + count[id], 0)} Karten</small></div>${body}`;
     };
@@ -1093,6 +1243,7 @@ export class Hud {
         <p>${ic('auslage')}<span><b>Die Auslage:</b> 5 Karten liegen immer offen. Am Ende deines Zugs suchst du dir daraus Karten bis zu deinem Handkartenlimit (3) aus. Für 1 Gold gibt es einmal pro Zug 5 neue Karten. Oder du <b>durchsuchst den Stapel</b> und nimmst dir eine beliebige Karte für 2 Rohstoffe deiner Wahl (mit Rathaus 1).</span></p>
         <p>${ic('tausch')}<span>Einmal pro Zug darfst du eine Handkarte gegen eine Karte der Auslage tauschen (runder Knopf oben rechts).</span></p>
         <p>${ic('lupe')}<span>Tippe auf ein gebautes Feld, um zu sehen, was es kann. Mit der Maus reicht es, darüberzufahren.</span></p>
+        <p>${ic('hand')}<span>Bauen geht auch mit <b>Ziehen</b>: Zieh eine Karte oder einen Bauknopf direkt auf ein leuchtendes Feld. Zwei Finger oder ein Doppeltipp auf die Wiese holen das Dorf näher heran.</span></p>
         <p>${ic('sonne')}<span>Bei manchen Ereignissen suchst du dir einen Rohstoff aus. Trifft es deinen Gegner, wählt er, sobald er am Zug ist.</span></p>
         <p>${ic('raeuber')}<span>Räuber: Wer mehr als 7 Rohstoffe hat, verliert alle Wolle und alles Gold. Rohstoffe neben einem Befestigten Lager zählen dabei nicht mit.</span></p>
         <p>${ic('kampf')}<span>Raubzug, Feuerteufel und Schwarzer Ritter: Du würfelst. Bei 1 bis 5 gewinnst du, bei einer 6 dein Gegner. Hält er Bischof oder Kräuterhexe auf der Hand, wirken sie von selbst, dann gewinnst du nur bei 1 und 2.</span></p>
@@ -1167,7 +1318,7 @@ export class Hud {
   // Online-Fenster an den Zustand der Verbindung anpassen
   netLobbyUpdate() {
     const net = this.app.net, L = this.lobby;
-    if (!L || this.$('modalwrap').classList.contains('hidden')) return;
+    if (!L || !this.modalOpen()) return;
     if (L.kind === 'host') {
       if (!net) return;
       const ready = net.room.up && !net.probing;

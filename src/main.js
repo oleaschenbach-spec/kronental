@@ -1,8 +1,10 @@
 // Kronental – Einstieg. Lädt Schrift und Stil, dann startet das Spiel.
-import '@fontsource/pixelify-sans/400.css';
-import '@fontsource/pixelify-sans/600.css';
 import './style.css';
+import './looks.css';
 import { App } from './app.js';
+import { applyLook } from './ui/theme.js';
+import { LOOK } from './pixel/look.js';
+import { loadSettings } from './settings.js';
 
 // Nach „Aktualisieren“ hängt ?neu=… an der Adresse (damit wirklich frisch geladen wird): wieder entfernen
 if (location.search.includes('neu=')) {
@@ -11,10 +13,12 @@ if (location.search.includes('neu=')) {
   history.replaceState(null, '', u.pathname + u.search + u.hash);
 }
 
-// Erst starten, wenn die Pixel-Schrift geladen ist (sonst springt die Oberfläche).
+applyLook(loadSettings().look); // Grafik wie in den Einstellungen gewählt
+
+// Erst starten, wenn die Schrift des Looks geladen ist (sonst springt die Oberfläche).
 const start = () => { window.kronental = new App(); };
 if (document.fonts?.load) {
-  Promise.all([document.fonts.load('400 8px "Pixelify Sans"'), document.fonts.load('600 8px "Pixelify Sans"')])
+  Promise.all([document.fonts.load(`400 8px "${LOOK.font}"`), document.fonts.load(`600 8px "${LOOK.font}"`)])
     .catch(() => {}).then(start);
 } else start();
 

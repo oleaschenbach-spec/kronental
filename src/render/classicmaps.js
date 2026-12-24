@@ -3,12 +3,14 @@
 // Drei Landschaften, die man vor einem neuen Spiel aussucht: Flusstal, Küste, Waldlichtung.
 //
 // Jeder Vorschlag liefert:
-//   base(x, y, P)   Boden an einem Punkt: null = Wiese, sonst [Art, Farbe] (Art 2 = Wasser/Sand, 3 = Acker)
+//   base(x, y, P)   Boden an einem Punkt: null = Wiese, sonst [Art, Farbe] (Art 2 = Wasser/Sand, 3 = Acker, 4 = Fels)
 //   paths(B)        zusätzliche Wege (Wegstücke [x1, y1, x2, y2, Breite])
 //   outer(B, add, push)  Bäume, Berge und Deko außerhalb des Bands
 // Alle Angaben in Kartenkoordinaten (die feste Karte ist 512 x 384, der Bildschirm kann größer sein).
 import * as S from '../pixel/sprites.js';
-import { px, hash, vnoise, bayer, sprite } from '../pixel/core.js';
+import { px, hash, vnoise, sprite } from '../pixel/core.js';
+import { LOOK, lookCache } from '../pixel/look.js';
+import { waterTone } from '../pixel/nature.js';
 
 export const CMAP_NAMES = { 1: 'Flusstal', 2: 'Küste', 3: 'Waldlichtung' };
 export const CMAP_TEXT = {
@@ -38,34 +40,32 @@ function roadPaths(B) {
 }
 
 // ---------- Wasser ----------
-function waterPix(x, y, P) {
-  if (y % 5 === 0 && hash(x >> 2, y) % 6 === 0) return P.WA[2];
-  return vnoise(x, y, 18) + bayer(x, y) * 0.3 > 0.62 ? P.WA[4] : P.WA[0];
-}
-// Meer mit Strand: d = Abstand vom Ufer ins Wasser hinein
+const waterPix = (x, y, P) => waterTone(x, y, P.WA);
+// Meer mit Strand: d = Abstand vom Ufer ins Wasser hinein (vorn trockener, dann nasser Sand, Schaum, flaches Wasser)
 function seaPix(d, x, y, P) {
   if (d < -1) return null;
   if (d < 0) return [2, P.EDGE];
-  if (d < 3) return [2, P.SA[0]];
-  if (d < 4) return [2, P.WA[3]];
-  if (d < 7) return [2, P.WA[1]];
+  if (d < 5) return [2, hash(x, y) % 47 === 0 ? P.SA[1] : P.SA[0]];
+  if (d < 6.5) return [2, P.SA[1]];
+  if (d < 7.5) return [2, P.WA[3]];
+  if (d < 11) return [2, P.WA[1]];
   return [2, waterPix(x, y, P)];
 }
 // Fluss, Bach, Teich: d = Abstand vom Rand ins Wasser hinein
 function riverPix(d, x, y, P) {
   if (d < 0) return null;
   if (d < 1) return [2, P.EDGE];
-  if (d < 2) return [2, P.WA[3]];
-  if (d < 3.5) return [2, P.WA[1]];
+  if (d < 2) return [2, P.SA[1]];
+  if (d < 3) return [2, P.WA[2]];
+  if (d < 4.4) return [2, P.WA[1]];
   return [2, waterPix(x, y, P)];
 }
 // Abstand ins Innere einer Ellipse (ungefähr in Pixeln)
 const ellipseDepth = (x, y, cx, cy, rx, ry) => (1 - Math.hypot((x - cx) / rx, (y - cy) / ry)) * Math.min(rx, ry);
 
 // ---------- Kleine Bilder ----------
-const art = {};
-const once = (k, make) => (art[k] ||= make());
-const at = (x, y, w, h, img) => g => g.drawImage(img, Math.round(x - w / 2), Math.round(y - h));
+const once = lookCache();
+const at = (x, y, w, h, img) => Object.assign(g => g.drawImage(img, Math.round(x - w / 2), Math.round(y - h)), { x });
 // Brücke über einen waagrechten Fluss (Bretter quer, Geländer links und rechts)
 const vBridge = () => once('vbridge', () => sprite(18, 30, o => {
   for (let j = 3; j < 27; j += 2) { px(o, S.PAL.wood[1], 4, j, 10, 2); px(o, S.PAL.wood[0], 4, j, 10, 1); }
@@ -103,26 +103,39 @@ const villagerArt = (shirt, hair) => once('v' + shirt, () => sprite(12, 14, o =>
 
 // Bäume und Büsche verstreuen: pick(x, y, r, n) sagt, was an einer Stelle wächst (oder null)
 function scatter(B, add, open, pick) {
-  const sx = Math.floor(B.X0 / 9) * 9, sy = Math.floor(B.Y0 / 9) * 9;
-  for (let gy = sy; gy < B.Y1; gy += 9) for (let gx = sx; gx < B.X1; gx += 9) {
+  const G = LOOK.gap, sx = Math.floor(B.X0 / G) * G, sy = Math.floor(B.Y0 / G) * G;
+  for (let gy = sy; gy < B.Y1; gy += G) for (let gx = sx; gx < B.X1; gx += G) {
     const h = hash(gx, gy + 777);
     const x = gx + (h % 7) - 3, y = gy + ((h >>> 3) % 7) - 3;
     if (open(x, y) || nearRoad(x, y)) continue;
     const type = pick(x, y, (h >>> 7) % 100, vnoise(x, y, 46));
     if (!type) continue;
-    add(x, y, type, (h >>> 12) % 3, ['tree', 'autumn', 'pine'].includes(type) ? 6 : 0);
+    add(x, y, type, (h >>> 12) % 3);
   }
 }
-// Berge in versetzten Reihen, wo isMtn(x, y) gilt
+// Bergkette, wo isMtn(x, y) gilt: hinten hohe Gipfel, vorn kleinere Felsen, alles leicht verstreut.
+// Dazwischen ist Felsboden zu sehen (siehe rockPix), deshalb dürfen auch Lücken bleiben.
 function mountains(B, add, isMtn, top = 70) {
-  for (let y = 6 - Math.ceil((6 - B.Y0) / 10) * 10; y < top; y += 10) {
-    const row = Math.round((y - 6) / 10);
-    for (let x = Math.floor(B.X0 / 14) * 14 + (row & 1) * 7; x < B.X1; x += 14) {
-      if (isMtn(x, y)) add(x, y, 'peak', hash(x, y) % 3);
+  for (let y = 12 - Math.ceil((12 - B.Y0) / 17) * 17; y < top; y += 17) {
+    const row = Math.round((y - 12) / 17);
+    for (let x = Math.floor(B.X0 / 31) * 31 + (row & 1) * 15; x < B.X1; x += 31) {
+      const h = hash(x, y), px0 = x + (h % 13) - 6, py = y + ((h >>> 4) % 9) - 4;
+      if (!isMtn(px0, py) || (h >>> 8) % 9 === 0) continue;
+      const front = !isMtn(px0, py + 16), tall = vnoise(px0, py, 58);
+      add(px0, py, 'peak', front ? (h >>> 12) % 2 : tall > 0.55 ? 2 + ((h >>> 12) % 2) : 1 + ((h >>> 12) % 2));
     }
   }
 }
-const forest = (n, autumn = 0.62, pine = 0.42) => (n > autumn ? 'autumn' : n < pine ? 'pine' : 'tree');
+// Felsboden unter den Bergen: ruhige graue Fläche mit weichen Flecken und dunklem Rand zur Wiese
+function rockPix(isMtn, x, y, P) {
+  const wob = 2.5 * Math.sin(x / 7) + 1.5 * Math.sin(x / 3.1 + 1);
+  if (!isMtn(x, y - 5 + wob)) return null;
+  if (!isMtn(x, y - 3 + wob)) return [4, P.RO[0]];
+  const n = vnoise(x, y * 1.6, 19);
+  return [4, P.RO[n > 0.6 ? 2 : n < 0.36 ? 3 : 1]];
+}
+// Nadelbäume stehen in großen Gruppen, sonst Laubwald (Herbstlaub und Blüten mischt world.js je nach Look dazu)
+const forest = (n, pine = 0.42) => (n < pine ? 'pine' : 'tree');
 const bandOpen = (x, y) => inBand(x, y + 8, 4);
 
 // ---------- 1: Flusstal ----------
@@ -132,7 +145,7 @@ const T1_BX = 66;
 const t1Side = y => T1_BX + (y - ROW_Y) * 0.05;
 const t1Mtn = (x, y) => y < 30 + 12 * Math.sin(x / 53) && (x < 250 || x > 400 || y < -30 + 8 * Math.sin(x / 31));
 const flusstal = {
-  base: (x, y, P) => riverPix(7.5 - Math.abs(y - riverY(x)), x, y, P),
+  base: (x, y, P) => (y < 60 ? rockPix(t1Mtn, x, y, P) : riverPix(7.5 - Math.abs(y - riverY(x)), x, y, P)),
   paths: B => [...roadPaths(B), [t1Side(ROW_Y), ROW_Y, t1Side(B.Y1 + 30), B.Y1 + 30, 3.5]],
   outer(B, add, push) {
     mountains(B, add, t1Mtn, 46);
@@ -140,7 +153,7 @@ const flusstal = {
       const rv = riverY(x);
       if (t1Mtn(x, y) || Math.abs(y - rv) < 13) return null;
       if (y > ROW_Y && Math.abs(x - t1Side(y)) < 9) return null;
-      if (y > rv) return r < 76 ? forest(n, 0.5, 0.36) : r < 84 ? 'abush' : null;
+      if (y > rv) return r < 74 ? forest(n, 0.36) : r < 82 ? 'bush' : null;
       if (y > BAND_B) return r < 14 ? 'bush' : null;
       if (y < BAND_T - 26) return r < 82 ? forest(n) : null;
       if (y < BAND_T) return r < 16 ? 'bush' : r < 26 ? 'tree' : r < 30 ? 'rock' : null;
@@ -165,7 +178,7 @@ const shoreY = x => 296 + 5 * Math.sin(x / 23) + 3 * Math.sin(x / 8 + 1);
 const T2_PX = 446;
 const t2Mtn = (x, y) => y < 36 + 10 * Math.sin(x / 41) && (x > 270 || y < -30 + 8 * Math.sin(x / 29));
 const kueste = {
-  base: (x, y, P) => seaPix(y - shoreY(x), x, y, P),
+  base: (x, y, P) => (y < 60 ? rockPix(t2Mtn, x, y, P) : seaPix(y - shoreY(x), x, y, P)),
   paths: B => [...roadPaths(B), [T2_PX, ROW_Y, T2_PX + 1, shoreY(T2_PX) + 2, 3.5]],
   outer(B, add, push) {
     mountains(B, add, t2Mtn, 46);
@@ -173,7 +186,7 @@ const kueste = {
       if (t2Mtn(x, y) || y > shoreY(x) - 8) return null;
       if (y > ROW_Y && Math.abs(x - T2_PX) < 9) return null;
       if (y > BAND_B) return r < 9 ? 'bush' : r < 15 ? 'rock' : null;
-      if (y < BAND_T - 26) return r < 86 ? (n < 0.64 ? 'pine' : 'tree') : null;
+      if (y < BAND_T - 26) return r < 86 ? (n < 0.6 ? 'pine' : 'tree') : null;
       if (y < BAND_T) return r < 18 ? 'pine' : r < 26 ? 'bush' : r < 31 ? 'rock' : null;
       return r < 50 ? 'pine' : r < 58 ? 'bush' : null;
     });
@@ -208,7 +221,7 @@ const waldlichtung = {
       if (Math.abs(x - streamX(y)) < 10) return null;
       // Kleine Wiese um den Teich, auf der Rehe stehen
       if (ellipseDepth(x, y, POND[0] - 6, POND[1] + 12, POND[2] + 22, POND[3] + 20) > -4) return r < 10 ? 'bush' : null;
-      if (r < 88) return forest(n, 0.66, 0.45);
+      if (r < 88) return forest(n, 0.45);
       return r < 93 ? 'bush' : null;
     });
     // Am Waldrand: Pilze und Baumstümpfe

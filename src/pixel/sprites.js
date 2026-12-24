@@ -3,6 +3,8 @@
 // der dunkle Umriss kommt beim Zusammensetzen dazu (siehe sprite()).
 import { px, rng, hash, sprite, cv, OUT } from './core.js';
 import { VARIANTS } from './variants.js';
+import { PAL, LOOK } from './look.js';
+import { treeRound, pine, bush, haystack, rock, peak, cloud } from './nature.js';
 
 // Bildversion je Objekt (1 = wie bisher, 2 und 3 siehe variants.js), aus den Einstellungen
 // Feste Bildversion je Karte (vom Spieler in der Kartenübersicht ausgesucht); fehlt eine Karte, gilt Version 1
@@ -20,41 +22,20 @@ export function setArtVersions(map = {}) {
 }
 export const artVersion = kind => ART[kind] || DEFAULT_ART[kind] || 1;
 
-export const PAL = {
-  grass: ['#5bb838', '#64c23e', '#479a2b', '#7ed650'],
-  trunk: '#7a4a28', trunkD: '#54301a',
-  leaf: ['#2a6e2a', '#3c9234', '#58b23e', '#8ad65a'],
-  leafAutumn: ['#b0700c', '#dc9c1e', '#f2c23a', '#ffe680'],
-  pine: ['#1a4a2a', '#256238', '#357e46', '#56a45a'],
-  wall: ['#f4e4c4', '#d8c296'], beam: '#8a5a32',
-  wood: ['#c89058', '#9a6838', '#6e4422'],
-  stone: ['#e0e2e8', '#b8bcc6', '#8e929e', '#62666f'],
-  roofs: {
-    red: ['#f2765e', '#d8463a', '#a83028', '#6a1c18'],
-    blue: ['#6c92f2', '#3e64d0', '#2a46a0', '#18286a'],
-    brown: ['#cc945c', '#a06a3a', '#7a4a28', '#4a2c18'],
-    purple: ['#b47ee2', '#8a50c8', '#6a38a0', '#401e6a'],
-    slate: ['#9aa2b4', '#727a8e', '#555c6e', '#363b48'],
-  },
-  sand: ['#eed6a2', '#dcbc86', '#c8a068'],
-  water: ['#2f8cf0', '#4ea6ff', '#a0d8ff', '#ffffff', '#2478dc'],
-  wheat: ['#b88214', '#e4b22c', '#f6d65a', '#fff0a8'],
-  clay: ['#a05830', '#c47644', '#de935a', '#f4b47a'],
-  rock: ['#6e5038', '#94704c', '#b48e66', '#d6b688'],
-  glass: '#9fd8f0',
-};
+// Die Farben stehen je Look in look.js, Bäume, Felsen, Berge und Wolken in nature.js
+export { PAL, treeRound, pine, bush, haystack, rock, peak, cloud };
 
 // ---------- Hilfen ----------
-function inBlobs(blobs, x, y) {
-  return blobs.some(([bx, by, br]) => (x - bx) ** 2 + (y - by) ** 2 <= br * br + br * 0.6);
-}
+// Kegeldach: helle Seite, Mitte, Schattenseite, unten eine dunkle Traufe
 export function cone(ctx, cx, yb, half, h, cols) {
+  const right = LOOK.tree === 'krone';
   for (let i = 0; i < h; i++) {
-    const w = Math.max(0, Math.round(((i + 1) / h) * half));
-    const y = yb - h + i;
-    px(ctx, i % 3 === 2 ? cols[2] : cols[1], cx - w, y, 2 * w + 1, 1);
-    px(ctx, i % 3 === 2 ? cols[1] : cols[0], cx - w, y, Math.max(1, Math.round(w * 0.8)), 1);
-    if (w > 1) px(ctx, cols[2], cx + w - 1, y, 2, 1);
+    const w = Math.max(0, Math.round(((i + 1) / h) * half)), y = yb - h + i, n = 2 * w + 1;
+    const a = Math.round(n * 0.38), b = Math.round(n * 0.3);
+    px(ctx, cols[1], cx - w, y, n, 1);
+    px(ctx, cols[0], right ? cx + w + 1 - Math.max(1, a) : cx - w, y, Math.max(1, a), 1);
+    if (w > 0) px(ctx, cols[2], right ? cx - w : cx + w + 1 - Math.max(1, b), y, Math.max(1, b), 1);
+    if (i === h - 1) px(ctx, cols[2], cx - w, y, n, 1);
   }
 }
 export function flag(ctx, x, y, col) {
@@ -62,102 +43,19 @@ export function flag(ctx, x, y, col) {
   px(ctx, col, x + 1, y, 4, 2); px(ctx, col, x + 1, y + 2, 2, 1);
   px(ctx, '#ffffff', x + 1, y, 1, 1);
 }
+// Steinmauer: ruhige Fläche mit einzelnen angedeuteten Steinen, rechts Schatten, oben eine Lichtkante
 function bricks(ctx, x0, y0, w, h, base, joint, shade) {
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const row = Math.floor(j / 3), inRow = j % 3;
-    let c = base;
-    if (inRow === 2 || (i + row * 2) % 5 === 0) c = joint;
-    if (i >= w - 2 && c !== joint) c = shade;
-    px(ctx, c, x0 + i, y0 + j);
+  const right = LOOK.tree === 'krone';
+  px(ctx, base, x0, y0, w, h);
+  for (let r = 0; r * 3 < h - 1; r++) for (let i = 1; i < w - 3; i += 4) {
+    const k = hash(i * 3 + w, r * 5 + h);
+    if (k % 5 < 2) px(ctx, joint, x0 + i + (r & 1), y0 + 1 + r * 3, 2, 1);
   }
+  px(ctx, shade, right ? x0 : x0 + w - 2, y0, 2, h);
+  px(ctx, joint, x0, y0 + h - 1, w, 1);
 }
 function crenel(ctx, x0, y0, w, col) {
   for (let i = 0; i < w; i += 3) px(ctx, col, x0 + i, y0 - 2, 2, 2);
-}
-
-// ---------- Natur ----------
-export function treeRound(ctx, x, y, r = 6, cols = PAL.leaf) {
-  px(ctx, PAL.trunk, x - 1, y - 5, 3, 5); px(ctx, PAL.trunkD, x + 1, y - 5, 1, 5);
-  const blobs = [[x, y - r - 4, r], [x - r + 1, y - r - 1, r - 2], [x + r - 1, y - r - 1, r - 2], [x, y - 2 * r - 2, r - 2]];
-  const lx = x - r * 0.55, ly = y - 2 * r - 3;
-  for (let yy = y - 3 * r - 2; yy <= y - 2; yy++) for (let xx = x - 2 * r; xx <= x + 2 * r; xx++) {
-    if (!inBlobs(blobs, xx, yy)) continue;
-    const d = Math.hypot(xx - lx, yy - ly);
-    px(ctx, d < r * 0.55 ? cols[3] : d < r * 1.15 ? cols[2] : d < r * 1.8 ? cols[1] : cols[0], xx, yy);
-  }
-  // Blatt-Struktur
-  const R = rng(x * 17 + y * 31 + r);
-  for (let i = 0; i < r * 4; i++) {
-    const xx = Math.round(x - 1.6 * r + R() * 3.2 * r), yy = Math.round(y - 3 * r + R() * 2.6 * r);
-    if (!inBlobs(blobs, xx, yy) || !inBlobs(blobs, xx + 1, yy - 1)) continue;
-    const d = Math.hypot(xx - lx, yy - ly);
-    const c = d < r * 0.9 ? cols[2] : d < r * 1.5 ? cols[1] : cols[0];
-    if (d < r * 0.55) continue;
-    px(ctx, c === cols[2] ? cols[1] : cols[0], xx, yy); px(ctx, c === cols[2] ? cols[1] : cols[0], xx + 1, yy - 1);
-  }
-}
-
-export function pine(ctx, x, y, h = 16, cols = PAL.pine) {
-  px(ctx, PAL.trunk, x - 1, y - 3, 2, 3);
-  for (let t = 0; t < 3; t++) {
-    const bottom = y - 3 - (2 - t) * Math.round(h * 0.22);
-    const th = Math.round(h * 0.34) + t;
-    const wmax = 2 + t * 2;
-    for (let i = 0; i < th; i++) {
-      const w = Math.max(1, Math.round(((i + 1) / th) * wmax + 0.3));
-      const yy = bottom - th + i;
-      px(ctx, cols[1], x - w, yy, w * 2 + 1, 1);
-      px(ctx, cols[2], x - w, yy, Math.max(1, Math.round(w * 0.6)), 1);
-      px(ctx, cols[0], x + Math.round(w * 0.4) + 1, yy, Math.max(1, w - Math.round(w * 0.4)), 1);
-    }
-    px(ctx, cols[0], x - wmax, bottom - 1, wmax * 2 + 1, 1);
-    px(ctx, cols[3], x - Math.round(wmax * 0.5), bottom - th + Math.round(th * 0.5), 1, 1);
-  }
-}
-
-export function bush(ctx, x, y, cols = PAL.leaf, r = 3) {
-  const blobs = [[x - r + 1, y - r, r], [x + r - 1, y - r, r], [x, y - r - 2, r]];
-  for (let yy = y - 2 * r - 3; yy <= y; yy++) for (let xx = x - 2 * r; xx <= x + 2 * r; xx++) {
-    if (!inBlobs(blobs, xx, yy)) continue;
-    const d = Math.hypot(xx - (x - 2), yy - (y - 2 * r - 1));
-    px(ctx, d < r * 0.8 ? cols[3] : d < r * 1.6 ? cols[2] : d < r * 2.3 ? cols[1] : cols[0], xx, yy);
-  }
-}
-
-export function haystack(ctx, x, y) {
-  const W = PAL.wheat;
-  for (let i = 0; i < 8; i++) {
-    const half = Math.round(Math.sqrt(Math.max(0, 1 - ((7 - i) / 8) ** 2)) * 5);
-    px(ctx, i % 3 === 1 ? W[1] : W[2], x - half, y - 8 + i, half * 2 + 1, 1);
-    px(ctx, W[3], x - half, y - 8 + i, Math.max(1, Math.round(half * 0.6)), 1);
-    px(ctx, W[0], x + half - 1, y - 8 + i, 2, 1);
-  }
-}
-
-export function rock(ctx, x, y, s = 3) {
-  const S = PAL.stone;
-  for (let i = 0; i <= s + 1; i++) {
-    const half = Math.round(Math.sqrt(Math.max(0, 1 - ((s + 1 - i) / (s + 2)) ** 2)) * (s + 1));
-    px(ctx, S[2], x - half, y - s - 1 + i, half * 2 + 1, 1);
-    px(ctx, S[1], x - half, y - s - 1 + i, Math.max(1, half), 1);
-  }
-  px(ctx, S[0], x - 1, y - s, 2, 1);
-}
-
-export function peak(ctx, x, y, h = 14, w = 8) {
-  const [d, m, l, hl] = PAL.rock;
-  for (let i = 0; i < h; i++) {
-    const half = Math.max(1, Math.round(((i + 1) / h) * w));
-    const yy = y - h + i;
-    for (let xx = x - half; xx <= x + half; xx++) {
-      const left = xx <= x - Math.round(i * 0.12);
-      let col = left ? l : m;
-      if (left && (i + (x - xx)) % 4 === 0) col = m;
-      if (!left && (i + (xx - x)) % 4 === 0) col = d;
-      if (i < 2) col = hl;
-      px(ctx, col, xx, yy);
-    }
-  }
 }
 
 // ---------- Tiere und Leute ----------
@@ -243,6 +141,20 @@ function spyglass(ctx, x, y) {
 // ---------- Gebäude ----------
 // Ausbaustufe, mit der Häuser gerade gezeichnet werden (Fürstenhof, siehe stufen.js). 0 = ganz normales Haus
 let HOUSE_LVL = 0;
+// Satteldach von vorn: oben heller First, versetzte Schindeln, unten eine dunkle Traufe
+export function roofRows(ctx, x, top, w, h, roof) {
+  const right = LOOK.tree === 'krone';
+  for (let i = 0; i < h; i++) {
+    const inset = i < 3 ? 3 - i : 0, x0 = x + inset, n = w - inset * 2, yy = top + i;
+    const lit = Math.max(1, Math.round(n * 0.3));
+    px(ctx, roof[1], x0, yy, n, 1);
+    px(ctx, roof[0], right ? x0 + n - lit : x0, yy, lit, 1);
+    if (i % 3 === 2 && i < h - 1) for (let k = 1 + (i % 2) * 2; k < n - 2; k += 4) px(ctx, roof[2], x0 + k, yy, 2, 1);
+    px(ctx, roof[2], right ? x0 : x0 + n - 2, yy, 2, 1);
+  }
+  px(ctx, roof[0], x + 3, top, w - 6, 1);
+  px(ctx, roof[2], x, top + h - 1, w, 1);
+}
 export const setHouseLevel = n => { HOUSE_LVL = n; };
 export function house(ctx, x, y, roof, o = {}) {
   const L = HOUSE_LVL, floor = L >= 3 ? 6 : 0; // ab Stufe 3 ein Stockwerk mehr
@@ -271,16 +183,7 @@ export function house(ctx, x, y, roof, o = {}) {
   }
   if (w >= 10) { px(ctx, '#5a3418', x + 1, y - 6, 5, 4); px(ctx, PAL.glass, x + 2, y - 5, 3, 2); px(ctx, '#ffffff', x + 2, y - 5, 1, 1); }
   const top = y - wh - rh;
-  for (let i = 0; i < rh; i++) {
-    const inset = i < 3 ? 3 - i : 0;
-    const x0 = x - 1 + inset, x1 = x + w + 1 - inset, yy = top + i;
-    const dark = i % 3 === 2;
-    px(ctx, dark ? roof[2] : roof[1], x0, yy, x1 - x0, 1);
-    px(ctx, dark ? roof[1] : roof[0], x0, yy, Math.max(1, Math.round((x1 - x0) * 0.35)), 1);
-    px(ctx, roof[2], x1 - 2, yy, 2, 1);
-  }
-  px(ctx, roof[0], x + 2, top, w - 4, 1);
-  px(ctx, roof[3], x - 1, y - wh - 1, w + 2, 1);
+  roofRows(ctx, x - 1, top, w + 2, rh, roof);
   if (L >= 5) { px(ctx, '#ffe680', x + 2, top, w - 4, 1); px(ctx, '#f4c22a', x - 1, y - wh - 1, w + 2, 1); }
   if (o.chimney !== false) {
     const cx = x + w - 4;
@@ -448,7 +351,7 @@ export function townhall(ctx, cx, y) {
   px(ctx, '#5a3418', cx - 2, y - 7, 5, 7); px(ctx, '#8a5428', cx - 1, y - 6, 3, 6);
   for (let i = 0; i < 6; i++) {
     const inset = Math.max(0, 2 - i);
-    px(ctx, i % 3 === 2 ? R[2] : R[1], cx - 11 + inset, y - 15 + i, 23 - inset * 2, 1);
+    px(ctx, R[1], cx - 11 + inset, y - 15 + i, 23 - inset * 2, 1);
     px(ctx, R[0], cx - 11 + inset, y - 15 + i, 7, 1);
   }
   px(ctx, R[3], cx - 11, y - 10, 23, 1);
@@ -464,7 +367,7 @@ export function smallChapel(ctx, x, y) {
   px(ctx, '#7aa8e8', x + 1, y - 6, 2, 3); px(ctx, '#7aa8e8', x + 11, y - 6, 2, 3);
   for (let i = 0; i < 7; i++) {
     const half = Math.round((i + 1) * 1.1);
-    px(ctx, i % 3 === 2 ? R[2] : R[1], x + 7 - half, y - 15 + i, half * 2, 1);
+    px(ctx, R[1], x + 7 - half, y - 15 + i, half * 2, 1);
     px(ctx, R[0], x + 7 - half, y - 15 + i, Math.max(1, half - 1), 1);
   }
   px(ctx, R[3], x - 1, y - 9, 16, 1);
@@ -486,27 +389,6 @@ export function bridge(ctx, cx, cy) {
   px(ctx, PAL.wood[2], cx - 12, cy - 6, 25, 1); px(ctx, PAL.wood[2], cx - 12, cy + 5, 25, 1);
   for (const x of [cx - 12, cx + 12]) for (const y of [cy - 7, cy + 4]) px(ctx, PAL.wood[2], x, y, 1, 3);
 }
-
-// ---------- Wolke ----------
-export function cloud(ctx, cx, cy, s, seed = 1) {
-  const R = rng(seed);
-  const blobs = [];
-  const n = 5 + Math.floor(R() * 3);
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1) - 0.5;
-    blobs.push([cx + t * s * 3.2, cy + (R() - 0.5) * s * 0.4, s * (0.55 + R() * 0.45) * (1 - Math.abs(t) * 0.6)]);
-  }
-  for (let i = 0; i < 3; i++) blobs.push([cx + (R() - 0.5) * s * 1.8, cy - s * (0.45 + R() * 0.3), s * (0.45 + R() * 0.3)]);
-  const x0 = Math.floor(cx - s * 3), x1 = Math.ceil(cx + s * 3), y0 = Math.floor(cy - s * 1.6), y1 = Math.ceil(cy + s * 1.4);
-  const inside = (x, y) => blobs.some(([bx, by, br]) => (x - bx) ** 2 + (y - by) ** 2 <= br * br);
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    if (!inside(x, y)) continue;
-    const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
-    const lower = !inside(x, y + 3) || !inside(x + 2, y + 2);
-    px(ctx, edge ? '#a9c6e8' : lower ? '#d6e6f6' : '#ffffff', x, y);
-  }
-}
-
 
 // ---------- Weitere Bausteine für die Basis-Karten ----------
 export function horse(ctx, x, y, body = '#9a6838', dark = '#6e4422', mane = '#3a2414') {
@@ -612,7 +494,7 @@ function knightCamp(ctx, X, Y, col, colD, o = {}) {
 function church(ctx, x, y) {
   const S = PAL.stone, R = PAL.roofs.slate;
   bricks(ctx, x, y - 9, 14, 9, S[0], S[1], S[1]);
-  for (let i = 0; i < 6; i++) { const ins = Math.max(0, 2 - i); px(ctx, i % 3 === 2 ? R[2] : R[1], x - 1 + ins, y - 15 + i, 16 - ins * 2, 1); px(ctx, R[0], x - 1 + ins, y - 15 + i, 5, 1); }
+  for (let i = 0; i < 6; i++) { const ins = Math.max(0, 2 - i); px(ctx, R[1], x - 1 + ins, y - 15 + i, 16 - ins * 2, 1); px(ctx, R[0], x - 1 + ins, y - 15 + i, 5, 1); }
   px(ctx, R[3], x - 1, y - 10, 16, 1);
   for (const wx of [x + 2, x + 9]) { px(ctx, '#3a2a1a', wx, y - 7, 3, 4); px(ctx, '#7aa8e8', wx + 1, y - 6, 1, 3); px(ctx, '#e04a3a', wx + 1, y - 7, 1, 1); }
   bricks(ctx, x + 13, y - 24, 7, 24, S[0], S[1], S[2]);
@@ -626,7 +508,7 @@ function library(ctx, x, y) {
   bricks(ctx, x, y - 11, 22, 11, S[0], S[1], S[1]);
   for (const wx of [x + 2, x + 7, x + 14, x + 18]) { px(ctx, '#3a2a1a', wx, y - 9, 3, 6); px(ctx, PAL.glass, wx + 1, y - 8, 1, 5); px(ctx, '#3a2a1a', wx + 1, y - 10, 1, 1); }
   px(ctx, '#5a3418', x + 10, y - 7, 3, 7); px(ctx, '#8a5428', x + 11, y - 6, 1, 6);
-  for (let i = 0; i < 7; i++) { const ins = Math.max(0, 3 - i); px(ctx, i % 3 === 2 ? R[2] : R[1], x - 1 + ins, y - 18 + i, 24 - ins * 2, 1); px(ctx, R[0], x - 1 + ins, y - 18 + i, 8, 1); }
+  for (let i = 0; i < 7; i++) { const ins = Math.max(0, 3 - i); px(ctx, R[1], x - 1 + ins, y - 18 + i, 24 - ins * 2, 1); px(ctx, R[0], x - 1 + ins, y - 18 + i, 8, 1); }
   px(ctx, R[3], x - 1, y - 12, 24, 1);
   // Buch über der Tür
   px(ctx, '#8a2e24', x + 9, y - 16, 5, 4); px(ctx, '#c8453a', x + 9, y - 16, 2, 4); px(ctx, '#f4e4c4', x + 11, y - 16, 1, 4); px(ctx, '#ffd84a', x + 9, y - 14, 1, 1);
@@ -639,7 +521,7 @@ function bathhouse(ctx, x, y) {
   // Kuppeldach
   for (let i = 0; i < 6; i++) {
     const half = Math.round(Math.sqrt(1 - ((5 - i) / 6) ** 2) * 10);
-    px(ctx, i % 3 === 2 ? R[2] : R[1], x + 9 - half, y - 14 + i, half * 2, 1); px(ctx, R[0], x + 9 - half, y - 14 + i, Math.max(1, Math.round(half * 0.7)), 1);
+    px(ctx, R[1], x + 9 - half, y - 14 + i, half * 2, 1); px(ctx, R[0], x + 9 - half, y - 14 + i, Math.max(1, Math.round(half * 0.7)), 1);
   }
   px(ctx, R[3], x - 1, y - 9, 20, 1); px(ctx, '#ffd84a', x + 8, y - 16, 2, 2);
 }

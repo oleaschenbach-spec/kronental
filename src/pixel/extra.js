@@ -2,7 +2,8 @@
 // Burg, Burg-Ausbauten, Riesenbaum, Räuberlager, Drache, Computer-Gegner, neue Symbole,
 // und die Färbung der Welt nach Jahreszeiten.
 // Gleicher Stil wie sprites.js: von oben, kleine Pixel, dunkler Umriss (sprite() setzt ihn).
-import { px, hash, sprite, cv, OUT } from './core.js';
+import { px, hash, sprite, cv, hexRgb, OUT } from './core.js';
+import { LOOK, mixHex, lookCache } from './look.js';
 import * as S from './sprites.js';
 
 const { PAL } = S;
@@ -52,7 +53,7 @@ function throneHall(o, x, y) {
   S.bricks(o, x, y - 11, 24, 11, St[0], St[1], St[1]);
   for (const wx of [x + 2, x + 8, x + 15, x + 20]) { px(o, '#3a2a1a', wx, y - 9, 3, 6); px(o, '#ffd76a', wx + 1, y - 8, 1, 5); px(o, '#3a2a1a', wx + 1, y - 10, 1, 1); }
   px(o, '#5a3418', x + 11, y - 8, 3, 8); px(o, '#c8453a', x + 12, y - 7, 1, 7);
-  for (let i = 0; i < 8; i++) { const ins = Math.max(0, 3 - i); px(o, i % 3 === 2 ? R[2] : R[1], x - 1 + ins, y - 19 + i, 26 - ins * 2, 1); px(o, R[0], x - 1 + ins, y - 19 + i, 8, 1); }
+  for (let i = 0; i < 8; i++) { const ins = Math.max(0, 3 - i); px(o, R[1], x - 1 + ins, y - 19 + i, 26 - ins * 2, 1); px(o, R[0], x - 1 + ins, y - 19 + i, 8, 1); }
   px(o, R[3], x - 1, y - 12, 26, 1);
   // goldene Krone auf dem Giebel
   px(o, '#f4c22a', x + 10, y - 23, 5, 3); px(o, '#ffe680', x + 10, y - 24, 1, 1); px(o, '#ffe680', x + 12, y - 25, 1, 2); px(o, '#ffe680', x + 14, y - 24, 1, 1);
@@ -305,7 +306,7 @@ export function botPortrait(level) {
 }
 
 // ---------- Neue Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
-export const EXTRA_ICONS = new Set(['bluete', 'blatt', 'drache', 'burg', 'axt', 'geschenk', 'ruhm', 'unruhe', 'titel', 'bot', 'taube', 'zurueck', 'medaille', 'medaille0', 'note', 'lehrer', 'haus', 'glocke']);
+export const EXTRA_ICONS = new Set(['bluete', 'blatt', 'drache', 'burg', 'axt', 'geschenk', 'ruhm', 'unruhe', 'titel', 'bot', 'taube', 'zurueck', 'medaille', 'medaille0', 'note', 'lehrer', 'haus', 'glocke', 'pinsel']);
 export function icon(name, size = 9) {
   return sprite(size + 2, size + 2, g => {
     const o = 1;
@@ -313,6 +314,12 @@ export function icon(name, size = 9) {
       case 'bluete':
         for (const [dx, dy] of [[0, -3], [3, -1], [2, 3], [-2, 3], [-3, -1]]) { px(g, '#ffb0d0', o + 4 + dx - 1, o + 4 + dy - 1, 3, 3); px(g, '#ffffff', o + 4 + dx - 1, o + 4 + dy - 1, 1, 1); }
         px(g, '#ffd84a', o + 3, o + 3, 3, 3); px(g, '#f08a20', o + 5, o + 5, 1, 1);
+        break;
+      case 'pinsel':
+        // Farbpalette mit Pinsel
+        for (let y = 0; y < 8; y++) { const half = [2, 3, 4, 4, 4, 4, 3, 2][y]; px(g, y < 2 ? '#e4b47c' : '#cf9658', o + 4 - half, o + 1 + y, half * 2, 1); }
+        px(g, '#e8443a', o + 1, o + 3, 2, 2); px(g, '#3e7ae0', o + 1, o + 6, 2, 1); px(g, '#ffd84a', o + 3, o + 1, 2, 1); px(g, '#4fae3a', o + 4, o + 7, 2, 1);
+        for (let i = 0; i < 6; i++) px(g, i < 2 ? '#ffffff' : i < 3 ? '#c8ccd6' : '#8a4a24', o + 3 + i, o + 6 - i, 1, 1);
         break;
       case 'blatt':
         for (let y = 0; y < 8; y++) { const half = Math.round(Math.sin((y / 7) * Math.PI) * 4); px(g, y % 3 === 1 ? '#dc6a1e' : '#f08a20', o + 4 - half, o + y, half * 2 + 1, 1); }
@@ -451,58 +458,77 @@ export function buildIcon(kind) {
 // s: 0 Frühling, 1 Sommer (unverändert), 2 Herbst, 3 Winter
 const hex = (r, g, b) => [r, g, b];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const AUT = [hex(122, 58, 16), hex(184, 84, 22), hex(222, 132, 30), hex(242, 194, 58), hex(200, 74, 40)];
 const SNOW = [hex(232, 240, 248), hex(214, 226, 238), hex(255, 255, 255)];
+// Farben der Pflanzen werden genau übersetzt: Laub → Herbstlaub oder Schnee, Gras → Gras der Jahreszeit
+const swaps = lookCache();
+const swapFor = s => swaps(`swap${s}`, () => {
+  const m = new Map(), put = (from, to) => from.forEach((c, i) => m.set(parseInt(c.slice(1), 16), hexRgb(to[i])));
+  put(PAL.grass, seasonPal(s).grass);
+  if (s === 2) {
+    put(PAL.leaf, PAL.leafAutumn);
+    put(PAL.leafB, PAL.leafAutumn.map((c, i) => mixHex(c, ['#8a2c20', '#c84a30', '#e87a3c', '#f8b060'][i], 0.55)));
+  } else if (s === 3) {
+    const w = LOOK.id === 3 ? ['#8a7e94', '#b8a8b4', '#eadcd6', '#fffaf0'] : ['#8c9cb4', '#b8c8da', '#e2ebf5', '#ffffff'];
+    for (const l of [PAL.leaf, PAL.leafB, PAL.blossom, PAL.leafAutumn]) put(l, w);
+    put(PAL.pine, [PAL.pine[0], PAL.pine[1], mixHex(PAL.pine[2], w[2], 0.35), w[3]]);
+  } else if (s === 0) put(PAL.leafB, PAL.blossom);
+  return m;
+});
 export function seasonize(src, s) {
   if (s === 1 || s < 0) return src;
   const w = src.width, h = src.height;
   const [c, g] = cv(w, h);
   g.drawImage(src, 0, 0);
   const img = g.getImageData(0, 0, w, h), d = img.data;
-  const orig = new Uint8ClampedArray(d);
+  const orig = new Uint8ClampedArray(d), swap = swapFor(s), ink = LOOK.line ? LOOK.line.ink : [32, 24, 15];
   const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : orig[(y * w + x) * 4 + 3]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4;
     if (!orig[i + 3]) continue;
     let col = [orig[i], orig[i + 1], orig[i + 2]];
     const [r, gg, b] = col, lum = (r + gg + b) / 3;
-    const outline = r < 50 && gg < 40 && b < 30;
-    if (outline) continue;
     const green = gg > r + 10 && gg > b + 6;
+    const hit = swap.get((r << 16) | (gg << 8) | b);
+    // Umriss: grüne Ränder werden neutral dunkel, alle anderen bleiben
+    if (!hit && lum < 120 && (!A(x - 1, y) || !A(x + 1, y) || !A(x, y - 1) || !A(x, y + 1))) {
+      if (green && s >= 2) { col = mix(col, ink, 0.6); d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; }
+      continue;
+    }
     const pineGreen = green && b > r + 4;     // Nadelbäume bleiben grün
-    const yellow = r > 150 && gg > 110 && b < 90 && r >= gg; // Weizen, Stroh
+    const yellow = r > 150 && gg > 110 && b < 110 && r >= gg; // Weizen, Stroh
     const blue = b > r + 30 && b > gg;          // Wasser
     const hh = hash(x * 7 + w, y * 13 + h);
-    if (s === 0) {
-      if (green && !pineGreen) {
-        col = mix(col, hex(150, 226, 110), 0.25);
-        if (hh % 29 === 0) col = hh % 2 ? hex(255, 176, 208) : hex(255, 255, 255); // Blüten
+    if (hit) col = hit;
+    else if (s === 0) { if (green && !pineGreen) col = mix(col, hex(170, 230, 130), 0.2); }
+    else if (s === 2) { if (green && !pineGreen) col = mix(col, lum > 125 ? hex(204, 188, 90) : hex(176, 104, 40), 0.55); }
+    if (s === 3) {
+      if (!hit) {
+        if (green && !pineGreen) col = lum > 110 ? SNOW[hh % 5 === 0 ? 1 : 0] : mix(col, hex(118, 130, 140), 0.75);
+        else if (pineGreen) col = mix(col, hex(40, 70, 80), 0.25);
+        else if (yellow) col = mix(col, SNOW[0], 0.7);
+        else if (blue) col = mix(col, hex(200, 228, 246), 0.55);
+        else col = mix(col, hex(225, 232, 242), 0.12);
       }
-    } else if (s === 2) {
-      if (green && !pineGreen) {
-        if (lum > 125) col = mix(col, hex(196, 186, 80), 0.6);              // helles Gras wird goldgelb
-        else col = AUT[hh % 7 === 0 ? 4 : Math.min(3, Math.floor(lum / 34))]; // Laub
-      }
-    } else if (s === 3) {
-      if (green && !pineGreen) col = lum > 110 ? SNOW[hh % 3 === 0 ? 1 : 0] : mix(col, hex(118, 130, 128), 0.75);
-      else if (pineGreen) col = mix(col, hex(40, 70, 70), 0.25);
-      else if (yellow) col = mix(col, SNOW[0], 0.7);
-      else if (blue) col = mix(col, hex(200, 228, 246), 0.55);
-      else col = mix(col, hex(225, 232, 242), 0.12);
       // Schnee oben auf allem, was nach oben frei liegt
       if (A(x, y - 1) && !A(x, y - 2)) col = SNOW[2];
-      else if (A(x, y - 2) && !A(x, y - 3) && hh % 2 === 0) col = SNOW[0];
+      else if (A(x, y - 2) && !A(x, y - 3) && hh % 3 > 0) col = SNOW[0];
     }
     d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2];
   }
   g.putImageData(img, 0, 0);
   return c;
 }
-// Farben für Boden und Wasser je Jahreszeit
+// Farben für Boden und Wasser je Jahreszeit und Look
+const YEAR = {
+  1: { fall: ['#c2b452', '#cdc062', '#a4963e', '#e4d480'], snow: ['#e4edf6', '#eff5fb', '#c8d6e8', '#ffffff'], ice: ['#96c4e6', '#b4daf2', '#dff1fd', '#ffffff', '#84b4da'], dirt: ['#ece4d6', '#dcd0bc', '#c0b29c'] },
+  2: { fall: ['#e6d494', '#eedea6', '#d0ba7e', '#f8ecc0'], snow: ['#eceff8', '#f5f6fc', '#d6dbec', '#ffffff'], ice: ['#b4dcec', '#ccebf4', '#eefafd', '#ffffff', '#a4cfe4'], dirt: ['#f8efe6', '#eadccf', '#d2bfb4'] },
+  3: { fall: ['#ae8a3a', '#bc9846', '#8c6c34', '#dab45c'], snow: ['#ddd6e6', '#ede6ec', '#b6a8c8', '#fff8ee'], ice: ['#88a0c0', '#a8bccc', '#f0dcc8', '#fff6e4', '#7488b0'], dirt: ['#e8d2ba', '#ccb09c', '#a48a86'] },
+};
 export function seasonPal(s) {
-  if (s === 0) return { grass: ['#6cc848', '#78d252', '#55aa34', '#9ae070'], water: PAL.water, flowers: 2 };
-  if (s === 2) return { grass: ['#9aa83a', '#a8b444', '#7e8a2c', '#c4c456'], water: PAL.water, flowers: 0.4, leaves: true };
-  if (s === 3) return { grass: ['#e6eef6', '#eef4fa', '#c8d6e6', '#ffffff'], water: ['#9cc8e8', '#b8dcf4', '#e0f2ff', '#ffffff', '#8ab8dc'], flowers: 0, snow: true };
+  const Y = YEAR[LOOK.id];
+  if (s === 0) return { grass: PAL.grass.map((c, i) => mixHex(c, PAL.grass[3], i === 3 ? 0 : 0.22)), water: PAL.water, flowers: 2 };
+  if (s === 2) return { grass: Y.fall, water: PAL.water, flowers: 0.4, leaves: true };
+  if (s === 3) return { grass: Y.snow, water: Y.ice, sand: Y.dirt, flowers: 0, snow: true };
   return { grass: PAL.grass, water: PAL.water, flowers: 1 };
 }
 export { OUT };

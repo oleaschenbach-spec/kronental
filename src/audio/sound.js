@@ -1,11 +1,13 @@
 // Klänge und Musik, ganz im Code erzeugt (Web Audio), ohne Tondateien.
-// - play(name): kurzer Klang (Bauen, Münzen, Karten, Räuber, Drache, ...)
+// - play(name, { delay, step }): kurzer Klang (Bauen, Münzen, Karten, Räuber, Drache, ...). delay: Sekunden Verzögerung,
+//   step: wievielter gleicher Klang nacheinander (die Töne steigen dann an, z. B. wenn Rohstoffe ankommen)
 // - event(type): passender Klang zu einem Ereignis des Herolds
 // - Musik: eine leise mittelalterliche Weise (Laute und Flöte im Dreiertakt), läuft in Schleife.
 // Auf dem iPad darf Ton erst nach dem ersten Antippen starten; darum wartet alles auf die erste Berührung.
 // Einstellungen: settings.sound (Klänge) und settings.music (Musik), getrennt abschaltbar.
 
 const midi = n => 440 * 2 ** ((n - 69) / 12);
+const PENTA = [0, 2, 4, 7, 9, 12, 14, 16]; // ansteigende Töne, die immer zusammenpassen
 
 // ---------- Die Weise (D-dorisch, 3/4-Takt) ----------
 // Jede Phrase: 4 Takte zu 3 Schlägen. [Ton, Schläge]; Ton 0 = Pause. roots: Grundton je Takt (Bass)
@@ -143,24 +145,38 @@ export class Sound {
   }
 
   // ---------- Klänge ----------
-  play(name) {
+  play(name, { delay = 0, step = 0 } = {}) {
     if (!this.set.sound) return;
     this.ensure();
     const c = this.ctx;
     if (!c || c.state !== 'running') return;
-    const t = c.currentTime + 0.01;
+    // Derselbe Klang nicht mehrmals im selben Augenblick (wird sonst nur laut)
+    const at = c.currentTime + delay, was = (this.lastAt ||= {})[name];
+    if (was !== undefined && Math.abs(at - was) < 0.03) return;
+    this.lastAt[name] = at;
+    // Kleine Klänge jedes Mal eine Spur anders, damit sie nicht nach Maschine klingen
+    const t = at + 0.005, v = 0.95 + Math.random() * 0.1, up = PENTA[Math.min(step, PENTA.length - 1)];
     switch (name) {
-      case 'click': this.knock(t, 420, 0.12); break;
+      case 'click': this.knock(t, 420 * v, 0.12); break;
+      case 'lift': this.noise(t, 0.09, { f0: 2400 * v, f1: 4600, q: 0.9, vol: 0.11, a: 0.015 }); this.tone(520 * v, t, 0.07, { vol: 0.05, slide: 700, a: 0.004 }); break;
+      case 'drop': this.noise(t, 0.09, { f0: 3400 * v, f1: 1500, q: 0.9, vol: 0.09, a: 0.01 }); this.tone(480 * v, t, 0.08, { vol: 0.05, slide: 330, a: 0.004 }); break;
+      case 'snap': this.knock(t, 640 * v, 0.07); break;
+      case 'soft': this.tone(210 * v, t, 0.13, { type: 'triangle', vol: 0.16, slide: 150, a: 0.004 }); this.noise(t, 0.05, { type: 'lowpass', f0: 700, vol: 0.08 }); break;
+      case 'tick': this.knock(t, midi(74 + up), 0.06); break;
+      case 'collect': this.pluck(midi(76 + up), t, 0.28, 0.09); this.tone(midi(88 + up), t, 0.16, { vol: 0.03, a: 0.002 }); break;
       case 'card': this.noise(t, 0.16, { f0: 1800, f1: 5200, q: 0.8, vol: 0.16, a: 0.03 }); break;
       case 'road':
-        this.knock(t, 150, 0.3); this.knock(t + 0.1, 170, 0.25);
+        this.knock(t, 150 * v, 0.34); this.knock(t + 0.1, 170 * v, 0.25);
         this.noise(t + 0.05, 0.25, { type: 'lowpass', f0: 1200, vol: 0.12 });
         break;
       case 'build':
-        this.knock(t, 170, 0.35); this.knock(t + 0.12, 200, 0.3); this.knock(t + 0.24, 190, 0.32);
+        // Erst der dumpfe Aufsetzer, dann zwei Hammerschläge
+        this.tone(105 * v, t, 0.16, { vol: 0.42, slide: 62, a: 0.002 });
+        this.knock(t, 170 * v, 0.35); this.knock(t + 0.12, 200 * v, 0.3); this.knock(t + 0.24, 190 * v, 0.32);
         this.bell(1046, t + 0.36, 0.12, 0.8);
         break;
       case 'city':
+        this.tone(95, t, 0.2, { vol: 0.46, slide: 55, a: 0.002 });
         this.knock(t, 160, 0.35); this.knock(t + 0.12, 190, 0.32);
         [784, 988, 1175, 1568].forEach((f, k) => this.bell(f, t + 0.26 + k * 0.09, 0.1, 0.9));
         break;

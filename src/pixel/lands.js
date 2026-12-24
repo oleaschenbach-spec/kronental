@@ -2,7 +2,8 @@
 // Gleiche Größe wie die Zellen im Spiel (siehe cellSprite): Zelle bei (CELL_OX, CELL_OY), 24 x 24,
 // darüber ist Platz für hohe Objekte. Jedes Objekt bekommt seinen eigenen dunklen Umriss,
 // damit sich überlappende Bäume oder Tiere sauber voneinander abheben.
-import { cv, px, hash, vnoise, sprite } from './core.js';
+import { cv, px, hash, vnoise, sprite, castShadow } from './core.js';
+import { LOOK, mixHex, lookCache } from './look.js';
 import * as S from './sprites.js';
 
 const { PAL } = S;
@@ -13,9 +14,22 @@ function build({ ground, tile, objs = [], post }) {
   const [c, g] = cv(CW, CH);
   if (ground) ground(g);
   if (tile) g.drawImage(sprite(CW, CH, tile), 0, 0);
-  for (const f of objs) g.drawImage(sprite(CW, CH, f), 0, 0);
+  const imgs = objs.map(f => sprite(CW, CH, f));
+  if (imgs.length) {
+    // Schatten aller Objekte in einer Schicht auf den Boden
+    const [sc, sg] = cv(CW, CH);
+    for (const im of imgs) { const s = castShadow(im, footOf(im)); sg.drawImage(s.c, s.ox, s.oy); }
+    g.globalAlpha = LOOK.shade.a; g.drawImage(sc, 0, 0); g.globalAlpha = 1;
+  }
+  for (const im of imgs) g.drawImage(im, 0, 0);
   if (post) post(g);
   return c;
+}
+// Unterste Zeile eines Bildes, in der etwas gezeichnet ist (dort steht das Objekt)
+function footOf(c) {
+  const d = c.getContext('2d').getImageData(0, 0, CW, CH).data;
+  for (let y = CH - 1; y > 0; y--) for (let x = 0; x < CW; x++) if (d[(y * CW + x) * 4 + 3]) return y;
+  return CH - 1;
 }
 
 // Organische Fläche mit leicht unruhigem Rand. fn(x, y, rand, randNah) liefert die Farbe.
@@ -23,13 +37,13 @@ function blob(g, x0, y0, x1, y1, rad, seed, fn) {
   for (let y = y0 - 2; y <= y1 + 2; y++) for (let x = x0 - 2; x <= x1 + 2; x++) {
     const cx = Math.max(x0 + rad, Math.min(x1 - rad, x)), cy = Math.max(y0 + rad, Math.min(y1 - rad, y));
     const d = Math.hypot(x - cx, y - cy);
-    const lim = rad + (vnoise(x + seed * 31, y + seed * 17, 4) - 0.5) * 2.6;
+    const lim = rad + (vnoise(x + seed * 31, y + seed * 17, 6) - 0.5) * 2;
     if (d > lim) continue;
     const c = fn(x, y, d > lim - 1, d > lim - 2.2);
     if (c) px(g, c, x, y);
   }
 }
-const FLOWERS = ['#ffffff', '#ffd84a', '#ff8ab0', '#ffffff', '#9ac8ff'];
+const FLOWERS = ['#ffffff', '#ffd84a', '#ffffff', '#ff9ab8'];
 function flowers(g, x0, y0, x1, y1, every, salt) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const h = hash(x * 3 + salt, y * 5 + salt);
@@ -87,22 +101,7 @@ function trough(o, x, y) {
   px(o, PAL.wood[1], x, y - 3, 7, 3); px(o, PAL.wood[2], x, y - 1, 7, 1);
   px(o, PAL.water[1], x + 1, y - 3, 5, 1); px(o, '#ffffff', x + 1, y - 3, 1, 1);
 }
-function snowPeak(o, x, y, h, w) {
-  const R = ['#4e5462', '#6e7686', '#949cac', '#bcc4d2'];
-  for (let i = 0; i < h; i++) {
-    const half = Math.max(1, Math.round(((i + 1) / h) * w));
-    const yy = y - h + i;
-    for (let xx = x - half; xx <= x + half; xx++) {
-      const left = xx <= x - Math.round(i * 0.15);
-      let col = left ? R[2] : R[1];
-      if (left && (i + (x - xx)) % 5 === 0) col = R[3];
-      if (!left && (i + (xx - x)) % 4 === 0) col = R[0];
-      const snow = Math.round(h * 0.36) + (((xx * 7) >>> 0) % 3) - 1;
-      if (i < snow) col = left ? '#ffffff' : '#d4deec';
-      px(o, col, xx, yy);
-    }
-  }
-}
+const snowPeak = (o, x, y, h, w) => S.peak(o, x, y, h, w);
 function minecart(o, x, y) {
   px(o, '#2a2a30', x - 3, y - 1, 2, 1); px(o, '#2a2a30', x + 2, y - 1, 2, 1);
   px(o, '#6a6e7a', x - 4, y - 5, 9, 4); px(o, '#8a8e9a', x - 4, y - 5, 9, 1); px(o, '#4a4e58', x + 3, y - 5, 2, 4);
@@ -122,24 +121,17 @@ function mineDoor(o, x, y) {
   px(o, PAL.wood[1], x - 4, y - 8, 1, 8); px(o, PAL.wood[1], x + 4, y - 8, 1, 8); px(o, PAL.wood[0], x - 4, y - 9, 9, 1);
   px(o, '#ffd84a', x - 2, y - 5, 1, 1);
 }
-// Hügel: oben Grasnarbe, darunter eine abgestochene Lehmwand mit Schichten
+// Hügel: oben Grasnarbe, darunter eine abgestochene Lehmwand mit zwei Schichten
 function hill(o, cx, y, w, h) {
-  const cap = Math.round(h * 0.45);
+  const cap = Math.round(h * 0.42), sun = LOOK.tree === 'krone' ? -1 : 1;
   for (let i = 0; i < h; i++) {
-    const t = (h - i) / h;
-    const half = Math.round(Math.sqrt(Math.max(0, 1 - t * t)) * w);
-    const yy = y - h + i;
+    const t = (h - i) / h, half = Math.round(Math.sqrt(Math.max(0, 1 - t * t)) * w), yy = y - h + i;
     for (let xx = cx - half; xx <= cx + half; xx++) {
-      const right = xx > cx + half * 0.4;
+      const e = ((xx - cx) * sun) / (half + 1), rim = cap + ((xx * 3) & 3 ? 0 : 1);
       let col;
-      if (i < cap) col = i === 0 || xx < cx - half * 0.3 ? PAL.leaf[3] : right ? PAL.leaf[1] : PAL.leaf[2];
-      else if (i === cap) col = PAL.leaf[1];
-      else if (i === cap + 1) col = hash(xx, yy) % 3 === 0 ? PAL.leaf[1] : '#6a3418';
-      else {
-        const s = (i - cap) % 3;
-        col = s === 0 ? PAL.clay[0] : s === 1 ? PAL.clay[2] : PAL.clay[1];
-        if (right) col = s === 1 ? PAL.clay[1] : PAL.clay[0];
-      }
+      if (i < rim) col = e < -0.1 && i < 2 ? PAL.leaf[3] : e > 0.5 ? PAL.leaf[1] : PAL.leaf[2];
+      else if (i === rim) col = PAL.clay[0];
+      else col = (i - cap) % 4 === 3 ? PAL.clay[e > 0.35 ? 0 : 1] : PAL.clay[e > 0.35 ? 1 : e < -0.45 ? 3 : 2];
       px(o, col, xx, yy);
     }
   }
@@ -150,13 +142,12 @@ function reedsPx(g, x, y) {
   px(g, '#1e5a1e', x, y - 1, 5, 1);
   for (const [dx, h] of [[1, 8], [3, 7]]) { px(g, '#5a3418', x + dx, y - h - 3, 1, 3); px(g, '#8a5a32', x + dx, y - h - 3, 1, 1); }
 }
-// Lehmgrube: Boden mit Schichten
-function clayPit(x, y, e1) {
-  if (e1) return '#8a4a26';
-  const band = (y - Y + Math.round(Math.sin(x * 0.45) * 1.2)) % 5;
-  if (band === 0) return PAL.clay[0];
-  if (band === 1) return PAL.clay[2];
-  return hash(x, y) % 9 === 0 ? PAL.clay[2] : PAL.clay[1];
+// Lehmgrube: flache Stufen, nach innen heller
+function clayPit(x, y, e1, e2) {
+  if (e1) return PAL.clay[0];
+  if (e2) return PAL.clay[1];
+  const d = Math.hypot((x - X - 11.5) / 11, (y - Y - 14) / 10) + (vnoise(x + 7, y, 5) - 0.5) * 0.35;
+  return d < 0.5 ? PAL.clay[2] : hash(x, y) % 31 === 0 ? PAL.clay[3] : mixHex(PAL.clay[1], PAL.clay[2], 0.5);
 }
 function sluice(o, x, y) {
   px(o, PAL.wood[2], x + 1, y - 1, 1, 2); px(o, PAL.wood[2], x + 9, y - 2, 1, 2);
@@ -209,7 +200,7 @@ function shed(o, x, y) {
   const R = PAL.roofs.brown;
   for (let i = 0; i < 5; i++) {
     const ins = Math.max(0, 2 - i);
-    px(o, i % 2 ? R[2] : R[1], x - 1 + ins, y - 12 + i, 14 - 2 * ins, 1); px(o, R[0], x - 1 + ins, y - 12 + i, 4, 1);
+    px(o, R[1], x - 1 + ins, y - 12 + i, 14 - 2 * ins, 1); px(o, R[0], x - 1 + ins, y - 12 + i, 4, 1);
   }
 }
 function brickRack(o, x, y) {
@@ -222,10 +213,10 @@ function hut(o, x, y) { S.house(o, x, y, PAL.roofs.brown, { w: 10, wh: 6, rh: 6,
 // Wasserlauf schräg durch die Zelle (für den Goldfluss)
 const streamX = y => X + 19 - (y - Y) * 0.58 + Math.sin(y * 0.55) * 1.4;
 function waterPx(x, y) {
-  const h = hash(x, y);
-  if (h % 17 === 0) return '#ffd84a';
-  if (h % 11 === 0) return '#ffffff';
-  return (y + Math.floor(x / 3)) % 4 === 0 ? PAL.water[1] : PAL.water[0];
+  const d = Math.abs(x - streamX(y)), h = hash(x, y);
+  if (h % 23 === 0) return '#ffd84a';
+  if (d > 1.9) return PAL.water[1];
+  return (y * 2 + x) % 9 === 0 ? PAL.water[2] : PAL.water[0];
 }
 
 // =====================================================================
@@ -233,94 +224,98 @@ function waterPx(x, y) {
 // =====================================================================
 const V1 = {
   holz: () => build({
-    ground: g => blob(g, X, Y + 2, X + 23, Y + 23, 6, 1, (x, y, e1) => (e1 ? '#2e6e22' : hash(x, y) % 7 === 0 ? '#4a9a32' : hash(x + 5, y) % 9 === 0 ? '#2f7424' : '#3a8628')),
+    ground: g => {
+      const floor = mixHex(PAL.grass[2], PAL.leaf[1], 0.45), deep = mixHex(PAL.grass[2], PAL.leaf[1], 0.8);
+      blob(g, X, Y + 4, X + 23, Y + 23, 8, 1, (x, y, e1) => (e1 ? PAL.grass[2] : vnoise(x, y, 5) > 0.62 ? deep : floor));
+    },
     objs: [
-      o => S.treeRound(o, X + 12, Y + 9, 4),
-      o => S.pine(o, X + 4, Y + 10, 14),
-      o => S.pine(o, X + 20, Y + 11, 15),
-      o => S.bush(o, X + 22, Y + 16, PAL.leaf, 2),
-      o => S.treeRound(o, X + 8, Y + 17, 4),
-      o => mushrooms(o, X + 1, Y + 19),
-      o => S.pine(o, X + 16, Y + 17, 13),
-      o => axeInStump(o, X + 4, Y + 24),
+      o => S.pine(o, X + 5, Y + 12, 17),
+      o => S.treeRound(o, X + 16, Y + 12, 5, PAL.leafB),
+      o => S.pine(o, X + 21, Y + 18, 15),
+      o => S.treeRound(o, X + 8, Y + 20, 5),
+      o => axeInStump(o, X + 16, Y + 22),
+      o => mushrooms(o, X + 2, Y + 23),
     ],
   }),
   getreide: () => build({
     ground: g => {
-      blob(g, X, Y + 2, X + 23, Y + 23, 4, 2, (x, y, e1) => {
-        if (e1) return '#9a6a14';
-        const row = (y - Y) % 4;
-        if (row === 3) return '#a87418';
-        const head = (x + Math.floor((y - Y) / 4) * 2) % 3;
-        if (row === 0) return head === 0 ? PAL.wheat[3] : PAL.wheat[2];
-        if (row === 1) return head === 1 ? PAL.wheat[2] : PAL.wheat[1];
-        return hash(x, y) % 5 === 0 ? PAL.wheat[0] : PAL.wheat[1];
+      const W = PAL.wheat, soil = mixHex(W[0], PAL.wood[1], 0.45), low = mixHex(W[0], W[1], 0.35);
+      // Reihen mit Ähren: helle Köpfe, darunter die Halme, dazwischen ein Streifen Erde
+      blob(g, X, Y + 3, X + 23, Y + 23, 4, 2, (x, y, e1) => {
+        if (e1) return soil;
+        const row = (y - Y) % 5, i = Math.floor((y - Y) / 5), ear = (x + i) & 1;
+        if (row === 0) return ear ? W[3] : W[2];
+        if (row === 1) return ear ? W[2] : W[1];
+        if (row === 2) return W[1];
+        if (row === 3) return ear ? low : W[1];
+        return soil;
       });
-      for (let x = X + 2; x < X + 22; x += 2) { px(g, PAL.wheat[1], x, Y + 1, 1, 1); px(g, PAL.wheat[2], x, Y, 1, 1); }
-      for (const [x, y] of [[X + 4, Y + 9], [X + 19, Y + 5], [X + 10, Y + 15]]) { px(g, '#e8343a', x, y); px(g, '#e8343a', x + 1, y); }
+      for (const [x, y] of [[X + 20, Y + 10], [X + 11, Y + 15]]) { px(g, '#e8483a', x, y, 2, 1); px(g, '#e8483a', x, y - 1, 1, 1); }
     },
     objs: [
-      o => S.scarecrow(o, X + 7, Y + 11),
-      o => sheaf(o, X + 14, Y + 16),
-      o => sheaf(o, X + 20, Y + 17),
-      o => sheaf(o, X + 5, Y + 23),
+      o => S.scarecrow(o, X + 8, Y + 13),
+      o => sheaf(o, X + 17, Y + 15),
+      o => sheaf(o, X + 5, Y + 24),
+      o => sheaf(o, X + 12, Y + 25),
     ],
   }),
   wolle: () => build({
     ground: g => {
-      blob(g, X, Y + 2, X + 23, Y + 23, 5, 3, (x, y, e1) => (e1 ? '#5aaa36' : hash(x, y) % 13 === 0 ? '#a6e676' : hash(x + 2, y) % 17 === 0 ? '#6ec046' : '#84d454'));
-      flowers(g, X + 3, Y + 6, X + 20, Y + 21, 23, 3);
+      const hi = mixHex(PAL.grass[3], '#ffffff', LOOK.id === 3 ? 0 : 0.12), lo = mixHex(PAL.grass[3], PAL.grass[1], 0.55);
+      blob(g, X, Y + 3, X + 23, Y + 23, 5, 3, (x, y, e1) => (e1 ? PAL.grass[2] : vnoise(x + 40, y, 7) > 0.55 ? hi : lo));
+      flowers(g, X + 4, Y + 8, X + 19, Y + 21, 41, 3);
     },
     objs: [
       o => { S.fenceH(o, X + 1, X + 22, Y + 6); S.fenceV(o, X + 1, Y + 7, Y + 22); S.fenceV(o, X + 22, Y + 7, Y + 22); },
-      o => trough(o, X + 13, Y + 9),
-      o => S.sheep(o, X + 7, Y + 13),
-      o => S.sheep(o, X + 18, Y + 16),
-      o => lamb(o, X + 12, Y + 17),
-      o => S.sheep(o, X + 5, Y + 22),
+      o => trough(o, X + 13, Y + 10),
+      o => S.sheep(o, X + 7, Y + 14),
+      o => S.sheep(o, X + 17, Y + 18),
+      o => lamb(o, X + 11, Y + 19),
+      o => S.sheep(o, X + 6, Y + 24),
     ],
   }),
   erz: () => build({
     ground: g => {
-      blob(g, X, Y + 3, X + 23, Y + 23, 5, 4, (x, y, e1) => (e1 ? '#6a6458' : hash(x, y) % 6 === 0 ? '#7e786c' : hash(x + 1, y) % 9 === 0 ? '#b0aa9c' : '#9a9486'));
-      railsH(g, X + 10, X + 23, Y + 16);
+      const R = PAL.rock, base = mixHex(R[1], PAL.sand[2], 0.35), hi = mixHex(R[2], PAL.sand[1], 0.35), lo = mixHex(R[0], PAL.sand[2], 0.3);
+      blob(g, X, Y + 5, X + 23, Y + 23, 6, 4, (x, y, e1) => (e1 ? lo : vnoise(x, y, 5) > 0.6 ? hi : base));
+      railsH(g, X + 9, X + 23, Y + 19);
     },
     objs: [
-      o => snowPeak(o, X + 16, Y + 14, 20, 8),
-      o => snowPeak(o, X + 6, Y + 16, 15, 7),
-      o => minecart(o, X + 19, Y + 18),
-      o => mineDoor(o, X + 5, Y + 23),
+      o => S.peak(o, X + 16, Y + 15, 25, 10),
+      o => S.peak(o, X + 6, Y + 17, 17, 8),
+      o => minecart(o, X + 18, Y + 20),
+      o => mineDoor(o, X + 6, Y + 23),
     ],
   }),
   lehm: () => build({
     ground: g => {
-      blob(g, X, Y + 2, X + 23, Y + 23, 5, 5, clayPit);
-      blob(g, X + 12, Y + 13, X + 22, Y + 17, 2, 9, (x, y, e1) => (e1 ? '#6a3418' : y < Y + 15 ? PAL.water[1] : PAL.water[0]));
-      px(g, '#ffffff', X + 15, Y + 14, 2, 1); px(g, PAL.water[2], X + 19, Y + 16, 1, 1);
+      blob(g, X, Y + 3, X + 23, Y + 23, 6, 5, clayPit);
+      blob(g, X + 13, Y + 16, X + 21, Y + 20, 2, 9, (x, y, e1) => (e1 ? PAL.clay[0] : y < Y + 17 ? PAL.water[1] : PAL.water[0]));
+      px(g, PAL.water[2], X + 15, Y + 18, 3, 1);
     },
     objs: [
-      o => hill(o, X + 5, Y + 10, 5, 7),
-      o => hill(o, X + 15, Y + 13, 9, 11),
-      o => shovel(o, X + 11, Y + 17),
-      o => S.brickstack(o, X, Y + 25),
+      o => hill(o, X + 6, Y + 10, 6, 9),
+      o => hill(o, X + 15, Y + 14, 9, 13),
+      o => shovel(o, X + 11, Y + 21),
+      o => S.brickstack(o, X, Y + 24),
     ],
   }),
   gold: () => build({
-    ground: g => blob(g, X, Y + 2, X + 23, Y + 23, 5, 6, (x, y, e1) => {
+    ground: g => blob(g, X, Y + 3, X + 23, Y + 23, 6, 6, (x, y, e1) => {
       const d = Math.abs(x - streamX(y));
-      if (d < 3) return waterPx(x, y);
-      if (d < 4.2) return '#c8a068';
+      if (d < 3.2) return waterPx(x, y);
+      if (d < 4.2) return PAL.sand[2];
       if (e1) return PAL.sand[2];
-      return hash(x, y) % 8 === 0 ? PAL.sand[1] : PAL.sand[0];
+      return vnoise(x, y, 6) > 0.6 ? PAL.sand[1] : PAL.sand[0];
     }),
     objs: [
-      o => S.rock(o, X + 21, Y + 15, 2),
-      o => pan(o, X + 6, Y + 23),
-      o => S.nugget(o, X + 3, Y + 9),
-      o => S.nugget(o, X + 20, Y + 11),
-      o => S.nugget(o, X + 15, Y + 17),
+      o => S.rock(o, X + 20, Y + 17, 2),
+      o => S.rock(o, X + 4, Y + 11, 2),
+      o => pan(o, X + 5, Y + 22),
+      o => S.nugget(o, X + 19, Y + 11),
+      o => S.nugget(o, X + 14, Y + 20),
     ],
-    post: g => { reedsPx(g, X + 1, Y + 15); reedsPx(g, X + 19, Y + 8); sparkle(g, X + 13, Y + 11, true); sparkle(g, X + 9, Y + 15); },
+    post: g => { reedsPx(g, X + 1, Y + 17); reedsPx(g, X + 19, Y + 9); sparkle(g, X + 13, Y + 11, true); sparkle(g, X + 9, Y + 17); },
   }),
 };
 
@@ -521,8 +516,5 @@ export const LAND_VERSIONS = [
   { id: 3, name: 'Spielbrett', text: 'Klar umrandete, leicht erhabene Kacheln wie auf einem Spielbrett. Jede Sorte hat eine kräftige eigene Farbe und ein großes Motiv in der Mitte. Am schnellsten zu erkennen.', sets: V3 },
 ];
 
-const cache = {};
-export function landSprite(version, res) {
-  const k = version + res;
-  return (cache[k] ||= LAND_VERSIONS[version - 1].sets[res]());
-}
+const cached = lookCache();
+export const landSprite = (version, res) => cached(version + res, () => LAND_VERSIONS[version - 1].sets[res]());
