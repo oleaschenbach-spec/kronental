@@ -17,6 +17,10 @@ export const GAMES = {
   wolle: { name: 'Schafe scheren', text: 'Tippe auf die wolligen Schafe, die über die Weide laufen.', stars: [3, 6, 9], unit: 'Schafe' },
   erz: { name: 'Erz schlagen', text: 'Tippe auf den Felsen, in dem Erz glitzert. Daneben schlagen kostet Kraft.', stars: [3, 7, 10], unit: 'Erz' },
   gold: { name: 'Gold waschen', text: 'Fische die Goldkörner aus dem Fluss. Die grauen Kiesel lässt du schwimmen.', stars: [2, 5, 8], unit: 'Gold' },
+  // Zweite Ernte: gleiche Spiele mit anderen Bildern (like = Spiel dahinter)
+  milch: { like: 'wolle', name: 'Kühe melken', text: 'Tippe auf die Kühe mit vollem Euter, die über die Weide laufen.', stars: [3, 6, 9], unit: 'Kühe' },
+  sand: { like: 'gold', name: 'Sand sieben', text: 'Fische die hellen Sandklumpen aus dem Bach. Die grauen Kiesel lässt du schwimmen.', stars: [2, 5, 8], unit: 'Sand' },
+  edel: { like: 'erz', name: 'Edelsteine schlagen', text: 'Tippe auf den Felsen, in dem ein Edelstein funkelt. Daneben schlagen kostet Kraft.', stars: [3, 7, 10], unit: 'Steine' },
 };
 export const starsFor = (res, score) => GAMES[res].stars.filter(s => score >= s).length;
 
@@ -66,8 +70,9 @@ export function starUrl(on) {
 export class MiniGame {
   // res: Rohstoff der Landschaft. canvas: <canvas> 128 × 72. ui: { time, score, over } (DOM-Elemente). sfx: Klänge.
   constructor(res, canvas, ui, sfx, onEnd) {
-    this.res = GAMES[res] ? res : 'holz';
-    this.info = GAMES[this.res];
+    this.skin = GAMES[res] ? res : 'holz';
+    this.info = GAMES[this.skin];
+    this.res = this.info.like || this.skin;
     this.c = canvas; this.g = canvas.getContext('2d');
     this.g.imageSmoothingEnabled = false;
     this.ui = ui; this.sfx = sfx; this.onEnd = onEnd;
@@ -113,7 +118,7 @@ export class MiniGame {
   finish() {
     if (this.state === 'end') return;
     this.state = 'end';
-    this.stars = starsFor(this.res, this.score);
+    this.stars = starsFor(this.skin, this.score);
     this.sfx(this.stars >= 3 ? 'fanfare' : this.stars ? 'find' : 'click');
     setTimeout(() => !this.dead && this.onEnd(this.stars, this.score), 500);
   }
@@ -516,13 +521,13 @@ export class MiniGame {
         break;
       }
       case 'wolle':
-        for (const s of [...this.sheep].sort((a, b) => a.y - b.y)) drawSheep(g, s);
+        for (const s of [...this.sheep].sort((a, b) => a.y - b.y)) (this.skin === 'milch' ? drawCow : drawSheep)(g, s);
         break;
       case 'erz':
         this.rocks.forEach((k, i) => {
           const shake = k.flash > 0 ? Math.round(Math.sin(k.flash * 80)) : 0;
           g.drawImage(this.rockArt[i], k.x - 13 + shake, k.y - 19);
-          if (k.glint > 0) drawOre(g, k.x, k.y, this.t);
+          if (k.glint > 0) drawOre(g, k.x, k.y, this.t, this.skin === 'edel' ? [['#a82c74', '#ffc0e4'], ['#1c7c40', '#d0ffd8'], ['#1e6ab0', '#b4e8ff']][Math.floor(this.t * 0.7) % 3] : undefined);
           if (k.flash > 0.13) px(g, 'rgba(255,255,255,0.5)', k.x - 9, k.y - 14, 18, 12);
         });
         break;
@@ -537,7 +542,7 @@ export class MiniGame {
           const x = Math.round(it.x), y = Math.round(it.y + Math.sin(it.ph) * 1.5);
           px(g, 'rgba(36,120,220,0.6)', x - 4, y + 2, 9, 2);
           if (it.nug) {
-            px(g, '#20180f', x - 3, y - 2, 7, 5); px(g, '#e0a020', x - 2, y - 1, 5, 3); px(g, '#ffd84a', x - 2, y - 1, 3, 2); px(g, '#ffffff', x - 2, y - 1, 1, 1);
+            px(g, '#20180f', x - 3, y - 2, 7, 5); px(g, this.skin === 'sand' ? '#d09a3c' : '#e0a020', x - 2, y - 1, 5, 3); px(g, this.skin === 'sand' ? '#ffe69a' : '#ffd84a', x - 2, y - 1, 3, 2); px(g, '#ffffff', x - 2, y - 1, 1, 1);
             if (Math.sin(it.ph * 3) > 0.6) { px(g, '#ffffff', x + 3, y - 4, 1, 1); px(g, '#fff6b0', x + 2, y - 4, 3, 1); px(g, '#fff6b0', x + 3, y - 5, 1, 3); }
           } else {
             px(g, '#20180f', x - 3, y - 2, 7, 5); px(g, '#8e929e', x - 2, y - 1, 5, 3); px(g, '#b8bcc6', x - 2, y - 1, 2, 1);
@@ -624,6 +629,18 @@ function drawSheep(g, s) {
   px(g, '#4a4a54', hx, y - 10, 4, 4); px(g, '#ffffff', hx + (f > 0 ? 2 : 1), y - 9, 1, 1);
   px(g, '#4a4a54', hx + (f > 0 ? -1 : 4), y - 11, 1, 2);
 }
+// Kuh: wool = noch nicht gemolken (volles Euter)
+function drawCow(g, s) {
+  const x = Math.round(s.x), y = Math.round(s.y), f = s.vx > 0 ? 1 : -1, step = Math.sin(s.ph) > 0 ? 1 : 0;
+  px(g, 'rgba(32,60,20,0.25)', x - 7, y, 15, 2);
+  for (const [lx, o] of [[-5, step], [-3, 1 - step], [3, step], [5, 1 - step]]) { px(g, '#20180f', x + lx * f - 1, y - 4 + o, 3, 4 - o); px(g, '#e8e4dc', x + lx * f, y - 4 + o, 1, 3 - o); }
+  if (s.wool) { px(g, '#20180f', x - 2 * f - 2, y - 4, 5, 3); px(g, '#f4a8a8', x - 2 * f - 1, y - 4, 3, 2); px(g, '#ffffff', x - 2 * f, y - 2, 1, 1); }
+  px(g, '#20180f', x - 8, y - 11, 16, 8); px(g, '#ffffff', x - 7, y - 10, 14, 6); px(g, '#d8d8de', x - 7, y - 5, 14, 1);
+  for (const [dx, dy, w, h] of [[-5, -10, 4, 3], [1, -8, 3, 3], [5, -10, 2, 2]]) px(g, '#3a3038', x + (f > 0 ? dx : -dx - w), y + dy, w, h);
+  const hx = x + (f > 0 ? 6 : -11);
+  px(g, '#20180f', hx - 1, y - 14, 7, 7); px(g, '#ffffff', hx, y - 13, 5, 5); px(g, '#3a3038', hx + (f > 0 ? 0 : 3), y - 13, 2, 3);
+  px(g, '#f4a8a8', hx + (f > 0 ? 3 : 0), y - 10, 2, 2); px(g, '#20180f', hx + (f > 0 ? 3 : 1), y - 12, 1, 1); px(g, '#e8d8b0', hx, y - 15, 1, 2); px(g, '#e8d8b0', hx + 4, y - 15, 1, 2);
+}
 function boulder(o, cx, by, seed) {
   const S = PAL.stone;
   for (let y = 0; y < 16; y++) {
@@ -635,9 +652,9 @@ function boulder(o, cx, by, seed) {
   }
   px(o, S[3], cx - 3 + seed % 4, by - 10, 5, 1); px(o, S[3], cx + 1, by - 9, 1, 3);
 }
-function drawOre(g, x, y, t) {
+function drawOre(g, x, y, t, [dark, light] = ['#2a4a80', '#9ad6ff']) {
   const pts = [[-4, -10], [-2, -9], [1, -11], [3, -8], [-1, -6], [4, -12], [-5, -7]];
-  for (const [dx, dy] of pts) { px(g, '#2a4a80', x + dx, y + dy, 2, 2); px(g, '#9ad6ff', x + dx, y + dy, 1, 1); }
+  for (const [dx, dy] of pts) { px(g, dark, x + dx, y + dy, 2, 2); px(g, light, x + dx, y + dy, 1, 1); }
   const k = Math.sin(t * 16) > 0;
   px(g, 'rgba(160,220,255,0.3)', x - 8, y - 15, 16, 12);
   if (k) { px(g, '#ffffff', x + 5, y - 15, 1, 5); px(g, '#ffffff', x + 3, y - 13, 5, 1); }

@@ -529,14 +529,15 @@ Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werks
 - **Fähigkeitenbaum** (`TECH_TREE` in `src/data/hof.js`): Alles im Laden außer Holz, Getreide, Straße, Siedlung und den Geschenken des Königs muss erst freigeschaltet werden. Drei Äste (Land, Bauen, Handwerk), jeder eine Kette nach `need`. Sichtbar wird ein Eintrag wie bisher ab `need` verdienten Talern. Freischalten kostet 60 % des Ladenpreises in Talern oder ein Zwanzigstel davon in **Wissen**. Wissen kommt aus der neuen **Schreibstube** (2 je Stufe und Nacht). `h.tech`, `h.wissen`, `research()`, `techBlock()`.
 - **Talente** (`TALENTS`): Jeder Einwohner bringt ein Talent mit (1 Stern in dieser Arbeit, aus der Nummer berechnet) und sammelt Arbeitsminuten je Arbeit (`f.xp`). Sterne bei 1800, 6000 und 15000 Minuten, höchstens 3, jeder Stern +5 % Tempo bei dieser Arbeit. Mit „+“ kommt der Einwohner mit den meisten Sternen für diese Arbeit.
 - Spielstand Fassung 5: Alte Stände behalten alles, was sie schon im Laden hatten, und alle Einwohner bekommen ein Talent.
+- **Tiefere Weiterverarbeitung** (Spielstand Fassung 6): neue Rezepte ab Stufe 2 und 3, Käserei, Glashütte und Uhrmacher, Produktionsliste mit Grenze, Güte, Anbauten und das Warenbuch. Alles dazu steht in [INCREMENTAL.md](INCREMENTAL.md), Abschnitt 4c. Alte Spielstände laufen unverändert weiter: Jede Werkstatt macht genau das, was sie vorher gemacht hat.
 
 ## 12q. Grafik neu gezeichnet, in drei Looks (Dezember 2026)
 
 Der Nutzer wollte die Grafik des ganzen Spiels sauberer und schöner, in drei Varianten. Alle drei sind im Spiel und lassen sich jederzeit umschalten: **Einstellungen → Grafik** (mit Vorschaubildern) oder auf dem Startbild mit dem Knopf „Grafik: …“. Die Regeln und die Spielstände ändern sich dabei nicht.
 
-1. **Sonnental** (Standard): frisch, klar und warm. Helles Holz, kräftige Farben, runde Wolkenbäume, Schrift Jersey 10.
+1. **Sonnental**: frisch, klar und warm. Helles Holz, kräftige Farben, runde Wolkenbäume, Schrift Jersey 10.
 2. **Bilderbuch**: zart, hell und verspielt. Pastellfarben, Papierfenster mit runden Ecken, Kugelbäume mit Blüten, Schrift Fredoka.
-3. **Abendgold**: goldene Stunde. Tiefes Licht mit langen Schatten, Herbstlaub, dunkle Fenster mit Goldrand, Schrift Grenze.
+3. **Abendgold** (Standard, vom Nutzer gewählt): goldene Stunde. Tiefes Licht mit langen Schatten, Herbstlaub, dunkle Fenster mit Goldrand, Schrift Grenze.
 
 **Was in allen Looks sauberer ist:**
 - Wiesen und Wasser sind ruhige Flächen mit weichen Flecken statt Punktmuster, Bäume haben klare Formen und eine Lichtseite, die Berge sind eine Bergkette auf Felsboden.

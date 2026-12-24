@@ -11,7 +11,8 @@ const SAVE_VERSION = 2; // erhöhen, wenn sich der Aufbau des Spielstands änder
 export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
 // art: gewählte Bildversion (1–3) je Karte, z. B. { saegewerk: 2 }; fehlt eine Karte, gilt der Standard (DEFAULT_ART in src/pixel/sprites.js)
 // test: Testmodus, alle Landschaften beider Spieler sind immer voll (unendlich Rohstoffe)
-// look: Grafik des ganzen Spiels (1 Sonnental, 2 Bilderbuch, 3 Abendgold, siehe src/pixel/look.js)
+// look: Grafik des ganzen Spiels (1 Sonnental, 2 Bilderbuch, 3 Abendgold = Standard, siehe src/pixel/look.js)
+// lookV: welcher Standard für look schon übernommen ist (siehe LOOK_V)
 // cmap: zuletzt gewählte Landschaft für ein neues klassisches Spiel (1–3, siehe src/render/classicmaps.js)
 // cwall: Design der Wolkendecke beim Spielerwechsel (1–3, siehe src/pixel/clouds.js)
 // rules: zuletzt gewählte Bausteine für „Experimentell“ (siehe normRules in src/logic/game.js)
@@ -19,12 +20,17 @@ export const DEFAULT_NAMES = ['Spieler 1', 'Spieler 2'];
 // classicOpp: Gegner im klassischen Spiel ('human', Computer 'easy' / 'medium' / 'hard' oder 'online' = zwei Geräte mit Raumcode)
 // solo: Bausteine für „Allein im Tal“ (Jahreszeiten, Burgen, Drache)
 // sound / music: Klänge und Hintergrundmusik (src/audio/sound.js)
-export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, sound: true, music: true, look: 1, cmap: 1, cwall: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
+// Seit Fassung 2 ist Abendgold der Standard. Geräte, auf denen noch der alte Standard (Sonnental) gespeichert ist,
+// wechseln einmal. Wer danach selbst eine Grafik wählt, behält sie.
+const LOOK_V = 2;
+export const DEFAULTS = { names: DEFAULT_NAMES, winVp: 12, fast: false, hints: true, shake: true, test: false, sound: true, music: true, look: 3, lookV: LOOK_V, cmap: 1, cwall: 1, art: {}, rules: { seasons: true, castles: true }, showBot: true,
   classicOpp: 'human', solo: { seasons: true, castles: true, dragon: 'off' } };
 
 export function loadSettings() {
   try {
-    const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY_SETTINGS) || '{}') };
+    const old = JSON.parse(localStorage.getItem(KEY_SETTINGS) || '{}');
+    if (old.lookV !== LOOK_V && old.look === 1) delete old.look;
+    const s = { ...DEFAULTS, ...old, lookV: LOOK_V };
     s.names = [0, 1].map(i => (typeof s.names?.[i] === 'string' && s.names[i].trim()) || DEFAULT_NAMES[i]);
     if (![10, 12, 15].includes(s.winVp)) s.winVp = DEFAULTS.winVp;
     if (![1, 2, 3].includes(s.look)) s.look = DEFAULTS.look;

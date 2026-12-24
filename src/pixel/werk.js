@@ -3,6 +3,7 @@
 import { px, hash, sprite, cv } from './core.js';
 import * as S from './sprites.js';
 import { lookCache } from './look.js';
+import { WAREN_ICONS, WAREN_FILL, drawWare, addonArt } from './waren.js';
 
 const { PAL } = S;
 const X = S.CELL_OX, Y = S.CELL_OY; // Zelle beginnt bei (6, 28) im 36 × 54 großen Bild
@@ -14,6 +15,9 @@ const ROOF = {
   rosa: ['#f2a0bc', '#d86c94', '#a84870', '#6e2846'],
   lehm: ['#f0a074', '#d0704a', '#a04c2e', '#68281a'],
   gold: ['#8ab0f0', '#4a72d0', '#2e4e9c', '#1c3268'],
+  kaese: ['#fff0a8', '#f0cc50', '#c89a2c', '#7a5610'],
+  glas: ['#a4e8e0', '#4cb4b0', '#2e8086', '#1a5058'],
+  uhr: ['#c49af0', '#8a5cc8', '#5e3a98', '#382060'],
 };
 
 // ---------- Kleinteile ----------
@@ -36,7 +40,7 @@ function sign(o, x, y, draw) {
 }
 
 // ---------- Gebäude ----------
-export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede']);
+export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede', 'kaeserei', 'glashuette', 'uhrmacher']);
 const GROUND = {
   koehlerei: ['#5a4a3a', '#6e5a46', '#463828'],
   bauhof: PAL.sand, wirtshaus: PAL.sand,
@@ -126,25 +130,55 @@ export function cellSprite(kind) {
         px(o, '#ffd84a', X + 3, Y + 17, 3, 2); px(o, '#e8343a', X + 4, Y + 17, 1, 1); px(o, '#6ad0ff', X + 8, Y + 17, 2, 2); px(o, '#ffffff', X + 8, Y + 17, 1, 1); px(o, '#ffd84a', X + 11, Y + 18, 2, 1);
         S.nugget(o, X + 20, Y + 25);
         break;
+      case 'kaeserei':
+        // Haus mit Käselaiben auf dem Tisch, Milchkannen und einem Käse auf dem Schild
+        S.house(o, X + 1, Y + 16, ROOF.kaese, { w: 14 });
+        sign(o, X + 16, Y + 23, (sx, sy) => { px(o, '#ffd85a', sx, sy + 1, 5, 3); px(o, '#fff2b0', sx + 2, sy, 3, 1); px(o, '#c0801a', sx + 1, sy + 2, 1, 1); px(o, '#c0801a', sx + 3, sy + 3, 1, 1); });
+        table(o, X + 1, Y + 25, 13);
+        for (const [cx, cy] of [[X + 2, Y + 18], [X + 8, Y + 18], [X + 5, Y + 15]]) { px(o, '#ffd85a', cx, cy, 5, 2); px(o, '#fff2b0', cx, cy - 1, 5, 1); px(o, '#d89a20', cx + 4, cy, 1, 2); px(o, '#c0801a', cx + 2, cy, 1, 1); }
+        for (const cx of [X + 16, X + 20]) { px(o, '#c8ccd6', cx, Y + 21, 3, 4); px(o, '#ffffff', cx, Y + 21, 1, 3); px(o, '#7a828e', cx + 2, Y + 21, 1, 4); px(o, '#9aa0ae', cx, Y + 19, 3, 1); px(o, '#7a828e', cx + 1, Y + 20, 1, 1); }
+        break;
+      case 'glashuette':
+        // Haus, dahinter der glühende Kuppelofen mit hohem Schornstein, davor Flaschen und Fenster
+        S.bricks(o, X + 18, Y - 3, 4, 14, PAL.stone[0], PAL.stone[1], PAL.stone[2]); px(o, '#3a3a3a', X + 18, Y - 3, 4, 1); smoke(o, X + 18, Y - 6);
+        S.house(o, X, Y + 15, ROOF.glas, { w: 13, chimney: false });
+        for (let i = 0; i < 9; i++) { const h = Math.round(Math.sqrt(1 - ((8 - i) / 9) ** 2) * 6); px(o, '#c8623a', X + 18 - h, Y + 8 + i, h * 2, 1); px(o, '#f08a5a', X + 18 - h, Y + 8 + i, Math.max(1, h >> 1), 1); }
+        px(o, '#5a2410', X + 15, Y + 12, 6, 5); px(o, '#f08a20', X + 16, Y + 13, 4, 4); px(o, '#ffe27a', X + 17, Y + 14, 2, 3);
+        table(o, X, Y + 25, 13);
+        for (const [cx, a, b] of [[X + 1, '#a4e4fa', '#3a8cb4'], [X + 5, '#8af0a0', '#1c7c40'], [X + 9, '#ffc0e4', '#a82c74']]) { px(o, a, cx, Y + 16, 3, 4); px(o, a, cx + 1, Y + 14, 1, 2); px(o, b, cx + 2, Y + 16, 1, 4); px(o, '#ffffff', cx, Y + 16, 1, 2); }
+        S.claymound(o, X + 19, Y + 25, 3);
+        break;
+      case 'uhrmacher':
+        // schmales, hohes Haus mit großer Uhr im Giebel, Zahnrad auf dem Schild und einer Standuhr vor der Tür
+        S.house(o, X + 1, Y + 17, ROOF.uhr, { w: 14, wh: 11, rh: 9, chimney: false });
+        for (let yy = -4; yy <= 4; yy++) for (let xx = -4; xx <= 4; xx++) { const d = Math.hypot(xx, yy); if (d <= 4.3) px(o, d > 3.3 ? '#f4c22a' : '#fffaf0', X + 8 + xx, Y + 2 + yy, 1, 1); }
+        px(o, '#20180f', X + 8, Y, 1, 3); px(o, '#20180f', X + 8, Y + 2, 3, 1); px(o, '#ffd84a', X + 7, Y - 6, 3, 2);
+        sign(o, X + 16, Y + 23, (sx, sy) => { px(o, '#5a6472', sx + 1, sy, 3, 5); px(o, '#5a6472', sx, sy + 1, 5, 3); px(o, '#e2e6ee', sx + 1, sy + 1, 2, 1); px(o, '#ffd84a', sx + 2, sy + 2, 1, 1); });
+        px(o, '#6e4422', X + 1, Y + 14, 6, 12); px(o, '#c08548', X + 2, Y + 14, 4, 11); px(o, '#ecc488', X + 2, Y + 13, 4, 1); px(o, '#fffaf0', X + 2, Y + 15, 4, 4); px(o, '#20180f', X + 4, Y + 15, 1, 2); px(o, '#20180f', X + 4, Y + 17, 2, 1);
+        px(o, '#4a2c14', X + 3, Y + 20, 2, 4); px(o, '#f4c22a', X + 3, Y + 20, 1, 2); px(o, '#f4c22a', X + 3, Y + 22, 2, 1);
+        S.crates(o, X + 9, Y + 25);
+        break;
       default: break;
     }
   });
   g.drawImage(obj, 0, 0);
   return c;
 }
+// Zeichen für den Anbau (über das fertige Bild gelegt)
+export const addonSprite = id => sprite(S.CELL_W, S.CELL_H, o => addonArt(o, id));
 // Fenster, die abends leuchten (Abstand zur linken oberen Ecke des Feldes, Breite, Höhe)
 export const WERK_WINDOWS = {
   baeckerei: [[3, 11, 3, 2], [18, 11, 3, 2]], brauhaus: [[2, 12, 3, 2], [18, 16, 4, 1]], wirtshaus: [[2, 12, 3, 2], [2, 9, 3, 1]],
   schneiderei: [[3, 9, 3, 2]], toepferei: [[3, 10, 3, 2], [17, 12, 3, 2]], koehlerei: [[9, 16, 2, 3]], tischlerei: [[3, 10, 3, 2]],
-  goldschmiede: [[3, 11, 3, 2]],
+  goldschmiede: [[3, 11, 3, 2]], kaeserei: [[3, 11, 3, 2]], glashuette: [[2, 10, 3, 2], [16, 13, 4, 4]], uhrmacher: [[3, 12, 3, 2], [6, 0, 5, 5]],
 };
 
 // Höhe des Fensters im oberen Stock (ab Stufe 3): je nach Wandhöhe des Hauses (siehe house in sprites.js)
-export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9 }[id] || 6);
+export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9, uhrmacher: 10 }[id] || 6);
 
 // ---------- Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
 export const WERK_ICONS = new Set(['mehl', 'brot', 'bier', 'tuch', 'kleider', 'geschirr', 'bretter', 'moebel', 'ziegel', 'baustoff', 'kohle', 'eisen', 'holzw', 'eisenw', 'schmuck',
-  'traeger', 'arbeiter', 'beides', 'warnung', 'fest', 'abriss', 'hammer']);
+  'traeger', 'arbeiter', 'beides', 'warnung', 'fest', 'abriss', 'hammer', ...WAREN_ICONS]);
 // Hammer und Säge über Kreuz: a = Kopf hell, b = Kopf dunkel
 function tools(g, o, a, b) {
   for (let i = 0; i < 7; i++) { px(g, '#8a5a32', o + 2 + i, o + 8 - i, 1, 1); px(g, '#c08548', o + 1 + i, o + 8 - i, 1, 1); }
@@ -257,7 +291,7 @@ export function icon(name, size = 9) {
         for (let i = 0; i < 7; i++) px(g, '#8a5a32', o + 1 + i, o + 8 - i, 2, 1);
         px(g, '#9aa0ae', o + 2, o, 5, 2); px(g, '#d8dce6', o + 2, o, 4, 1); px(g, '#9aa0ae', o, o + 1, 2, 1); px(g, '#9aa0ae', o + 7, o + 2, 2, 5); px(g, '#6a6e7a', o + 8, o + 3, 1, 4);
         break;
-      default: break;
+      default: drawWare(g, o, name); break;
     }
   });
 }
@@ -268,7 +302,7 @@ export const wareIcon = name => (WERK_ICONS.has(name) ? icon(name) : S.icon(name
 // Farbe des Korbinhalts
 const FILL = {
   holz: '#a8703a', lehm: '#c8623a', wolle: '#ffffff', getreide: '#f0c040', erz: '#8a8e9a', gold: '#ffd84a', mehl: '#f8f2e2', brot: '#d88a3a', bier: '#e0982a', tuch: '#4a72d0', kleider: '#e8443a',
-  geschirr: '#e08a5a', bretter: '#ecc488', moebel: '#c08548', ziegel: '#d85a40', baustoff: '#c87a5a', kohle: '#2a2a32', eisen: '#b8bec8', holzw: '#d8a868', eisenw: '#d8dce6', schmuck: '#6ad0ff',
+  geschirr: '#e08a5a', bretter: '#ecc488', moebel: '#c08548', ziegel: '#d85a40', baustoff: '#c87a5a', kohle: '#2a2a32', eisen: '#b8bec8', holzw: '#d8a868', eisenw: '#d8dce6', schmuck: '#6ad0ff', ...WAREN_FILL,
 };
 const cached = lookCache();
 // Aussehen der Einwohner: Kleidung, Haut, Haare und Kopf ergeben sich aus der Nummer (look)

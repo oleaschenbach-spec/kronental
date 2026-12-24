@@ -13,7 +13,7 @@ html { font-synthesis: none; font-feature-settings: 'lnum'; -webkit-font-smoothi
 .frame, #market, #tileinfo .tiwrap, #hofpanel, #dialog { border-radius: var(--r); }
 #modal, #overlay .hbox, #netbox .nbox { border-radius: var(--r3); }
 .slot, #ui .btn, .bslot, #ui input, .roomcode b, #modal .sw, #modal .sw::after,
-#modal :is(.mtext, .rbox, .pick, .lbox, .help, .spanel, .vtile, .maptile, .ptile, .gtab, .gcol, .greset, .warn, .deal, .dminus, .frow, .tcell, .chron, .prow, .jobopt, .erow, .fnote, .ftools, .grow, .pchip, .korder, .kbar, .evart, .trend, .crow, .cempty, .carttotal, .mrow, .sitem, .cloudmsg, .brow, .fover, .tnode, .skills, .probs, .nmedal, .mdl, .ghead, .thead, .cards.deckpick, .tree, .recap table),
+#modal :is(.mtext, .rbox, .pick, .lbox, .help, .spanel, .vtile, .maptile, .ptile, .gtab, .gcol, .greset, .warn, .deal, .dminus, .frow, .tcell, .chron, .prow, .jobopt, .erow, .fnote, .ftools, .grow, .pchip, .korder, .kbar, .evart, .trend, .crow, .cempty, .carttotal, .mrow, .sitem, .cloudmsg, .brow, .fover, .tnode, .skills, .probs, .nmedal, .mdl, .ghead, .thead, .cards.deckpick, .tree, .recap table, .wprow, .wst, .wguete, .wadd, .whint, .wtile, .wfacts > span, .wuses, .kette, .kn),
 .ranks span, #netbox .mtext, #player .portrait, #player .bar, #tileinfo .tibox, #hofpanel .flow { border-radius: var(--r2); }
 #player .fill, #modal .kbar i { border-radius: calc(var(--r2) - 1px); }
 #viewtab.frame { border-radius: var(--r) 0 0 var(--r); }
