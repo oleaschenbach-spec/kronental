@@ -77,6 +77,7 @@ html, body {
 /* Bauleiste links */
 #buildbar { left: 4px; top: 50%; margin-top: -72px; padding: 3px; display: flex; flex-direction: column; gap: 3px; }
 #buildbar.off { opacity: .5; pointer-events: none; }
+.bslot img, .bslot span { transition: opacity .2s; }
 .bslot { position: relative; width: 30px; height: 30px; background: var(--paper) !important; border: 1px solid var(--line) !important; box-shadow: inset 0 -1px 0 var(--paper-lo); display: flex !important; flex-direction: column; align-items: center; justify-content: center; }
 .bslot span { font-size: 6px; }
 .bslot.dim img, .bslot.dim span { opacity: .45; }
@@ -110,8 +111,10 @@ html, body {
 #hand .card { margin-bottom: 0; }
 #hand.low { transform: translateX(-50%) translateY(58px); }
 /* ---------- Karten (68 × 96) ---------- */
-.card { position: relative; display: flex; flex-direction: column; flex: none; width: 68px; height: 96px; text-align: left; box-sizing: border-box; background-repeat: no-repeat; transition: transform .12s; }
+.card { position: relative; display: flex; flex-direction: column; flex: none; width: 68px; height: 96px; text-align: left; box-sizing: border-box; background-repeat: no-repeat; transition: transform .2s cubic-bezier(.3,1.7,.5,1), box-shadow .15s; }
 #ui button.card { padding: 0; }
+#hand .card, #buildbar .bslot { touch-action: none; }
+.card .cart, .card .ctext { transition: opacity .2s; }
 #ui button.card:hover:not(.dim) { transform: translateY(-3px); }
 #ui .card.sel { transform: translateY(-8px); }
 #ui .card.dim .cart, #ui .card.dim .ctext { opacity: .55; }
@@ -128,8 +131,8 @@ html, body {
 .card .ccost .free { font-size: 6px; color: var(--ink2); padding: 2px 1px 0; font-weight: 600; }
 
 /* Kartendesign „Wappen“: Kartenfarbe mit Goldrahmen */
-.card.d-c { filter: drop-shadow(var(--drop)); }
-#ui .card.d-c.sel { filter: drop-shadow(1px 0 0 #fff6c0) drop-shadow(-1px 0 0 #fff6c0) drop-shadow(0 1px 0 #fff6c0) drop-shadow(0 -1px 0 #fff6c0) drop-shadow(0 4px 0 rgba(var(--deep),.35)); }
+.card.d-c { border-radius: var(--cr, 2px); box-shadow: var(--drop); }
+#ui .card.d-c.sel { box-shadow: 0 0 0 1.5px #fff6c0, 0 7px 0 rgba(var(--deep),.32); }
 .d-c .cart { margin: 3px 4px 0; }
 .d-c .bdgs { left: 4px; right: 4px; top: -1px; justify-content: space-between; }
 .d-c .bdg { width: 13px; height: 21px; flex-direction: column; justify-content: flex-start; padding-top: 2px; background-repeat: no-repeat; }
@@ -146,6 +149,13 @@ html, body {
 #market .ttl { display: flex; align-items: center; justify-content: center; gap: 3px; color: var(--on); font-weight: 600; text-shadow: var(--ts); margin-bottom: 5px; }
 #market .ttl b { color: var(--onhl); }
 #market .row { display: flex; gap: 4px; justify-content: center; }
+/* Neu aufgedeckte Karten der Auslage klappen nacheinander auf */
+#market .card { animation: dealin .28s cubic-bezier(.3,1.5,.5,1) backwards; }
+#market .card:nth-child(2) { animation-delay: 45ms; }
+#market .card:nth-child(3) { animation-delay: 90ms; }
+#market .card:nth-child(4) { animation-delay: 135ms; }
+#market .card:nth-child(5) { animation-delay: 180ms; }
+@keyframes dealin { from { opacity: 0; transform: translateY(8px) scaleX(.5); } }
 #market .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 5px; }
 #market .deck { display: flex; align-items: center; gap: 2px; font-size: 6px; color: var(--on); text-shadow: var(--ts); }
 #market .deck b { font-size: 7px; }
@@ -182,6 +192,8 @@ html, body {
 /* Herold-Fenster */
 #dialog { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); width: 248px; min-height: 40px; background: var(--cool); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--paper-hi), inset -1px -1px 0 1px var(--paper-lo), var(--drop); cursor: pointer; animation: pop .25s ease-out; }
 #dialog.evil { background: var(--badbg); box-shadow: inset 0 0 0 1px var(--paper-hi), inset -1px -1px 0 1px var(--paper-lo), var(--drop); }
+#dialog .dtext { animation: pagein .2s ease-out; }
+@keyframes pagein { from { opacity: 0; transform: translateX(5px); } }
 #dialog .dtext { padding: 5px 44px 12px 6px; font-size: 7px; line-height: 1.3; color: var(--ink); }
 #dialog .dname { color: var(--pri-lo); font-weight: 600; font-size: 6px; }
 #dialog.evil .dname { color: var(--bad); }
@@ -199,17 +211,32 @@ html, body {
 /* Aufsteigende Zahlen über der Karte */
 #floats { position: absolute; inset: 0; pointer-events: none !important; }
 .float { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 1px; color: var(--onc); font-weight: 600; font-size: 8px; text-shadow: var(--tsco); animation: floatup 1.6s ease-out both; }
-@keyframes floatup { 0% { opacity: 0; margin-top: 4px; } 15% { opacity: 1; margin-top: 0; } 70% { opacity: 1; } 100% { opacity: 0; margin-top: -16px; } }
+@keyframes floatup { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.6); } 12% { opacity: 1; transform: translate(-50%, -2px) scale(1.25); } 22% { transform: translate(-50%, -2px); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -18px); } }
+/* Was über den Bildschirm fliegt: Rohstoffe, ausgespielte Karten, das Bild unter dem Finger */
+#flying { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; }
+#flying > * { position: absolute; will-change: transform; }
+#flying .fly { margin: -5px 0 0 -5px; }
+#flying .fly img { width: 10px; height: 10px; }
+#flying .flycard { margin: 0 !important; transition: none; }
+/* 36 × 54 Bild, Fußpunkt der Zelle (Mitte) sitzt auf dem Punkt über dem Finger */
+.dragfig { left: 0; top: 0; width: 0; height: 0; }
+.dragfig img { position: absolute; left: -27px; top: -60px; width: 54px; height: 81px; max-width: none; transition: opacity .1s, transform .12s ease-out; }
+.dragfig.road img { left: -16px; top: -16px; width: 32px; height: 32px; }
+/* Über einem Bauplatz übernimmt die Vorschau im Feld */
+.dragfig.on img { opacity: 0; transform: translateY(12px) scale(.6); }
+#ui .taken { opacity: .35; }
 
 /* Meldungen */
 #toasts { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none !important; width: 300px; }
-.toast { position: relative !important; padding: 4px 7px; color: var(--on); font-weight: 600; font-size: 7px; text-shadow: var(--ts); display: block; text-align: center; line-height: 1.35; max-width: 260px; animation: toastin .2s ease-out; transition: opacity .35s; }
+.toast { will-change: transform;
+  position: relative !important; padding: 4px 7px; color: var(--on); font-weight: 600; font-size: 7px; text-shadow: var(--ts); display: block; text-align: center; line-height: 1.35; max-width: 260px; animation: toastin .26s cubic-bezier(.3,1.7,.5,1); transition: opacity .3s, transform .3s ease-in; }
 .toast b { color: var(--onhl); }
 .toast img { display: inline-block !important; vertical-align: -3px; }
-.toast.out { opacity: 0; }
-@keyframes toastin { from { opacity: 0; transform: translateY(-4px); } }
+.toast.out { opacity: 0; transform: translateY(-5px); }
+@keyframes toastin { from { opacity: 0; transform: translateY(-9px) scale(.92); } }
 
 /* Fenster (Handel, Suchen, Regeln, Sieg) */
+#ui #modalwrap.closing { pointer-events: none; }
 #modalwrap { position: absolute; inset: 0; background: rgba(var(--veil),.55); display: grid; place-items: center; }
 #modal { position: relative !important; padding: 7px 8px; width: 240px; max-height: 90%; overflow: auto; }
 #modal .mtitle { display: flex; align-items: center; gap: 3px; color: var(--on); font-weight: 600; font-size: 9px; text-shadow: var(--ts); margin-bottom: 4px; }
@@ -288,12 +315,14 @@ html, body {
 #ui .pbtn small { font-size: 6px; font-weight: 400; color: var(--on2); text-shadow: var(--tso); }
 #ui .pbtn.royal small { color: var(--onpri); text-shadow: var(--tsp); opacity: .92; }
 #ui .pbtn img { flex: none; }
-#ui .pbtn { filter: drop-shadow(0 2px 0 rgba(var(--deep),.4)); }
-#ui .pbtn:active { transform: translateY(1px); filter: brightness(1.1) drop-shadow(0 1px 0 rgba(var(--deep),.4)); }
-@media (hover: hover) { #ui .pbtn:hover:not(:active) { filter: brightness(1.07) drop-shadow(0 2px 0 rgba(var(--deep),.4)); } }
+/* Schatten als box-shadow, nicht als filter: Ein filter zwingt das iPad, den Knopf bei jeder Bewegung neu zu malen */
+#ui .pbtn { border-radius: var(--pr, 2px); box-shadow: 0 2px 0 rgba(var(--deep),.4); }
+#ui .pbtn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(var(--deep),.4); }
+@media (hover: hover) { #ui .pbtn:hover:not(:active) { filter: brightness(1.07); } }
 /* Lichtschimmer, der ab und zu über das blaue Brett läuft */
-#ui .pbtn.royal::after { content: ''; position: absolute; top: 3px; bottom: 3px; left: -14px; width: 6px; background: rgba(255,255,255,.22); box-shadow: 4px 0 0 rgba(255,255,255,.12); transform: skewX(-24deg); animation: glint 5s 1.5s ease-in-out infinite; pointer-events: none; }
-@keyframes glint { 0% { left: -14px; } 18%, 100% { left: calc(100% + 14px); } }
+#ui .pbtn.royal::after { content: ''; position: absolute; inset: 3px 0; pointer-events: none; transform: translateX(-100%); animation: glint 5s 1.5s ease-in-out infinite;
+  background: linear-gradient(105deg, transparent calc(100% - 13px), rgba(255,255,255,.24) calc(100% - 13px), rgba(255,255,255,.24) calc(100% - 7px), rgba(255,255,255,.12) calc(100% - 7px), rgba(255,255,255,.12) calc(100% - 3px), transparent calc(100% - 3px)); }
+@keyframes glint { 0% { transform: translateX(-100%); } 18%, 100% { transform: translateX(calc(100% + 14px)); } }
 #modal .mlist { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-bottom: 4px; }
 #modal.narrow .note { text-align: center; line-height: 1.3; }
 
@@ -620,7 +649,7 @@ html, body {
 #dialog.tipp .dname { color: var(--ink2); }
 #dialog img.inl { display: inline-block; vertical-align: -3px; }
 #ui .coach { outline: 2px solid #ffe24a; outline-offset: 2px; animation: coachglow .6s ease-in-out infinite alternate; }
-@keyframes coachglow { from { outline-color: #ffe24a; outline-offset: 2px; filter: drop-shadow(0 0 3px #ffe24a); } to { outline-color: #ffffff; outline-offset: 3px; filter: drop-shadow(0 0 1px #ffe24a); } }
+@keyframes coachglow { from { outline-color: #ffe24a; outline-offset: 1px; } to { outline-color: #ffffff; outline-offset: 3px; } }
 
 /* Spielende: Feuerwerk, Rückblick, neue Erfolge */
 #fireworks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none !important; image-rendering: pixelated; }
@@ -714,7 +743,7 @@ html, body {
 #hofplace img.part { border: 1px solid var(--line); width: 30px; height: 21px; }
 #hofplace .pc, #hofpanel .pc, .sitem .pc { display: flex; gap: 1px; flex-wrap: wrap; }
 #hofplace .btn { margin-top: 0; }
-#hofpanel { position: absolute; width: 104px; background: var(--paper); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--paper-hi), var(--drop); animation: tipin .15s ease-out; }
+#hofpanel { position: absolute; width: 104px; background: var(--paper); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--paper-hi), var(--drop); }
 #hofpanel .phead { position: relative; color: var(--onc); font-weight: 600; font-size: 7px; padding: 3px 14px 3px 4px; border-bottom: 1px solid var(--line); text-shadow: var(--tsc); background: var(--green); }
 #hofpanel .phead.red { background: var(--red); }
 #hofpanel .phead button { position: absolute; right: 2px; top: 1px; width: 11px; height: 11px; color: var(--onc); font-weight: 600; font-size: 8px; }
@@ -1029,3 +1058,10 @@ html, body {
 /* Startbild: kleiner Knopf, der die Grafik durchschaltet; nach dem Wechsel ohne Einflug-Bewegung */
 #title .pbtn.lnext { justify-content: center; }
 #title.calm .logo, #title.calm .crown, #title.calm .rib, #title.calm .tmenu { animation-duration: .01s !important; animation-delay: 0s !important; }
+
+/* Wer am Gerät „Bewegung reduzieren“ eingestellt hat: keine Dauer-Animationen, kurze Übergänge */
+@media (prefers-reduced-motion: reduce) {
+  #ui *, #ui *::after { animation-iteration-count: 1 !important; transition-duration: .01s !important; }
+  #ui .pbtn.royal::after, #title .shine, #title .spark { animation: none; }
+  .card, .toast, #market .card, #dialog .dtext { animation-duration: .01s !important; }
+}

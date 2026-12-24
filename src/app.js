@@ -3,8 +3,8 @@ import * as G from './logic/game.js';
 import { randomScenario, playTurn, botAnswer } from './logic/bot.js';
 import { CARDS } from './data/cards.js';
 import { World, MAP_W, MAP_H, C, OX, OY } from './render/world.js';
-import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
-import { cloudWall, iconUrl, redrawArt } from './ui/uiart.js';
+import { Hud, slot, cardFace, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
+import { cloudWall, iconUrl, redrawArt, cmapPreviewUrl, lookPreviewUrl, cloudPreviewUrl } from './ui/uiart.js';
 import { applyLook } from './ui/theme.js';
 import { LOOK } from './pixel/look.js';
 import { setArtVersions } from './pixel/sprites.js';
@@ -16,6 +16,9 @@ import { cleanCode, CODE_LEN, deviceId } from './net/online.js';
 import { Sound } from './audio/sound.js';
 import { HofScreen } from './ui/hof.js';
 import { fetchLatest, isNewer, reloadFresh } from './update.js';
+import { Camera } from './camera.js';
+import { Warm } from './ui/warm.js';
+import { calm, bump } from './ui/feel.js';
 
 const ic = n => `<img src="${iconUrl(n)}" alt="">`;
 const BUILD_NAME = { road: 'Straße', settlement: 'Siedlung', city: 'Stadt', castle: 'Burg' };
@@ -40,7 +43,7 @@ export class App {
     // selbst ohne Glätten (present). So bleibt die Pixel-Art beim Zoomen und Verschieben immer scharf,
     // auch auf dem iPad (dort hat das Vergrößern per CSS das Bild zwischendurch weich gezeichnet).
     this.canvas = document.getElementById('world');
-    this.vctx = this.canvas.getContext('2d');
+    this.vctx = this.canvas.getContext('2d', { alpha: false }); // undurchsichtig: das Gerät muss nichts durchscheinen lassen
     this.world = new World(document.createElement('canvas'));
     this.settings = loadSettings();
     setArtVersions(this.settings.art);
@@ -53,11 +56,16 @@ export class App {
     this.busy = true;      // während Animationen (und im Startbild) keine Eingabe auf der Karte
     this.lastHerald = null;
     this.zoom = { z: 1, x: 0, y: 0 }; // Vergrößerung und Verschiebung des Spielfelds (in Bildschirm-Pixeln)
+    this.warm = new Warm(this);       // malt in ruhigen Momenten vor (src/ui/warm.js)
+    this.cam = new Camera(this);      // bewegt den Ausschnitt weich (src/camera.js)
+    this.moved = true;                // Ausschnitt geändert, Bild neu übertragen
     this.net = null; // Online-Partie (src/net/netplay.js), sonst null
     this.undo = [];  // Spielstände vor den letzten eigenen Schritten (Rückgängig), nur im laufenden Zug
     this.hud = new Hud(this);
     this.hof = new HofScreen(this); // eigener Modus „Der Fürstenhof“ (this.screen === 'hof')
 
+    // Gleich die Ansicht des Startbilds, damit die Landschaft nur einmal gemalt wird
+    this.viewTitle();
     this.fit();
     addEventListener('resize', () => this.fit());
     // iPad: Beim Start und nach dem Drehen stimmen die Maße manchmal erst etwas später
@@ -65,7 +73,17 @@ export class App {
     window.visualViewport?.addEventListener('resize', () => this.fit());
     setTimeout(() => this.fit(), 500);
     this.setupInput();
-    const loop = t => { this.world.frame(t); this.present(); requestAnimationFrame(loop); };
+    // Hauptschleife. Bewegt sich etwas, läuft sie mit voller Bildrate. Sonst (nur Wasser, Wolken, Blätter)
+    // reicht die halbe, hinter Fenstern noch weniger: Das spart Akku, und das iPad bleibt kühl und schnell.
+    let drawn = 0;
+    const loop = t => {
+      requestAnimationFrame(loop);
+      this.cam.step(t);
+      const gap = this.world.live(t) ? 0 : this.hud.overlayOpen() ? 110 : this.hud.modalOpen() ? 60 : 30;
+      const draw = t - drawn >= gap;
+      if (draw) { drawn = t; this.world.frame(t); }
+      if (draw || this.moved) { this.moved = false; this.present(); }
+    };
     requestAnimationFrame(loop);
     // Wird die App auf dem iPad weggewischt, sofort speichern
     // Kommt sie zurück, verbindet sich eine Online-Partie sofort neu
@@ -109,12 +127,11 @@ export class App {
     this.screen = 'title';
     this.botRunning = null;
     if (newScene) this.g = randomScenario();
+    this.viewTitle();
     const g = this.g;
-    const size = i => Object.keys(g.players[i].grid).length;
-    this.viewIdx = size(1) > size(0) ? 1 : 0;
     this.mode = null; this.targets = []; this.lastHerald = null;
     this.busy = true;
-    this.setZoom(1, 0, 0);
+    this.cam.stop(); this.setZoom(1, 0, 0);
     this.hud.hideTileInfo();
     this.hud.closeModal();
     this.hud.hideOverlay();
@@ -124,6 +141,18 @@ export class App {
     this.placeWorld(g, this.titleLayout.moved);
     this.refresh();
     this.hud.showTitle(info, this.titleLayout);
+    this.warmUp();
+  }
+  // Startbild: das größere der beiden Fürstentümer der Zufallsszene
+  viewTitle() {
+    const size = i => Object.keys(this.g.players[i].grid).length;
+    this.viewIdx = size(1) > size(0) ? 1 : 0;
+    this.world.theme = this.world.W ? this.world.theme : this.themeFor(this.g);
+  }
+  // Was als Nächstes gebraucht wird, schon einmal malen: erst die Wolkenwand, dann die Vorschaubilder, dann alle Karten
+  warmUp() {
+    this.warm.plan([...this.cloudJobs(), ...[1, 2, 3].map(n => () => cmapPreviewUrl(n)), ...[1, 2, 3].map(n => () => lookPreviewUrl(n)), () => cloudPreviewUrl(1), () => cloudPreviewUrl(2), () => cloudPreviewUrl(3),
+      ...Object.keys(CARDS).map(id => () => cardFace(id)), ...Object.keys(CARDS).flatMap(id => [1, 2, 3].map(art => () => cardFace(id, { art })))]);
   }
 
   // Startbild anordnen: im Querformat stehen die Knöpfe links und das Fürstentum rückt nach rechts,
@@ -158,7 +187,7 @@ export class App {
   shiftFor(g) { return g.mode === 'exp' ? 0 : -C; }
   // Hintergrund und Verschiebung zusammen setzen, damit nur einmal neu gezeichnet wird
   placeWorld(g, moved) {
-    const th = this.themeFor(g), changed = this.world.theme !== th;
+    const th = this.themeFor(g), changed = this.world.theme !== th || this.world.stale;
     this.world.theme = th;
     if (this.world.W && (moved || changed)) this.world.resize(this.w, this.h);
   }
@@ -262,12 +291,17 @@ export class App {
     this.hud.relook();
     this.refresh();
   }
-  // Wolkendecke im gewählten Design für die aktuelle Bildschirmgröße
-  applyClouds() {
-    const w = this.world.W, h = this.world.H;
-    const half = Math.ceil(w / 2) + 30, d = this.settings.cwall;
-    this.hud.setCloudImages(cloudWall(half, h, 1, d), cloudWall(half, h, -1, d));
+  // Wolkendecke im gewählten Design für die aktuelle Bildschirmgröße. Gemalt wird sie erst in einem ruhigen Moment
+  // (warmUp) oder spätestens, wenn die Wolken ziehen (hud.clouds ruft cloudsReady)
+  applyClouds() { this.cloudArt = [null, null]; if (this.warm.jobs.length || this.hud.titleShown) this.warmUp(); }
+  cloudSide(i) {
+    if (!this.cloudArt || this.cloudArt[i]) return;
+    const w = this.world.W, h = this.world.H, half = Math.ceil(w / 2) + 30;
+    this.cloudArt[i] = cloudWall(half, h, i ? -1 : 1, this.settings.cwall);
+    this.hud.setCloudImage(i, this.cloudArt[i]);
   }
+  cloudJobs() { return [0, 1].map(i => () => this.cloudSide(i)); }
+  cloudsReady() { this.cloudSide(0); this.cloudSide(1); }
 
   // ---------- Bildschirmgröße ----------
   // Rand, den das Gerät verdeckt (in Browser-Pixeln). Seit iPadOS 26 liegt die Statusleiste
@@ -312,7 +346,7 @@ export class App {
     // solange darin etwas animiert ist (Glanz auf Knöpfen, Meldungen). Das sieht dann unscharf aus.
     // zoom zeichnet alles gleich in voller Auflösung.
     if ('zoom' in ui.style) { ui.style.transform = ''; ui.style.zoom = String(s); } else ui.style.transform = `scale(${s})`;
-    if (this.screen === 'title' && this.hud.titleShown) this.titleLayout = this.layoutTitle(!!this.savedInfo());
+    if (this.screen === 'title') this.titleLayout = this.layoutTitle(!!this.savedInfo());
     this.world.resize(w, h);
     this.sizeCanvas();
     this.homeZoom();
@@ -334,7 +368,7 @@ export class App {
     this.canvas.style.height = `${VH}px`;
     const bw = Math.round(VW * dpr), bh = Math.round(VH * dpr);
     if (this.canvas.width !== bw || this.canvas.height !== bh) { this.canvas.width = bw; this.canvas.height = bh; }
-    this.dpr = dpr;
+    this.dpr = dpr; this.moved = true;
   }
   // Welt auf den Bildschirm übertragen (mit Zoom und Verschiebung), Pixel scharf
   present() {
@@ -352,45 +386,46 @@ export class App {
     return Math.min(1, Math.max(VW / cw, VH / ch));
   }
   clampZ(z) { return Math.max(this.zoomMin(), Math.min(ZOOM_MAX, z)); }
-  // Ausgangsansicht: die Lichtung in der Mitte, nicht vergrößert
-  homeZoom() {
-    if (!this.world.big) { this.setZoom(1, 0, 0); return; }
+  // Ausgangsansicht: die Lichtung in der Mitte, nicht vergrößert (glide: weich dorthin fahren)
+  homeZoom(glide = false) {
     const VW = this.w * this.s, VH = this.h * this.s;
-    this.setZoom(1, -(this.world.W * this.s - VW) / 2, -(this.world.H * this.s - VH) / 2);
+    const [x, y] = this.world.big ? [-(this.world.W * this.s - VW) / 2, -(this.world.H * this.s - VH) / 2] : [0, 0];
+    if (glide) this.cam.to(1, x, y); else { this.cam.stop(); this.setZoom(1, x, y); }
   }
-  setZoom(z, x, y) {
+  // Ausschnitt so begrenzen, dass man nie über den Rand der Welt hinaussieht
+  clampView(z, x, y) {
     const VW = this.w * this.s, VH = this.h * this.s;
     const cw = (this.world.W || this.w) * this.s, ch = (this.world.H || this.h) * this.s;
-    const big = this.world.big;
     z = this.clampZ(z);
-    if (!big && z < 1.02) { z = 1; x = 0; y = 0; }
+    if (!this.world.big && z < 1.004) { z = 1; x = 0; y = 0; }
     const fitAxis = (v, V, size) => (size * z <= V ? (V - size * z) / 2 : Math.max(V - size * z, Math.min(0, v)));
-    x = Math.round(fitAxis(x, VW, cw));
-    y = Math.round(fitAxis(y, VH, ch));
-    const was = this.zoom || {};
-    this.zoom = { z, x, y };
+    // Auf echte Geräte-Pixel runden: ruhig beim Gleiten und trotzdem scharf
+    const d = this.dpr || 1, r = v => Math.round(v * d) / d;
+    return { z, x: r(fitAxis(x, VW, cw)), y: r(fitAxis(y, VH, ch)) };
+  }
+  setZoom(nz, nx, ny) {
+    const VW = this.w * this.s, VH = this.h * this.s;
+    const cw = (this.world.W || this.w) * this.s, ch = (this.world.H || this.h) * this.s;
+    const big = this.world.big, was = this.zoom || {}, { z, x, y } = this.zoom = this.clampView(nz, nx, ny);
+    if (was.z !== z || was.x !== x || was.y !== y) this.moved = true;
     if (this.hud) {
       const hx = -Math.round((cw - VW) / 2), hy = -Math.round((ch - VH) / 2);
-      this.hud.zoomed(big ? z !== 1 || Math.abs(x - hx) > 4 || Math.abs(y - hy) > 4 : z > 1);
+      this.hud.zoomed(big ? z !== 1 || Math.abs(x - hx) > 4 || Math.abs(y - hy) > 4 : z > 1.02);
       if (this.hud.tileAt && (was.z !== z || was.x !== x || was.y !== y)) this.hud.hideTileInfo();
     }
-  }
-  // Um einen Punkt auf dem Bildschirm herum vergrößern (der Punkt bleibt, wo er ist)
-  zoomAt(cx, cy, nz, from = this.zoom) {
-    const wx = (cx - from.x) / from.z, wy = (cy - from.y) / from.z;
-    nz = this.clampZ(nz);
-    this.setZoom(nz, cx - wx * nz, cy - wy * nz);
   }
   // Bildschirm-Punkt (Browser-Pixel) -> Punkt in der Welt (logische Pixel) und zurück (logische Pixel der Oberfläche)
   toWorld(cx, cy) { const { z, x, y } = this.zoom; return [(cx - x) / (this.s * z), (cy - y) / (this.s * z)]; }
   toScreen(p) { const { z, x, y } = this.zoom; return { x: p.x * z + x / this.s, y: p.y * z + y / this.s, z }; }
 
   // ---------- Eingabe auf der Karte ----------
-  // Antippen wählt ein Feld. Zwei Finger: zoomen. Ein Finger (oder Maus) ziehen: verschieben,
-  // wenn vergrößert. Mausrad: zoomen.
+  // Antippen wählt ein Feld (es leuchtet schon beim Berühren). Zwei Finger: zoomen. Ein Finger (oder Maus)
+  // ziehen: verschieben mit Schwung, wenn vergrößert. Doppeltipp auf die Wiese: hinein oder ganz heraus. Mausrad: zoomen.
   setupInput() {
     const cv = this.canvas, pts = new Map();
-    let down = null, pan = null, pinch = null;
+    let down = null, pan = null, pinch = null, last = null, snap = null, wheelZ = 0, wheelAt = 0;
+    const at = e => ({ x: e.clientX - this.ox, y: e.clientY - this.oy });
+    const cellOf = p => this.world.cellAt(...this.toWorld(p.x, p.y));
     const pinchState = () => {
       const [a, b] = [...pts.values()];
       return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, from: { ...this.zoom } };
@@ -402,31 +437,37 @@ export class App {
     document.addEventListener('pointerdown', () => { this.lastPointer = performance.now(); }, true);
 
     cv.addEventListener('pointerdown', e => {
-      const p = { x: (e.clientX - this.ox), y: (e.clientY - this.oy) };
+      const p = at(e);
       pts.set(e.pointerId, p);
+      this.cam.stop(); this.cam.trail = [];
       try { cv.setPointerCapture(e.pointerId); } catch { /* egal */ }
-      if (pts.size === 1) { down = p; pan = startPan(p); pinch = null; }
-      else if (pts.size === 2 && this.canZoom()) { down = null; pan = null; pinch = pinchState(); }
+      if (pts.size === 1) { down = p; pan = startPan(p); pinch = null; this.touchTile(cellOf(p)); }
+      else if (pts.size === 2 && this.canZoom()) { down = null; pan = null; pinch = pinchState(); this.untouchTile(); }
     });
     cv.addEventListener('pointermove', e => {
+      const p = at(e);
       if (pts.has(e.pointerId)) {
-        pts.set(e.pointerId, { x: (e.clientX - this.ox), y: (e.clientY - this.oy) });
+        pts.set(e.pointerId, p);
         if (pinch && pts.size >= 2) {
           const now = pinchState(), f = pinch.from;
           const nz = f.z * now.d / pinch.d;
           const wx = (pinch.mx - f.x) / f.z, wy = (pinch.my - f.y) / f.z;
           this.setZoom(nz, now.mx - wx * this.clampZ(nz), now.my - wy * this.clampZ(nz));
+          pinch.last = now;
           return;
         }
         if (pan && this.canPan() && this.canZoom()) {
-          if (!pan.on && Math.hypot((e.clientX - this.ox) - pan.x, (e.clientY - this.oy) - pan.y) > 8) pan.on = true;
-          if (pan.on) { this.setZoom(this.zoom.z, pan.zx + (e.clientX - this.ox) - pan.x, pan.zy + (e.clientY - this.oy) - pan.y); return; }
+          if (!pan.on && Math.hypot(p.x - pan.x, p.y - pan.y) > 8) { pan.on = true; pan.x = p.x; pan.y = p.y; this.untouchTile(); }
+          if (pan.on) { this.cam.track(p.x, p.y); this.setZoom(this.zoom.z, pan.zx + p.x - pan.x, pan.zy + p.y - pan.y); return; }
         }
+        if (down && Math.hypot(p.x - down.x, p.y - down.y) > 12) this.untouchTile();
         if (e.pointerType !== 'mouse') return;
       }
-      // Mit der Maus: Info-Fenster erscheint beim Darüberfahren (auf dem iPad durch Antippen)
-      if (e.pointerType !== 'mouse' || e.buttons || !this.canInspect()) return;
-      const cell = this.world.cellAt(...this.toWorld((e.clientX - this.ox), (e.clientY - this.oy)));
+      if (e.pointerType !== 'mouse' || e.buttons) return;
+      // Mit der Maus: Vorschau auf dem Bauplatz, sonst erscheint das Info-Fenster beim Darüberfahren (iPad: Antippen)
+      const cell = cellOf(p);
+      if (this.targets.length) this.ghostAt(cell);
+      if (!this.canInspect()) return;
       const k = cell && G.key(...cell);
       if (k === this.hud.tileAt) return;
       if (cell && (this.g.players[this.viewIdx].grid[k] || !this.world.inArea(...cell))) this.hud.tileInfo(...cell);
@@ -437,6 +478,7 @@ export class App {
       pts.delete(e.pointerId);
       if (pinch) {
         // Nach dem Zoomen mit zwei Fingern: der übrige Finger verschiebt, tippt aber nicht
+        if (pinch.last) snap = pinch.last;
         if (pts.size < 2) pinch = null;
         pan = pts.size === 1 ? startPan([...pts.values()][0]) : null;
         if (pan) pan.on = true;
@@ -447,21 +489,135 @@ export class App {
     };
     cv.addEventListener('pointerup', e => {
       if (!lift(e)) return;
-      const tap = down && Math.hypot((e.clientX - this.ox) - down.x, (e.clientY - this.oy) - down.y) <= 12 && !(pan && pan.on);
+      const p = at(e), slid = !!(pan && pan.on);
+      const tap = down && Math.hypot(p.x - down.x, p.y - down.y) <= 12 && !slid;
       down = null; pan = null;
-      if (!tap) return;
-      const cell = this.world.cellAt(...this.toWorld((e.clientX - this.ox), (e.clientY - this.oy)));
+      if (slid) this.cam.fling();
+      if (snap && !this.cam.moving) this.cam.settle(snap.mx, snap.my);
+      snap = null;
+      if (!tap) { this.untouchTile(); return; }
+      this.world.release();
+      const cell = cellOf(p), t = performance.now();
+      const twice = last && t - last.t < 320 && Math.hypot(p.x - last.x, p.y - last.y) < 26;
+      last = { ...p, t };
+      if (twice && this.openMeadow(cell)) {
+        last = null;
+        this.hud.hideTileInfo();
+        if (this.zoom.z > 1.3) this.homeZoom(true); else this.cam.at(p.x, p.y, 2);
+        return;
+      }
       if (cell) this.onTile(...cell, e.pointerType === 'mouse');
       else if (this.screen === 'hof') this.hof.onTile(-1, -1);
-      else { this.hud.hideTileInfo(); if (this.mode) this.hud.toast('Tippe auf ein leuchtendes Feld.'); }
+      else { this.hud.hideTileInfo(); if (this.mode) this.wrongTile(null, 'Tippe auf ein leuchtendes Feld.'); }
+      if (e.pointerType !== 'mouse') this.world.setGhost(null);
     });
-    cv.addEventListener('pointercancel', e => { lift(e); if (!pts.size) { down = null; pan = null; pinch = null; } });
-    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') this.hud.hideTileInfo(); });
+    cv.addEventListener('pointercancel', e => { lift(e); this.untouchTile(); if (!pts.size) { down = null; pan = null; pinch = null; } });
+    cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.hud.hideTileInfo(); this.world.setGhost(null); } });
     cv.addEventListener('wheel', e => {
       if (!this.canZoom()) return;
       e.preventDefault();
-      this.zoomAt((e.clientX - this.ox), (e.clientY - this.oy), this.zoom.z * Math.exp(-e.deltaY * 0.0015));
+      const t = performance.now();
+      if (t - wheelAt > 260) wheelZ = this.zoom.z;
+      wheelAt = t;
+      wheelZ = this.clampZ(wheelZ * Math.exp(-e.deltaY * 0.0015));
+      this.cam.at(e.clientX - this.ox, e.clientY - this.oy, wheelZ, 130);
     }, { passive: false });
+    this.setupDrag();
+  }
+
+  // Feld unter dem Finger leuchtet auf, auf einem Bauplatz erscheint dazu die Vorschau
+  touchTile(cell) {
+    if (!cell || this.busy || !this.canZoom() || this.hud.heraldOpen()) return;
+    this.world.touch(cell);
+    this.ghostAt(cell);
+  }
+  untouchTile() { this.world.release(false); this.world.setGhost(null); }
+  // Freie Wiese (nichts gebaut, kein Bauplatz): Hier zoomt ein Doppeltipp
+  openMeadow(cell) {
+    if (!this.canZoom() || this.busy || this.mode || this.world.targets.length) return false;
+    return !cell || !this.world.grid[G.key(...cell)];
+  }
+  // Vorschau: So sähe es aus, wenn man hier baut (null oder kein Bauplatz: keine Vorschau)
+  ghostAt(cell) {
+    const on = cell && this.world.targetSet.has(G.key(...cell));
+    return this.world.setGhost(on ? cell : null, on ? this.ghostCell() : null);
+  }
+  ghostCell() {
+    const g = this.g, m = this.mode;
+    if (this.screen === 'hof') return this.hof.ghostCell();
+    if (!m) return null;
+    if (m.kind === 'card') return { type: 'building', id: g.players[g.current].hand[m.idx] };
+    if (m.kind === 'land') return g.pendingLand[0] ? { type: 'land', res: g.pendingLand[0].res, stock: 1 } : null;
+    return ['road', 'settlement', 'city', 'castle'].includes(m.kind) ? { type: m.kind } : null;
+  }
+  // Danebengetippt: Feld wackelt rot, dazu ein kurzer Hinweis
+  wrongTile(cell, msg) {
+    if (cell) this.world.deny(cell);
+    this.sfx.play('soft');
+    this.hud.toast(msg);
+  }
+
+  // ---------- Ziehen: Karte aus der Hand oder Knopf der Bauleiste aufs Feld ----------
+  // Antippen und dann ein Feld wählen geht weiterhin. Beim Ziehen schwebt das Bild über dem Finger,
+  // springt auf den nächsten Bauplatz und wird beim Loslassen gebaut.
+  setupDrag() {
+    const root = this.hud.root;
+    let d = null;
+    const LIFT = 26; // so weit schwebt das Bild über dem Finger (damit man es sieht)
+    const modeOf = el => (el.dataset.act === 'card' ? { kind: 'card', idx: +el.dataset.idx } : { kind: el.dataset.kind });
+    root.addEventListener('pointerdown', e => {
+      const el = e.target.closest('#hand .card, #buildbar .bslot');
+      if (!el || d || (e.pointerType === 'mouse' && e.button) || this.screen !== 'game' || !this.canAct()) return;
+      const mode = modeOf(el), me = this.g.players[this.g.current];
+      if (mode.kind === 'clear' || (mode.kind === 'card' && CARDS[me.hand[mode.idx]].color === 'yellow')) return;
+      if (!G.canAfford(me, G.costOf(this.g, this.g.current, mode)) || (mode.kind !== 'card' && !me.stacks[mode.kind])) return;
+      d = { el, mode, id: e.pointerId, x: e.clientX, y: e.clientY, up: e.pointerType === 'mouse' ? 0 : LIFT, on: false };
+    });
+    addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 9) return;
+        // Jetzt ist es ein Ziehen: Bauplätze zeigen und das Bild an den Finger hängen
+        const m = this.mode, same = m && m.kind === d.mode.kind && m.idx === d.mode.idx;
+        d.on = true;
+        this.hud.hideTileInfo();
+        if (!same) { this.hud.tip = null; this.setMode(d.mode); }
+        if (!this.mode || !this.targets.length) { d = null; this.hud.noClick(); return; }
+        this.sfx.play('lift');
+        d.fig = this.hud.dragStart(this.world.artFor(this.ghostCell()), d.mode.kind === 'road', d.el);
+      }
+      const x = e.clientX - this.ox, y = e.clientY - this.oy - d.up;
+      this.hud.dragTo(d.fig, x / this.s, y / this.s);
+      const cell = this.nearTarget(x, y);
+      if (this.ghostAt(cell) && cell) this.sfx.play('snap');
+      d.cell = cell;
+      d.fig.classList.toggle('on', !!cell);
+    }, { passive: true });
+    const end = (e, ok) => {
+      if (!d || e.pointerId !== d.id) return;
+      const was = d;
+      d = null;
+      if (!was.on) return;
+      this.hud.noClick();
+      if (ok && was.cell && this.mode) { this.hud.dragEnd(was.fig, null); this.onTile(...was.cell, false, true); return; }
+      // Neben einem Bauplatz losgelassen: zurück zur Hand
+      this.world.setGhost(null);
+      this.hud.dragEnd(was.fig, was.el);
+      this.sfx.play('drop');
+      this.setMode(null);
+    };
+    addEventListener('pointerup', e => end(e, true));
+    addEventListener('pointercancel', e => end(e, false));
+  }
+  // Nächster Bauplatz zu einem Punkt auf dem Bildschirm (höchstens ein Feld weit weg)
+  nearTarget(px, py) {
+    const [x, y] = this.toWorld(px, py);
+    let best = null, bd = C * 1.05;
+    for (const t of this.targets) {
+      const p = this.world.cellPos(...t), dist = Math.hypot(p.x + C / 2 - x, p.y + C / 2 - y);
+      if (dist < bd) { bd = dist; best = t; }
+    }
+    return best;
   }
 
   // Info-Fenster nur im laufenden Spiel und wenn gerade nichts gebaut wird
@@ -521,7 +677,7 @@ export class App {
     switch (act) {
       case 'build': this.chooseBuild({ kind: d.kind }); break;
       case 'card': this.chooseBuild({ kind: 'card', idx: +d.idx }); break;
-      case 'zoomreset': this.homeZoom(); break;
+      case 'zoomreset': this.homeZoom(true); break;
       case 'undo': this.doUndo(); break;
       case 'cancel': this.hud.tip = null; this.setMode(null); break;
       case 'view': { if (G.isSolo(g)) break; const me = this.seat(); this.switchView(this.viewIdx === me ? 1 - me : me); break; }
@@ -529,6 +685,7 @@ export class App {
       // Nachziehen aus der offenen Auslage
       case 'mpick': {
         if (!this.canDraw()) break;
+        hud.cardFrom = hud.spot(hud.root.querySelector(`#market [data-mi="${+d.mi}"]`));
         const id = G.drawFrom(g, +d.mi);
         this.clearUndo();
         if (id) { this.sfx.play('card'); hud.toast(`Neue Handkarte: <b>${CARDS[id].name}</b>`); this.afterDraw(); }
@@ -790,6 +947,7 @@ export class App {
     if (tut) g.tut = tut; // was der Herold schon erklärt hat, bleibt erklärt
     this.mode = null; this.targets = []; this.hud.tip = null;
     this.hud.closeModal();
+    this.hud.clearFlying();
     this.sfx.play('undo');
     this.hud.toast('Rückgängig gemacht.');
     this.refresh();
@@ -872,7 +1030,7 @@ export class App {
       return;
     }
     const same = this.mode && this.mode.kind === mode.kind && this.mode.idx === mode.idx;
-    if (same || (!this.mode && mode.kind !== 'card' && hud.tip === mode.kind)) { hud.tip = null; this.setMode(null); return; }
+    if (same || (!this.mode && mode.kind !== 'card' && hud.tip === mode.kind)) { hud.tip = null; this.sfx.play('drop'); this.setMode(null); return; }
     if (mode.kind !== 'card' && mode.kind !== 'clear' && !me.stacks[mode.kind]) {
       hud.tip = mode.kind; this.setMode(null);
       hud.toast(`Du hast keine ${BUILD_NAME[mode.kind]} mehr im Vorrat.`);
@@ -882,13 +1040,15 @@ export class App {
       if (mode.kind === 'card') { hud.tip = null; this.setMode(null); }
       else { hud.tip = mode.kind; this.setMode(null); }
       hud.toast('Dir fehlen Rohstoffe dafür.');
+      hud.refuse(mode.kind === 'card' ? `#hand [data-idx="${mode.idx}"]` : `#buildbar [data-kind="${mode.kind}"]`);
       this.sfx.play('nope');
       return;
     }
     hud.tip = null;
+    this.sfx.play('lift');
     this.setMode(mode);
     // Im großen Tal liegen die Rodungsplätze oft außerhalb des Bildes: ganz herauszoomen
-    if (mode.kind === 'clear' && this.mode) this.setZoom(this.zoomMin(), this.zoom.x, this.zoom.y);
+    if (mode.kind === 'clear' && this.mode) this.cam.to(this.zoomMin(), this.zoom.x, this.zoom.y);
   }
 
   setMode(mode) {
@@ -925,7 +1085,8 @@ export class App {
     this.refresh();
   }
 
-  onTile(x, y, mouse = false) {
+  // dragged: Karte oder Bau wurde hierher gezogen (dann fliegt die Karte nicht noch einmal)
+  onTile(x, y, mouse = false, dragged = false) {
     const g = this.g, hud = this.hud;
     if (this.screen === 'hof') { if (!this.busy) this.hof.onTile(x, y); return; }
     if (this.busy) return;
@@ -935,7 +1096,7 @@ export class App {
       else if (this.canInspect()) hud.tileInfo(x, y);
       return;
     }
-    if (!this.targets.some(([a, b]) => a === x && b === y)) { hud.toast('Tippe auf ein leuchtendes Feld.'); return; }
+    if (!this.targets.some(([a, b]) => a === x && b === y)) { this.wrongTile([x, y], 'Tippe auf ein leuchtendes Feld.'); return; }
     if (this.mode.kind === 'stars') {
       const sid = g.players[g.current].hand[this.mode.idx];
       const r = G.playAction(g, g.current, this.mode.idx, [x, y]);
@@ -953,8 +1114,10 @@ export class App {
     const cardName = kind === 'card' ? G.cardOf(g, g.current, this.mode.idx).name : null;
     const cardId = kind === 'card' ? g.players[g.current].hand[this.mode.idx] : null;
     this.pushUndo();
+    const me = g.players[g.current], stock = this.stocks(me), vp = G.scoreOf(g, g.current);
+    const cardEl = kind === 'card' && !dragged ? hud.root.querySelector('#hand .card.sel') : null;
     const r = G.build(g, g.current, this.mode, x, y);
-    if (!r.ok) { this.undo.pop(); hud.toast(r.msg); return; }
+    if (!r.ok) { this.undo.pop(); this.wrongTile([x, y], r.msg); return; }
     // Neue Landschaften und Funde sind aufgedeckt: das lässt sich nicht mehr zurücknehmen
     if (kind === 'settlement' || kind === 'clear') this.clearUndo();
     if (kind !== 'land') this.netLog({ t: 'build', kind, id: cardId, x, y, found: r.found ? { title: r.found.title } : undefined });
@@ -963,25 +1126,39 @@ export class App {
     this.mode = null;
     this.targets = [];
     if (kind === 'clear') { this.sfx.play('find'); this.showFind(r.found); return; }
-    this.sfx.play({ road: 'road', city: 'city', castle: 'castle', land: 'land' }[kind] || 'build');
     if (!g.scoutPick) this.placePendingLands(false);
-    if (cell.type === 'road') {
-      this.refresh();
-      const p = this.world.cellPos(x, y);
-      this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10);
-    } else {
-      this.refresh({ hide: k });
-      this.world.popCell(k, cell);
-    }
+    // Bezahlte Rohstoffe fliegen von den Landschaften zur Baustelle, eine Karte aus der Hand. Dann setzt sich das Gebäude.
+    const to = hud.tileSpot(x, y);
+    let wait = this.payFx(stock, me, to);
+    if (cardEl && !calm()) { const ms = this.settings.fast ? 180 : 270; hud.flyCard(cardEl, to, ms); wait = Math.max(wait, ms - 40); }
+    this.refresh({ hide: k });
+    this.placeFx(k, cell, { wait, sound: { road: 'road', city: 'city', castle: 'castle', land: 'land' }[kind] || 'build', cheer: G.scoreOf(g, g.current) > vp });
+    // Neuer Siegpunkt: Eine Krone fliegt nach oben links
+    if (G.scoreOf(g, g.current) > vp) hud.fly(ic('krone'), to, hud.spot(hud.$('vpicon')), { delay: wait + 260, ms: 520, arc: 30, size: 1.3, done: () => { bump(hud.$('vpicon')); bump(hud.$('vptext')); this.sfx.play('collect', { step: 5 }); } });
     if (kind === 'settlement' && g.scoutPick) {
       hud.toast('Neue Siedlung! Dein Kundschafter zeigt dir die Landschaften.');
-      setTimeout(() => hud.scoutModal(), 450);
+      setTimeout(() => { if (this.g === g && g.scoutPick) hud.scoutModal(); }, wait + 480);
     } else if (kind === 'settlement') hud.toast(g.pendingLand.length ? 'Neue Siedlung! Lege jetzt die neuen Landschaften daneben.' : 'Neue Siedlung! (Es gibt keine neuen Landschaften mehr.)');
     if (kind === 'city') hud.toast('Aus der Siedlung wird eine Stadt!');
     if (kind === 'castle') { hud.toast('Aus der Stadt wird eine Burg!'); hud.flash('rgba(200,160,255,0.35)'); }
     this.announceTitles();
     if (kind === 'card') hud.toast(`${cardName} ist gebaut.`);
     this.checkWinner();
+  }
+
+  // Wie viel auf jeder Landschaft liegt (um nach dem Bauen zu sehen, woher bezahlt wurde)
+  stocks(p) { return Object.entries(p.grid).filter(([, c]) => c.type === 'land').map(([k, c]) => [k, c.stock]); }
+  // Rohstoffe fliegen zur Baustelle. Gibt zurück, wie lange (ms) das dauert.
+  payFx(before, p, to) {
+    if (calm() || this.viewIdx !== this.g.current) return 0;
+    const paid = before.filter(([k, n]) => p.grid[k] && p.grid[k].stock < n), ms = this.settings.fast ? 170 : 250, gap = 30;
+    paid.slice(0, 8).forEach(([k], i) => this.hud.fly(ic(p.grid[k].res), this.hud.tileSpot(...k.split(',').map(Number)), to, { ms, delay: i * gap, arc: 10, done: () => this.sfx.play('tick', { step: i }) }));
+    return paid.length ? ms + (Math.min(8, paid.length) - 1) * gap - 30 : 0;
+  }
+  // Neues Feld erscheint: Straße mit Staub, alles andere fällt ein kleines Stück und federt. Der Klang kommt bei der Landung.
+  placeFx(k, cell, { wait = 0, sound, cheer = false } = {}) {
+    this.world.popCell(k, cell, { wait, cheer });
+    if (sound) this.sfx.play(sound, { delay: (wait + 95) / 1000 });
   }
 
   // Wachsendes Tal: Was lag im gerodeten Gebiet?
@@ -1154,12 +1331,11 @@ export class App {
       const gap = this.settings.fast ? 260 : 450;
       steps.forEach((e, k) => setTimeout(() => {
         const key = G.key(e.x, e.y), c = g.players[i].grid[key];
-        if (k) this.refresh({ hide: c && c.type !== 'road' ? key : null });
+        if (k) this.refresh({ hide: c ? key : null });
         const p = this.world.cellPos(e.x, e.y);
         if (!c) return;
         if (e.kind === 'clear') { this.world.sparkle(e.x, e.y); this.world.dust(p.x + 12, p.y + 14, '#6a9a3a', 12); this.sfx.play('find'); }
-        else if (c.type === 'road') { this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10); this.sfx.play('road'); }
-        else { this.world.popCell(key, c); this.sfx.play(c.type === 'land' ? 'land' : c.type === 'city' ? 'city' : 'build'); }
+        else this.placeFx(key, c, { sound: ['road', 'land', 'city', 'castle'].includes(c.type) ? c.type : 'build' });
       }, k * gap));
       setTimeout(() => {
         hud.thinking(null);
@@ -1260,6 +1436,8 @@ export class App {
       const p = this.toScreen(this.world.cellPos(o.x, o.y));
       this.hud.float(p.x + C * p.z / 2, p.y - 6, `+${o.gained} ${ic(o.res)}`, k * 180);
       setTimeout(() => this.world.sparkle(o.x, o.y), k * 180);
+      const from = { x: p.x + C * p.z / 2, y: p.y + C * p.z / 2 }, to = this.hud.spot(this.hud.root.querySelector(`#resbar [data-res="${o.res}"] img`));
+      for (let i = 0; i < Math.min(3, o.gained); i++) this.hud.fly(ic(o.res), from, to, { delay: 420 + k * 180 + i * 70, ms: 480, arc: 26, done: () => this.hud.arrive(o.res, k + i) });
     });
     this.refresh();
   }
@@ -1412,7 +1590,7 @@ export class App {
     const grid = g2.players[vi].grid, added = Object.keys(grid).filter(k => !before.has(k));
     const pop = added.find(k => grid[k].type !== 'road' && grid[k].type !== 'land');
     this.refresh(pop ? { hide: pop } : {});
-    if (pop) { this.world.popCell(pop, grid[pop]); this.sfx.play('build'); }
+    if (pop) this.placeFx(pop, grid[pop], { sound: 'build' });
     added.filter(k => grid[k].type === 'road').forEach(k => { const [x, y] = k.split(',').map(Number), p = this.world.cellPos(x, y); this.world.dust(p.x + 12, p.y + 14, '#f4e0b0', 10); });
     if (hud.tileAt) hud.hideTileInfo();
     this.netSettle();

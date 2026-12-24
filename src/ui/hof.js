@@ -1,6 +1,7 @@
 // Der Fürstenhof: Bildschirm und Bedienung (Regeln in src/logic/hof.js, Daten in src/data/hof.js).
 // Die Welt wird wie im übrigen Spiel gezeichnet (src/render/world.js), die Oberfläche liegt in #hofui.
 // Die Zeit läuft nur, solange gespielt wird und kein Fenster offen ist (Tage mit fester Länge, siehe INCREMENTAL.md).
+import { morph, morphNumbers, move, calm, OUT } from './feel.js';
 import * as H from '../logic/hof.js';
 import {
   SHOP, PRICE, TABS, TECH_BRANCHES, TECH_TREE, techCost, techBefore, TALENT_NAME, TALENT_TEMPO, XP_STEPS, RES, ALL, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, GOALS, shopItem, DAY_MIN, WORK_FROM, WORK_TO,
@@ -136,7 +137,7 @@ export class HofScreen {
       this.placing = null; this.pick = null; this.sel = null; this.open = null; this.ending = false; this.known = null;
       app.world.theme = 'free';
       app.world.setShift(0, 0);
-      app.world.setSeason(H.seasonOf(h.day));
+      app.world.setSeason(H.seasonOf(h.day), true);
       app.world.setBig(false);
       app.world.setTal(null);
       app.world.resize(app.w, app.h);
@@ -169,9 +170,8 @@ export class HofScreen {
     this.placing = null; this.pick = null; this.sel = null; this.open = null; this.ending = false;
     this.hud.root.classList.remove('inhof');
     document.getElementById('hofui')?.remove();
-    this.world.setDay(null);
-    this.world.setSeason(-1);
-    this.world.setGrid({}, {});
+    this.world.day = null;
+    this.world.setSeason(-1, true); // das Startbild malt die Welt gleich neu (app.placeWorld)
   }
   mount() {
     document.getElementById('hofui')?.remove();
@@ -180,7 +180,7 @@ export class HofScreen {
     el.innerHTML = ui();
     this.hud.root.insertBefore(el, document.getElementById('dialog'));
     this.$ = id => document.getElementById(id);
-    this.barHtml = null; this.panelHtml = null; this.clockKey = null;
+    this.clockKey = null; this.panelAt = 0; this.panelOf = null;
     this.$('hofbtns').innerHTML = plankBtn('hofking', 60, 26, 'wood', `${medal('krone')}<span>König</span>`, 54, 'big')
       + plankBtn('hofpeople', 60, 26, 'wood', `${medal('leute')}<span>Leute</span>`, 48, 'big')
       + plankBtn('hofmarket', 64, 26, 'wood', `${medal('karren')}<span>Markt</span>`, 42, 'big')
@@ -353,6 +353,7 @@ export class HofScreen {
     if (!list.length) return;
     for (const b of list) {
       const p = this.app.toScreen(this.world.cellPos(b.x, b.y));
+      if (p.x < -C * p.z || p.y < -C * p.z || p.x > this.app.w || p.y > this.app.h) continue; // nicht im Bild
       this.hud.float(p.x + C * p.z / 2, p.y, `+${b.n}${ic(b.res)}`);
     }
     // Klang höchstens alle 2 Sekunden (bei vielen Feldern sonst zu unruhig)
@@ -492,15 +493,22 @@ export class HofScreen {
     const h = this.h, grid = {};
     for (const [k, c] of Object.entries(h.grid)) {
       const stock = H.workersAt(h, k).length;
-      grid[k] = c.type === 'land' ? { type: 'land', res: c.res, stock } : c.type === 'building' ? { type: 'building', id: c.id, lvl: c.lvl, ...(H.isShop(c) ? { stock } : {}) } : { type: c.type };
+      grid[k] = { ...this.cellArt(c), ...(c.type === 'land' || (c.type === 'building' && H.isShop(c)) ? { stock } : {}) };
     }
     const targets = this.placing ? H.targets(h, this.placing) : this.pick ? this.pickTargets().map(H.unkey) : h.lesson === 'go' && !this.sel && h.grid[h.lessonAt] ? [H.unkey(h.lessonAt)] : [];
     this.world.setGrid(grid, { targets });
     this.updateBar();
     this.updateGoal();
     this.updatePlace();
-    if (this.sel) this.showPanel(); else this.$('hofpanel').classList.add('hidden');
+    if (this.sel) this.showPanel(); else { this.$('hofpanel').classList.add('hidden'); this.panelOf = null; }
     this.app.queueSave?.();
+  }
+  // Ein Feld so, wie die Welt es zeichnet
+  cellArt(c) { return c.type === 'land' ? { type: 'land', res: c.res } : c.type === 'building' ? { type: 'building', id: c.id, lvl: c.lvl } : { type: c.type }; }
+  // Vorschau unter dem Finger beim Platzieren
+  ghostCell() {
+    const it = this.placing;
+    return !it ? null : it.kind === 'land' ? { type: 'land', res: it.res } : it.kind === 'building' ? { type: 'building', id: it.card, lvl: 1 } : { type: it.kind };
   }
   // Uhr, Kalender und Licht in der Welt
   updateDay() {
@@ -597,31 +605,31 @@ export class HofScreen {
       const eat = meal.use[k], lack = short && k === 'getreide';
       const tip = `${got[k] ? `<i>+${num(got[k])}</i>` : ''}${eat || lack ? `<i class="${lack ? 'bad' : 'eat'}">−${lack ? H.eatNeed(h) : eat}</i>` : ''}`;
       const f = Math.min(1, h.res[k] / cap), lvl = f >= 1 ? 'full' : f >= 0.8 ? 'high' : f >= 0.5 ? 'mid' : 'low';
-      return `<span class="slot ${cls} ${h.res[k] >= cap ? 'hfull' : ''} ${lack ? 'miss' : ''}" title="${RES_NAME[k]}">${ic(k)}<b>${num(h.res[k])}</b>${tip}<span class="fill ${lvl}"><u style="width:${Math.round(f * 100)}%"></u></span></span>`;
+      return `<span class="slot ${cls} ${h.res[k] >= cap ? 'hfull' : ''} ${lack ? 'miss' : ''}" data-key="${k}" data-res="${k}" title="${RES_NAME[k]}">${ic(k)}<b>${num(h.res[k])}</b>${tip}<span class="fill ${lvl}"><u style="width:${Math.round(f * 100)}%"></u></span></span>`;
     };
-    const html = `<span class="slot tal">${ic('taler')}<b>${num(h.taler)}</b></span>
+    const html = `<span class="slot tal" data-res="taler">${ic('taler')}<b>${num(h.taler)}</b></span>
       <span class="slot ${hungry ? 'miss' : ''}" title="Freie Einwohner / alle Einwohner">${ic(hungry ? 'hunger' : 'leute')}<b>${free}/${H.population(h)}</b></span>
       ${deeds}
       ${h.wissen || H.level(h, 'schreibstube') ? `<span class="slot" title="Wissen">${ic('buch')}<b>${num(h.wissen || 0)}</b></span>` : ''}
       <span class="sep"></span>
       ${raw.map(k => slot(k, '')).join('')}${goods.map(k => slot(k, 'ware')).join('')}
       <span class="cap">Lager: ${num(cap)} je Ware</span>`;
-    if (html !== this.barHtml) { this.barHtml = html; this.$('hofbar').innerHTML = html; }
+    morphNumbers(this.$('hofbar'), html);
   }
   updateGoal() {
     const h = this.h, g = H.currentGoal(h), el = this.$('hofgoal'), ev = this.$('hofevent'), e = h.event, busy = !!this.placing || !!this.pick;
     ev.classList.toggle('hidden', !e || busy);
-    if (e) ev.innerHTML = `${ic(EVENT_ICON[e.type])}<span>${EVENTS[e.type].name}</span>`;
+    if (e) morph(ev, `${ic(EVENT_ICON[e.type])}<span>${EVENTS[e.type].name}</span>`);
     ev.classList.toggle('bad', !!e && !EVENTS[e.type].good);
     // Sind alle Ziele geschafft, steht hier der Wunsch oder der nächste Auftrag des Königs
     const w = h.wish, open = H.rankOf(h).orders.find(o => !H.orderState(h, o).done);
     el.classList.toggle('hidden', busy || (!g && !w && !open));
-    if (h.lesson === 'go') el.innerHTML = `<span class="gl">Lernpartie</span><span>Tippe auf das leuchtende Feld „${placeName(h, h.lessonAt)}“ und dann auf „Träger einsetzen“.</span>`;
+    if (h.lesson === 'go') morph(el, `<span class="gl">Lernpartie</span><span>Tippe auf das leuchtende Feld „${placeName(h, h.lessonAt)}“ und dann auf „Träger einsetzen“.</span>`);
     else if (!g) {
       const d = w ? w.by - h.day : 0;
-      el.innerHTML = w ? `<span class="gl">Wunsch des Königs, ${d ? `noch ${plural(d, 'Tag', 'Tage')}` : 'nur noch heute'}</span><span class="rw">${things(H.wishLeft(h))}<b>für ${num(w.pay)}</b>${ic('taler')}</span>`
-        : open ? `<span class="gl">Auftrag als ${H.rankOf(h).name}</span><span>${open.text}</span>` : '';
-    } else el.innerHTML = `<span class="gl">Ziel ${this.h.goal + 1} von ${GOALS.length}</span><span>${g.text}</span><span class="rw">${ic('taler')}${g.reward}</span>`;
+      morph(el, w ? `<span class="gl">Wunsch des Königs, ${d ? `noch ${plural(d, 'Tag', 'Tage')}` : 'nur noch heute'}</span><span class="rw">${things(H.wishLeft(h))}<b>für ${num(w.pay)}</b>${ic('taler')}</span>`
+        : open ? `<span class="gl">Auftrag als ${H.rankOf(h).name}</span><span>${open.text}</span>` : '');
+    } else morph(el, `<span class="gl">Ziel ${this.h.goal + 1} von ${GOALS.length}</span><span>${g.text}</span><span class="rw">${ic('taler')}${g.reward}</span>`);
   }
   updatePlace() {
     const el = this.$('hofplace'), it = this.placing, p = this.pick;
@@ -673,7 +681,7 @@ export class HofScreen {
   }
   pickPlace(k) {
     const p = this.pick, h = this.h;
-    if (k !== 'store' && !this.pickTargets().includes(k)) { this.hud.toast('Tippe auf einen leuchtenden Ort.'); return; }
+    if (k !== 'store' && !this.pickTargets().includes(k)) { this.app.wrongTile(H.unkey(k), 'Tippe auf einen leuchtenden Ort.'); return; }
     k = H.asStore(h, k);
     if (!p.at) {
       // Gibt es nur ein mögliches Ziel (den Vorrat), braucht es keine zweite Frage
@@ -845,14 +853,14 @@ export class HofScreen {
     if (this.pick) { this.pickPlace(k); return; }
     if (this.placing) {
       const it = this.placing;
-      if (!H.canPlace(h, it, x, y)) { this.hud.toast('Tippe auf einen leuchtenden Platz.'); return; }
+      if (!H.canPlace(h, it, x, y)) { this.app.wrongTile([x, y], 'Tippe auf einen leuchtenden Platz.'); return; }
       const err = H.buy(h, it.id, x, y);
       if (err) { this.app.sfx.play('nope'); this.hud.toast(err); return; }
-      this.app.sfx.play(it.kind === 'road' ? 'road' : it.kind === 'land' ? 'land' : 'build');
       this.placing = null;
-      this.world.setGrid(this.world.grid, { hide: k });
-      this.refresh();
-      this.world.popCell(k, this.world.grid[k]);
+      // Die Taler fliegen aus der Kasse zur Baustelle, dann setzt sich das Neue
+      const hud = this.hud, from = hud.spot(hud.root.querySelector('#hofbar .tal img')), wait = calm() || !from ? 0 : 330;
+      if (wait) for (let i = 0; i < 4; i++) hud.fly(ic('taler'), from, hud.tileSpot(x, y), { delay: i * 35, ms: 260, arc: 20, done: () => this.app.sfx.play('tick', { step: i }) });
+      this.app.placeFx(k, this.cellArt(h.grid[k]), { wait, sound: it.kind === 'road' ? 'road' : it.kind === 'land' ? 'land' : 'build', cheer: it.kind === 'settlement' });
       this.sel = [x, y];
       this.refresh();
       return;
@@ -942,7 +950,9 @@ export class HofScreen {
       body = `<div class="pl small">Auf Straßen kommen Träger doppelt so schnell voran. Neue Siedlungen brauchen eine Straße daneben.</div>${gone}`;
     }
     const html = `<div class="phead ${cls}">${title}<button data-act="hofunsel">×</button></div><div class="pbody">${body}</div>`;
-    if (html !== this.panelHtml || el.classList.contains('hidden')) { this.panelHtml = html; el.innerHTML = html; }
+    morph(el, html);
+    const fresh = el.classList.contains('hidden') || this.panelOf !== H.key(x, y);
+    this.panelOf = H.key(x, y);
     // Neben das Feld setzen (rechts, wenn Platz ist, sonst links)
     const p = this.app.toScreen(this.world.cellPos(x, y)), s = C * p.z;
     const W = 108, aw = this.app.w, ah = this.app.h;
@@ -952,6 +962,7 @@ export class HofScreen {
     el.style.left = `${Math.max(4, left)}px`;
     el.style.top = `${top}px`;
     el.classList.remove('hidden');
+    if (fresh) move(el, [{ opacity: 0, scale: 0.94, translate: `${left > p.x ? -5 : 5}px 0` }, { opacity: 1, scale: 1, translate: '0 0' }], 170, OUT);
   }
 
   // ---------- Fenster ----------
@@ -1434,13 +1445,9 @@ export class HofScreen {
       case 'hofup': {
         const err = H.upgrade(h, ...this.sel);
         if (err) { app.sfx.play('nope'); hud.toast(err); } else {
-          app.sfx.play('city');
-          // Das neue Bild springt auf
+          // Das neue Bild setzt sich mit goldenen Funken
           const k = H.key(...this.sel);
-          this.refresh();
-          this.world.setGrid(this.world.grid, { hide: k });
-          this.world.popCell(k, this.world.grid[k]);
-          this.world.sparkle(...this.sel);
+          this.app.placeFx(k, this.cellArt(h.grid[k]), { sound: 'city', cheer: true });
         }
         this.refresh();
         break;

@@ -19,6 +19,10 @@ html { font-synthesis: none; font-feature-settings: 'lnum'; -webkit-font-smoothi
 #viewtab.frame { border-radius: var(--r) 0 0 var(--r); }
 #ui .card .ctext { border-radius: 1px; }
 
+/* Rundung der Holzbretter (--pr) und Karten (--cr): passt zu den gezeichneten Ecken, damit der Schatten stimmt */
+:root { --pr: 2px; --cr: 2px; }
+[data-look='2'] { --pr: 5px; --cr: 4px; }
+
 /* 1: Sonnental */
 [data-look='1'] #ui .d-c .ctext { box-shadow: 0 0 0 1px var(--line); }
 

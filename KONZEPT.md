@@ -293,7 +293,7 @@ Ziel: Das Spiel ist spielbar, Schönheit kommt danach.
 
 **Info-Fenster:** Antippen eines gebauten Felds (mit der Maus: darüberfahren) zeigt die Karte mit allen Werten und einer Erklärung. Dazu passende Felder leuchten (z. B. die Wälder, die ein Sägewerk verdoppelt). Landschaften zeigen Vorrat, Verdoppler und Schutz, Orte die freien Ausbauplätze.
 
-**Zoomen:** Das Spielfeld lässt sich bis zu 3-fach vergrößern: auf dem iPad mit zwei Fingern auseinanderziehen, am Computer mit dem Mausrad. Vergrößert verschiebt man es mit einem Finger (oder der Maus). Der runde Lupen-Knopf oben rechts (nur sichtbar, wenn vergrößert) zeigt wieder das ganze Spielfeld. Antippen von Feldern funktioniert auch vergrößert.
+**Zoomen:** Das Spielfeld lässt sich bis zu 3-fach vergrößern: auf dem iPad mit zwei Fingern auseinanderziehen oder doppelt auf die freie Wiese tippen, am Computer mit dem Mausrad. Vergrößert verschiebt man es mit einem Finger (oder der Maus), mit Schwung gleitet es kurz nach (siehe 12r). Der runde Lupen-Knopf oben rechts (nur sichtbar, wenn vergrößert) zeigt wieder das ganze Spielfeld. Antippen von Feldern funktioniert auch vergrößert.
 
 **Testmodus** (Einstellungen → Spielgefühl → „Testmodus: unendlich Rohstoffe“): Alle Landschaften beider Spieler sind immer voll (3), auch direkt nach dem Bezahlen. So lässt sich alles schnell ausprobieren. Im Spiel steht dann oben ein rotes Schild „Testmodus“. Nur zum Testen, nicht für echte Partien.
 
@@ -547,6 +547,37 @@ Der Nutzer wollte die Grafik des ganzen Spiels sauberer und schöner, in drei Va
 - Im Winter ist das Abendlicht rosa statt orange (sonst sieht Schnee wie Sand aus).
 
 **Technik:** `src/pixel/look.js` beschreibt die drei Looks (Farben der Welt, Farbstimmung, Schatten, Farben der Oberfläche). Alles, was mit `px()` gezeichnet wird, geht durch `tone()` und passt sich so von selbst an. `src/ui/theme.js` schaltet um und setzt die Farben als CSS-Variablen, `src/looks.css` enthält Schrift und Formen je Look. Bilder werden je Look gemerkt (`lookCache()`), und `redrawArt()` tauscht beim Umschalten alle Bilder auf dem Bildschirm aus. Das App-Symbol ist in allen Looks gleich.
+
+## 12r. Spielgefühl und Tempo (Dezember 2026)
+
+Der Nutzer wollte, dass sich das Spiel schöner anfühlt und flüssiger läuft. An den Regeln hat sich nichts geändert.
+
+**Spielgefühl:**
+- **Bauen:** Die bezahlten Rohstoffe fliegen von den Landschaften zur Baustelle, eine Karte fliegt aus der Hand auf ihr Feld. Dann fällt das Gebäude ein kleines Stück, staubt und federt nach. Der Klang kommt genau bei der Landung. Bringt der Bau einen Siegpunkt, fliegt eine Krone zur Anzeige.
+- **Ziehen:** Karten und Bauknöpfe lassen sich direkt aufs Feld ziehen. Über einem Bauplatz sieht man schon, wie es aussehen wird. Lässt man daneben los, geht alles zurück. Antippen funktioniert wie bisher.
+- **Antippen:** Knöpfe und Felder reagieren sofort beim Berühren. Bauplätze erscheinen als kleine Welle. Ein falsches Feld wackelt kurz und sagt, warum es nicht geht. Fehlt ein Rohstoff, wackelt genau dieser in der Leiste.
+- **Karten:** Neue Karten fliegen aus der Auslage auf die Hand, die anderen rücken zur Seite.
+- **Ernte:** Die Rohstoffe fliegen in die Leiste oben, jede Zahl zählt hoch.
+- **Kamera:** Verschieben hat Schwung, die Lupe fährt weich zurück, ein Doppeltipp auf die Wiese vergrößert. Nach dem Zoomen rastet das Bild auf einer Stufe ein, bei der alle Pixel gleich groß sind.
+- **Klänge:** neue Klänge für Aufnehmen, Ablegen und Einsammeln, leicht wechselnde Tonhöhen gegen Eintönigkeit.
+- Wer im iPad „Bewegung reduzieren“ eingeschaltet hat, bekommt das Spiel ohne Flüge und Hüpfen.
+
+**Tempo** (gemessen im Testbrowser mit künstlich 4-fach gebremstem Prozessor, nicht auf einem echten iPad):
+
+| | vorher | nachher |
+|---|---|---|
+| Spiel starten | rund 1950 ms | rund 1250 ms |
+| Straße bauen, bis das Bild fertig ist | 46 bis 53 ms | 24 bis 31 ms |
+| Stadt bauen, bis das Bild fertig ist | 50 bis 74 ms | 30 bis 34 ms |
+| Bauknopf antippen | 26 bis 51 ms | 16 bis 25 ms |
+| Einstellungen zum ersten Mal öffnen (ungebremst) | 133 bis 202 ms | 13 bis 14 ms |
+
+Im Fürstenhof ist der Gewinn kleiner: rund 10 % weniger Rechenzeit im laufenden Betrieb, die Fenster dort öffnen gleich schnell wie vorher.
+
+- Nach einer Änderung wird nur noch das betroffene Stück der Welt neu gemalt.
+- Die Oberfläche wird angepasst statt jedes Mal neu aufgebaut (`morph` in `src/ui/feel.js`).
+- Bewegt sich nichts außer Wasser und Blättern, reichen halb so viele Bilder pro Sekunde. Das spart Akku.
+- Bilder, die bald gebraucht werden (Wolken, Vorschaubilder, Karten), entstehen in ruhigen Momenten (`src/ui/warm.js`). So hakt das erste Öffnen der Fenster kaum noch. Die Kartenübersicht braucht beim allerersten Mal weiter etwas länger.
 
 ## 13. Offene Fragen (für die nächste Runde)
 
