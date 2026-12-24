@@ -1,7 +1,7 @@
 /* Crownlet: die Oberfläche. Alle Maße in logischen Pixeln (werden hochskaliert).
    Farben und Schatten sind Variablen, die der gewählte Look setzt (src/pixel/look.js, css), Formen je Look in looks.css. */
 html, body {
-  margin: 0; height: 100%; overflow: hidden; background: var(--bg);
+  margin: 0; height: 100%; overflow: hidden; background: var(--bg, #2a1c30);
   font-family: var(--font), sans-serif; color: var(--ink);
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   touch-action: manipulation; overscroll-behavior: none;

@@ -468,6 +468,36 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 
 ---
 
+## 15. Durchgesehen: Vorschläge zur Verbesserung (Dezember 2026, noch nichts entschieden und nichts gebaut)
+
+Grundlage: vier simulierte Spiele über je 3 Jahre (gleicher Computer-Spieler, verschiedener Zufall) und ein Durchgang durch alle Fenster. Ein Mensch spielt anders als der Computer, die Richtung sollte aber stimmen.
+
+**Was gut funktioniert:** Der Einstieg mit den Zielen, die Warenketten bis zum fertigen Produkt (Kleider, Möbel, Schmuck), Essen und Werkzeug als Tempo, gemischte Einnahmen (keine Ware bringt mehr als ein Fünftel).
+
+| Beobachtung | Zahlen |
+|---|---|
+| Flaute im ersten Jahr | Von Tag 15 bis 17 an bleibt es bis Tag 29 bei 10 Einwohnern, in allen vier Spielen |
+| Erster Rang dauert zu lange | Graf erst an Tag 19 bis 21, gedacht war etwa Tag 7 (Abschnitt 12) |
+| Im Winter fehlt Arbeit | Ab dem zweiten Jahr hat im Winter etwa die Hälfte der Leute nichts zu tun |
+| Der Platz ist voll, Taler sind übrig | Nach dem zweiten Jahr sind 0 bis 1 Felder frei. In den letzten zwei Wochen von Jahr 3 wird an 9 bis 12 von 14 Tagen nichts gekauft, 10.000 bis 46.000 Taler liegen herum |
+| Der Fähigkeitenbaum endet früh | Alles freigeschaltet an Tag 27 oder 28. Es sind drei gerade Ketten ohne Wahl. Danach ist Wissen (und damit die Schreibstube) wertlos |
+| Mithelfen verliert seinen Wert | In der ersten Woche etwa die Hälfte der Einnahmen, im dritten Jahr 2 bis 5 % |
+| Rohes Erz ist zu gut | Stufe 1, alles direkt nebeneinander: Erz 62 Taler je Einwohner und Tag, Kleider 51, Geschirr 37 (roher Lehm 41), Möbel 31 |
+
+**Fehler:**
+- Ist der Vorrat voll, steht am Feld „Es fehlt ein Träger“, auch wenn schon einer da ist (`problems()` in `src/logic/hof.js` prüft zuerst den Stapel).
+- Einwohner sammeln Erfahrung für Sterne, auch wenn sie nur warten oder das Feld ruht (`tick()`).
+
+**Vorschläge, in dieser Reihenfolge:**
+1. **Kleines Paket:** beide Fehler beheben, Winterarbeit für ruhende Felder (Acker: Körbe flechten, Weide: Wolle spinnen), der erste Rang früher, dritte Siedlung günstiger, auch im Winter etwas Zuzug, Geschirr etwas teurer und Erz etwas billiger, ein Knopf zum Vorspulen (der Tag läuft dreimal so schnell, wird aber ganz erlebt). Probiert: Nur günstigere Siedlungen und 1 Zuzug je Winternacht reichen allein nicht (Tag 28: 10 bis 15 statt 10 Einwohner).
+2. **Feste und Kalender:** am 7. Tag jeder Jahreszeit ein Fest (Frühlingsmarkt, Ritterturnier, Erntefest, Wintermarkt), auf das man hinarbeitet. Dazu Mithelfen, das mitwächst: 3 Sterne spornen das Feld für den Rest des Tages an.
+3. **Roden:** Waldstücke rundherum für Taler und Werkzeug freiräumen, mit Funden. Bringt Platz und gibt den Talern einen Sinn.
+4. **Forschung mit echter Wahl:** Mit Wissen eine von zwei Verbesserungen wählen, zum Beispiel Vorratskeller oder Fruchtwechsel. Damit lohnt sich die Schreibstube dauerhaft.
+5. **Drache und Ritter:** wie in Abschnitt 7 beschrieben, als großes Ziel nach der Kathedrale.
+6. **Leute-Fenster bei vielen Einwohnern:** gleiche Orte zusammenfassen („Acker, 6 Felder, 14 Leute“) und Probleme mit dem echten Grund oben anzeigen.
+
+---
+
 ## Anhang: frühere Fassungen
 
 - **Fassung 1:** drei Entwürfe (Lebendiges Tal, Ahnenreihe, Fürstenhof als Klickspiel).

@@ -12,7 +12,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 ## Gestaltung (wichtig, vom Nutzer so gewünscht)
 - **Keine Emojis** in der Oberfläche. Alle Bilder sind **eigene Pixel-Art, im Code gezeichnet** (`src/pixel/`).
 - Stil: helles Fantasy-Königreich **von oben**, kleine Pixel mit dunklem Umriss, **Holz-Oberfläche** mit goldenen Akzenten. Neue Grafiken müssen dazu passen. Gib dir bei Grafik richtig Mühe.
-- Das Spiel hat **drei Looks** (Sonnental, Bilderbuch, Abendgold; KONZEPT.md 12q). Jede neue Grafik und jedes neue Fenster in allen drei Looks prüfen.
+- Das Spiel hat **drei Looks** (Sonnental, Bilderbuch, Abendgold; KONZEPT.md 12q). **Standard ist Abendgold** (vom Nutzer gewählt). Jede neue Grafik und jedes neue Fenster in allen drei Looks prüfen.
 - Alle Texte im Spiel auf Deutsch.
 
 ## Aufbau des Codes
