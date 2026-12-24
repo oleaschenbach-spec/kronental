@@ -220,16 +220,17 @@ Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlic
 | Brauhaus | 3 Getreide → 3 Bier | 3 | für das Wirtshaus und das Festessen |
 | Woll-Manufaktur | 4 Wolle → 2 Tuch | 6 | für die Schneiderei |
 | Schneiderei | 2 Tuch → 1 Kleider | 20 | teuer verkaufen |
-| Töpferei | 3 Lehm → 3 Geschirr | 3 | leichter Einstieg mit nur einem Schritt |
+| Töpferei | 3 Lehm → 3 Geschirr | 4 | leichter Einstieg mit nur einem Schritt |
 | Sägewerk | 4 Holz → 2 Bretter | 3 | für Tischlerei, Bauhof und viele Bauten |
-| Tischlerei | 2 Bretter → 1 Holzwerkzeug **oder** 1 Möbel (wählbar) | 8 / 12 | schneller arbeiten oder teuer verkaufen |
+| Tischlerei | 2 Bretter → 1 Holzwerkzeug **oder** 1 Möbel (wählbar) | 8 / 14 | schneller arbeiten oder teuer verkaufen |
 | Ziegel-Brennerei | 4 Lehm → 2 Ziegel | 5 | für Bauhof und viele Bauten |
-| Bauhof | 2 Bretter + 2 Ziegel → 2 Baustoffe | 10 | Städte und die Ausbaustufen 4 und 5 |
+| Bauhof | 2 Bretter + 2 Ziegel → 2 Baustoffe | 12 | Städte und die Ausbaustufen 4 und 5 |
 | Köhlerei | 4 Holz → 2 Holzkohle | 3 | für Schmiede und Goldschmiede |
-| Eisengießerei | 4 Erz → 2 Eisen | 8 | für die Schmiede |
+| Eisengießerei | 4 Erz → 2 Eisen | 7 | für die Schmiede |
 | Schmiede | 1 Eisen + 1 Holzkohle → 1 Eisenwerkzeug | 18 | schneller arbeiten |
 | Münzgießerei | 3 Gold → 15 Taler | direkt | Geld ohne Marktkarren |
-| Goldschmiede | 2 Gold + 1 Holzkohle → 1 Schmuck | 24 | teuerste Ware |
+| Goldschmiede | 2 Gold + 1 Holzkohle → 1 Schmuck | 24 | teuer verkaufen |
+| Käserei, Glashütte, Uhrmacher | siehe Abschnitt 4c | | |
 
 - Jede Ausbaustufe verarbeitet noch einmal so viel je Korb.
 - **Wirtshaus:** braucht keinen Arbeiter, nur jemanden, der Bier bringt. Je Stufe 2 Wohnplätze, und je 3 Bier am Abend zieht 1 Einwohner mehr zu (höchstens 1 je Stufe), auch im Winter.
@@ -260,6 +261,7 @@ Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlic
 | Getreide | **70 %** | Acker |
 | Brot | **100 %** | Getreidemühle und Bäckerei |
 | Festessen (Brot und Bier) | 110 % | dazu das Brauhaus |
+| Königsmahl (Brot, Käse und Bier) | 125 % | dazu die Käserei |
 
 - In der Liste legt man fest, **was zuerst gegessen wird**. Brot und Festessen kann man auch abschalten, um sie aufzuheben. Ist das Brot alle, gibt es automatisch Getreide.
 - Eine zweite Liste bestimmt, **wer zuerst drankommt**: Träger, Handwerker oder Feldarbeiter.
@@ -274,7 +276,7 @@ Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlic
 | Holzwerkzeug | +10 % | Tischlerei |
 | Eisenwerkzeug | +25 % | Schmiede |
 
-- Werkzeug wird nachts verteilt (gleiche Reihenfolge wie beim Essen), nutzt sich ab und hält 7 Arbeitstage, so hat die Schmiede immer zu tun.
+- Werkzeug wird nachts verteilt (gleiche Reihenfolge wie beim Essen), nutzt sich ab und hält 7 Arbeitstage (gutes Werkzeug bis zu 10, Abschnitt 4c), so hat die Schmiede immer zu tun.
 - Essen und Werkzeug werden **zusammengezählt**, nicht malgenommen. Getreide ohne Werkzeug sind 70 %, Brot mit Eisenwerkzeug 125 %.
 
 ### Gold
@@ -283,6 +285,60 @@ Den Goldfluss gibt es im Laden ab 700 verdienten Talern. Man wählt, wofür man 
 - **Münzgießerei:** sofort Taler.
 - **Goldschmiede:** Schmuck, dauert länger und bringt mehr.
 - **Königsstatue:** großer Bau aus Gold und Ziegeln, nur einmal. Alle arbeiten 5 % schneller, und jede Nacht zieht 1 Einwohner mehr zu.
+
+---
+
+## 4c. Weiterverarbeitung: Rezepte, Güte, Anbauten, Warenbuch
+
+*Wunsch des Nutzers („deutlich besser und komplexer“), gebaut im Dezember 2026. Spielstand Fassung 6.*
+
+**Grundsatz:** Am Anfang bleibt alles so einfach wie vorher. Die Tiefe kommt Stück für Stück mit den Ausbaustufen und dem Fähigkeitenbaum. Eine Werkstatt, an der man nichts einstellt, macht einfach ihr erstes Rezept weiter.
+
+### Neue Rezepte und drei neue Werkstätten
+
+| Werkstatt | ab Stufe | Rezept je Korb (Stufe 1 gerechnet) | Verkauf je Stück |
+|---|---|---|---|
+| Bäckerei | 2 | 2 Mehl + 2 Milch → 2 Kuchen | 9 |
+| Töpferei | 2 | 2 Geschirr + 1 Holzkohle → 2 Feines Geschirr | 11 |
+| Tischlerei | 2 | 2 Bretter + 1 Eisen → 2 Fässer | 11 |
+| Tischlerei | 3 | 3 Bretter + 1 Eisen → 1 Truhe | 36 |
+| Brauhaus | 3 | 3 Getreide + 1 Fass → 3 Fassbier | 10 |
+| Woll-Manufaktur | 3 | 2 Tuch + 2 Wolle → 1 Teppich | 30 |
+| Schneiderei | 3 | 3 Tuch + 2 Gold → 1 Prachtkleid | 52 |
+| Schmiede | 2 | 2 Eisen + 1 Holzkohle → 2 Zahnräder | 14 |
+| Schmiede | 3 | 3 Eisen + 2 Holzkohle + 1 Tuch → 1 Rüstung | 66 |
+| Goldschmiede | 3 | 2 Gold + 2 Edelsteine + 1 Holzkohle → 1 Diadem | 54 |
+| **Käserei** (neu) | 1 | 4 Milch → 2 Käse | 7 |
+| **Glashütte** (neu) | 1 | 3 Sand + 1 Holzkohle → 2 Glas | 9 |
+| Glashütte | 2 | 2 Glas + 1 Brett → 1 Fenster | 34 |
+| **Uhrmacher** (neu) | 1 | 2 Zahnräder + 1 Glas + 1 Gold + 1 Brett → 1 Standuhr | 96 |
+
+**Zweite Ernte:** Weiden geben wahlweise Wolle oder **Milch** (mit der Käserei), Hügelland Lehm oder **Sand** (mit der Glashütte), Gebirge Erz oder **Edelsteine** (mit der Goldschmiede, halb so viel im Korb). Umgeschaltet wird am Feld. Das Bild des Feldes und das Minispiel beim Mithelfen ändern sich mit.
+
+**Wozu das alles?** Käse für das Königsmahl, Zahnräder für die Anbauten, Fenster für die Ausbaustufe 5 und die Kathedrale, der Rest für Markt, Wünsche und die neuen Aufträge des Königs.
+
+### Werkstatt einstellen
+
+Werkstatt antippen, dann „Einstellen“:
+- **Produktionsliste:** Jedes Rezept lässt sich an- und ausschalten und nach oben schieben. Gemacht wird das erste, das an ist, gebraucht wird und für das die Zutaten da sind. Fehlt etwas, kommt so lange das nächste dran.
+- **Grenze:** „höchstens 10, 25, 50, 100 oder 200“ oder ohne Grenze. Liegt genug im Vorrat, macht die Werkstatt Pause, ganz ohne Warnzeichen, und geht später von selbst weiter.
+- **Anbau** ab Stufe 3, immer nur einer je Werkstatt, für 400 Taler und 5 Zahnräder (Wechseln kostet noch einmal so viel): **Schwungrad** (jeder Korb ein Viertel schneller), **Sparkammer** (ein Viertel weniger Zutaten), **Meisterstube** (+25 Güte). Man sieht ihn auch am Gebäude im Tal.
+
+### Güte
+
+Jede hergestellte Ware hat 0 bis 100 Punkte: Einfach, Gut (ab 25), Fein (ab 50), Meisterhaft (ab 80).
+- Punkte kommen aus dem **Können** der Handwerker (20 je Stern), der Güte der **Zutaten** (40 % davon gehen über), der **Meisterstube** (25) und ganz am Ende aus dem Geschenk zum Rang Reichsfürst (10).
+- Im Vorrat steht je Ware der Durchschnitt, es gibt also keine getrennten Stapel.
+- Wirkung: Der Markt zahlt bis zu 50 % mehr, der König auch, und Werkzeug hält bis zu 3 Tage länger.
+
+### Warenbuch
+
+Der Knopf „Waren“ (oder ein Tipp auf die Leiste oben) zeigt alle Waren in sechs Gruppen, mit Vorrat, gestern dazugekommen und verbraucht, Güte und einem Punkt: läuft, es fehlt etwas, machst du nicht. Ganz oben stehen bis zu drei Stellen, an denen es gerade hakt.
+Tippt man eine Ware an, sieht man ihre **ganze Kette** vom Rohstoff bis zum fertigen Stück, was 1 Stück insgesamt braucht, was das roh wert wäre, und den **Engpass** in einem Satz mit einem Knopf, der direkt dorthin führt. „Oben anzeigen“ heftet eine Ware an die Leiste. Dort stehen sonst nur noch die Rohstoffe und die wichtigsten Waren.
+
+**Ziele und Ränge dazu:** fünf neue Ziele (Zahnräder, Anbau, Glas, meisterhafte Ware, Standuhr), drei Aufträge als Erzherzog und der neue höchste Rang Reichsfürst (Abschnitt 6b).
+
+**Geprüft mit der Simulation** (acht verschiedene Zufälle, je 3 Jahre): Alle bestanden. Die ersten beiden Jahre laufen etwa so schnell wie vorher, im dritten Jahr bringen die langen Ketten deutlich mehr (zusammen 100.000 bis 197.000 Taler bis zum Ende). Alle Prüfungen zu den neuen Regeln stehen in `werkRules()` in `tools/hofsim.mjs`.
 
 ---
 
@@ -339,10 +395,11 @@ Die Tabellen in den Abschnitten 5, 6 und 7 sind die große Idee. Das hier ist de
 | Graf | 25 Einwohner, 2 Wünsche, 40 Brot und 20 Geschirr | 150 Taler, **Marktfrau Berta** (belädt abends den Karren), Marktplatz und Badhaus |
 | Markgraf | 1 Stadt, 45 Einwohner, 20 Kleider und 20 Möbel | 500 Taler, **Vogt Konrad** (verteilt jeden Morgen die Freien, im Winter weg von ruhenden Feldern), 4. Tat am Tag, Rathaus |
 | Herzog | Königsstatue, 7 Wünsche, 30 Eisenwerkzeug und 20 Schmuck | 1500 Taler, **Handkarren** (Träger nehmen 6 statt 4 Körbe) |
-| Großherzog | drei Bauabschnitte der **Kathedrale** (200 Ziegel, 200 Baustoffe, 60 Schmuck, 150 Bretter, 30.000 Taler) | 4000 Taler |
-| Erzherzog | höchster Rang | die Kathedrale zum Aufstellen |
+| Großherzog | drei Bauabschnitte der **Kathedrale** (200 Ziegel, 200 Baustoffe, 60 Schmuck, 20 Fenster, 30.000 Taler) | 4000 Taler |
+| Erzherzog | 20 Standuhren, 12 Diademe und 25 Prachtkleider, Festmahl (80 Feines Geschirr, 80 Kuchen, 60 Fassbier) | die Kathedrale zum Aufstellen |
+| Reichsfürst | höchster Rang | 20.000 Taler, **Meister aller Zünfte** (alles Hergestellte ist 10 Punkte besser) |
 
-In der Simulation: Graf um Tag 14, Markgraf um Tag 35, Herzog um Tag 35 bis 60, Großherzog um Tag 50 bis 90, Kathedrale im dritten oder vierten Jahr.
+In der Simulation: Graf um Tag 16 bis 20, Markgraf um Tag 35, Herzog um Tag 40, Großherzog um Tag 60 bis 85, Erzherzog ab Tag 70, Reichsfürst Ende des dritten Jahres oder später.
 
 **Wünsche:** Ab Tag 9 schickt der König immer wieder einen Wunsch: eine Ware, die im Tal wirklich hergestellt wird, 8 Tage Zeit, doppelter Preis. Verpasst man ihn, passiert nichts Schlimmes, und schon Geliefertes wird normal bezahlt.
 
@@ -468,7 +525,9 @@ Jede gewonnene Krone schaltet im eigenen Tal etwas frei (ein neues Gebäude, ein
 
 ---
 
-## 15. Durchgesehen: Vorschläge zur Verbesserung (Dezember 2026, noch nichts entschieden und nichts gebaut)
+## 15. Durchgesehen: Vorschläge zur Verbesserung (Dezember 2026)
+
+**Stand:** Danach hat sich der Nutzer eine tiefere Weiterverarbeitung gewünscht. Sie ist gebaut (Abschnitt 4c), und beide Fehler unten sind dabei behoben, Geschirr ist etwas teurer und die langen Ketten geben den Talern und der Schreibstube länger einen Sinn. Alles andere in der Liste ist noch offen.
 
 Grundlage: vier simulierte Spiele über je 3 Jahre (gleicher Computer-Spieler, verschiedener Zufall) und ein Durchgang durch alle Fenster. Ein Mensch spielt anders als der Computer, die Richtung sollte aber stimmen.
 
@@ -484,12 +543,12 @@ Grundlage: vier simulierte Spiele über je 3 Jahre (gleicher Computer-Spieler, v
 | Mithelfen verliert seinen Wert | In der ersten Woche etwa die Hälfte der Einnahmen, im dritten Jahr 2 bis 5 % |
 | Rohes Erz ist zu gut | Stufe 1, alles direkt nebeneinander: Erz 62 Taler je Einwohner und Tag, Kleider 51, Geschirr 37 (roher Lehm 41), Möbel 31 |
 
-**Fehler:**
+**Fehler (beide behoben):**
 - Ist der Vorrat voll, steht am Feld „Es fehlt ein Träger“, auch wenn schon einer da ist (`problems()` in `src/logic/hof.js` prüft zuerst den Stapel).
 - Einwohner sammeln Erfahrung für Sterne, auch wenn sie nur warten oder das Feld ruht (`tick()`).
 
 **Vorschläge, in dieser Reihenfolge:**
-1. **Kleines Paket:** beide Fehler beheben, Winterarbeit für ruhende Felder (Acker: Körbe flechten, Weide: Wolle spinnen), der erste Rang früher, dritte Siedlung günstiger, auch im Winter etwas Zuzug, Geschirr etwas teurer und Erz etwas billiger, ein Knopf zum Vorspulen (der Tag läuft dreimal so schnell, wird aber ganz erlebt). Probiert: Nur günstigere Siedlungen und 1 Zuzug je Winternacht reichen allein nicht (Tag 28: 10 bis 15 statt 10 Einwohner).
+1. **Kleines Paket:** ~~beide Fehler beheben~~, Winterarbeit für ruhende Felder (Acker: Körbe flechten, Weide: Wolle spinnen), der erste Rang früher, dritte Siedlung günstiger, auch im Winter etwas Zuzug, Geschirr etwas teurer und Erz etwas billiger, ein Knopf zum Vorspulen (der Tag läuft dreimal so schnell, wird aber ganz erlebt). Probiert: Nur günstigere Siedlungen und 1 Zuzug je Winternacht reichen allein nicht (Tag 28: 10 bis 15 statt 10 Einwohner).
 2. **Feste und Kalender:** am 7. Tag jeder Jahreszeit ein Fest (Frühlingsmarkt, Ritterturnier, Erntefest, Wintermarkt), auf das man hinarbeitet. Dazu Mithelfen, das mitwächst: 3 Sterne spornen das Feld für den Rest des Tages an.
 3. **Roden:** Waldstücke rundherum für Taler und Werkzeug freiräumen, mit Funden. Bringt Platz und gibt den Talern einen Sinn.
 4. **Forschung mit echter Wahl:** Mit Wissen eine von zwei Verbesserungen wählen, zum Beispiel Vorratskeller oder Fruchtwechsel. Damit lohnt sich die Schreibstube dauerhaft.

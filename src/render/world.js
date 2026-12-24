@@ -14,6 +14,7 @@ import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
 import * as XA from '../pixel/extra.js';
 import * as WK from '../pixel/werk.js';
 import { levelSprite, LEVEL_OWN } from '../pixel/stufen.js';
+import { altArt } from '../pixel/waren.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -117,6 +118,14 @@ const seasonal = (k, make) => (SEASON < 0 || SEASON === 1 ? cached(k, make) : ca
 export const BIG_W = 1008, BIG_H = 1008;
 // v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
 export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (kind === 'kathedrale' ? levelSprite(kind) : XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
+
+// Fürstenhof: Weide, Hügelland oder Gebirge mit ihrer zweiten Ernte (Milch, Sand, Edelsteine)
+export const altLand = (res, good) => cached(`land${res}_${good}`, () => {
+  const land = landSprite(1, res), [c, g] = cv(land.width, land.height);
+  g.drawImage(land, 0, 0);
+  g.drawImage(sprite(land.width, land.height, o => altArt(o, good)), 0, 0);
+  return c;
+});
 
 // Bilder für Bäume, Büsche, Felsen und Berge: 64 x 64, der Fußpunkt liegt bei (32, 58)
 function treeSprite(type, v) {
@@ -717,11 +726,12 @@ export class World {
   }
 
   // Bild für ein Feld. Landschaften kommen aus Entwurf 1 (lands.js); landArt kann sie ersetzen (Vergleichsseite).
-  artKey(c) { return c.lvl ? `lvl${c.id}_${c.lvl}_${S.artVersion(c.id)}` : `cell${kindOf(c)}_${S.artVersion(kindOf(c))}`; }
+  artKey(c) { return c.lvl ? `lvl${c.id}_${c.lvl}${c.add || ''}_${S.artVersion(c.id)}` : `cell${kindOf(c)}_${S.artVersion(kindOf(c))}`; }
   artFor(c) {
     // Fürstenhof: Gebäude wachsen mit ihrer Stufe (lvl)
-    if (c.lvl) return seasonal(this.artKey(c), () => levelSprite(c.id, c.lvl));
+    if (c.lvl) return seasonal(this.artKey(c), () => levelSprite(c.id, c.lvl, c.add));
     if (c.type !== 'land') { const k = kindOf(c), v = S.artVersion(k); return seasonal(this.artKey(c), () => cellArt(k, v)); }
+    if (c.alt) return seasonal(`land${c.res}_${c.alt}`, () => altLand(c.res, c.alt));
     return this.landArt ? this.landArt(c.res) : seasonal(`land${c.res}`, () => landSprite(1, c.res));
   }
 
@@ -745,7 +755,7 @@ export class World {
     this.pop = { k, sig: this.popSig(c), road: c.type === 'road', art: c.type === 'road' ? null : this.artFor(c), t0: performance.now() + wait, cheer, land: c.type === 'land' };
     this.ghost = null;
   }
-  popSig(c) { return c ? `${c.type}${c.id || c.res || ''}${c.lvl || ''}` : ''; }
+  popSig(c) { return c ? `${c.type}${c.id || c.res || ''}${c.lvl || ''}${c.add || ''}${c.alt || ''}` : ''; }
   dust(x, y, col, n = 10) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2, v = 0.75 + (i % 3) * 0.22;

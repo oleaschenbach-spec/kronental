@@ -145,8 +145,8 @@ const OWN = {
 };
 export const LEVEL_OWN = new Set(Object.keys(OWN));
 
-// Bild eines Gebäudes auf Stufe l (36 × 54 wie S.cellSprite)
-export function levelSprite(kind, l = 1) {
+// Bild eines Gebäudes auf Stufe l (36 × 54 wie S.cellSprite), add = Anbau der Werkstatt
+export function levelSprite(kind, l = 1, add = null) {
   const [c, g] = cv(S.CELL_W, S.CELL_H);
   // Boden: ab Stufe 2 Pflaster, ab Stufe 4 heller und größer
   if (kind === 'kathedrale' || (l >= 2 && kind !== 'koehlerei')) {
@@ -164,5 +164,6 @@ export function levelSprite(kind, l = 1) {
     else g.drawImage(WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, PLAIN.has(kind) ? 1 : S.artVersion(kind)), 0, 0);
   } finally { S.setHouseLevel(0); }
   if (l >= 2 && !OWN[kind]) g.drawImage(sprite(S.CELL_W, S.CELL_H, o => { flowers(o, X - 1, Y + 27, l >= 4 ? 9 : 7); if (l >= 3) lantern(o, X + 23, Y + 27); if (l >= 5) flowers(o, X + 12, Y + 27, 7); }), 0, 0);
+  if (add) g.drawImage(WK.addonSprite(add), 0, 0);
   return c;
 }
