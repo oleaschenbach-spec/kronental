@@ -50,6 +50,25 @@ const ICONS = {
   standuhr: [['...LBb...', '..LBBBb..', '.LBWWWBb.', '.BWWkWWb.', '.BWWkkWb.', '.LBWWWBb.', '..BdGdb..', '..BdGdb..', '.LBBYBBb.'], { ...WOOD, ...GOLD, W: '#fffaf0', k: '#20180f', b: '#6e4422' }],
   // Königsmahl: Käse und Bier auf einer Silberplatte, darüber die Krone
   mahl: [['G.G.G.WWW', 'YGGGg.WWW', 'YrGrg.aAo', '......aAo', '..yyy.aAo', 'yyYYYoaAo', 'YYhYYoaAo', 'ooooo....', 'SSSSSSSSs'], { ...GOLD, r: '#e8343a', y: '#fff2b0', Y: '#ffd85a', h: '#c0801a', o: '#d89a20', W: '#ffffff', a: '#f8d060', A: '#e0982a', S: '#e8ecf4', s: '#8e96a4' }],
+  // ---- Hofwaren und Meisterwerke ----
+  // rote Kutsche
+  kutsche: [['..LLLLL..', '.RRRRRRD.', '.RWcRWcD.', '.RccRccD.', 'LRRRRRRDL', '.DDDDDDD.', '.dbd.dbd.', 'dbGbdbGbd', '.dbd.dbd.'], { ...WOOD, G: '#f4c22a', R: '#e4523e', D: '#96281c', W: '#ffffff', c: '#a4e4fa' }],
+  // gedeckte Tafel mit Leuchter und Kelchen
+  tafel: [['..o.o.o..', '..G.G.G..', 'Y.GGGGG.Y', 'g...G...g', 'WWWWWWWWW', 'WrWWrWWrw', 'wWwwWwwWw', 'dww...wwd', 'd.......d'], { ...GOLD, o: '#ff9a30', W: '#ffffff', w: '#d8d0dc', r: '#d8263e', d: '#6e4422' }],
+  // Ritterhelm mit rotem Federbusch
+  ritter: [['...rRRR..', '..rRRRRR.', '..WSSSRR.', '.WSSSSsRD', '.WkkkkkRD', '.WSSSSs.D', '.WSkSks..', '..SSSs...', '.GGGGGg..'], { ...GOLD, r: '#ff8a78', R: '#e4342e', D: '#9c1c1c', W: '#ffffff', S: '#b8c0ce', s: '#6e7684', k: '#20202a' }],
+  // offene Truhe voller Gold
+  schatz: [['.LLLLLLL.', 'LbbbbbbbB', 'bbYGbGYbB', 'bYGpYGYcb', 'YGYGGYGGY', 'dddGGGddd', 'BSBGgGBSd', 'BSBBGBBSd', 'ddddddddd'], { ...WOOD, ...GOLD, b: '#6e4422', p: '#f060b0', c: '#4ab0f8' }],
+  // Braten auf Silberplatte mit Trauben
+  bankett: [['......WW.', '......hW.', '..hhhhA..', '.hHAAAAo.', 'hHAAAAAov', 'hAAAAAovV', 'rRAAAovVv', 'SSSSSSSSS', '.sssssss.'], { h: '#f8c078', H: '#ffe4b0', A: '#cc7c30', o: '#8e4e16', W: '#ffffff', r: '#ff8a78', R: '#d8262e', v: '#a060d8', V: '#6e3aa4', S: '#e8ecf4', s: '#8e96a4' }],
+  // Krone mit rotem Samt und Hermelin
+  kronen: [['....G....', '...GYG...', 'G.rrGrr.G', 'YGrrGrrGg', 'YGrRGRrGg', 'YGGRGRGGg', 'GpGGcGGpg', 'YYYYYYYYg', 'WWkWWkWWk'], { ...GOLD, r: '#f04a5a', R: '#a81a30', p: '#f060b0', c: '#4ab0f8', W: '#ffffff', k: '#3a3038' }],
+  // Turm mit Uhr
+  turmuhr: [['....G....', '...rRD...', '..rRRRD..', '.rRRRRRD.', '.LWWkWWs.', '.LWWkkWs.', '.LWWWWWs.', '.LSSdSSs.', '.LSSdSSs.'], { G: '#f4c22a', r: '#8ab6f6', R: '#5c8ae0', D: '#2a427e', L: '#ffffff', W: '#fffaf0', k: '#20180f', S: '#c8ccd6', s: '#7a828e', d: '#6e4422' }],
+  // goldene Kutsche mit Krone
+  hofkutsche: [['..G.Y.G..', '..GGGGG..', '.bBBBBBD.', 'GBWcBWcDG', 'GBccBccDG', '.GGGGGGg.', '.gYg.gYg.', 'gYDYgYDYg', '.gYg.gYg.'], { ...GOLD, b: '#8ab6f6', B: '#4a72d0', D: '#2e4e9c', W: '#ffffff', c: '#a4e4fa' }],
+  // Thron
+  thron: [['..G.Y.G..', '..YGYGg..', '..GrRRg..', '..GrRRg..', '..GRRRg..', 'YGGRRRGGg', 'GGrrRRRGg', 'G.GGGGG.g', 'G.g...g.g'], { ...GOLD, r: '#ff7a80', R: '#d8263e' }],
   // Warenbuch: Kiste voller bunter Waren
   waren: [['.rr..bb..', 'rRRrbBBb.', 'rRRyyBBgg', 'RRyYYyGGg', 'LLLLLLLLL', 'wwwwwwwwd', 'LLLLLLLLd', 'wwwwwwwwd', 'ddddddddd'], { r: '#ff9a88', R: '#e8443a', b: '#8ab0f0', B: '#4a72d0', y: '#fff0a0', Y: '#ffd05a', g: '#4f9a3a', G: '#7cc65a', L: '#ecc488', w: '#c08548', d: '#8a5a32' }],
   // Anbauten: Schwungrad, Sparkammer (Waage), Meisterstube (Stern auf Schild)
@@ -64,6 +83,7 @@ export function drawWare(g, o, name) { if (ICONS[name]) grid(g, o, o, ...ICONS[n
 export const WAREN_FILL = {
   milch: '#ffffff', sand: '#ecd088', edel: '#34c060', kaese: '#ffd85a', kuchen: '#f79ac0', fass: '#8a5a32', fassbier: '#f8d060', teppich: '#b0342c', pracht: '#a060d8',
   fein: '#6a9af0', truhe: '#a86c38', raedchen: '#d08a34', ruestung: '#b8c0ce', diadem: '#f060b0', glas: '#7cd0ee', fenster: '#a4e4fa', standuhr: '#c08548',
+  kutsche: '#e4523e', tafel: '#ffffff', ritter: '#b8c0ce', schatz: '#f4c22a', bankett: '#cc7c30', kronen: '#f4c22a', turmuhr: '#5c8ae0', hofkutsche: '#4a72d0', thron: '#d8263e',
 };
 
 // ---------- Anbau am Gebäude ----------

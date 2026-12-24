@@ -740,7 +740,7 @@ html, body {
 #hofgoal .rw { display: flex; align-items: center; gap: 2px; font-size: 7px; }
 #hofplace { left: 50%; top: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 6px; color: var(--on); text-shadow: var(--ts); font-size: 7px; line-height: 1.3; }
 #hofplace .pt { display: flex; align-items: center; gap: 4px; }
-#hofplace img.part { border: 1px solid var(--line); width: 30px; height: 21px; }
+#hofplace img.part { border: 1px solid var(--line); width: 30px; height: auto; }
 #hofplace .pc, #hofpanel .pc, .sitem .pc { display: flex; gap: 1px; flex-wrap: wrap; }
 #hofplace .btn { margin-top: 0; }
 #hofpanel { position: absolute; width: 104px; background: var(--paper); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--paper-hi), var(--drop); }
@@ -848,6 +848,7 @@ html, body {
 .ranks span.now { background: var(--green); color: var(--onc); box-shadow: inset 0 0 0 1px var(--gold); }
 .ranks span.past img, .ranks span.now img { filter: none; opacity: 1; }
 #dialog .rankup { margin-top: 3px; }
+#dialog .rankup .ranks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
 #modal .korders { display: flex; flex-direction: column; gap: 2px; width: 100%; }
 #modal .korder { display: flex; align-items: center; gap: 5px; background: var(--paper); border: 1px solid var(--line); padding: 3px 4px; font-size: 7px; color: var(--ink); min-height: 22px; }
 #modal .korder.done { background: var(--okbg); }
@@ -939,7 +940,7 @@ html, body {
 #modal .sitems { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
 #modal .sitem { display: flex; gap: 4px; align-items: flex-start; text-align: left; background: var(--paper); border: 1px solid var(--line); padding: 3px; box-shadow: inset 0 -1px 0 var(--paper-lo); }
 #modal button.sitem:active { transform: translateY(1px); }
-#modal .sitem img.sart { flex: none; width: 40px; height: 28px; border: 1px solid var(--line); }
+#modal .sitem img.sart { flex: none; width: 40px; height: auto; align-self: flex-start; border: 1px solid var(--line); }
 #modal .sitem .sinfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 #modal .sitem .sinfo b { font-size: 7px; color: var(--ink); }
 #modal .sitem .sinfo b i { font-style: normal; font-weight: 400; font-size: 6px; color: var(--ink2); }
@@ -1080,6 +1081,7 @@ html, body {
 #modal .wtile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0; background: var(--paper); border: 1px solid var(--line); padding: 2px 1px 4px; color: var(--ink); min-width: 0; min-height: 37px; box-shadow: inset 0 -1px 0 var(--paper-lo); }
 #modal .wtile > img { width: 14px; height: 14px; }
 #modal .wtile > b { font-size: 8px; line-height: 1; }
+#modal .wtile .nm.nm.lg { font-size: 4.4px; letter-spacing: -0.1px; }
 #modal .wtile .nm { font-size: 5px; line-height: 1; color: var(--ink2); max-width: 100%; text-align: center; }
 #modal .wtile .io { font-size: 5px; line-height: 1.1; display: flex; gap: 2px; }
 #modal i.p { font-style: normal; color: var(--good); font-weight: 600; }
@@ -1101,6 +1103,12 @@ html, body {
 #modal .wfacts b i:not(.p):not(.m) { font-style: normal; font-weight: 400; font-size: 6px; color: var(--ink2); }
 #modal .fnote > span { flex: 1; }
 #modal .fnote .btn { margin: 0; }
+/* Waren, die man selbst benutzt (Kutsche, Ritter, Schatztruhe, Meisterwerk) */
+#modal .fnote.own { background: var(--sel); box-shadow: inset 0 0 0 1px var(--gold); }
+#modal .fnote.own img { width: 14px; height: 14px; }
+/* Lange Ketten: Hier geht es noch weiter */
+#modal .kmore { font-style: normal; font-weight: 700; font-size: 8px; line-height: 1; color: var(--on2); margin-right: 2px; }
+#dialog .workpic { display: flex; justify-content: center; margin-top: 3px; }
 #modal .wuses { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; background: var(--paper); border: 1px solid var(--line); padding: 3px; color: var(--ink); }
 #modal .wuses .btn { margin: 0; display: flex; align-items: center; gap: 1px; min-height: 15px; }
 #modal .wuses small { font-size: 6px; color: var(--ink2); }
@@ -1128,6 +1136,7 @@ html, body {
 #modal .kn.top { background: var(--sel); box-shadow: inset 0 0 0 1px var(--gold); opacity: 1; }
 #hofbar .slot.more { background: var(--sel); }
 #modal .fover .fb_mahl { background: #c88ae0; }
+#modal .fover .fb_bankett { background: #f08a9a; }
 
 /* Talente */
 #ui .stars { display: inline-flex; gap: 0; margin-left: 1px; }

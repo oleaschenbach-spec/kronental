@@ -4,6 +4,7 @@
 import { px, hash, sprite, cv } from './core.js';
 import * as S from './sprites.js';
 import * as WK from './werk.js';
+import { MEISTERWERK } from './hofwerk.js';
 
 const { PAL } = S, X = S.CELL_OX, Y = S.CELL_OY, ST = PAL.stone, GOLD = ['#ffe680', '#f4c22a', '#c08a10'];
 // Diese Gebäude behalten auf allen Stufen dieselbe Bauart (Bildversion 1, die mit dem Haus)
@@ -143,14 +144,17 @@ const OWN = {
     S.bush(o, X + 1, Y + 26, PAL.leaf, 2); S.bush(o, X + 21, Y + 26, PAL.leaf, 2);
   },
 };
+Object.assign(OWN, MEISTERWERK);
 export const LEVEL_OWN = new Set(Object.keys(OWN));
+// Einmalige Bauwerke ohne Stufen: immer auf hellem Pflaster
+export const GREAT = new Set(['kathedrale', ...Object.keys(MEISTERWERK)]);
 
 // Bild eines Gebäudes auf Stufe l (36 × 54 wie S.cellSprite), add = Anbau der Werkstatt
 export function levelSprite(kind, l = 1, add = null) {
   const [c, g] = cv(S.CELL_W, S.CELL_H);
   // Boden: ab Stufe 2 Pflaster, ab Stufe 4 heller und größer
-  if (kind === 'kathedrale' || (l >= 2 && kind !== 'koehlerei')) {
-    const a = l >= 4 || kind === 'kathedrale' ? 0 : 2;
+  if (GREAT.has(kind) || (l >= 2 && kind !== 'koehlerei')) {
+    const a = l >= 4 || GREAT.has(kind) ? 0 : 2;
     S.patch(g, X + a - 1, Y + 14, X + 24 - a, Y + 26, 4, (x, y, e) => (e ? ST[2] : (x + (y >> 1) * 2) % 5 === 0 || y % 3 === 2 ? '#a8acb6' : hash(x, y) % 6 === 0 ? '#d8dae0' : '#c4c8d0'));
   } else if (kind === 'badhaus') {
     S.patch(g, X + 1, Y + 16, X + 22, Y + 24, 2, (x, y, e) => (e ? ST[1] : y === 2 && x % 4 < 2 ? PAL.water[2] : PAL.water[1]));
