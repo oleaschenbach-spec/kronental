@@ -2,7 +2,9 @@
 // scharf vergrößert. Jedes Spiel dauert etwa 10 Sekunden und endet mit 0 bis 3 Sternen.
 // Die Regeln (wie viel es gibt) stehen in src/logic/hof.js (help), hier ist nur das Spiel selbst.
 import { cv, px, hash, sprite } from '../pixel/core.js';
+import { LOOK, mixHex, tone } from '../pixel/look.js';
 import { PAL, pine, treeRound, bush } from '../pixel/sprites.js';
+import { url } from './uiart.js';
 
 export const MG_W = 128, MG_H = 72;
 const TIME = 10;  // Sekunden für die Spiele mit Uhr
@@ -20,13 +22,23 @@ export const starsFor = (res, score) => GAMES[res].stars.filter(s => score >= s)
 
 // ---------- Kleine Hilfen ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
-function dither(g, x0, y0, w, h, cols, seed) {
-  px(g, cols[0], x0, y0, w, h);
-  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-    const v = hash(x + seed, y * 3 + seed) % 37;
-    if (v === 0) px(g, cols[1], x, y);
-    else if (v === 1) px(g, cols[2], x, y);
-    else if (v === 2 && cols[3]) px(g, cols[3], x, y);
+// Ruhiger Boden: eine Fläche mit weichen, helleren und dunkleren Flecken und ein paar Punkten
+function ground(g, x0, y0, w, h, [base, dark, light], seed) {
+  px(g, base, x0, y0, w, h);
+  const n = Math.max(2, Math.round((w * h) / 700));
+  for (let i = 0; i < n; i++) {
+    const hh = hash(i, seed), rw = 9 + hh % 15, rh = 2 + (hh >>> 5) % 4;
+    const cx = x0 + (hh >>> 8) % w, cy = y0 + (hh >>> 16) % h, col = mixHex(tone(base), tone(i % 2 ? dark : light), 0.38);
+    for (let y = -rh; y <= rh; y++) {
+      const half = Math.round(rw * Math.sqrt(1 - (y / (rh + 0.5)) ** 2)), yy = cy + y;
+      if (yy < y0 || yy >= y0 + h) continue;
+      const l = Math.max(x0, cx - half), r = Math.min(x0 + w, cx + half);
+      if (r > l) px(g, col, l, yy, r - l, 1);
+    }
+  }
+  for (let i = 0; i < (w * h) / 170; i++) {
+    const hh = hash(i, seed + 71);
+    px(g, i % 3 ? dark : light, x0 + hh % (w - 1), y0 + (hh >>> 9) % h, 2, 1);
   }
 }
 function flowers(g, x0, y0, w, h, n, seed) {
@@ -38,10 +50,7 @@ function flowers(g, x0, y0, w, h, n, seed) {
 }
 // Kleiner Stern (für die Bewertung), 13 × 13
 export function starUrl(on) {
-  const key = on ? 'on' : 'off';
-  starUrl.c = starUrl.c || {};
-  if (starUrl.c[key]) return starUrl.c[key];
-  const c = sprite(13, 13, g => {
+  return url(on ? 'staron' : 'staroff', () => sprite(13, 13, g => {
     const pts = [];
     for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
       const dx = x - 5, dy = y - 5.4;
@@ -50,8 +59,7 @@ export function starUrl(on) {
       if (r <= lim) pts.push([x, y]);
     }
     for (const [x, y] of pts) px(g, on ? (x + y < 9 ? '#fff6b0' : x + y < 13 ? '#ffd84a' : '#e0a020') : (x + y < 10 ? '#8a7a62' : '#5e5040'), x + 1, y + 1);
-  });
-  return (starUrl.c[key] = c.toDataURL());
+  }));
 }
 
 // ---------- Das Spiel ----------
@@ -133,12 +141,12 @@ export class MiniGame {
     g.drawImage(this.bg, 0, 0);
     this.paint(g);
     for (const q of this.parts) px(g, q.col, q.x, q.y, q.s, q.s);
-    g.font = 'bold 7px sans-serif';
+    g.font = `600 8px "${LOOK.font}", sans-serif`;
     g.textAlign = 'center';
     for (const q of this.texts) {
       g.globalAlpha = Math.min(1, q.life * 2);
-      g.fillStyle = '#20180f'; g.fillText(q.text, Math.round(q.x) + 1, Math.round(q.y) + 1);
-      g.fillStyle = q.col; g.fillText(q.text, Math.round(q.x), Math.round(q.y));
+      g.fillStyle = tone('#20180f'); g.fillText(q.text, Math.round(q.x) + 1, Math.round(q.y) + 1);
+      g.fillStyle = tone(q.col); g.fillText(q.text, Math.round(q.x), Math.round(q.y));
       g.globalAlpha = 1;
     }
   }
@@ -149,7 +157,7 @@ export class MiniGame {
     const G = PAL.grass;
     switch (this.res) {
       case 'holz': {
-        dither(g, 0, 0, MG_W, MG_H, [G[0], G[1], G[2], G[3]], 3);
+        ground(g, 0, 0, MG_W, MG_H, [G[1], G[2], G[0]], 3);
         // Waldrand hinten
         px(g, '#2a5a2a', 0, 0, MG_W, 14);
         const back = sprite(MG_W, 34, o => {
@@ -172,10 +180,10 @@ export class MiniGame {
         break;
       }
       case 'getreide': {
-        dither(g, 0, 0, MG_W, 16, [G[0], G[1], G[2], G[3]], 7);
+        ground(g, 0, 0, MG_W, 16, [G[1], G[2], G[0]], 7);
         for (let x = 2; x < MG_W; x += 8) { px(g, PAL.wood[2], x, 4, 2, 9); }
         px(g, PAL.wood[1], 0, 6, MG_W, 1); px(g, PAL.wood[1], 0, 10, MG_W, 1);
-        dither(g, 0, 16, MG_W, MG_H - 16, ['#8a5a32', '#7a4e2a', '#9a6838'], 9);
+        ground(g, 0, 16, MG_W, MG_H - 16, ['#8a5a32', '#7a4e2a', '#9a6838'], 9);
         for (let y = 20; y < MG_H; y += 6) { px(g, '#6e4422', 0, y, MG_W, 1); px(g, '#a8784a', 0, y + 1, MG_W, 1); }
         // Stoppeln vom schon geernteten Feld
         for (let i = 0; i < 70; i++) { const hh = hash(i, 13); px(g, '#c8a040', hh % MG_W, 18 + (hh >>> 8) % 52, 1, 2); }
@@ -183,9 +191,9 @@ export class MiniGame {
         break;
       }
       case 'lehm': {
-        dither(g, 0, 0, MG_W, MG_H, [PAL.clay[1], PAL.clay[0], PAL.clay[2], PAL.clay[3]], 11);
+        ground(g, 0, 0, MG_W, MG_H, [PAL.clay[1], PAL.clay[2], PAL.clay[0]], 11);
         // Grasrand oben, Lehmgrube, Brennofen-Wand
-        dither(g, 0, 0, MG_W, 8, [G[0], G[1], G[2], G[3]], 12);
+        ground(g, 0, 0, MG_W, 8, [G[1], G[2], G[0]], 12);
         for (let x = 0; x < MG_W; x += 3) px(g, G[2], x, 8 + (hash(x, 9) % 2), 2, 1);
         const kiln = sprite(28, 30, o => {
           for (let r = 0; r < 9; r++) for (let b = 0; b < 4; b++) { const bx = 1 + b * 6 + (r % 2) * 3, by = 2 + r * 3; px(o, r % 3 === 1 ? '#a85a40' : '#b8684a', bx, by, 6, 3); px(o, '#7a3a28', bx, by + 2, 6, 1); px(o, '#7a3a28', bx + 5, by, 1, 3); }
@@ -198,7 +206,7 @@ export class MiniGame {
         break;
       }
       case 'wolle': {
-        dither(g, 0, 0, MG_W, MG_H, ['#84d454', '#5aaa36', '#a6e676', '#6cc044'], 15);
+        ground(g, 0, 0, MG_W, MG_H, [G[0], G[1], mixHex(G[0], '#ffffff', 0.25)], 15);
         flowers(g, 0, 16, MG_W, 56, 40, 16);
         const fence = sprite(MG_W, 14, o => { for (let x = 1; x < MG_W; x += 10) { px(o, PAL.wood[1], x, 2, 3, 10); px(o, PAL.wood[0], x, 2, 1, 10); } px(o, PAL.wood[0], 0, 4, MG_W, 2); px(o, PAL.wood[0], 0, 8, MG_W, 2); px(o, PAL.wood[2], 0, 5, MG_W, 1); px(o, PAL.wood[2], 0, 9, MG_W, 1); });
         g.drawImage(fence, 0, 2);
@@ -206,7 +214,7 @@ export class MiniGame {
         break;
       }
       case 'erz': {
-        dither(g, 0, 0, MG_W, MG_H, ['#6e5a4a', '#5a4a3e', '#84705c', '#4a3c32'], 21);
+        ground(g, 0, 0, MG_W, MG_H, ['#6e5a4a', '#5a4a3e', '#84705c', '#4a3c32'], 21);
         // Felsschichten in der Wand
         for (let i = 0; i < 9; i++) { const hh = hash(i, 22); const y = 4 + (hh % 60), x = (hh >>> 6) % MG_W; px(g, '#4a3c32', x, y, 10 + (hh >>> 3) % 20, 1); px(g, '#8a7660', x + 2, y - 1, 6, 1); }
         // Grubenbalken links und rechts
@@ -220,8 +228,8 @@ export class MiniGame {
         break;
       }
       case 'gold': {
-        dither(g, 0, 0, MG_W, 14, PAL.sand.concat(['#f8e8c0']), 31);
-        dither(g, 0, 62, MG_W, 10, PAL.sand.concat(['#f8e8c0']), 32);
+        ground(g, 0, 0, MG_W, 14, [PAL.sand[0], PAL.sand[1], mixHex(PAL.sand[0], '#ffffff', 0.4)], 31);
+        ground(g, 0, 62, MG_W, 10, [PAL.sand[0], PAL.sand[1], mixHex(PAL.sand[0], '#ffffff', 0.4)], 32);
         px(g, PAL.water[0], 0, 14, MG_W, 48);
         px(g, PAL.water[4], 0, 40, MG_W, 10);
         px(g, '#ffffff', 0, 14, MG_W, 1); px(g, '#ffffff', 0, 61, MG_W, 1);

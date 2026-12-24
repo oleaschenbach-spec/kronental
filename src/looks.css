@@ -1,0 +1,45 @@
+/* Die drei Looks (Einstellungen → Grafik): Schriften und Formen. Die Farben kommen als Variablen aus
+   src/pixel/look.js (css) und werden von src/ui/theme.js gesetzt. data-look: 1 Sonnental, 2 Bilderbuch, 3 Abendgold */
+
+/* Schriften, alle auf dieselbe sichtbare Größe gebracht (size-adjust), damit die Fenster in jedem Look passen */
+@font-face { font-family: 'Crownlet Klar'; font-weight: 400 700; size-adjust: 124%; ascent-override: 72%; descent-override: 20%; line-gap-override: 0%; src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crownlet Rund'; font-weight: 400; size-adjust: 97%; src: url('@fontsource/fredoka/files/fredoka-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crownlet Rund'; font-weight: 600; size-adjust: 97%; src: url('@fontsource/fredoka/files/fredoka-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crownlet Edel'; font-weight: 400; size-adjust: 114%; src: url('@fontsource/grenze/files/grenze-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crownlet Edel'; font-weight: 600; size-adjust: 114%; src: url('@fontsource/grenze/files/grenze-latin-700-normal.woff2') format('woff2'); }
+html { font-synthesis: none; font-feature-settings: 'lnum'; -webkit-font-smoothing: antialiased; }
+
+/* Ecken: r = große Flächen, r2 = kleine Felder und Knöpfe, r3 = Fenster */
+.frame, #market, #tileinfo .tiwrap, #hofpanel, #dialog { border-radius: var(--r); }
+#modal, #overlay .hbox, #netbox .nbox { border-radius: var(--r3); }
+.slot, #ui .btn, .bslot, #ui input, .roomcode b, #modal .sw, #modal .sw::after,
+#modal :is(.mtext, .rbox, .pick, .lbox, .help, .spanel, .vtile, .maptile, .ptile, .gtab, .gcol, .greset, .warn, .deal, .dminus, .frow, .tcell, .chron, .prow, .jobopt, .erow, .fnote, .ftools, .grow, .pchip, .korder, .kbar, .evart, .trend, .crow, .cempty, .carttotal, .mrow, .sitem, .cloudmsg, .brow, .fover, .tnode, .skills, .probs, .nmedal, .mdl, .ghead, .thead, .cards.deckpick, .tree, .recap table),
+.ranks span, #netbox .mtext, #player .portrait, #player .bar, #tileinfo .tibox, #hofpanel .flow { border-radius: var(--r2); }
+#player .fill, #modal .kbar i { border-radius: calc(var(--r2) - 1px); }
+#viewtab.frame { border-radius: var(--r) 0 0 var(--r); }
+#ui .card .ctext { border-radius: 1px; }
+
+/* 1: Sonnental */
+[data-look='1'] #ui .d-c .ctext { box-shadow: 0 0 0 1px var(--line); }
+
+/* Die klare Schrift hat nur eine Stärke: Hervorgehobenes bekommt stattdessen eine warme Farbe */
+[data-look='1'] :is(#modal .mtext, #modal .help, #dialog .dtext, #tileinfo .titext) b:not([class]) { color: #a8481e; }
+
+/* 2: Bilderbuch. Helles Papier, weiche Schatten, keine harten Kanten */
+[data-look='2'] .frame { box-shadow: inset 0 0 0 1.5px #fff, var(--drop); }
+[data-look='2'] .frame.blue, [data-look='2'] #ui button.frame.blue { box-shadow: inset 0 0 0 1.5px var(--pri-hi), var(--drop); border-color: var(--pri-lo); }
+[data-look='2'] #ui .btn { box-shadow: inset 0 0 0 1px #fff, inset 0 -2px 0 1px var(--wood-lo); }
+[data-look='2'] #ui .btn.blue { box-shadow: inset 0 0 0 1px var(--pri-hi), inset 0 -2px 0 1px var(--pri-lo); border-color: var(--pri-lo); }
+[data-look='2'] #ui .btn.blue, [data-look='2'] #ui .pbtn.royal { letter-spacing: .1px; }
+[data-look='2'] #ui .d-c .ctext { box-shadow: 0 0 0 1px var(--line); }
+[data-look='2'] #modal { box-shadow: inset 0 0 0 2px #fff, 0 6px 20px rgba(var(--deep), .28); }
+[data-look='2'] .bslot.dim img, [data-look='2'] .bslot.dim span { opacity: .6; }
+[data-look='2'] #player .portrait { background: #eef6ff; }
+
+/* 3: Abendgold. Dunkler Stoff, feine Goldlinien */
+[data-look='3'] .frame { box-shadow: inset 0 0 0 1px var(--wood-hi), inset 0 0 0 2px var(--wood-lo), var(--drop); }
+[data-look='3'] .frame.blue, [data-look='3'] #ui button.frame.blue { box-shadow: inset 0 0 0 1px var(--pri-hi), inset 0 -1px 0 1px var(--pri-lo), var(--drop); }
+[data-look='3'] #ui .btn { background: var(--wood2); box-shadow: inset 0 0 0 1px var(--wood-hi); }
+[data-look='3'] #ui .btn.blue { background: var(--pri); box-shadow: inset 0 0 0 1px var(--pri-hi), inset 0 -1px 0 1px var(--pri-lo); }
+[data-look='3'] #ui .d-c .ctext { box-shadow: 0 0 0 1px var(--line), 0 0 0 2px var(--gold-lo); }
+[data-look='3'] #modal { box-shadow: inset 0 0 0 1px var(--wood-hi), inset 0 0 0 2px var(--line), 0 6px 18px rgba(20, 8, 24, .5); }

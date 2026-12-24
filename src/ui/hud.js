@@ -6,7 +6,7 @@ import {
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
   cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
-  cmapPreviewUrl, cloudPreviewUrl, dragonHeadUrl, pigeonUrl,
+  cmapPreviewUrl, lookPreviewUrl, cloudPreviewUrl, dragonHeadUrl, pigeonUrl, url,
 } from './uiart.js';
 import { cleanCode, CODE_LEN } from '../net/online.js';
 import { dragonBig, dragonShadow } from '../pixel/extra.js';
@@ -17,6 +17,7 @@ import { CWALL_NAMES } from '../pixel/clouds.js';
 import { MEDALS, medalById } from '../data/medals.js';
 import { loadRecords } from '../settings.js';
 import { versionText } from '../update.js';
+import { LOOKS } from '../pixel/look.js';
 
 export const img = (src, cls = '') => `<img class="${cls}" src="${src}" alt="" draggable="false">`;
 export const ic = (name, cls = '') => img(iconUrl(name), cls);
@@ -87,7 +88,7 @@ const BUILD_GAIN = {
 const DRAGON_NAME = { cozy: 'gemütlich', danger: 'gefährlich' };
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
 
-const TEMPLATE = `
+const template = () => `
   <div id="top">
     <div id="player" class="frame">
       <div class="portrait"><img id="crest" alt=""></div>
@@ -141,13 +142,13 @@ export class Hud {
   constructor(app) {
     this.app = app;
     this.root = document.getElementById('ui');
-    this.root.innerHTML = TEMPLATE;
+    this.root.innerHTML = template();
     this.$ = id => document.getElementById(id);
     // Holzmaserung und Goldecken für die Fenster
-    this.root.style.setProperty('--wood', `url(${woodUrl()})`);
+    this.root.style.setProperty('--woodimg', `url(${woodUrl()})`);
     for (let r = 0; r < 4; r++) this.root.style.setProperty(`--cn${r}`, `url(${cornerUrl(r)})`);
     // Grüner Filz unter der Auslage
-    this.root.style.setProperty('--felt', `url(${feltUrl(32, 32)})`);
+    this.root.style.setProperty('--feltimg', `url(${feltUrl(32, 32)})`);
     this.trade = { give: null, get: null };
     this.swapSel = { give: null, get: null }; // Auswahl beim Wanderhändler
     this.tip = null; // Bauleisten-Hinweis ohne Baumodus (z. B. wenn Rohstoffe fehlen)
@@ -358,7 +359,7 @@ export class Hud {
   // Der Drache fliegt über das Tal (beim Angriff)
   dragonFly() {
     const el = this.$('dragonfly');
-    this.dragonUrls ||= [dragonBig(0).toDataURL(), dragonBig(1).toDataURL(), dragonShadow().toDataURL()];
+    this.dragonUrls = [url('dragon0', () => dragonBig(0)), url('dragon1', () => dragonBig(1)), url('dragons', dragonShadow)];
     const [a, b, sh] = this.dragonUrls;
     el.innerHTML = `<img class="dshadow" src="${sh}" alt=""><div class="dbody"><img class="f1" src="${a}" alt=""><img class="f2" src="${b}" alt=""></div>`;
     const { w, h } = this.app;
@@ -890,9 +891,17 @@ export class Hud {
           ${plankBtn('settings', (W - 4) / 2, 22, 'wood', `${ic('zahnrad')}<span>Einstellungen</span>`, 3)}
           ${plankBtn('rules', (W - 4) / 2, 22, 'wood', `${ic('buch')}<span>Regeln</span>`, 4)}
         </div>
+        ${plankBtn('looknext', W, 22, 'wood', `${ic('pinsel')}<span>Grafik: ${LOOKS[this.set.look].name}</span>`, 5, 'lnext')}
         ${this.titleUpdate()}
       </div>`;
     this.placeTitle(layout);
+    this.titleInfo = info;
+  }
+  // Nach einem Wechsel des Looks: Schriftzug und Bänder neu aufbauen (die Schrift ist unterschiedlich breit)
+  relook() {
+    if (!this.titleShown) return;
+    this.showTitle(this.titleInfo, this.app.titleLayout);
+    this.$('title').classList.add('calm');
   }
   placeTitle(layout) {
     const t = this.$('title');
@@ -993,41 +1002,39 @@ export class Hud {
       <span>${label}<small>${sub}</small></span><i class="sw ${s[k] ? 'on' : ''}"><b>${s[k] ? 'An' : 'Aus'}</b></i></button>`;
     this.openModal(`
       ${head('Einstellungen', 'zahnrad')}
-      <div class="sgrid">
+      <div class="spanel">
+        <div class="shead">Grafik</div>
+        <div class="looks">${[1, 2, 3].map(v => `<button class="maptile look ${s.look === v ? 'sel' : ''}" data-act="set" data-k="look" data-v="${v}">${img(lookPreviewUrl(v))}<b>${LOOKS[v].name}</b><small>${LOOKS[v].text}</small></button>`).join('')}</div>
+      </div>
+      <div class="sgrid three">
         <div class="spanel">
           <div class="shead">Spieler</div>
           <div class="names">${name(0)}${name(1)}</div>
-          <div class="snote">Tippe auf einen Namen, um ihn zu ändern.</div>
         </div>
         <div class="spanel">
           <div class="shead">Siegpunkte zum Gewinnen</div>
           <div class="vtiles">${tiles}</div>
           ${inGame && s.winVp !== G.winTarget(this.g) ? `<div class="snote">Gilt ab dem nächsten Spiel (jetzt ${G.winTarget(this.g)}).</div>` : ''}
         </div>
-      </div>
-      <div class="sgrid">
         <div class="spanel">
-          <div class="shead">Kartenbilder</div>
-          <div class="srow2">${plankBtn('gallery', 104, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
-          <div class="shead tonhead">Ton</div>
-          <div class="vtiles ton">${[['music', 'note', 'Musik'], ['sound', 'glocke', 'Klänge']].map(([k, icn, label]) =>
-            `<button class="vtile ${s[k] ? 'sel' : ''}" data-act="set" data-k="${k}" data-v="${!s[k]}">${ic(icn)}<span>${label}: <b>${s[k] ? 'An' : 'Aus'}</b></span></button>`).join('')}</div>
-        </div>
-        <div class="spanel">
-          <div class="shead">Wolken beim Spielerwechsel</div>
+          <div class="shead">Wolken beim Wechsel</div>
           <div class="vtiles clouds">${[1, 2, 3].map(v => `<button class="vtile ${s.cwall === v ? 'sel' : ''}" data-act="set" data-k="cwall" data-v="${v}">${img(cloudPreviewUrl(v), 'cwic')}<span>${CWALL_NAMES[v]}</span></button>`).join('')}</div>
         </div>
       </div>
       <div class="spanel">
         <div class="shead">Spielgefühl</div>
-        ${sw('fast', 'Schnelle Übergänge', 'Nacht und Wolken ziehen schneller vorbei')}
-        ${sw('hints', 'Tipps anzeigen', 'Hinweise unten links im Spiel')}
-        ${sw('shake', 'Wackeln bei Räubern', 'Der Bildschirm bebt bei einem Überfall')}
-        ${sw('showBot', 'Computer-Züge zeigen', 'Du siehst, was der Computer-Gegner baut')}
-        ${sw('test', 'Testmodus: unendlich Rohstoffe', 'Alle Landschaften beider Spieler sind immer voll')}
+        <div class="switches">
+          ${sw('fast', 'Schnelle Übergänge', 'Nacht und Wolken gehen schneller')}
+          ${sw('hints', 'Tipps anzeigen', 'Hinweise unten links im Spiel')}
+          ${sw('shake', 'Wackeln bei Räubern', 'Der Bildschirm bebt beim Überfall')}
+          ${sw('showBot', 'Computer-Züge zeigen', 'Du siehst, was der Computer baut')}
+          ${sw('music', 'Musik', 'Ruhige Musik im Hintergrund')}
+          ${sw('sound', 'Klänge', 'Töne beim Tippen, Bauen und Ernten')}
+          ${sw('test', 'Testmodus', 'Unendlich Rohstoffe für beide')}
+          <div class="plain">${plankBtn('gallery', 116, 20, 'wood', `${ic('auslage')}<span>Alle Karten ansehen</span>`, 12)}</div>
+        </div>
       </div>
-      <div class="mbtns">${this.updateButton(104)}${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>
-      <div class="note vnote">${this.versionNote()}</div>`, 'wide');
+      <div class="mbtns"><div class="note vnote">${this.versionNote()}</div>${this.updateButton(104)}${plankBtn('back', 72, 22, 'royal', '<span>Fertig</span>', 10)}</div>`, 'xwide settings');
   }
   // Knopf „Aktualisieren“ (blau, wenn eine neue Version online ist)
   updateButton(w) {
@@ -1059,7 +1066,7 @@ export class Hud {
     const group = (color, title) => {
       const ids = Object.keys(CARDS).filter(id => CARDS[id].color === color && count[id]);
       const body = cmp && color !== 'violet'
-        ? ids.map(id => `<div class="grow">${ART_VERSIONS.map(v => `<button class="gcard ${artVersion(id) === v ? 'cur' : ''}" data-act="gart" data-id="${id}" data-v="${v}">${cardFace(id, { tag: 'div', cls: 'still', art: v })}${v === 3 ? n(id) : ''}</button>`).join('')}</div>`).join('')
+        ? ids.map(id => `<div class="garow">${ART_VERSIONS.map(v => `<button class="gcard ${artVersion(id) === v ? 'cur' : ''}" data-act="gart" data-id="${id}" data-v="${v}">${cardFace(id, { tag: 'div', cls: 'still', art: v })}${v === 3 ? n(id) : ''}</button>`).join('')}</div>`).join('')
         : `<div class="cards">${ids.map(id => `<div class="gcard">${cardFace(id, { tag: 'div', cls: 'still' })}${n(id)}</div>`).join('')}</div>`;
       return `<div class="ghead ${color}">${title} <small>${ids.reduce((s, id) => s + count[id], 0)} Karten</small></div>${body}`;
     };

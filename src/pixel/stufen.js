@@ -41,7 +41,7 @@ const OWN = {
     if (l >= 4) { tower(o, X, Y + 18, 5, 20, PAL.roofs.blue, l); tower(o, X + 19, Y + 18, 5, 20, PAL.roofs.blue, l); }
     S.bricks(o, X + 2, Y + 7, 20, 14, ST[0], ST[1], ST[2]);
     const R = PAL.roofs.blue;
-    for (let i = 0; i < 9; i++) { const s = Math.max(0, 4 - i); px(o, i % 3 === 2 ? R[2] : R[1], X + 1 + s, Y - 2 + i, 22 - s * 2, 1); px(o, R[0], X + 1 + s, Y - 2 + i, 8 - (s >> 1), 1); }
+    for (let i = 0; i < 9; i++) { const s = Math.max(0, 4 - i); px(o, R[1], X + 1 + s, Y - 2 + i, 22 - s * 2, 1); px(o, R[0], X + 1 + s, Y - 2 + i, 8 - (s >> 1), 1); }
     px(o, R[3], X + 1, Y + 7, 22, 1);
     if (l >= 5) px(o, GOLD[1], X + 5, Y - 2, 14, 1);
     px(o, '#5a3418', X + 7, Y + 11, 10, 10); px(o, '#8a5428', X + 8, Y + 12, 8, 9); px(o, '#5a3418', X + 12, Y + 12, 1, 9); px(o, PAL.wood[0], X + 8, Y + 16, 8, 1);
@@ -54,7 +54,7 @@ const OWN = {
       const R = PAL.roofs.red;
       S.bricks(o, X, Y + 4, 24, 8, ST[0], ST[1], ST[2]);
       for (let i = 0; i < 5; i++) px(o, '#3a2a1a', X + 2 + i * 5, Y + 6, 2, 6);
-      for (let i = 0; i < 6; i++) { const s = Math.max(0, 3 - i); px(o, i % 3 === 2 ? R[2] : R[1], X - 1 + s, Y - 2 + i, 26 - s * 2, 1); px(o, R[0], X - 1 + s, Y - 2 + i, 8, 1); }
+      for (let i = 0; i < 6; i++) { const s = Math.max(0, 3 - i); px(o, R[1], X - 1 + s, Y - 2 + i, 26 - s * 2, 1); px(o, R[0], X - 1 + s, Y - 2 + i, 8, 1); }
       px(o, R[3], X - 1, Y + 4, 26, 1);
       if (l >= 5) px(o, GOLD[1], X + 2, Y - 2, 20, 1);
     }
@@ -69,7 +69,7 @@ const OWN = {
     S.bricks(o, X + 2, Y + 6 - up, 20, 9 + up, ST[0], ST[1], ST[2]);
     if (up) for (const wx of [X + 4, X + 8, X + 14, X + 18]) { px(o, '#3a5a8a', wx, Y + 3, 2, 3); px(o, PAL.glass, wx, Y + 3, 1, 2); }
     if (l < 2) for (let i = 0; i < 5; i++) px(o, ST[0], X + 2 + i, Y + 5 - i, 20 - i * 2, 1);
-    else for (let i = 0; i < 7; i++) { const h = Math.round(Math.sqrt(1 - ((6 - i) / 7) ** 2) * 9); px(o, i % 3 === 2 ? R[2] : R[1], X + 12 - h, Y - 1 - up + i, h * 2, 1); px(o, R[0], X + 12 - h, Y - 1 - up + i, Math.max(1, h), 1); }
+    else for (let i = 0; i < 7; i++) { const h = Math.round(Math.sqrt(1 - ((6 - i) / 7) ** 2) * 9); px(o, R[1], X + 12 - h, Y - 1 - up + i, h * 2, 1); px(o, R[0], X + 12 - h, Y - 1 - up + i, Math.max(1, h), 1); }
     px(o, l >= 5 ? GOLD[0] : '#ffd84a', X + 11, Y - 3 - up + (l < 2 ? 2 : 0), 2, 2);
     if (l >= 5) { px(o, GOLD[1], X + 2, Y + 6 - up, 20, 1); S.flag(o, X + 11, Y - 10 - up, '#ffd84a'); }
     px(o, '#5a3418', X + 10, Y + 9, 4, 6); px(o, '#8a5428', X + 11, Y + 10, 2, 5);
@@ -123,7 +123,7 @@ const OWN = {
     // Zwei hohe Türme, dazwischen das Schiff mit Rosenfenster und Goldkreuz
     const R = PAL.roofs.slate;
     S.bricks(o, X + 4, Y + 2, 16, 20, ST[0], ST[1], ST[2]);
-    for (let i = 0; i < 8; i++) { px(o, i % 3 === 2 ? R[2] : R[1], X + 11 - i, Y - 5 + i, 2 + i * 2, 1); px(o, R[0], X + 11 - i, Y - 5 + i, 1 + i, 1); }
+    for (let i = 0; i < 8; i++) { px(o, R[1], X + 11 - i, Y - 5 + i, 2 + i * 2, 1); px(o, R[0], X + 11 - i, Y - 5 + i, 1 + i, 1); }
     px(o, GOLD[1], X + 11, Y - 10, 2, 6); px(o, GOLD[1], X + 9, Y - 8, 6, 2); px(o, GOLD[0], X + 11, Y - 10, 1, 6);
     for (const [x, c] of [[X - 1, '#e8443a'], [X + 18, '#3e64d0']]) {
       S.bricks(o, x, Y - 8, 7, 31, ST[0], ST[1], ST[2]);

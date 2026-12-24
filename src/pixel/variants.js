@@ -11,7 +11,7 @@ import {
   windmill, stall, tent, chapel, smallChapel, palisade, fenceH, logs, brickstack, nugget, sacks, woolbale,
   barrel, crates, anvil, kiln, horse, rider,
   patch, bricks, hedge, cauldron, flask, flames, donkey, basket, mushroom, crozier, ship, pierH, coin, chest,
-  steam, dummy, banner, well,
+  steam, dummy, banner, well, roofRows,
 } from './sprites.js';
 
 // ---------- Farben ----------
@@ -35,15 +35,7 @@ const KNIGHTS = {
 // Satteldach wie bei house(): wallTop = Oberkante der Wand, gibt die Dachspitze zurück
 function roofAt(o, x, wallTop, w, rh, R) {
   const top = wallTop - rh;
-  for (let i = 0; i < rh; i++) {
-    const inset = i < 3 ? 3 - i : 0;
-    const x0 = x - 1 + inset, x1 = x + w + 1 - inset, yy = top + i, dark = i % 3 === 2;
-    px(o, dark ? R[2] : R[1], x0, yy, x1 - x0, 1);
-    px(o, dark ? R[1] : R[0], x0, yy, Math.max(1, Math.round((x1 - x0) * 0.35)), 1);
-    px(o, R[2], x1 - 2, yy, 2, 1);
-  }
-  px(o, R[0], x + 2, top, w - 4, 1);
-  px(o, R[3], x - 1, wallTop - 1, w + 2, 1);
+  roofRows(o, x - 1, top, w + 2, rh, R);
   return top;
 }
 function door(o, x, y, w = 4, h = 6) {

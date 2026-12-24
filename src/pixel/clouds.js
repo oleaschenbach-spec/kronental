@@ -5,6 +5,7 @@
 //   2 Abendrot:   pfirsichfarbene Wolken, die Oberkanten leuchten golden, Schatten violett
 //   3 Märchen:    verspielte Wolken mit Kringeln und goldenen Sternen
 import { cv, rng } from './core.js';
+import { PAL as LAND } from './look.js';
 
 export const CWALL_NAMES = { 1: 'Watte', 2: 'Abendrot', 3: 'Märchen' };
 
@@ -146,10 +147,8 @@ function star(g, x, y, size) {
 export function cloudWallPreview(design) {
   const W = 256, H = 192, w = W / 2 + 30;
   const [c, g] = cv(W, H);
-  g.fillStyle = '#5cae3e'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#4a9632';
-  for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 * 3; x < W; x += 9) g.fillRect(x, y, 2, 1);
-  g.fillStyle = '#2f7a2c';
+  g.fillStyle = LAND.grass[1]; g.fillRect(0, 0, W, H);
+  g.fillStyle = LAND.leaf[1];
   for (const [x, y] of [[118, 70], [140, 110], [104, 120], [150, 64]]) { g.fillRect(x - 4, y - 6, 9, 8); g.fillRect(x - 1, y + 2, 2, 3); }
   const open = 36;
   g.drawImage(cloudWallArt(w, H, 1, design), -open, 0);

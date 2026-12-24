@@ -146,6 +146,7 @@ Erste Ideen, angelehnt an die Original-Ereignisse, aber gemütlicher:
 - **Tag/Nacht-Gefühl** beim Tageswechsel (Mond, dann aufgehende Sonne, Uhrzeiger dreht sich).
 - Lebendige Details: Leute auf den Wegen, Schafe, Vogelscheuche, Marktstände, Ritterzelte.
 - Die Landschaft wächst mit der Bildschirmgröße mit (mehr Wald oder Meer), das Fürstentum bleibt gleich groß.
+- **Seit 12q gibt es das ganze Spiel in drei Looks** (Sonnental, Bilderbuch, Abendgold), umschaltbar unter „Grafik“.
 
 ---
 
@@ -528,6 +529,24 @@ Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werks
 - **Fähigkeitenbaum** (`TECH_TREE` in `src/data/hof.js`): Alles im Laden außer Holz, Getreide, Straße, Siedlung und den Geschenken des Königs muss erst freigeschaltet werden. Drei Äste (Land, Bauen, Handwerk), jeder eine Kette nach `need`. Sichtbar wird ein Eintrag wie bisher ab `need` verdienten Talern. Freischalten kostet 60 % des Ladenpreises in Talern oder ein Zwanzigstel davon in **Wissen**. Wissen kommt aus der neuen **Schreibstube** (2 je Stufe und Nacht). `h.tech`, `h.wissen`, `research()`, `techBlock()`.
 - **Talente** (`TALENTS`): Jeder Einwohner bringt ein Talent mit (1 Stern in dieser Arbeit, aus der Nummer berechnet) und sammelt Arbeitsminuten je Arbeit (`f.xp`). Sterne bei 1800, 6000 und 15000 Minuten, höchstens 3, jeder Stern +5 % Tempo bei dieser Arbeit. Mit „+“ kommt der Einwohner mit den meisten Sternen für diese Arbeit.
 - Spielstand Fassung 5: Alte Stände behalten alles, was sie schon im Laden hatten, und alle Einwohner bekommen ein Talent.
+
+## 12q. Grafik neu gezeichnet, in drei Looks (Dezember 2026)
+
+Der Nutzer wollte die Grafik des ganzen Spiels sauberer und schöner, in drei Varianten. Alle drei sind im Spiel und lassen sich jederzeit umschalten: **Einstellungen → Grafik** (mit Vorschaubildern) oder auf dem Startbild mit dem Knopf „Grafik: …“. Die Regeln und die Spielstände ändern sich dabei nicht.
+
+1. **Sonnental** (Standard): frisch, klar und warm. Helles Holz, kräftige Farben, runde Wolkenbäume, Schrift Jersey 10.
+2. **Bilderbuch**: zart, hell und verspielt. Pastellfarben, Papierfenster mit runden Ecken, Kugelbäume mit Blüten, Schrift Fredoka.
+3. **Abendgold**: goldene Stunde. Tiefes Licht mit langen Schatten, Herbstlaub, dunkle Fenster mit Goldrand, Schrift Grenze.
+
+**Was in allen Looks sauberer ist:**
+- Wiesen und Wasser sind ruhige Flächen mit weichen Flecken statt Punktmuster, Bäume haben klare Formen und eine Lichtseite, die Berge sind eine Bergkette auf Felsboden.
+- Schatten fallen in eine gemeinsame Richtung und verdunkeln sich nicht gegenseitig.
+- Umrisse sind farbig dunkel statt schwarz, Dächer und Mauern haben weniger Einzelpixel.
+- Gut lesbare Schriften ohne schwarzen Rand, mehr Luft in Fenstern und Knöpfen.
+- Leuchtende Bauplätze haben goldene Ecken mit dunklem Rand, damit man sie auf jeder Wiese sieht.
+- Im Winter ist das Abendlicht rosa statt orange (sonst sieht Schnee wie Sand aus).
+
+**Technik:** `src/pixel/look.js` beschreibt die drei Looks (Farben der Welt, Farbstimmung, Schatten, Farben der Oberfläche). Alles, was mit `px()` gezeichnet wird, geht durch `tone()` und passt sich so von selbst an. `src/ui/theme.js` schaltet um und setzt die Farben als CSS-Variablen, `src/looks.css` enthält Schrift und Formen je Look. Bilder werden je Look gemerkt (`lookCache()`), und `redrawArt()` tauscht beim Umschalten alle Bilder auf dem Bildschirm aus. Das App-Symbol ist in allen Looks gleich.
 
 ## 13. Offene Fragen (für die nächste Runde)
 

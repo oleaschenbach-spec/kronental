@@ -2,6 +2,7 @@
 // Gleicher Stil wie sprites.js: von oben, kleine Pixel, dunkler Umriss (sprite() setzt ihn).
 import { px, hash, sprite, cv } from './core.js';
 import * as S from './sprites.js';
+import { lookCache } from './look.js';
 
 const { PAL } = S;
 const X = S.CELL_OX, Y = S.CELL_OY; // Zelle beginnt bei (6, 28) im 36 × 54 großen Bild
@@ -269,7 +270,7 @@ const FILL = {
   holz: '#a8703a', lehm: '#c8623a', wolle: '#ffffff', getreide: '#f0c040', erz: '#8a8e9a', gold: '#ffd84a', mehl: '#f8f2e2', brot: '#d88a3a', bier: '#e0982a', tuch: '#4a72d0', kleider: '#e8443a',
   geschirr: '#e08a5a', bretter: '#ecc488', moebel: '#c08548', ziegel: '#d85a40', baustoff: '#c87a5a', kohle: '#2a2a32', eisen: '#b8bec8', holzw: '#d8a868', eisenw: '#d8dce6', schmuck: '#6ad0ff',
 };
-const cache = {};
+const cached = lookCache();
 // Aussehen der Einwohner: Kleidung, Haut, Haare und Kopf ergeben sich aus der Nummer (look)
 const CLOTH = [['#d8463a', '#a02e26'], ['#3e64d0', '#2a4498'], ['#4f9a3a', '#356c26'], ['#8a50c8', '#62369a'], ['#e0a020', '#a8740e'], ['#3aa8a0', '#267670'], ['#c8643a', '#944422'], ['#6a7a8a', '#4a5866']];
 const SKIN = [['#f2c49c', '#d8a47a'], ['#e0aa7a', '#c08a5a'], ['#b87a4e', '#966040'], ['#f6d2b0', '#dcb08e']];
@@ -280,7 +281,9 @@ const STYLES = 6;
 // look = Nummer, step = 0 oder 1 (Beine), left = schaut nach links, res = was im Korb liegt (oder null), mode = 'walk' | 'work' | 'stand'
 export function walker(look, step, left, res, mode = 'walk') {
   const k = [look, step, left, res, mode].join();
-  if (cache[k]) return cache[k];
+  return cached(k, () => drawWalker(look, step, left, res, mode));
+}
+function drawWalker(look, step, left, res, mode) {
   const v = n => Math.floor(look / n) % 997;
   const [cl, clD] = CLOTH[look % CLOTH.length], [sk, skD] = SKIN[v(3) % SKIN.length], hair = HAIR[v(5) % HAIR.length];
   const legs = LEGS[v(7) % LEGS.length], style = v(2) % STYLES, dress = v(11) % 3 === 0;
@@ -330,16 +333,16 @@ export function walker(look, step, left, res, mode = 'walk') {
       else { px(o, sk, x + 3, by + 2, 1, 1); px(o, '#8a5a32', x + 3, by + 2, 4, 1); px(o, '#c8ccd6', x + 6, by + 1, 2, 4); }
     }
   });
-  if (!left) return (cache[k] = base);
+  if (!left) return base;
   const [c, g] = cv(16, 16);
   g.translate(16, 0); g.scale(-1, 1); g.drawImage(base, 0, 0);
-  return (cache[k] = c);
+  return c;
 }
 
 // Stapel vor einem Feld: 1 bis 3 Körbe mit der Ware darin
 export function pile(res, n) {
   const k = `pile${res}${n}`;
-  return (cache[k] ||= sprite(16, 12, o => {
+  return cached(k, () => sprite(16, 12, o => {
     for (const [x, y] of [[1, 11], [7, 11], [4, 7]].slice(0, n)) {
       px(o, '#8a5a32', x, y - 4, 6, 4); px(o, '#c08548', x, y - 3, 6, 1); px(o, '#c08548', x, y - 1, 6, 1);
       px(o, FILL[res] || '#ffd84a', x, y - 6, 6, 2); px(o, 'rgba(255,255,255,0.45)', x + 1, y - 6, 2, 1);

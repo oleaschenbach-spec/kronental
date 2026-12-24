@@ -4,7 +4,9 @@ import { randomScenario, playTurn, botAnswer } from './logic/bot.js';
 import { CARDS } from './data/cards.js';
 import { World, MAP_W, MAP_H, C, OX, OY } from './render/world.js';
 import { Hud, slot, TITLE_MENU_X, TITLE_MENU_W, TITLE_LOGO_B } from './ui/hud.js';
-import { cloudWall, iconUrl } from './ui/uiart.js';
+import { cloudWall, iconUrl, redrawArt } from './ui/uiart.js';
+import { applyLook } from './ui/theme.js';
+import { LOOK } from './pixel/look.js';
 import { setArtVersions } from './pixel/sprites.js';
 import { loadSettings, saveSettings, loadGame, saveGame, clearGame, DEFAULT_NAMES, slotOf, loadRecords, saveRecords } from './settings.js';
 import { checkMedals } from './data/medals.js';
@@ -134,7 +136,7 @@ export class App {
     const x0 = Math.min(...xs, 5), x1 = Math.max(...xs, 6), y0 = Math.min(...ys, 5), y1 = Math.max(...ys, 6);
     const bx = Math.floor((w - MAP_W) / 2) + OX, by = Math.floor((h - MAP_H) / 2) + OY;
     const L = bx + x0 * C, R = bx + (x1 + 1) * C, T = by + y0 * C - 20, B = by + (y1 + 1) * C;
-    const menuH = hasSave ? 86 : 60;
+    const menuH = hasSave ? 112 : 86;
     const area = side
       ? { l: TITLE_MENU_X + TITLE_MENU_W + 6, r: w, t: TITLE_LOGO_B, b: h - 4 }
       : { l: 0, r: w, t: TITLE_LOGO_B + 30, b: h - 14 - menuH };
@@ -242,11 +244,23 @@ export class App {
   setOption(k, v) {
     this.settings[k] = JSON.parse(v);
     saveSettings(this.settings);
-    this.hud.settingsModal();
+    if (k === 'look') this.changeLook().then(() => this.hud.settingsModal());
+    else this.hud.settingsModal();
     if (this.screen === 'game') this.refresh();
     // Neue Wolkendecke gleich einmal zeigen
     if (k === 'cwall') { this.applyClouds(); this.hud.clouds(() => {}); }
     if (k === 'sound' || k === 'music') { this.sfx.changed(); if (k === 'sound') this.sfx.play('coin'); }
+  }
+  // Grafik des ganzen Spiels wechseln, ohne Neustart (die Bilder in Fenstern und Knöpfen werden ausgetauscht)
+  async changeLook() {
+    applyLook(this.settings.look);
+    // Erst weitermachen, wenn die Schrift da ist (die Bänder sind genau so breit wie ihr Text)
+    try { await Promise.all([400, 600].map(w => document.fonts.load(`${w} 8px "${LOOK.font}"`))); } catch { /* dann mit Ersatzschrift */ }
+    redrawArt(document.body);
+    this.world.relook();
+    this.applyClouds();
+    this.hud.relook();
+    this.refresh();
   }
   // Wolkendecke im gewählten Design für die aktuelle Bildschirmgröße
   applyClouds() {
@@ -329,7 +343,7 @@ export class App {
     c.imageSmoothingEnabled = false;
     const k = this.s * z * d;
     const dw = Math.round(src.width * k), dh = Math.round(src.height * k), dx = Math.round(x * d), dy = Math.round(y * d);
-    if (dx > 0 || dy > 0 || dx + dw < this.canvas.width || dy + dh < this.canvas.height) { c.fillStyle = '#10150e'; c.fillRect(0, 0, this.canvas.width, this.canvas.height); }
+    if (dx > 0 || dy > 0 || dx + dw < this.canvas.width || dy + dh < this.canvas.height) { c.fillStyle = LOOK.css.bg; c.fillRect(0, 0, this.canvas.width, this.canvas.height); }
     c.drawImage(src, dx, dy, dw, dh);
   }
   zoomMin() {
@@ -710,6 +724,7 @@ export class App {
         hud.galleryModal(); break;
       }
       case 'set': this.setOption(d.k, d.v); break;
+      case 'looknext': this.settings.look = (this.settings.look % 3) + 1; saveSettings(this.settings); this.changeLook(); break;
       // Zurück aus Regeln/Einstellungen: im Spiel zum Menü, im Startbild zum Startbild
       case 'back': if (this.screen === 'game') hud.menuModal(); else hud.closeModal(); break;
       case 'close': hud.closeModal(); break;

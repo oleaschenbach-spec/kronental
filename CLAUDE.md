@@ -12,6 +12,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 ## Gestaltung (wichtig, vom Nutzer so gewünscht)
 - **Keine Emojis** in der Oberfläche. Alle Bilder sind **eigene Pixel-Art, im Code gezeichnet** (`src/pixel/`).
 - Stil: helles Fantasy-Königreich **von oben**, kleine Pixel mit dunklem Umriss, **Holz-Oberfläche** mit goldenen Akzenten. Neue Grafiken müssen dazu passen. Gib dir bei Grafik richtig Mühe.
+- Das Spiel hat **drei Looks** (Sonnental, Bilderbuch, Abendgold; KONZEPT.md 12q). Jede neue Grafik und jedes neue Fenster in allen drei Looks prüfen.
 - Alle Texte im Spiel auf Deutsch.
 
 ## Aufbau des Codes
@@ -27,7 +28,8 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - Der Fürstenhof (eigener Incremental-Modus, Konzept in [INCREMENTAL.md](INCREMENTAL.md)): Regeln `src/logic/hof.js`, Daten `src/data/hof.js`, Bildschirm `src/ui/hof.js`, Minispiele fürs Mithelfen `src/ui/minigame.js`, Symbole `src/pixel/hof.js`, Werkstätten, Waren und laufende Einwohner `src/pixel/werk.js`, eigener Spielstand `kronental.hof`. Ändert sich der Aufbau des Spielstands, `HOF_VERSION` erhöhen und alte Stände in `loadable()` umwandeln. Warenketten, Träger, Essen und Werkzeug stehen in INCREMENTAL.md, Abschnitt 4b. Ränge und Aufträge des Königs, Marktpreise, Ereignisse und Verwalter stehen in Abschnitt 6b, die Gebäudebilder je Ausbaustufe zeichnet `src/pixel/stufen.js`, die Träger-Lernpartie steht in `src/ui/hofcoach.js`.
 - `src/ui/hud.js`, `src/ui/uiart.js`, `src/style.css`: Holz-Oberfläche und Fenster.
 - `src/render/world.js`: zeichnet die Welt auf das Canvas (512 × 384, scharf hochskaliert).
-- `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`).
+- `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`, Bäume, Berge, Wiese und Wasser in `nature.js`).
+- Looks: `src/pixel/look.js` (Farben und Stimmung je Look), `src/ui/theme.js` (`applyLook`, umschalten), `src/looks.css` (Schrift und Formen je Look). Regeln dafür: immer mit `px()` zeichnen (rechnet Farben in den Look um), Farben der Oberfläche in `src/style.css` nur als Variablen (`var(--paper)` usw.), gemerkte Bilder nur über `lookCache()` oder `url()` aus `uiart.js`, nie beim Laden der Datei erzeugen (der Look steht dann noch nicht fest).
 - `public/`: App-Datei (`manifest.webmanifest`), Offline-Speicher (`sw.js`), App-Symbole (`icons/`).
 - `tools/sim.mjs`: Simulation mit zwei Bots. `tools/cardtest.mjs`: Kartentest Klassisch. `tools/icons.mjs`: erzeugt die App-Symbole aus der Pixel-Art.
 - Spielarten im Menü: Lernpartie, Klassisch (gegen Mensch, Computer oder online), Der Fürstenhof, Online. Die alten Spielarten „Experimentell“ und „Allein im Tal“ wurden entfernt (ihre Regeln stecken noch ungenutzt in `game.js`).

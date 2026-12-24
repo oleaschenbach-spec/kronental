@@ -91,6 +91,8 @@ function png(canvas, k) {
 
 // ---------- Das Motiv: goldenes Monogramm „K“ mit Krone auf rotem Samt ----------
 const { cv, px, bayer, sprite, outline } = await import('../src/pixel/core.js');
+// Das App-Symbol ist für alle Looks gleich: ohne Farbstimmung zeichnen
+(await import('../src/pixel/look.js')).noLook();
 
 // Farbstufe mit geordnetem Dithering wählen (t von 0 bis 1)
 function step(cols, t, x, y) {

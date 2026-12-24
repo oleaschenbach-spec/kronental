@@ -9,13 +9,13 @@ import {
 } from '../data/hof.js';
 import { CARDS } from '../data/cards.js';
 import { C } from '../render/world.js';
-import { cardArtUrl, roundButtonUrl, clockUrl, handUrl } from './uiart.js';
+import { cardArtUrl, roundButtonUrl, clockUrl, handUrl, url } from './uiart.js';
 import { img, ic, head, plankBtn, medal } from './hud.js';
 import { loadHof, saveHof, clearHof, hofTime } from '../settings.js';
 import { cloudOn, account, signIn, signOut, pull, push, deviceId } from '../net/cloud.js';
 import { MiniGame, GAMES, MG_W, MG_H, starUrl } from './minigame.js';
 import { lessonPages, lessonEnd } from './hofcoach.js';
-import { cartScene, stormUrl } from '../pixel/hof.js';
+import { cartScene, stormPic } from '../pixel/hof.js';
 
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
 const SOLD = ALL.filter(H.sells);
@@ -56,7 +56,7 @@ const WHY = {
 };
 const dayName = h => `${SEASON_NAME[H.seasonOf(h.day)]}, Tag ${H.dayInSeason(h.day)}`;
 
-const UI = `
+const ui = () => `
   <div id="hofbar" class="frame"></div>
   <div id="hofclock">
     <div class="face">${img(clockUrl())}${img(handUrl(), 'hand')}</div>
@@ -177,7 +177,7 @@ export class HofScreen {
     document.getElementById('hofui')?.remove();
     const el = document.createElement('div');
     el.id = 'hofui';
-    el.innerHTML = UI;
+    el.innerHTML = ui();
     this.hud.root.insertBefore(el, document.getElementById('dialog'));
     this.$ = id => document.getElementById(id);
     this.barHtml = null; this.panelHtml = null; this.clockKey = null;
@@ -1114,7 +1114,7 @@ export class HofScreen {
     const pic = e.type === 'ernte' ? LAND_KIND[e.res] : E.art;
     this.hud.openModal(`
       ${head(E.name, EVENT_ICON[e.type])}
-      <div class="evart">${img(e.type === 'sturm' ? stormUrl() : cardArtUrl(pic, 90, 44, 'a'))}</div>
+      <div class="evart">${img(e.type === 'sturm' ? url('storm', stormPic) : cardArtUrl(pic, 90, 44, 'a'))}</div>
       <div class="mtext center">${E.text(e)}</div>
       ${body ? `<div class="evbody">${body}</div>` : ''}
       <div class="mbtns">${plankBtn('hofclose', 64, 22, 'wood', '<span>Fertig</span>', 57)}</div>`, 'narrow');
