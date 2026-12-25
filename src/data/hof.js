@@ -110,8 +110,8 @@ export const ADD_COST = { taler: 400, raedchen: 5 };
 export const ADD_TIME = 0.75, ADD_USE = 0.75, ADD_GUETE = 25;
 
 // ---------- Güte: Wie gut ist eine Ware? 0 bis 100 Punkte ----------
-// Handwerker-Sterne, gute Zutaten und die Meisterstube zählen zusammen.
-export const GUETE_STAR = 20;     // je Stern des Handwerkers
+// Das Können der Leute, gute Zutaten und die Meisterstube zählen zusammen.
+export const GUETE_LEVEL = 6;     // je Stufe im Beruf (1 bis 10)
 export const GUETE_IN = 0.4;      // so viel der Güte der Zutaten geht in die Ware über
 export const GUETE_PRICE = 0.5;   // bei 100 Punkten zahlt der Markt so viel mehr
 export const GUETE_DAYS = 3;      // Werkzeug mit 100 Punkten hält so viele Tage länger
@@ -151,7 +151,7 @@ export const GROUPS = ['carry', 'craft', 'field'];
 export const GROUP_NAME = { carry: 'Träger', craft: 'Handwerker', field: 'Feldarbeiter' };
 export const JOB_NAME = { both: 'Arbeiten und Tragen', work: 'Nur Arbeiten', carry: 'Nur Tragen' };
 
-// Vornamen der Einwohner (danach geht es mit „Anna II“ weiter)
+// Vornamen der Einwohner, abwechselnd Frauen und Männer (danach geht es mit „Anna II“ weiter)
 export const NAMES = ['Anna', 'Karl', 'Grete', 'Jakob', 'Lene', 'Hannes', 'Marie', 'Veit', 'Ida', 'Konrad', 'Frieda', 'Lorenz', 'Klara', 'Anton', 'Rosa', 'Michel',
   'Elsa', 'Georg', 'Berta', 'Kaspar', 'Hedwig', 'Simon', 'Agnes', 'Wendel', 'Johanna', 'Paul', 'Martha', 'Emil', 'Luise', 'Gustav', 'Käthe', 'Oskar',
   'Barbara', 'Ludwig', 'Trude', 'Albert', 'Helene', 'Fritz', 'Magda', 'Bruno', 'Sophie', 'Ulrich', 'Dora', 'Franz', 'Elise', 'Valentin', 'Gerda', 'Otto'];
@@ -287,13 +287,95 @@ export const TECH_TREE = TECH_BRANCHES.map(([tab]) => SHOP.filter(it => it.tab =
 export const techBefore = it => { for (const chain of TECH_TREE) { const i = chain.indexOf(it); if (i > 0) return chain[i - 1]; } return null; };
 export const WISSEN = 2;  // Wissen je Stufe der Schreibstube und Nacht
 
-// ---------- Talente der Einwohner (Wunsch des Nutzers) ----------
-// Jeder bringt ein Talent mit (1 Stern in dieser Arbeit) und lernt durch Arbeit dazu (Sterne bei XP_STEPS Arbeitsminuten).
-// Höchstens 3 Sterne, jeder Stern bringt TALENT_TEMPO Prozent mehr Tempo bei dieser Arbeit.
-export const TALENTS = ['holz', 'getreide', 'lehm', 'wolle', 'erz', 'gold', 'werk', 'carry'];
-export const TALENT_NAME = { holz: 'Holzfäller', getreide: 'Bauer', lehm: 'Lehmstecher', wolle: 'Schäfer', erz: 'Bergmann', gold: 'Goldwäscher', werk: 'Handwerker', carry: 'Läufer' };
-export const TALENT_TEMPO = 5;
-export const XP_STEPS = [1800, 6000, 15000];
+// ---------- Berufe, Stufen, Fähigkeiten und Eigenschaften der Einwohner ----------
+// Jede Arbeit gehört zu einem Beruf. Für die Felder ist es der Rohstoff, für die Werkstätten steht er in TRADE.
+export const TRADE = {
+  muehle: 'koch', baeckerei: 'koch', kaeserei: 'koch', brauhaus: 'koch', hofkueche: 'koch',
+  weberei: 'schneider', schneiderei: 'schneider',
+  saegewerk: 'schreiner', tischlerei: 'schreiner', koehlerei: 'schreiner', wagnerei: 'schreiner', ausstatter: 'schreiner',
+  giesserei: 'schmied', schmiede: 'schmied', muenze: 'schmied', goldschmiede: 'schmied', uhrmacher: 'schmied', waffenkammer: 'schmied',
+  ziegelei: 'bau', toepferei: 'bau', bauhof: 'bau', glashuette: 'bau',
+};
+export const CRAFTS = ['koch', 'schneider', 'schreiner', 'schmied', 'bau'];
+export const KINDS = ['holz', 'getreide', 'lehm', 'wolle', 'erz', 'gold', ...CRAFTS, 'carry'];
+export const KIND_NAME = {
+  holz: 'Holzfäller', getreide: 'Bauer', lehm: 'Lehmstecher', wolle: 'Schäfer', erz: 'Bergmann', gold: 'Goldwäscher',
+  koch: 'Koch', schneider: 'Schneider', schreiner: 'Schreiner', schmied: 'Schmied', bau: 'Baumeister', carry: 'Läufer',
+};
+// Dieselben Berufe für die Einwohnerinnen (gerade Nummern in NAMES sind Frauennamen)
+export const KIND_NAME_F = {
+  holz: 'Holzfällerin', getreide: 'Bäuerin', lehm: 'Lehmstecherin', wolle: 'Schäferin', erz: 'Bergfrau', gold: 'Goldwäscherin',
+  koch: 'Köchin', schneider: 'Schneiderin', schreiner: 'Schreinerin', schmied: 'Schmiedin', bau: 'Baumeisterin', carry: 'Läuferin',
+};
+// Mehrzahl für Überschriften
+export const KIND_MANY = {
+  holz: 'Holzfäller', getreide: 'Bauern', lehm: 'Lehmstecher', wolle: 'Schäfer', erz: 'Bergleute', gold: 'Goldwäscher',
+  koch: 'Köche', schneider: 'Schneider', schreiner: 'Schreiner', schmied: 'Schmiede', bau: 'Baumeister', carry: 'Läufer',
+};
+export const kindName = (f, kind) => (f.n % 2 === 0 ? KIND_NAME_F : KIND_NAME)[kind];
+export const masterName = f => (f.n % 2 === 0 ? 'Meisterin' : 'Meister');
+// Wer arbeitet, lernt: Nach so vielen Arbeitsminuten ist Stufe 1, 2, 3 ... 10 erreicht (ein Arbeitstag hat 600).
+// Jede Stufe bringt LEVEL_TEMPO Prozent Tempo und in den Werkstätten GUETE_LEVEL Punkte Güte.
+export const XP_LEVELS = [500, 1200, 2400, 4000, 6000, 9000, 13000, 18500, 26000, 36000];
+export const LEVEL_TEMPO = 4;
+export const MASTER = 10;         // ab dieser Stufe ist man Meister
+export const PICK_AT = [5, MASTER];  // auf diesen Stufen sucht man eine Fähigkeit aus
+export const TALENT_START = 2;    // mit seinem Talent beginnt jeder schon auf dieser Stufe ...
+export const TALENT_LEARN = 1.5;  // ... und lernt dort so viel Mal so schnell
+export const MASTER_LEARN = 2;    // neben einem Meister im selben Beruf lernt man so viel Mal so schnell
+export const RELEARN = 100;       // Taler, um eine Fähigkeit gegen die andere zu tauschen
+// Was Fähigkeiten und Eigenschaften bewirken (alles zählt zusammen):
+//   more   so viel Prozent der Körbe sind doppelt voll     free   so viel Prozent der Körbe brauchen keine Zutaten     guete  Punkte Güte
+//   tempo  Prozent Tempo     team   Prozent Tempo für alle am selben Ort (nur der Beste zählt)     load   Körbe mehr beim Tragen
+//   walk   Prozent schneller zu Fuß     winter arbeitet auch auf ruhenden Feldern (so voll sind die Körbe)     find   [Ware, Menge je Korb]
+//   start  Minuten früher bei der Arbeit     eat    so viel Mal so viel Essen     learn  Prozent schneller lernen     wear   so schnell nutzt sich Werkzeug ab
+const sk = (name, text, fx) => ({ name, text, fx });
+const KORB = 'Jeder achte Korb ist doppelt voll.';
+const SPAR = 'Jeder sechste Korb braucht keine Zutaten.';
+const FEIN = 'Die Ware wird 15 Punkte besser.';
+const DOPPELT = 'Jeder sechste Korb bringt doppelt so viele Waren.';
+const HAND = 'Arbeitet 20 % schneller.';
+const TEAM = 'Alle am selben Ort arbeiten 10 % schneller.';
+// Je Beruf zwei Mal eine Wahl aus zwei Fähigkeiten: [Stufe 5, Stufe 10]
+export const SKILLS = {
+  holz: [[sk('Breite Axt', KORB, { more: 100 / 8 }), sk('Beerenkorb', 'Bringt mit jedem Korb noch 2 Getreide aus dem Wald mit.', { find: ['getreide', 2] })],
+    [sk('Meisterhand', HAND, { tempo: 20 }), sk('Gutes Vorbild', TEAM, { team: 10 })]],
+  getreide: [[sk('Volle Ähren', KORB, { more: 100 / 8 }), sk('Winterkorn', 'Arbeitet auch im Winter auf dem Acker. Die Körbe sind dann halb voll.', { winter: 0.5 })],
+    [sk('Meisterhand', HAND, { tempo: 20 }), sk('Großer Hof', TEAM, { team: 10 })]],
+  lehm: [[sk('Tiefe Grube', KORB, { more: 100 / 8 }), sk('Erzader', 'Findet bei jedem Korb noch 1 Erz.', { find: ['erz', 1] })],
+    [sk('Meisterhand', HAND, { tempo: 20 }), sk('Gute Handgriffe', TEAM, { team: 10 })]],
+  wolle: [[sk('Scharfe Schere', KORB, { more: 100 / 8 }), sk('Winterstall', 'Arbeitet auch im Winter auf der Weide. Die Körbe sind dann halb voll.', { winter: 0.5 })],
+    [sk('Meisterhand', HAND, { tempo: 20 }), sk('Ruhige Herde', TEAM, { team: 10 })]],
+  erz: [[sk('Starker Arm', KORB, { more: 100 / 8 }), sk('Edelsteinauge', 'Findet bei jedem Korb noch 1 Edelstein.', { find: ['edel', 1] })],
+    [sk('Meisterhand', HAND, { tempo: 20 }), sk('Klare Zeichen', TEAM, { team: 10 })]],
+  gold: [[sk('Feines Sieb', KORB, { more: 100 / 8 }), sk('Glitzerblick', 'Findet bei jedem Korb noch 1 Edelstein.', { find: ['edel', 1] })],
+    [sk('Meisterhand', HAND, { tempo: 20 }), sk('Goldenes Beispiel', TEAM, { team: 10 })]],
+  koch: [[sk('Resteküche', SPAR, { free: 100 / 6 }), sk('Feine Zunge', FEIN, { guete: 15 })],
+    [sk('Große Töpfe', DOPPELT, { more: 100 / 6 }), sk('Klare Ansagen', TEAM, { team: 10 })]],
+  schneider: [[sk('Kluger Zuschnitt', SPAR, { free: 100 / 6 }), sk('Feine Naht', FEIN, { guete: 15 })],
+    [sk('Flinke Nadel', DOPPELT, { more: 100 / 6 }), sk('Schnittmuster', TEAM, { team: 10 })]],
+  schreiner: [[sk('Sparsame Säge', SPAR, { free: 100 / 6 }), sk('Glatter Hobel', FEIN, { guete: 15 })],
+    [sk('Serienbau', DOPPELT, { more: 100 / 6 }), sk('Gute Ordnung', TEAM, { team: 10 })]],
+  schmied: [[sk('Kein Funken zu viel', SPAR, { free: 100 / 6 }), sk('Feiner Hammer', FEIN, { guete: 15 })],
+    [sk('Doppelschlag', DOPPELT, { more: 100 / 6 }), sk('Fester Takt', TEAM, { team: 10 })]],
+  bau: [[sk('Alte Scherben', SPAR, { free: 100 / 6 }), sk('Ruhige Hand', FEIN, { guete: 15 })],
+    [sk('Großer Ofen', DOPPELT, { more: 100 / 6 }), sk('Guter Plan', TEAM, { team: 10 })]],
+  carry: [[sk('Breite Schultern', 'Trägt 2 Körbe mehr auf einmal.', { load: 2 }), sk('Schnelle Füße', 'Läuft jeden Weg ein Viertel schneller.', { walk: 25 })],
+    [sk('Bärenkräfte', 'Trägt noch 3 Körbe mehr auf einmal.', { load: 3 }), sk('Abkürzungen', 'Läuft jeden Weg noch einmal ein Drittel schneller.', { walk: 33 })]],
+};
+// Jeder bringt eine Eigenschaft mit, die immer gilt
+export const TRAITS = {
+  frueh: { name: 'Frühaufsteher', nameF: 'Frühaufsteherin', text: 'Fängt jeden Tag eine Stunde früher an.', fx: { start: 60 } },
+  lang: { name: 'Langschläfer', nameF: 'Langschläferin', text: 'Kommt eine Stunde später, ist dann aber ausgeruht: 15 % schneller.', fx: { start: -60, tempo: 15 } },
+  vielfrass: { name: 'Vielfraß', text: 'Isst doppelt so viel und ist dafür bärenstark: 20 % schneller.', fx: { eat: 2, tempo: 20 } },
+  genuegsam: { name: 'Genügsam', text: 'Braucht nur jeden zweiten Tag etwas zu essen.', fx: { eat: 0.5 } },
+  schlau: { name: 'Schlaukopf', text: 'Lernt jeden Beruf anderthalbmal so schnell.', fx: { learn: 50 } },
+  gesellig: { name: 'Gesellig', text: 'Gute Laune steckt an: Alle am selben Ort arbeiten 5 % schneller.', fx: { team: 5 } },
+  flink: { name: 'Flinke Beine', text: 'Läuft jeden Weg ein Viertel schneller.', fx: { walk: 25 } },
+  glueck: { name: 'Glückspilz', text: 'Jeder zehnte Korb ist doppelt voll.', fx: { more: 10 } },
+  genau: { name: 'Sehr genau', text: 'Stellt in den Werkstätten bessere Ware her: 10 Punkte mehr.', fx: { guete: 10 } },
+  ordentlich: { name: 'Ordentlich', text: 'Geht gut mit allem um: Werkzeug hält doppelt so lange.', fx: { wear: 0.5 } },
+};
 export const TABS = [['land', 'Land'], ['orte', 'Orte'], ['bau', 'Gebäude'], ['werk', 'Werkstätten']];
 // Aus einer Siedlung wird eine Stadt
 // Große Gebäude, die es erst mit einem Rang gibt
@@ -400,15 +482,17 @@ export const GOALS = [
   { id: 'bread', text: 'Besseres Essen: Baue Getreidemühle und Bäckerei und backe das erste Brot.', test: h => h.made.brot >= 1, reward: 40 },
   { id: 'carry', text: 'Gib jemandem die Aufgabe „Nur Tragen“ (Knopf Leute) und lass 20 Stück tragen.', test: h => h.carried >= 20, reward: 30 },
   { id: 'level', text: 'Baue ein Gebäude auf Stufe 3 aus (Gebäude antippen).', test: h => Object.values(h.grid).some(c => c.type === 'building' && c.lvl >= 3), reward: 40 },
+  { id: 'skill', since: 8, text: 'Wer Stufe 5 in seinem Beruf erreicht, lernt eine Fähigkeit. Suche die erste aus (Knopf Leute, dann „Können“).', test: h => h.folk.some(f => Object.values(f.skill || {}).some(s => s.some(i => i !== null))), reward: 50 },
   { id: 'tool', text: 'Stelle das erste Werkzeug her (Tischlerei oder Schmiede).', test: h => h.made.holzw + h.made.eisenw >= 1, reward: 50 },
   { id: 'city', text: 'Baue eine Siedlung zur Stadt aus (Baustoffe vom Bauhof, dann Siedlung antippen).', test: h => Object.values(h.grid).some(c => c.type === 'city'), reward: 100 },
   { id: 'winter', text: 'Bringe dein Tal ohne Hunger durch einen Winter.', test: h => h.fedWinters >= 1, reward: 60 },
   { id: 'iron', text: 'Schmiede Eisenwerkzeug (Eisengießerei, Köhlerei und Schmiede).', test: h => h.made.eisenw >= 1, reward: 100 },
   { id: 'statue', text: 'Errichte die Königsstatue.', test: h => (h.bought.denkmal || 0) >= 1, reward: 200 },
+  { id: 'guru', since: 8, text: 'Bilde deinen ersten Meister aus (Stufe 10 in einem Beruf). Wer neben ihm arbeitet, lernt doppelt so schnell.', test: h => h.folk.some(f => Object.values(f.xp || {}).some(x => x >= XP_LEVELS[MASTER - 1])), reward: 300 },
   { id: 'gears', text: 'Baue die Schmiede auf Stufe 2 aus und stelle Zahnräder her.', test: h => h.made.raedchen >= 1, reward: 150 },
   { id: 'addon', text: 'Gib einer Werkstatt ab Stufe 3 einen Anbau (Werkstatt antippen, dann „Einstellen“).', test: h => Object.values(h.grid).some(c => c.add), reward: 200 },
   { id: 'glass', text: 'Stelle Fenster her (Glashütte Stufe 2, Sand kommt aus dem Hügelland).', test: h => h.made.fenster >= 1, reward: 300 },
-  { id: 'master', text: 'Stelle eine Ware mit der Güte „Fein“ her (gute Handwerker, gute Zutaten, Meisterstube).', test: h => Object.values(h.q || {}).some(q => q >= 50), reward: 300 },
+  { id: 'master', text: 'Stelle eine Ware mit der Güte „Fein“ her (geübte Leute, gute Zutaten, Meisterstube).', test: h => Object.values(h.q || {}).some(q => q >= 50), reward: 300 },
   { id: 'clock', text: 'Das Meisterstück: Baue eine Standuhr beim Uhrmacher.', test: h => h.made.standuhr >= 1, reward: 500 },
   { id: 'coach', text: 'Werde Herzog, kaufe eine Wagnerei und baue die erste Kutsche.', test: h => h.made.kutsche >= 1, reward: 800 },
   { id: 'knight', text: 'Schlage jemanden zum Ritter. Die Ausrüstung kommt aus der Waffenkammer.', test: h => h.folk.some(f => f.ritter), reward: 800 },

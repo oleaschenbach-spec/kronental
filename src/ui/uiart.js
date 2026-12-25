@@ -9,6 +9,7 @@ import * as X from '../pixel/extra.js';
 import { cloudWallArt, cloudWallPreview } from '../pixel/clouds.js';
 import * as HP from '../pixel/hof.js';
 import * as WK from '../pixel/werk.js';
+import * as LT from '../pixel/leute.js';
 import { World, C } from '../render/world.js';
 import { LOOK, PAL, mixHex, lookCache, withLook } from '../pixel/look.js';
 import { meadow, meadowColors } from '../pixel/nature.js';
@@ -60,8 +61,10 @@ export const cmapPreviewUrl = n => url('cprev' + n, () => {
   return w.scene;
 });
 
-const anyIcon = name => (HP.HOF_ICONS.has(name) ? HP.icon(name) : WK.WERK_ICONS.has(name) ? WK.icon(name) : X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
+const anyIcon = name => (LT.LEUTE_ICONS.has(name) ? LT.leuteIcon(name) : HP.HOF_ICONS.has(name) ? HP.icon(name) : WK.WERK_ICONS.has(name) ? WK.icon(name) : X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
 export const iconUrl = name => url('i' + name, () => anyIcon(name));
+// Kopf eines Einwohners mit dem Hut seines Berufs
+export const faceUrl = (look, kind, o = {}) => url(`kopf${look}${kind}${!!o.ritter}${!!o.master}`, () => LT.portrait(look, kind, o));
 
 export function clockUrl() {
   return url('clock', () => sprite(44, 44, g => {

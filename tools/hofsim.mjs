@@ -7,15 +7,15 @@
 import * as H from '../src/logic/hof.js';
 import { techCost,
   SHOP, RES, ALL, GOODS, PRICE, GOALS, RECIPES, LUXURY, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec, RANKS, EVENTS,
-  MEISTER, WAGEN, SCHATZ_CAP, SCHATZ_MAX, LOOT, WISH_PAY, WISH_PAY_KUTSCHE, CLOCK_MIN, BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS, RAW, MADE_IN, LAND_ALT, ADDONS, ADD_COST, ADD_FROM,
+  MEISTER, WAGEN, SCHATZ_CAP, SCHATZ_MAX, LOOT, WISH_PAY, WISH_PAY_KUTSCHE, CLOCK_MIN, BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS, RAW, MADE_IN, LAND_ALT, KINDS, KIND_NAME, CRAFTS, TRADE, SKILLS, TRAITS, XP_LEVELS, LEVEL_TEMPO, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, ADDONS, ADD_COST, ADD_FROM,
 } from '../src/data/hof.js';
 
 const YEARS = +(process.argv[2] || 3);
 const DAYS = YEARS * 4 * SEASON_DAYS;
 const SEED = +(process.argv[3] || 4711);
 // Neues Spiel mit festem Zufall
-// Die ersten Einwohner bekommen ihr Talent beim Erstellen zufällig: für feste Prüfungen hier ohne Talent
-const neu = () => { const g = Object.assign(H.createHof(), { seed: SEED }); for (const f of g.folk) f.talent = null; return g; };
+// Die ersten Einwohner bekommen Talent und Eigenschaft beim Erstellen zufällig: für feste Prüfungen hier ohne beides
+const neu = () => { const g = Object.assign(H.createHof(), { seed: SEED }); for (const f of g.folk) Object.assign(f, { talent: null, trait: null, xp: {} }); return g; };
 let h = neu();
 const fail = msg => { console.log(`FEHLER an Tag ${h.day}: ${msg}`); console.log('NICHT BESTANDEN'); process.exit(1); };
 const talerValue = cost => Object.entries(cost).reduce((n, [k, v]) => n + (k === 'taler' ? v : v * (PRICE[k] || 5)), 0);
@@ -59,11 +59,6 @@ function rules() {
     if (H.research(g, 'land_lehm', 'taler')) fail('Lehm nicht freischaltbar');
     if (!H.unlocked(g, SHOP.find(i => i.id === 'land_lehm'))) fail('Lehm nach Freischalten nicht im Laden');
     if (!H.research(g, 'land_wolle', 'wissen')) fail('Wolle ohne Wissen freigeschaltet');
-    // Talente: wer lange gleich arbeitet, bekommt Sterne und wird schneller
-    const f = g.folk[0], t0 = H.tempo(g, f);
-    f.xp = { getreide: 99999 }; f.talent = 'holz';
-    same(H.starsNow(g, f), 3, 'Sterne nach langer Arbeit');
-    if (!(H.tempo(g, f) > t0)) fail('Sterne machen nicht schneller');
     // Alter Spielstand (Fassung 4): Gekauftes bleibt freigeschaltet, alle bekommen ein Talent
     const old = JSON.parse(JSON.stringify(neu()));
     old.v = 4; delete old.tech; old.earned = 200; for (const x of old.folk) { delete x.talent; delete x.xp; }
@@ -159,6 +154,82 @@ function rules() {
   g = neu(); H.autoAssign(g);
   same(H.freePeople(g), 0, 'alle haben Arbeit');
   werkRules();
+  folkRules();
+}
+// Leute: Berufe, Stufen, Fähigkeiten, Eigenschaften, Meister und Lehrlinge, Verteilen nach Können
+function folkRules() {
+  const F = '6,5', W = '4,5', L = XP_LEVELS;
+  const neuS = () => { const g = neu(); g.special = true; g.res.getreide = 50; H.setJob(g, g.folk[0], null); return g; };
+  // Jede Werkstatt und jede Landschaft hat einen Beruf, jeder Beruf hat vier Fähigkeiten
+  for (const id of Object.keys(RECIPES)) if (!CRAFTS.includes(TRADE[id])) fail(`${id} hat keinen Beruf`);
+  for (const r of RES) if (!KINDS.includes(r)) fail(`${r} hat keinen Beruf`);
+  for (const k of KINDS) if (SKILLS[k]?.length !== 2 || SKILLS[k].some(t => t.length !== 2 || t.some(s => !s.name || !s.text)) || !KIND_NAME[k]) fail(`Fähigkeiten für ${k}`);
+  // Stufen: ein Arbeitstag gibt 600 Minuten, jede Stufe macht schneller, ganz oben 40 %
+  let g = neuS(), f = g.folk[0];
+  H.setJob(g, f, 'work', W); const t0 = H.tempo(g, f);
+  while (g.clock < WORK_TO) { H.tick(g, 1); g.grid[W].out = {}; }
+  same(f.xp.holz, WORK_TO - WORK_FROM, 'Erfahrung nach einem Tag'); same(H.levelIn(f, 'holz'), 1, 'Stufe nach einem Tag');
+  same(H.tempo(g, f), t0 + LEVEL_TEMPO, 'Tempo auf Stufe 1');
+  f.xp.holz = L[9]; same(H.levelIn(f, 'holz'), 10, 'höchste Stufe'); same(H.tempo(g, f), t0 + 40, 'Tempo auf Stufe 10'); if (!H.isMaster(f, 'holz')) fail('kein Meister');
+  // Talent: beginnt weiter oben und lernt schneller. Schlaukopf und Lehrling neben einem Meister auch. Der Meister selbst nicht.
+  g = neuS(); const [a, b, c] = g.folk; for (const o of [a, b, c]) H.setJob(g, o, 'work', W);
+  same(H.learnRate(g, a), 1, 'normales Lernen'); a.talent = 'holz'; same(H.learnRate(g, a), TALENT_LEARN, 'Lernen mit Talent'); a.trait = 'schlau'; same(H.learnRate(g, a), TALENT_LEARN * 1.5, 'Schlaukopf');
+  a.talent = a.trait = null; c.xp.holz = L[9]; same(H.learnRate(g, a), MASTER_LEARN, 'Lehrling beim Meister'); same(H.learnRate(g, c), 1, 'Meister lernt normal');
+  H.setJob(g, c, 'work', F); same(H.learnRate(g, a), 1, 'Meister woanders');
+  const id = g.nextId; for (let i = 0; i < 5 && g.nextId === id; i++) { g.res.getreide = 50; H.endDay(g); } const neuling = g.folk.find(o => o.id === id);
+  if (!neuling || H.levelIn(neuling, neuling.talent) !== TALENT_START || !TRAITS[neuling.trait]) fail('Neue Einwohner ohne Talent oder Eigenschaft');
+  // Fähigkeiten aussuchen: erst ab der Stufe, tauschen kostet Taler
+  g = neuS(); f = g.folk[0]; H.setJob(g, f, 'work', W); f.xp.holz = L[4] - 1; g.taler = 0;
+  if (!H.pickSkill(g, f, 'holz', 0, 0) || H.openPicks(f).length) fail('Fähigkeit vor Stufe 5');
+  H.tick(g, WORK_FROM + 5); same(H.openPicks(f).length, 1, 'eine offene Wahl'); same(H.endDay(g).grown.map(e => e.kind + e.lvl).join(), 'holz5', 'Nacht-Bericht');
+  same(H.pickSkill(g, f, 'holz', 0, 0), null, 'Fähigkeit wählen'); same(H.allPicks(g).length, 0, 'nichts mehr offen'); if (!H.pickSkill(g, f, 'holz', 0, 1)) fail('Umlernen ohne Taler');
+  g.taler = RELEARN; same(H.pickSkill(g, f, 'holz', 0, 1), null, 'Umlernen'); same(g.taler, 0, 'Umlernen kostet'); if (!H.pickSkill(g, f, 'holz', 1, 0)) fail('zweite Fähigkeit zu früh');
+  // Ein Tag Arbeit mit und ohne Fähigkeit oder Eigenschaft. Gibt das Tal danach zurück.
+  const run = (kind, skill, trait, day0 = 1, set = () => {}) => {
+    const g = neuS(), f = g.folk[0], k = kind === 'getreide' ? F : W; g.day = day0; g.schatz = 10; g.trend = ['holz'];
+    if (CRAFTS.includes(kind)) { g.grid[W] = { type: 'building', id: Object.keys(TRADE).find(i => TRADE[i] === kind), lvl: 1, in: {}, out: {}, make: 0 }; for (const z of Object.keys(RECIPES[g.grid[W].id][0].in)) g.grid[W].in[z] = 900; g.rev++; }
+    f.skill = { [kind]: skill }; f.trait = trait; H.setJob(g, f, 'work', k); set(g, f);
+    for (let i = 0; i < 8; i++) { g.clock = 0; while (g.clock < WORK_TO) { H.tick(g, 1); if (kind !== 'x') g.grid[k].out = {}; } f.xp = {}; }
+    const c = g.grid[k], out = c.type === 'land' ? H.cropOf(c) : H.recipe(c).out;
+    return { g, f, n: g.made[out], used: c.in ? 900 * Object.keys(c.in).length - Object.values(c.in).reduce((x, y) => x + y, 0) : 0, q: H.gueteOf(g, out) };
+  };
+  const about = (x, y, what) => { if (Math.abs(x / y - 1) > 0.05) fail(`${what}: ${x} statt etwa ${y}`); };
+  const n0 = run('holz', [null, null], null).n;
+  about(run('holz', [0, null], null).n, n0 * 1.125, 'jeder achte Korb doppelt'); about(run('holz', [null, null], 'glueck').n, n0 * 1.1, 'Glückspilz');
+  same(run('holz', [1, null], null).g.made.getreide, n0 * 2, 'Beeren'); if (!run('erz', [1, null], null, 1, g => { g.grid[W].res = 'erz'; }).g.made.edel) fail('keine Edelsteine gefunden');
+  same(run('getreide', [0, null], null, 22).n, 0, 'Acker im Winter'); if (!run('getreide', [1, null], null, 22).n) fail('Winterkorn ohne Wirkung');
+  const m0 = run('schreiner', [null, null], null), m1 = run('schreiner', [0, null], null), m2 = run('schreiner', [1, null], null), m3 = run('schreiner', [null, 0], null);
+  same(m1.n, m0.n, 'gleich viele Bretter'); about(m1.used, m0.used * 5 / 6, 'Sparsame Säge'); same(m2.q - m0.q, 15, 'Glatter Hobel'); about(m3.n, m0.n * 7 / 6, 'Serienbau'); same(m3.used, m0.used, 'Serienbau braucht nicht mehr');
+  if (!(run('schreiner', [null, null], 'genau').q > m0.q)) fail('Sehr genau ohne Wirkung');
+  // Vorarbeiter: alle am selben Ort werden schneller, es zählt nur der Beste
+  g = neuS(); for (const o of g.folk) H.setJob(g, o, 'work', W); const v0 = H.tempo(g, g.folk[1]); g.folk[0].trait = 'gesellig'; same(H.tempo(g, g.folk[1]), v0 + 5, 'Gesellig');
+  g.folk[0].skill = { holz: [null, 1] }; same(H.tempo(g, g.folk[1]), v0 + 10, 'Vorarbeiter'); same(H.tempo(g, g.folk[0]), v0 + 10, 'auch für sich selbst'); H.setJob(g, g.folk[0], 'work', F); same(H.tempo(g, g.folk[1]), v0, 'Vorarbeiter weg');
+  // Träger: mehr Körbe, schneller zu Fuß
+  g = neuS(); f = g.folk[0]; H.setJob(g, f, 'carry', W, 'store'); f.skill = { carry: [0, 0] }; same(H.carry(g, f), CARRY + 5, 'Körbe'); f.skill = { carry: [1, 1] }; same(H.carry(g, f), CARRY, 'Körbe'); about(H.walkMin(g, f), WALK / 1.58, 'Weg');
+  H.setJob(g, f, 'work', W); same(H.walkMin(g, f), WALK, 'Weg im anderen Beruf');
+  // Eigenschaften: Arbeitszeit, Essen, Werkzeug
+  g = neuS(); f = g.folk[0]; H.setJob(g, f, 'work', W); g.clock = 0; f.trait = 'frueh'; H.tick(g, WORK_FROM); same(f.xp.holz, 60, 'Frühaufsteher'); same(H.working(g), true, 'Arbeitszeit'); g.clock = 60; same(H.working(g), false, 'noch keine Arbeitszeit'); same(H.working(g, f), true, 'Frühaufsteher arbeitet schon');
+  f.xp = {}; g.clock = 0; f.trait = 'lang'; H.tick(g, WORK_FROM + 60); same(f.xp.holz || 0, 0, 'Langschläfer');
+  g = neuS(); g.folk[0].trait = 'vielfrass'; same(H.planMeals(g).use.getreide, 4, 'Vielfraß'); same(H.eatNeed(g), 4, 'Bedarf'); g.res.getreide = 3; same(H.planMeals(g).hungry, 1, 'nicht genug für alle');
+  g = neuS(); g.folk[0].trait = 'genuegsam'; let ate = 0; for (let i = 0; i < 4; i++) { ate += H.planMeals(g).use.getreide; same(H.planMeals(g).hungry, 0, 'satt'); g.day++; } same(ate, 10, 'Genügsam');
+  g = neuS(); f = g.folk[0]; f.trait = 'ordentlich'; H.setJob(g, f, 'both', W, 'store'); f.tool = { k: 'eisenw', d: 3 }; for (let i = 0; i < 5; i++) { g.res.getreide = 50; H.endDay(g); if (!f.tool) fail('ordentliches Werkzeug hält nicht länger'); }
+  // Automatisch aussuchen, und einer am Ort führt die anderen an
+  g = neuS(); g.autoSkill = true; for (const o of g.folk) { H.setJob(g, o, 'work', W); o.xp = { holz: L[9] - 1 }; }
+  H.tick(g, WORK_FROM + 5); same(H.allPicks(g).length, 0, 'alles ausgesucht'); same(g.folk.filter(o => o.skill.holz[1] === 1).length, 1, 'genau ein Vorarbeiter');
+  // Nach Können verteilen: Jeder kommt dorthin, wo er hingehört. Die Aufgaben bleiben gleich, ein zweites Mal ändert nichts.
+  g = neuS(); const [p, q, r] = g.folk; H.setJob(g, p, 'both', F, 'store'); H.setJob(g, q, 'work', W); H.setJob(g, r, 'carry', W, 'store'); r.wagen = true;
+  p.xp = { carry: L[8] }; q.xp = { getreide: L[8] }; r.xp = { holz: L[8] };
+  same(H.sortFolk(g).moved.length, 3, 'drei tauschen'); same([p.job, q.at, r.at].join(), `carry,${F},${W}`, 'Können passt zur Arbeit'); same([p.wagen, r.wagen].join(), 'true,false', 'Kutsche bleibt beim Träger'); same(H.sortFolk(g).moved.length, 0, 'noch einmal ändert nichts');
+  H.setJob(g, q, null); H.setWorker(g, 6, 5, 1); same(q.at, F, '„+“ nimmt den Besten');
+  // Fassung 7 -> 8: Sterne werden Stufen, „Handwerker“ werden zum Beruf ihrer Werkstatt, geschaffte Ziele bleiben geschafft
+  const v7 = JSON.parse(JSON.stringify(neuS())); v7.v = 7; v7.day = 60; v7.goal = 20; delete v7.autoSkill; v7.grid['4,6'] = { type: 'building', id: 'schmiede', lvl: 2, in: {}, out: {}, make: 0 };
+  for (const o of v7.folk) { delete o.trait; delete o.skill; delete o.acc; }
+  Object.assign(v7.folk[0], { job: 'work', at: '4,6', to: null, s: 'work', here: '4,6', talent: 'werk', xp: { werk: 15500, holz: 700 } }); Object.assign(v7.folk[1], { talent: 'holz', xp: {} }); Object.assign(v7.folk[2], { talent: 'erz', xp: { lehm: 6500 } });
+  const n8 = H.loadable(v7), [x, y, z] = n8.folk;
+  same(x.talent, 'schmied', 'Talent Handwerker'); same(H.levelIn(x, 'schmied'), 9, 'drei Sterne'); same(H.levelIn(x, 'holz'), 1, 'ein bisschen Holz'); same(H.levelIn(y, 'holz'), 3, 'ein Stern'); same(H.levelIn(z, 'lehm'), 6, 'zwei Sterne'); same(H.levelIn(z, 'erz'), 3, 'Talent ohne Übung');
+  if (n8.folk.some(o => !TRAITS[o.trait])) fail('keine Eigenschaft'); same(n8.news, 8, 'Neuigkeiten'); same(H.currentGoal(n8).id, 'skill', 'neues Ziel'); H.pickAll(n8);
+  const reward = H.checkGoal(n8); same(reward?.id, 'skill', 'Ziel geschafft'); same(GOALS.findIndex(o => o.id === H.currentGoal(n8).id) >= 20, true, 'danach geht es da weiter, wo man war');
+  same(H.loadable(JSON.parse(JSON.stringify(n8))).folk[0].xp.schmied, x.xp.schmied, 'noch einmal laden'); day(n8); H.endDay(n8);
 }
 // Weiterverarbeitung: Produktionsliste, Stufen, Anbauten, Güte, zweite Ernte, Warenbuch
 function werkRules() {
@@ -210,7 +281,7 @@ function werkRules() {
   if (!H.setAddon(g, k, 'rad')) fail('Anbau zu früh');
   g.grid[k].lvl = ADD_FROM; same(H.setAddon(g, k, 'rad'), null, 'Anbau'); same(g.res.raedchen, 20 - ADD_COST.raedchen, 'Preis für den Anbau');
   // Güte: geübte Handwerker und gute Zutaten zählen, bessere Ware ist teurer
-  g = mit('schneiderei'); g.q.tuch = 80; g.folk[0].xp = { werk: 99999 }; g.grid[k].in = { tuch: 16 };
+  g = mit('schneiderei'); g.q.tuch = 80; g.folk[0].xp = { schneider: 99999 }; g.grid[k].in = { tuch: 16 };
   const p0 = H.sellPrice(g, 'kleider');
   H.setJob(g, g.folk[0], 'work', k); day(g);
   same(H.gueteOf(g, 'kleider'), 92, 'Güte der Kleider'); same(H.gueteName(92), 'Meisterhaft', 'Name der Güte');
@@ -373,6 +444,10 @@ function mess() {
     for (const g of ENDE) if (total(g) - sumBefore[g] !== h.made[g] - made[g]) fail(`${g} verschwunden`);
     check();
     if (i % 5 === 0) H.autoAssign(h);
+    // Können: schnell lernen, Fähigkeiten wählen und tauschen, nach Können verteilen
+    for (const f of h.folk) if (rnd() < 0.3) { const k = pick(KINDS); f.xp[k] = (f.xp[k] || 0) + rnd() * 4000; H.pickSkill(h, f, k, pick([0, 1]), pick([0, 1])); }
+    if (i === 100) h.autoSkill = true; if (rnd() < 0.05) H.pickAll(h);
+    if (i % 7 === 0) { const before = {}, jobs = h.folk.filter(f => f.job).length; for (const g of ALL) before[g] = total(g); H.sortFolk(h); if (h.folk.filter(f => f.job).length < jobs) fail('beim Verteilen gehen Aufgaben verloren'); for (const g of ALL) if (total(g) > before[g]) fail(`Verteilen: ${g} aus dem Nichts`); check(); }
     // Ein paar Leute ziehen weg, damit wieder Platz für neue Familien ist
     if (i % 40 === 20) for (const f of h.folk.splice(5)) if (f.load && Object.values(f.load).some(n => n) || f.batch) h.folk.push(f);
     if (i === 50) Object.assign(h, { rank: 3, berta: true, konrad: true });
@@ -392,6 +467,7 @@ mess();
 
 // ---------- Ein ganzes Spiel ----------
 h = neu();
+h.autoSkill = true;
 
 // Wie viel Getreide soll im Lager liegen? Vor dem Winter: genug für 7 Wintertage
 function foodReserve() {
@@ -603,7 +679,7 @@ function assign() {
   const left = [...h.folk];
   const open = jobs.filter(([j, a, b]) => { const i = left.findIndex(f => f.job === j && f.at === a && (j === 'work' || f.to === b)); if (i < 0) return true; left.splice(i, 1); return false; });
   for (const f of left) H.setJob(h, f, null);
-  for (const [j, a, b] of open) { const f = left.shift(); const e = H.setJob(h, f, j, a, b); if (e) fail(`Aufgabe ${j} ${a} ${b}: ${e}`); }
+  for (const [j, a, b] of open) { const kind = j === 'carry' ? 'carry' : H.kindAt(h.grid[a]), f = left.reduce((x, y) => (H.fit(y, kind) > H.fit(x, kind) ? y : x)); left.splice(left.indexOf(f), 1); const e = H.setJob(h, f, j, a, b); if (e) fail(`Aufgabe ${j} ${a} ${b}: ${e}`); }
 }
 
 // Eine Siedlung bringt neue Leute (und damit mehr Essen): Dafür darf der Wintervorrat noch fehlen
@@ -719,8 +795,9 @@ while (h.day <= DAYS) {
   for (const [k, v] of Object.entries(h.bought)) if (!marks[k]) marks[k] = { d: r.day, n: v };
   if (r.newSeason !== null) {
     const t = Math.round(h.folk.reduce((n, f) => n + H.tempo(h, f), 0) / h.folk.length);
+    const lv = h.folk.map(f => H.levelNow(h, f)), mean = Math.round(lv.reduce((a, b) => a + b, 0) / lv.length * 10) / 10;
     report.push(`  Ende ${SEASON_NAME[r.season].padEnd(8)} Jahr ${H.yearOf(r.day)} (Tag ${String(r.day).padStart(3)}, ${Math.round(real / 60)} Min): `
-      + `${h.earned} Taler verdient, ${h.taler} da, ${h.folk.length} Einwohner, Tempo ${t} %, ${lands().length} Landschaften, `
+      + `${h.earned} Taler verdient, ${h.taler} da, ${h.folk.length} Einwohner, Tempo ${t} %, Stufe ${mean}, ${h.folk.filter(f => KINDS.some(k => H.isMaster(f, k))).length} Meister, ${lands().length} Landschaften, `
       + `${all().filter(c => c[2].type === 'building').length} Gebäude, Hungertage ${hungryDays}`);
   }
 }

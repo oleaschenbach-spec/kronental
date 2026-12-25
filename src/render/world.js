@@ -897,7 +897,7 @@ export class World {
 
   // ---------- Fürstenhof: Tageszeit ----------
   // d = { hour (6 bis 26), season (0 bis 3), rings: { 'x,y': Fortschritt 0 bis 1 }, rest: Set der ruhenden Felder,
-  //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode }], piles: [{ k, res, n }], warn: ['x,y'] }
+  //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode, kind (Beruf), master, ritter, wagen }], piles: [{ k, res, n }], warn: ['x,y'] }
   // oder null (übriges Spiel, immer heller Tag)
   setDay(d) { const was = !!this.day; this.day = d; if (was !== !!d) this.rebuild(); }
 
@@ -930,7 +930,7 @@ export class World {
       const X = Math.round(x + C / 2 + (f.dx || 0)), Y = Math.round(y + C - 3 + (f.dy || 0));
       shadow(ctx, X, Y - 1, 3);
       if (f.wagen && f.mode === 'walk') ctx.drawImage(WK.wagon(f.look, step, f.left, f.res), X - 13, Y - 17);
-      else ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode, f.ritter), X - 8, Y - 15);
+      else ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode, f.ritter, f.kind, f.master), X - 8, Y - 17);
     }
   }
   // Wege der Leute am angetippten Feld: wandernde Punkte von Feldmitte zu Feldmitte (Gold = Träger, Weiß = Arbeiter)
