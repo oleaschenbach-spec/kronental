@@ -15,6 +15,7 @@ import * as XA from '../pixel/extra.js';
 import * as WK from '../pixel/werk.js';
 import { levelSprite, LEVEL_OWN, GREAT } from '../pixel/stufen.js';
 import { altArt } from '../pixel/waren.js';
+import { calm } from '../ui/feel.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -897,7 +898,7 @@ export class World {
 
   // ---------- Fürstenhof: Tageszeit ----------
   // d = { hour (6 bis 26), season (0 bis 3), rings: { 'x,y': Fortschritt 0 bis 1 }, rest: Set der ruhenden Felder,
-  //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode, kind (Beruf), master, ritter, wagen }], piles: [{ k, res, n }], warn: ['x,y'] }
+  //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode, kind (Beruf), master, ritter, wagen }], piles: [{ k, res, n }], warn: ['x,y'], puffs: ['x,y'] (Rauch über Werkstätten) }
   // oder null (übriges Spiel, immer heller Tag)
   setDay(d) { const was = !!this.day; this.day = d; if (was !== !!d) this.rebuild(); }
 
@@ -917,9 +918,23 @@ export class World {
     return { rgb: v.slice(0, 3).map(Math.round), over: v.slice(3, 6).map(Math.round), overA: v[6], glow: v[7], fog: v[8] };
   }
 
+  // Hier wird drinnen gearbeitet: kleine Rauchwolken steigen auf (nur im aufgeräumten Tal, dort steht niemand vor der Tür)
+  drawPuffs(ctx, sec) {
+    if (calm()) return;
+    for (const k of this.day.puffs || []) {
+      const [cx, cy] = k.split(',').map(Number), { x, y } = this.cellPos(cx, cy);
+      for (let i = 0; i < 2; i++) {
+        const t = (sec * 0.45 + i / 2 + (hash(cx, cy) % 97) / 97) % 1, w = t < 0.35 ? 2 : t < 0.7 ? 3 : 4;
+        const X = Math.round(x + C - 6 + Math.sin(t * 5 + i) * 1.5), Y = Math.round(y + 1 - t * 12);
+        ctx.fillStyle = `rgba(255,250,240,${0.7 * (1 - t)})`; ctx.fillRect(X, Y, w, w);
+        ctx.fillStyle = `rgba(150,140,150,${0.5 * (1 - t)})`; ctx.fillRect(X, Y + w - 1, w, 1);
+      }
+    }
+  }
   // Körbe vor den Feldern und die Einwohner bei der Arbeit und unterwegs
   drawFolk(ctx, sec) {
     const d = this.day;
+    this.drawPuffs(ctx, sec);
     for (const p of d.piles || []) {
       const { x, y } = this.cellPos(...p.k.split(',').map(Number));
       ctx.drawImage(WK.pile(p.res, p.n), x - 2, y + C - 11);

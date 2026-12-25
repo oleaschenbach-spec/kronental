@@ -7,7 +7,7 @@
 import * as H from '../src/logic/hof.js';
 import { techCost,
   SHOP, RES, ALL, GOODS, PRICE, GOALS, RECIPES, LUXURY, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec, RANKS, EVENTS,
-  MEISTER, WAGEN, SCHATZ_CAP, SCHATZ_MAX, LOOT, WISH_PAY, WISH_PAY_KUTSCHE, CLOCK_MIN, BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS, RAW, MADE_IN, LAND_ALT, KINDS, KIND_NAME, CRAFTS, TRADE, SKILLS, TRAITS, XP_LEVELS, LEVEL_TEMPO, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, ADDONS, ADD_COST, ADD_FROM,
+  MEISTER, WAGEN, SCHATZ_CAP, SCHATZ_MAX, LOOT, WISH_PAY, WISH_PAY_KUTSCHE, CLOCK_MIN, BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS, RAW, MADE_IN, LAND_ALT, KINDS, KIND_NAME, CRAFTS, TRADE, SKILLS, TRAITS, XP_LEVELS, LEVEL_TEMPO, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, QUIET_WALK, ADDONS, ADD_COST, ADD_FROM,
 } from '../src/data/hof.js';
 
 const YEARS = +(process.argv[2] || 3);
@@ -829,6 +829,20 @@ if (late) fail(`Ziel „${late.text}“ zu spät oder gar nicht geschafft`);
 // Bis zum Ende des dritten Jahres mindestens Herzog
 if (YEARS >= 3 && !(rankAt[3] <= 12 * SEASON_DAYS)) fail('zu langsam im Rang aufgestiegen');
 if (hungryDays > DAYS / 10) fail(`zu viele Hungertage (${hungryDays})`);
+// Aufgeräumtes Tal: auf jedem bearbeiteten Feld genau einer, höchstens ein paar unterwegs, am angetippten Ort alle, jedes Problem nur einmal
+{
+  if (!H.quiet(h)) fail('Ein großes Tal wird nicht aufgeräumt gezeigt');
+  const ids = H.shownFolk(h), on = h.folk.filter(f => ids.has(f.id)), field = f => f.job !== 'carry' && h.grid[f.at].type === 'land';
+  for (const [k, c] of Object.entries(h.grid)) {
+    const n = on.filter(f => field(f) && f.at === k).length, want = c.type === 'land' && !H.resting(h, ...H.unkey(k)) && H.workersAt(h, k).length ? 1 : 0;
+    if (n !== want) fail(`Aufgeräumtes Tal: ${n} statt ${want} Leute auf ${k}`);
+    if (h.folk.some(f => f.job && (f.at === k || f.to === k) && !H.shownFolk(h, k).has(f.id))) fail(`Aufgeräumtes Tal: Am angetippten Ort ${k} fehlt jemand`);
+  }
+  if (on.filter(f => !field(f)).length > QUIET_WALK) fail('Aufgeräumtes Tal: zu viele unterwegs');
+  const ps = H.mainProblems(h).map(p => p.why + p.g);
+  if (new Set(ps).size !== ps.length) fail('Aufgeräumtes Tal: ein Problem steht doppelt da');
+  h.showAll = true; if (H.quiet(h)) fail('„Alles zeigen“ wirkt nicht'); h.showAll = false;
+}
 // Fast jede Ware kommt auch in einer normalen Partie vor (jedes Rezept einzeln prüft werkRules)
 const never = GOODS.filter(g => !h.made[g]);
 if (never.length > 8) fail(`nie hergestellt: ${never.join(', ')}`);

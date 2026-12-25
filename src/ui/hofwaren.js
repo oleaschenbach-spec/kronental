@@ -2,7 +2,7 @@
 // Gehört zu HofScreen (src/ui/hof.js), s = der Bildschirm. Regeln stehen in src/logic/hof.js.
 import * as H from '../logic/hof.js';
 import {
-  RES_NAME, RECIPES, LAND_NAME, LAND_ALT, CHAINS, PRICE, ADDONS, ADD_FROM, ADD_COST, GUETE_NAME, GUETE_DAYS, TOOLS, TOOL_DAYS, FOOD_NEED, FOOD_NAME, SHOP, shopItem, ALL, nameFor,
+  RES, RES_NAME, RECIPES, LAND_NAME, LAND_ALT, CHAINS, PRICE, ADDONS, ADD_FROM, ADD_COST, GUETE_NAME, GUETE_DAYS, TOOLS, TOOL_DAYS, FOOD_NEED, FOOD_NAME, SHOP, shopItem, ALL, nameFor,
   RANKS, MEISTER, SCHATZ_CAP, SCHATZ_MAX, KIND_MANY,
 } from '../data/hof.js';
 import { ic, img, head, plankBtn } from './hud.js';
@@ -150,7 +150,7 @@ function ownHtml(h, g) {
 
 // Eine Ware mit ihrer ganzen Kette
 export function wareModal(s, g = s.ware) {
-  const h = s.h, w = H.chainOf(h, g), q = H.gueteOf(h, g), raw = !w.shop;
+  const h = s.h, w = H.chainOf(h, g), q = H.gueteOf(h, g), raw = !w.shop, fixed = raw && (RES.includes(g) || !H.quiet(h));
   s.open = 'waren'; s.ware = g;
   // Kettenbild: links die Rohstoffe, rechts die fertige Ware (Mengen für 1 Stück). Sehr lange Ketten zeigen nur die letzten Schritte, der Rest kommt beim Antippen.
   const sum = {}, amount = n => String(Math.round(n * 10) / 10).replace('.', ','), perOf = t => (t.shop ? RECIPES[t.shop][t.i].n : 1);
@@ -197,7 +197,7 @@ export function wareModal(s, g = s.ware) {
     <div class="kette">${tree}</div>${raw ? '' : `<div class="phint total">Für 1 Stück brauchst du ${Object.entries(sum).map(([z, n]) => `${amount(n)} ${ic(z, 'inl')}`).join(' + ')}. Roh verkauft wäre das ${amount(Object.entries(sum).reduce((n, [z, m]) => n + m * H.sellPrice(h, z), 0))} ${ic('taler', 'inl')} wert.</div>`}${alt}
     <div class="fsec">Wozu ist es gut?</div>
     <div class="wuses">${uses.join('')}<small>${uses.length ? 'Außerdem: ' : ''}${also.join(', ')}</small></div>
-    <div class="mbtns">${plankBtn('hofwaren', 72, 22, 'wood', `${ic('pfeilL')}<span>Alle Waren</span>`, 74)}${plankBtn('hofpin', 92, 22, 'wood', `<span>Oben anzeigen: ${raw || H.pinned(h, g) ? 'Ja' : 'Nein'}</span>`, 75).replace('data-act="hofpin"', raw ? 'disabled' : `data-act="hofpin" data-g="${g}"`)}${at && !raw ? plankBtn('hofwerk', 72, 22, 'wood', '<span>Werkstatt</span>', 76).replace('data-act="hofwerk"', `data-act="hofwerk" data-k="${at}"`) : ''}${plankBtn('hofclose', 60, 22, 'royal', '<span>Fertig</span>', 77)}</div>`, 'hofl ware');
+    <div class="mbtns">${plankBtn('hofwaren', 72, 22, 'wood', `${ic('pfeilL')}<span>Alle Waren</span>`, 74)}${plankBtn('hofpin', 92, 22, 'wood', `<span>Oben anzeigen: ${fixed || H.pinned(h, g) ? 'Ja' : 'Nein'}</span>`, 75).replace('data-act="hofpin"', fixed ? 'disabled' : `data-act="hofpin" data-g="${g}"`)}${at && !raw ? plankBtn('hofwerk', 72, 22, 'wood', '<span>Werkstatt</span>', 76).replace('data-act="hofwerk"', `data-act="hofwerk" data-k="${at}"`) : ''}${plankBtn('hofclose', 60, 22, 'royal', '<span>Fertig</span>', 77)}</div>`, 'hofl ware');
   if (st0) document.getElementById('modal').scrollTop = 0;
 }
 

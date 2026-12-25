@@ -1,7 +1,7 @@
 // Fürstenhof: das Können der Leute. Reiter „Können“ im Fenster „Leute“, die Berufe im Personen-Fenster und die Wahl der Fähigkeiten.
 // Gehört zu HofScreen (src/ui/hof.js), s = der Bildschirm. Regeln stehen in src/logic/hof.js, Daten in src/data/hof.js.
 import * as H from '../logic/hof.js';
-import { KINDS, KIND_MANY, kindName, masterName, SKILLS, TRAITS, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, RELEARN } from '../data/hof.js';
+import { KINDS, KIND_MANY, kindName, masterName, SKILLS, TRAITS, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, RELEARN, QUIET_FROM } from '../data/hof.js';
 import { ic, img, head, plankBtn } from './hud.js';
 import { faceUrl } from './uiart.js';
 import { skillIcon } from '../pixel/leute.js';
@@ -30,7 +30,9 @@ export function skillHtml(s) {
   const group = (icon, name, l) => {
     if (!l.length) return '';
     const m = l.filter(f => { const k = H.workKind(h, f); return k && H.isMaster(f, k); }).length;
-    return `<div class="fsec kind">${ic(icon)}${name} <small>${l.length}${m ? `, davon ${m} Meister` : ''}</small></div><div class="fcards">${l.sort(byLevel).map(card).join('')}</div>`;
+    // Viele Leute: je Beruf nur die drei Besten, der Rest auf Knopfdruck
+    const all = h.folk.length < QUIET_FROM || l.length <= 3 || s.pAll === name, more = h.folk.length >= QUIET_FROM && l.length > 3;
+    return `<div class="fsec kind">${ic(icon)}${name} <small>${l.length}${m ? `, davon ${m} Meister` : ''}</small>${more ? `<button class="btn tiny" data-act="hofpmore" data-k="${name}">${all ? 'Weniger zeigen' : `Alle ${l.length} zeigen`}</button>` : ''}</div><div class="fcards">${l.sort(byLevel).slice(0, all ? undefined : 3).map(card).join('')}</div>`;
   };
   const list = sort === 'beruf' ? group('leute', 'Ohne Arbeit', H.freeFolk(h)) + KINDS.map(k => group(`job_${k}`, KIND_MANY[k], h.folk.filter(f => H.workKind(h, f) === k))).join('')
     : `<div class="fcards">${[...h.folk].sort(sort === 'stufe' ? byLevel : (a, b) => H.nameOf(a).localeCompare(H.nameOf(b), 'de')).map(card).join('')}</div>`;
@@ -128,6 +130,7 @@ export function leuteAction(s, act, d) {
       s.save(); s.refresh(); s.peopleModal();
       return true;
     }
+    case 'hofpmore': s.pAll = s.pAll === d.k ? null : d.k; sfx.play('click'); s.peopleModal(); return true;
     case 'hofpsort': s.psort = d.k; s.peopleModal(); return true;
     default: return false;
   }

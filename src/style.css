@@ -1138,6 +1138,15 @@ html, body {
 #modal .fover .fb_mahl { background: #c88ae0; }
 #modal .fover .fb_bankett { background: #f08a9a; }
 
+/* Gleiche Orte zusammengefasst */
+#modal .grow.sub { margin-left: 8px; background: var(--paper2); }
+#modal .grow.sub.bad { background: var(--badbg); }
+#modal .grow .gsum { align-items: center; gap: 6px; font-size: 8px; color: var(--ink); }
+#modal .gsum span { display: flex; align-items: center; gap: 1px; }
+#modal .gsum img { width: 11px; height: 11px; }
+#modal .gsum em { margin-left: auto; font-style: normal; font-size: 6px; color: var(--ink2); text-decoration: underline; }
+#modal .fsec.kind .btn { margin: 0 0 0 auto; text-shadow: none; }
+
 /* Können der Leute: Berufe, Stufen, Fähigkeiten, Eigenschaften */
 #ui .stars { display: inline-flex; gap: 0; margin-left: 1px; }
 #ui .stars img.st { width: 7px; height: 7px; display: inline-block; }

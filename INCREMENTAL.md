@@ -415,6 +415,31 @@ Jedes gibt es nur einmal, sie sind unverkäuflich und brauchen etwa einen ganzen
 
 ---
 
+## 4f. Aufgeräumtes Tal
+
+*Wunsch des Nutzers („an der Übersichtlichkeit arbeiten, dass nicht so viele Leute überall stehen“), gebaut im Dezember 2026.*
+
+Ab **21 Einwohnern** (`QUIET_FROM`) zeigt das Spiel nur noch das Wichtigste. An den Regeln ändert sich nichts, es arbeiten weiter alle.
+
+| | Vorher | Aufgeräumt |
+|---|---|---|
+| Felder | bis zu 3 Leute und wartende Träger | eine Person |
+| Werkstätten | Leute vor der Tür | alle arbeiten drinnen, kleine Rauchwolken zeigen, dass gearbeitet wird |
+| Wege | alle Träger und Kutschen | höchstens 10, von jeder Art Ort eine Person |
+| Schilder an den Häusern | immer | nur, wo noch Platz frei ist |
+| Kreis mit dem Fortschritt | an jedem Ort | nur am angetippten Ort |
+| Warnzeichen | an jedem Feld | jedes Problem nur einmal, „Vorrat voll“ steht nur noch oben in der Leiste |
+| Aufsteigende Zahlen | jeder Korb einzeln | je Ware gesammelt, höchstens eine pro Sekunde |
+| Leiste oben | bis zu drei Reihen | die sechs Grundstoffe, Brot, Bier und was man selbst angeheftet hat |
+
+- **Einen Ort antippen** zeigt dort wieder alle Leute, den Fortschritt und ihre Wege.
+- Im Menü des Fürstenhofs schaltet „Tal zeigen“ zwischen **Aufgeräumt** und **Alles** um (`h.showAll`).
+- **Fenster „Leute“:** Ab 9 Orten werden gleiche zusammengefasst („13-mal Acker“, mit Arbeitern, Trägern und Meistern). Ein Tipp klappt sie auf. „+“ setzt jemanden auf das Feld mit den wenigsten Leuten. Unter „Können“ stehen je Beruf zuerst nur die drei Besten.
+
+**Technik:** `quiet`, `shownFolk` und `mainProblems` in `src/logic/hof.js`, benutzt in `updateDay()`, `updateBar()` und `basketSum()` in `src/ui/hof.js`. Geprüft wird die Auswahl am Ende von `tools/hofsim.mjs`.
+
+---
+
 ## 5. Automatisieren
 
 Am Anfang macht man jeden Morgen alles selbst. Mit wachsendem Tal würde das mühsam, deshalb kommen **Verwalter**. Sie nehmen nur die immer gleichen Handgriffe ab, die großen Entscheidungen bleiben beim Spieler.
@@ -627,7 +652,7 @@ Grundlage: vier simulierte Spiele über je 3 Jahre (gleicher Computer-Spieler, v
 3. **Roden:** Waldstücke rundherum für Taler und Werkzeug freiräumen, mit Funden. Bringt Platz und gibt den Talern einen Sinn.
 4. **Forschung mit echter Wahl:** Mit Wissen eine von zwei Verbesserungen wählen, zum Beispiel Vorratskeller oder Fruchtwechsel. Damit lohnt sich die Schreibstube dauerhaft.
 5. **Drache und Ritter:** wie in Abschnitt 7 beschrieben, als großes Ziel nach der Kathedrale.
-6. **Leute-Fenster bei vielen Einwohnern:** gleiche Orte zusammenfassen („Acker, 6 Felder, 14 Leute“) und Probleme mit dem echten Grund oben anzeigen.
+6. *(gebaut, siehe Abschnitt 4f)* **Leute-Fenster bei vielen Einwohnern:** gleiche Orte zusammenfassen („Acker, 6 Felder, 14 Leute“) und Probleme mit dem echten Grund oben anzeigen.
 
 ---
 

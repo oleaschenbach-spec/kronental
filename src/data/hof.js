@@ -58,6 +58,10 @@ export const CHAINS = [
 ];
 // Diese Waren stehen von selbst oben in der Leiste (Baustoffe und Essen). Im Warenbuch kann man das ändern.
 export const PINS = ['brot', 'bier', 'tuch', 'bretter', 'ziegel', 'baustoff', 'eisen', 'eisenw'];
+// Ab so vielen Einwohnern wird das Tal aufgeräumt gezeigt (weniger Figuren, Schilder und Zahlen)
+export const QUIET_FROM = 21;
+export const QUIET_WALK = 10;   // so viele Träger sind dann höchstens unterwegs zu sehen
+export const PINS_QUIET = ['brot', 'bier'];
 
 // Was eine Werkstatt auf Stufe 1 aus einem Korb macht. Jede Stufe verarbeitet noch einmal so viel je Korb.
 // lvl: dieses Rezept gibt es erst ab dieser Ausbaustufe. max: Grenze am Anfang (so viel im Vorrat genügt, einstellbar).

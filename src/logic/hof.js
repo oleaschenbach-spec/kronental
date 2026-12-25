@@ -33,7 +33,7 @@ import {
   MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, RANKS, WISH_FROM, WISH_DAYS, WISH_PAUSE, WISH_PAY, CARRY_PLUS,
   SAT, SAT_DROP, SAT_MIN, SAT_BACK, TREND, SEASON_PRICE, EVENT_FROM, CHEER_DAYS, CHEER_TEMPO, ILL_TEMPO, MUD,
   isTech, techCost, techBefore, WISSEN, KINDS, TRADE, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, SKILLS, TRAITS,
-  LAND_ALT, MADE_IN, LIMITS, ADD_FROM, ADDONS, ADD_COST, ADD_TIME, ADD_USE, ADD_GUETE, GUETE_LEVEL, GUETE_IN, GUETE_PRICE, GUETE_DAYS, GUETE_NAME, ZUNFT_GUETE, FOOD_NEED, PINS,
+  LAND_ALT, MADE_IN, LIMITS, ADD_FROM, ADDONS, ADD_COST, ADD_TIME, ADD_USE, ADD_GUETE, GUETE_LEVEL, GUETE_IN, GUETE_PRICE, GUETE_DAYS, GUETE_NAME, ZUNFT_GUETE, FOOD_NEED, PINS, PINS_QUIET, QUIET_FROM, QUIET_WALK,
   MEISTER, KEEP_USED, WAGEN, SCHATZ_CAP, SCHATZ_MAX, BAND_POP, LOOT, CLOCK_MIN, WISH_PAY_KUTSCHE, KING_TEMPO, CRAFTS,
 } from '../data/hof.js';
 
@@ -927,6 +927,31 @@ export function problems(h) {
   }
   return Object.values(out);
 }
+// ---------- Aufgeräumtes Tal ----------
+// Leben viele Leute im Tal, zeigt das Bild nur noch das Wichtigste (h.showAll = der Spieler möchte trotzdem alles sehen)
+export const quiet = h => !h.showAll && h.folk.length >= QUIET_FROM;
+// Wer ist dann zu sehen? Je Landschaft einer, dazu ein paar Leute auf den Wegen (je Art von Ort einer, höchstens QUIET_WALK). Am angetippten Ort (sel) alle.
+// Die Auswahl hängt nur an den Aufgaben, damit niemand mitten auf dem Weg verschwindet.
+export function shownFolk(h, sel = null) {
+  const best = {}, walk = {}, out = new Set();
+  // Wer am Platz bleibt, steht vorn. Bei den Trägern sind es die mit einer Kutsche.
+  const rank = f => (f.job === 'carry' ? (f.wagen ? 0 : 1) : f.job === 'work' ? 0 : 1);
+  for (const f of h.folk) {
+    if (!f.job) continue;
+    if (sel && (f.at === sel || f.to === sel)) out.add(f.id);
+    if (f.job !== 'carry' && resting(h, ...unkey(f.at))) continue;
+    const c = h.grid[f.at === 'store' ? f.to : f.at], field = f.job !== 'carry' && c.type === 'land', l = field ? best : walk, k = field ? f.at : c.id || c.res, b = l[k];
+    if (!b || rank(f) < rank(b) || (rank(f) === rank(b) && f.id < b.id)) l[k] = f;
+  }
+  for (const f of [...Object.values(best), ...Object.values(walk).sort((a, b) => rank(a) - rank(b) || a.id - b.id).slice(0, QUIET_WALK)]) out.add(f.id);
+  return out;
+}
+// Warnzeichen im aufgeräumten Tal: jedes Problem nur einmal. Ein voller Vorrat steht schon oben in der Leiste.
+export function mainProblems(h) {
+  const seen = new Set();
+  return problems(h).filter(p => p.why !== 'lager' && p.why !== 'voll' && !seen.has(p.why + p.g) && seen.add(p.why + p.g));
+}
+
 // Welche Zutat fehlt in dieser Werkstatt?
 export function missing(h, k) {
   const c = h.grid[k], r = recipe(c);
@@ -1619,8 +1644,9 @@ export function bottleneck(h, g) {
 // Wofür wird eine Ware gebraucht? (Rezepte)
 export const usesOf = g => Object.entries(MADE_IN).filter(([, [id, i]]) => RECIPES[id][i].in[g]).map(([o]) => o);
 // Was steht oben in der Leiste?
-export const pinned = (h, g) => (h.pins || PINS).includes(g);
-export function setPin(h, g) { const l = h.pins || [...PINS]; h.pins = l.includes(g) ? l.filter(x => x !== g) : [...l, g]; }
+const pinsOf = h => h.pins || (quiet(h) ? PINS_QUIET : PINS);
+export const pinned = (h, g) => pinsOf(h).includes(g);
+export function setPin(h, g) { const l = [...pinsOf(h)]; h.pins = l.includes(g) ? l.filter(x => x !== g) : [...l, g]; }
 
 // ---------- Ziele ----------
 function skipGoals(h) { while (GOALS[h.goal] && h.doneGoals?.includes(GOALS[h.goal].id)) h.goal++; }

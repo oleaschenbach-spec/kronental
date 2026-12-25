@@ -533,6 +533,7 @@ Seitdem dazugekommen sind Werkstätten mit vielen Rezepten, Ränge und Aufträge
 - Spielstand Fassung 5: Alte Stände behalten alles, was sie schon im Laden hatten, und alle Einwohner bekommen ein Talent.
 - **Tiefere Weiterverarbeitung** (Spielstand Fassung 6): neue Rezepte ab Stufe 2 und 3, Käserei, Glashütte und Uhrmacher, Produktionsliste mit Grenze, Güte, Anbauten und das Warenbuch. Alles dazu steht in [INCREMENTAL.md](INCREMENTAL.md), Abschnitt 4c. Alte Spielstände laufen unverändert weiter: Jede Werkstatt macht genau das, was sie vorher gemacht hat.
 - **Berufe und Können** (Spielstand Fassung 8): zwölf Berufe mit zehn Stufen, Fähigkeiten zum Aussuchen auf Stufe 5 und 10, eine Eigenschaft für jeden, Meister, bei denen andere schneller lernen, und der Knopf „Alle nach Können verteilen“. Alles dazu steht in [INCREMENTAL.md](INCREMENTAL.md), Abschnitt 4e.
+- **Aufgeräumtes Tal:** Ab 21 Einwohnern zeigt das Bild nur noch das Wichtigste (eine Person je Feld, Schilder und Warnungen nur, wenn sie wichtig sind, kürzere Leiste oben). Am angetippten Ort sieht man alles, im Menü lässt es sich abschalten. Siehe [INCREMENTAL.md](INCREMENTAL.md), Abschnitt 4f.
 
 ## 12q. Grafik neu gezeichnet, in drei Looks (Dezember 2026)
 
