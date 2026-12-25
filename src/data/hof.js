@@ -13,6 +13,7 @@ export const PRICE = {
   kohle: 3, eisen: 7, holzw: 8, eisenw: 18, schmuck: 24,
   kaese: 7, kuchen: 9, fass: 11, fassbier: 10, teppich: 30, pracht: 52, fein: 11, truhe: 36, raedchen: 14, ruestung: 66, diadem: 54,
   glas: 9, fenster: 34, standuhr: 96,
+  kutsche: 160, tafel: 115, ritter: 210, schatz: 175, bankett: 26, kronen: 185, turmuhr: 310, hofkutsche: 490, thron: 690,
 };
 
 // ---------- Zweite Ernte ----------
@@ -28,16 +29,22 @@ export const RAW = [...RES, ...ALT];
 
 // ---------- Waren (entstehen in den Werkstätten) ----------
 export const GOODS = ['mehl', 'brot', 'kaese', 'kuchen', 'bier', 'fassbier', 'tuch', 'kleider', 'teppich', 'pracht', 'bretter', 'holzw', 'moebel', 'fass', 'truhe', 'kohle',
-  'ziegel', 'baustoff', 'geschirr', 'fein', 'glas', 'fenster', 'eisen', 'eisenw', 'raedchen', 'ruestung', 'schmuck', 'diadem', 'standuhr'];
+  'ziegel', 'baustoff', 'geschirr', 'fein', 'glas', 'fenster', 'eisen', 'eisenw', 'raedchen', 'ruestung', 'schmuck', 'diadem', 'standuhr',
+  'kutsche', 'tafel', 'ritter', 'schatz', 'bankett', 'kronen', 'turmuhr', 'hofkutsche', 'thron'];
+// Meisterwerke: Es gibt jedes nur einmal. Man verkauft sie nicht, sondern stellt sie im Tal auf (Laden, Reiter „Gebäude“).
+export const MEISTER = ['turmuhr', 'hofkutsche', 'thron'];
 export const ALL = [...RAW, ...GOODS];
 Object.assign(RES_NAME, {
   mehl: 'Mehl', brot: 'Brot', bier: 'Bier', tuch: 'Tuch', kleider: 'Kleider', geschirr: 'Geschirr', bretter: 'Bretter', moebel: 'Möbel',
   ziegel: 'Ziegel', baustoff: 'Baustoffe', kohle: 'Holzkohle', eisen: 'Eisen', holzw: 'Holzwerkzeug', eisenw: 'Eisenwerkzeug', schmuck: 'Schmuck',
   milch: 'Milch', sand: 'Sand', edel: 'Edelsteine', kaese: 'Käse', kuchen: 'Kuchen', fass: 'Fässer', fassbier: 'Fassbier', teppich: 'Teppiche', pracht: 'Prachtkleider',
   fein: 'Feines Geschirr', truhe: 'Truhen', raedchen: 'Zahnräder', ruestung: 'Rüstungen', diadem: 'Diademe', glas: 'Glas', fenster: 'Fenster', standuhr: 'Standuhren',
+  kutsche: 'Kutschen', tafel: 'Festtafeln', ritter: 'Ritterausrüstung', schatz: 'Schatztruhen', bankett: 'Festbankett', kronen: 'Kronen', turmuhr: 'Turmuhr', hofkutsche: 'Königskutsche', thron: 'Thronsaal',
 });
 // „Alles aufladen“ am Marktkarren nimmt nur Rohstoffe und diese fertigen Waren (kein Essen, kein Werkzeug, nichts zum Weiterverarbeiten)
-export const LUXURY = ['kuchen', 'fassbier', 'kleider', 'teppich', 'pracht', 'moebel', 'truhe', 'geschirr', 'fein', 'ruestung', 'schmuck', 'diadem', 'standuhr'];
+export const LUXURY = ['kuchen', 'fassbier', 'kleider', 'teppich', 'pracht', 'moebel', 'truhe', 'geschirr', 'fein', 'ruestung', 'schmuck', 'diadem', 'standuhr', 'kutsche', 'tafel', 'ritter', 'schatz', 'kronen'];
+// Braucht eine Werkstatt so eine fertige Ware als Zutat, bleiben beim Aufladen so viele davon liegen
+export const KEEP_USED = 30;
 // Das Warenbuch: alle Waren, geordnet nach Ketten
 export const CHAINS = [
   ['essen', 'Essen und Trinken', ['getreide', 'mehl', 'brot', 'bier', 'fassbier', 'milch', 'kaese', 'kuchen']],
@@ -46,6 +53,8 @@ export const CHAINS = [
   ['lehm', 'Lehm und Glas', ['lehm', 'ziegel', 'baustoff', 'geschirr', 'fein', 'sand', 'glas', 'fenster']],
   ['metall', 'Metall', ['erz', 'eisen', 'eisenw', 'raedchen', 'ruestung']],
   ['gold', 'Gold und Edles', ['gold', 'edel', 'schmuck', 'diadem', 'standuhr']],
+  ['hof', 'Hofwaren', ['kutsche', 'tafel', 'ritter', 'schatz', 'bankett', 'kronen']],
+  ['meister', 'Meisterwerke', MEISTER],
 ];
 // Diese Waren stehen von selbst oben in der Leiste (Baustoffe und Essen). Im Warenbuch kann man das ändern.
 export const PINS = ['brot', 'bier', 'tuch', 'bretter', 'ziegel', 'baustoff', 'eisen', 'eisenw'];
@@ -53,6 +62,8 @@ export const PINS = ['brot', 'bier', 'tuch', 'bretter', 'ziegel', 'baustoff', 'e
 // Was eine Werkstatt auf Stufe 1 aus einem Korb macht. Jede Stufe verarbeitet noch einmal so viel je Korb.
 // lvl: dieses Rezept gibt es erst ab dieser Ausbaustufe. max: Grenze am Anfang (so viel im Vorrat genügt, einstellbar).
 // 'taler' geht direkt in die Kasse.
+// Hofwaren und Meisterwerke: rank = erst ab diesem Rang. time = dauert so viel Mal so lange wie ein normaler Korb.
+// bin = so viele Körbe voll Zutaten liegen höchstens in der Werkstatt (sonst BIN). one = Meisterwerk: nur ein einziges Mal, egal wie groß die Werkstatt ist.
 export const RECIPES = {
   muehle: [{ in: { getreide: 4 }, out: 'mehl', n: 4 }],
   baeckerei: [{ in: { mehl: 4 }, out: 'brot', n: 4 }, { in: { mehl: 2, milch: 2 }, out: 'kuchen', n: 2, lvl: 2 }],
@@ -71,14 +82,22 @@ export const RECIPES = {
   schmiede: [{ in: { eisen: 1, kohle: 1 }, out: 'eisenw', n: 1 }, { in: { eisen: 2, kohle: 1 }, out: 'raedchen', n: 2, lvl: 2, max: 25 },
     { in: { eisen: 3, kohle: 2, tuch: 1 }, out: 'ruestung', n: 1, lvl: 3 }],
   muenze: [{ in: { gold: 3 }, out: 'taler', n: 15 }],
-  goldschmiede: [{ in: { gold: 2, kohle: 1 }, out: 'schmuck', n: 1 }, { in: { gold: 2, edel: 2, kohle: 1 }, out: 'diadem', n: 1, lvl: 3 }],
+  goldschmiede: [{ in: { gold: 2, kohle: 1 }, out: 'schmuck', n: 1 }, { in: { gold: 2, edel: 2, kohle: 1 }, out: 'diadem', n: 1, lvl: 3 },
+    { in: { truhe: 1, schmuck: 2 }, out: 'schatz', n: 1, lvl: 4, rank: 3, time: 2, bin: 3 }, { in: { diadem: 1, schmuck: 1, edel: 2 }, out: 'kronen', n: 1, lvl: 4, rank: 3, time: 2, bin: 3 }],
   glashuette: [{ in: { sand: 3, kohle: 1 }, out: 'glas', n: 2 }, { in: { glas: 2, bretter: 1 }, out: 'fenster', n: 1, lvl: 2 }],
-  uhrmacher: [{ in: { raedchen: 2, glas: 1, gold: 1, bretter: 1 }, out: 'standuhr', n: 1 }],
+  uhrmacher: [{ in: { raedchen: 2, glas: 1, gold: 1, bretter: 1 }, out: 'standuhr', n: 1 },
+    { in: { standuhr: 1, raedchen: 2, baustoff: 2 }, out: 'turmuhr', n: 1, lvl: 3, rank: 5, time: 6, bin: 1, one: true }],
+  wagnerei: [{ in: { moebel: 1, raedchen: 2, fenster: 1 }, out: 'kutsche', n: 1, time: 2, bin: 3 },
+    { in: { kutsche: 1, pracht: 1, schmuck: 1 }, out: 'hofkutsche', n: 1, lvl: 3, rank: 5, time: 6, bin: 1, one: true }],
+  ausstatter: [{ in: { moebel: 2, fein: 2, tuch: 1 }, out: 'tafel', n: 1, time: 2, bin: 3 },
+    { in: { tafel: 1, teppich: 1, kronen: 1 }, out: 'thron', n: 1, lvl: 3, rank: 5, time: 6, bin: 1, one: true }],
+  waffenkammer: [{ in: { ruestung: 1, eisenw: 1, kleider: 1 }, out: 'ritter', n: 1, time: 2, bin: 3 }],
+  hofkueche: [{ in: { kuchen: 2, fassbier: 2, kaese: 2 }, out: 'bankett', n: 4, max: 100 }],
 };
 // Wo entsteht eine Ware? { Ware: [Werkstatt, Nummer des Rezepts] }
 export const MADE_IN = Object.fromEntries(Object.entries(RECIPES).flatMap(([id, l]) => l.map((r, i) => [r.out, [id, i]])));
 // Mögliche Grenzen in der Produktionsliste (0 = immer weiter)
-export const LIMITS = [0, 10, 25, 50, 100, 200];
+export const LIMITS = [0, 1, 5, 10, 25, 50, 100, 200];
 
 // ---------- Anbauten: ab Stufe 3 bekommt jede Werkstatt einen davon ----------
 export const ADD_FROM = 3;
@@ -97,6 +116,15 @@ export const GUETE_IN = 0.4;      // so viel der Güte der Zutaten geht in die W
 export const GUETE_PRICE = 0.5;   // bei 100 Punkten zahlt der Markt so viel mehr
 export const GUETE_DAYS = 3;      // Werkzeug mit 100 Punkten hält so viele Tage länger
 export const GUETE_NAME = [[0, 'Einfach'], [25, 'Gut'], [50, 'Fein'], [80, 'Meisterhaft']];
+// ---------- Wofür Hofwaren und Meisterwerke gut sind ----------
+export const WAGEN = 2;           // Träger mit Kutsche: so viel Mal so viele Körbe (hält für immer)
+export const SCHATZ_CAP = 20;     // jede aufgestellte Schatztruhe: so viel mehr Platz für jede Ware
+export const SCHATZ_MAX = 10;     // so viele kann man aufstellen
+export const BAND_POP = 12;       // Räuberbande: einer je so viele Einwohner (mindestens 2)
+export const LOOT = 40;           // Beute je Räuber, wenn genug Ritter da sind
+export const CLOCK_MIN = 60;      // Turmuhr: so viele Minuten früher beginnt die Arbeit
+export const WISH_PAY_KUTSCHE = 3; // Königskutsche: so viel Mal den normalen Preis zahlt der König (sonst WISH_PAY)
+export const KING_TEMPO = 10;     // Rang König: Tempo für alle
 // Wirtshaus: trinkt jeden Abend so viel Bier je Stufe. Dafür zieht je Stufe 1 Einwohner mehr zu (auch im Winter).
 export const PUB_BEER = 3;
 export const PUB_BEDS = 2;      // Gästezimmer: Wohnplätze je Stufe
@@ -108,11 +136,11 @@ export const STACK = 6;         // so viele Körbe passen vor ein Feld oder eine
 export const BIN = 8;           // Zutaten für so viele Körbe passen in eine Werkstatt
 
 // ---------- Tempo: Essen und Werkzeug (in Prozent, werden zusammengezählt) ----------
-export const FOODS = ['mahl', 'fest', 'brot', 'getreide'];
+export const FOODS = ['bankett', 'mahl', 'fest', 'brot', 'getreide'];
 // Was ein Einwohner dafür isst (bei Getreide kommt es auf die Jahreszeit an, siehe SEASON_EAT)
-export const FOOD_NEED = { mahl: { brot: 1, kaese: 1, bier: 1 }, fest: { brot: 1, bier: 1 }, brot: { brot: 1 } };
-export const FOOD_NAME = { mahl: 'Königsmahl', fest: 'Festessen', brot: 'Brot', getreide: 'Getreide', hunger: 'Hunger' };
-export const FOOD_TEMPO = { mahl: 125, fest: 110, brot: 100, getreide: 70, hunger: 50 };
+export const FOOD_NEED = { bankett: { bankett: 1 }, mahl: { brot: 1, kaese: 1, bier: 1 }, fest: { brot: 1, bier: 1 }, brot: { brot: 1 } };
+export const FOOD_NAME = { bankett: 'Festbankett', mahl: 'Königsmahl', fest: 'Festessen', brot: 'Brot', getreide: 'Getreide', hunger: 'Hunger' };
+export const FOOD_TEMPO = { bankett: 140, mahl: 125, fest: 110, brot: 100, getreide: 70, hunger: 50 };
 export const TOOLS = ['eisenw', 'holzw'];
 export const TOOL_TEMPO = { eisenw: 25, holzw: 10 };
 export const TOOL_DAYS = 7;     // so viele Tage hält ein Werkzeug
@@ -173,12 +201,12 @@ const land = (res, taler, need = 0) => ({
 // Werkstatt: { Zutaten } werden zu einer Ware
 // Name passend zur Menge: „1 Brett“, aber „2 Bretter“
 const ONE = { kleider: 'Kleid', bretter: 'Brett', moebel: 'Möbelstück', baustoff: 'Baustoff', teppich: 'Teppich', pracht: 'Prachtkleid', truhe: 'Truhe', fass: 'Fass',
-  raedchen: 'Zahnrad', ruestung: 'Rüstung', diadem: 'Diadem', edel: 'Edelstein', standuhr: 'Standuhr' };
+  raedchen: 'Zahnrad', ruestung: 'Rüstung', diadem: 'Diadem', edel: 'Edelstein', standuhr: 'Standuhr', kutsche: 'Kutsche', tafel: 'Festtafel', schatz: 'Schatztruhe', kronen: 'Krone' };
 export const nameFor = (n, g) => (g === 'taler' ? 'Taler' : (n === 1 && ONE[g]) || RES_NAME[g]);
 const listed = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} und ${l[l.length - 1]}` : l[0]);
 const menge = r => `${listed(Object.entries(r.in).map(([k, v]) => `${v} ${nameFor(v, k)}`))} ergeben ${r.n} ${nameFor(r.n, r.out)}`;
-const werk = (card, name, taler, extra, need, text) => ({
-  id: card, tab: 'werk', kind: 'building', card, name, cost: { taler, ...extra }, add: 0.5, need,
+const werk = (card, name, taler, extra, need, text, rank) => ({
+  id: card, tab: 'werk', kind: 'building', card, name, cost: { taler, ...extra }, add: 0.5, need, ...(rank ? { rank } : {}),
   text: `${text} ${menge(RECIPES[card][0])}.${RECIPES[card].slice(1).filter(r => !r.lvl).map(r => ` Oder ${menge(r)}.`).join('')}${RECIPES[card].filter(r => r.lvl).map(r => ` Ab Stufe ${r.lvl}: ${RES_NAME[r.out]}.`).join('')}`,
 });
 const boost = (card, res, taler, extra, need) => ({
@@ -214,6 +242,13 @@ export const SHOP = [
     text: 'Je Stufe zieht jede Nacht 1 Einwohner mehr zu, und der König zahlt 20 % mehr für seine Wünsche. Nur einmal, bis Stufe 5.' },
   { id: 'kathedrale', tab: 'bau', kind: 'building', card: 'kathedrale', name: 'Kathedrale', cost: { taler: 0 }, add: 0, need: 0, rank: 5, max: 1,
     text: 'Dein großes Werk! Alle arbeiten 10 % schneller, und jede Nacht ziehen 2 Einwohner mehr zu. Du hast sie schon bezahlt, such nur noch einen Platz aus.' },
+  // Meisterwerke: bezahlt wird mit dem fertigen Stück aus der Werkstatt
+  { id: 'turmuhr', tab: 'bau', kind: 'building', card: 'turmuhr', name: 'Turmuhr', cost: { turmuhr: 1 }, add: 0, need: 0, rank: 5, max: 1, work: true,
+    text: 'Meisterwerk vom Uhrmacher. Ihr Läuten weckt das ganze Tal: Alle fangen schon um 7 Uhr an zu arbeiten, eine Stunde früher.' },
+  { id: 'hofkutsche', tab: 'bau', kind: 'building', card: 'hofkutsche', name: 'Königskutsche', cost: { hofkutsche: 1 }, add: 0, need: 0, rank: 5, max: 1, work: true,
+    text: `Meisterwerk aus der Wagnerei. Du fährst selbst beim König vor: Er zahlt für seine Wünsche das Dreifache statt das Doppelte.` },
+  { id: 'thron', tab: 'bau', kind: 'building', card: 'thron', name: 'Thronsaal', cost: { thron: 1 }, add: 0, need: 0, rank: 5, max: 1, work: true,
+    text: 'Meisterwerk vom Hofausstatter. Ohne Thronsaal kann niemand König werden. Jede Nacht zieht 1 Einwohner mehr zu.' },
   { id: 'schreibstube', tab: 'bau', kind: 'building', card: 'bibliothek', name: 'Schreibstube', cost: { taler: 150, holz: 15, bretter: 10 }, add: 1, need: 350, max: 1, grow: true,
     text: 'Gelehrte schreiben auf, was dein Tal lernt: Jede Nacht gibt es Wissen (je Stufe 2). Mit Wissen schaltest du im Fähigkeitenbaum neue Gebäude frei, ohne Taler. Nur einmal, bis Stufe 5.' },
   werk('baeckerei', 'Bäckerei', 60, { holz: 15, lehm: 10 }, 120, `Brot macht satt: ${FOOD_TEMPO.brot} % Tempo statt ${FOOD_TEMPO.getreide} %.`),
@@ -230,7 +265,12 @@ export const SHOP = [
   werk('muenze', CARDS.muenze.name, 180, { bretter: 10, ziegel: 10 }, 700, 'Prägt Gold sofort zu Geld, ganz ohne Marktkarren.'),
   werk('goldschmiede', 'Goldschmiede', 220, { ziegel: 10, eisen: 5 }, 900, 'Schmuck ist klein und teuer. Mit ihr kannst du im Gebirge Edelsteine suchen.'),
   werk('glashuette', 'Glashütte', 260, { ziegel: 15, eisen: 5 }, 1100, 'Mit ihr kannst du dein Hügelland auf Sand umstellen.'),
-  werk('uhrmacher', 'Uhrmacher', 500, { bretter: 20, ziegel: 15, raedchen: 5 }, 2500, 'Standuhren sind die teuerste Ware von allen.'),
+  werk('uhrmacher', 'Uhrmacher', 500, { bretter: 20, ziegel: 15, raedchen: 5 }, 2500, 'Standuhren sind ein echtes Meisterstück.'),
+  // Hofwerkstätten: ab dem Rang Herzog
+  werk('wagnerei', 'Wagnerei', 1500, { baustoff: 10, eisen: 10 }, 0, 'Mit einer Kutsche nimmt ein Träger doppelt so viel mit.', 3),
+  werk('hofkueche', 'Hofküche', 1500, { baustoff: 8, ziegel: 15, geschirr: 20 }, 0, `Festbankett ist das beste Essen: ${FOOD_TEMPO.bankett} % Tempo.`, 3),
+  werk('ausstatter', 'Hofausstatter', 1800, { baustoff: 10, teppich: 3 }, 0, 'Festtafeln für die feinsten Häuser im Land.', 3),
+  werk('waffenkammer', 'Waffenkammer', 2000, { baustoff: 10, eisen: 15 }, 0, 'Mit der Ausrüstung schlägst du deine Leute zu Rittern. Sie vertreiben Räuber.', 3),
 ];
 export const shopItem = id => SHOP.find(s => s.id === id);
 
@@ -303,7 +343,13 @@ export const RANKS = [
     { id: 'kroenung', icon: 'diadem', text: 'Die Prinzessin wird gekrönt. Es fehlen Diademe und Prachtkleider.', give: { diadem: 12, pracht: 25 } },
     { id: 'tafel', icon: 'fein', text: 'Das große Festmahl: feines Geschirr, Kuchen und Fassbier.', give: { fein: 80, kuchen: 80, fassbier: 60 } },
   ] },
-  { name: 'Reichsfürst', taler: 20000, gift: ['zunft', 'Meister aller Zünfte', 'Die besten Handwerker des Landes ziehen in dein Tal: Alles, was du herstellst, ist 10 Punkte besser.'], more: 'Höher geht es nicht. Die Wünsche des Königs gehen weiter und werden immer größer.', orders: [] },
+  { name: 'Reichsfürst', taler: 20000, gift: ['zunft', 'Meister aller Zünfte', 'Die besten Handwerker des Landes ziehen in dein Tal: Alles, was du herstellst, ist 10 Punkte besser.'], more: 'Nur ein Titel ist noch höher. Der alte König sucht einen Nachfolger.', orders: [
+    { id: 'thronsaal', icon: 'thron', text: 'In deinem Tal steht ein Thronsaal.', need: 1, get: h => built(h, c => c.id === 'thron') },
+    { id: 'garde', icon: 'ritter', text: 'Eine Garde aus 8 Rittern beschützt dich.', need: 8, get: h => h.folk.filter(f => f.ritter).length },
+    { id: 'kroenungsfest', icon: 'kutsche', text: 'Gäste aus aller Welt kommen zur Krönung.', give: { kutsche: 6, kronen: 4, bankett: 120, taler: 50000 } },
+  ] },
+  { name: 'König', taler: 0, gift: ['koenig', 'Das ganze Tal jubelt', `Du hast es geschafft: Aus einer kleinen Lichtung ist ein Königreich geworden! Alle arbeiten ${KING_TEMPO} % schneller.`],
+    more: 'Höher geht es nicht. Der alte König genießt seinen Ruhestand und schickt dir weiter seine Wünsche.', orders: [] },
 ];
 // Wünsche des Königs: eine Ware bis zu einem bestimmten Tag, gut bezahlt
 export const WISH_FROM = 9;      // ab diesem Tag kommt der erste Wunsch
@@ -331,7 +377,7 @@ export const EVENTS = {
   fest: { name: 'Das Dorf möchte feiern', good: true, art: 'markt', text: e => `Spendierst du ${e.n} ${RES_NAME[e.res]}, arbeiten alle 3 Tage lang 10 % schneller.` },
   sturm: { name: 'Ein Sturm zieht durch', good: false, art: 'wasser', text: () => 'Die Wege sind voller Matsch. Heute dauert jeder Weg anderthalbmal so lange.' },
   krank: { name: 'Eine Erkältung geht um', good: false, art: 'kraeuterhexe', text: e => `${e.n} Einwohner sind krank und schaffen heute viel weniger. Ein Badhaus schützt davor.` },
-  raeuber: { name: 'Räuber in der Nähe!', good: false, art: 'raubzug', text: e => `Heute Nacht stehlen sie die Hälfte von allem, was über ${e.limit} Stück im Vorrat liegt. Verkaufe es, verarbeite es oder stelle Wachen auf.` },
+  raeuber: { name: 'Räuber in der Nähe!', good: false, art: 'raubzug', text: e => `Heute Nacht ${e.band ? `kommen ${e.band} Räuber und stehlen` : 'stehlen sie'} die Hälfte von allem, was über ${e.limit} Stück im Vorrat liegt. Verkaufe es, verarbeite es oder stelle Wachen auf.` },
 };
 export const CHEER_DAYS = 3;
 export const CHEER_TEMPO = 10;
@@ -364,4 +410,7 @@ export const GOALS = [
   { id: 'glass', text: 'Stelle Fenster her (Glashütte Stufe 2, Sand kommt aus dem Hügelland).', test: h => h.made.fenster >= 1, reward: 300 },
   { id: 'master', text: 'Stelle eine Ware mit der Güte „Fein“ her (gute Handwerker, gute Zutaten, Meisterstube).', test: h => Object.values(h.q || {}).some(q => q >= 50), reward: 300 },
   { id: 'clock', text: 'Das Meisterstück: Baue eine Standuhr beim Uhrmacher.', test: h => h.made.standuhr >= 1, reward: 500 },
+  { id: 'coach', text: 'Werde Herzog, kaufe eine Wagnerei und baue die erste Kutsche.', test: h => h.made.kutsche >= 1, reward: 800 },
+  { id: 'knight', text: 'Schlage jemanden zum Ritter. Die Ausrüstung kommt aus der Waffenkammer.', test: h => h.folk.some(f => f.ritter), reward: 800 },
+  { id: 'masterwork', text: 'Stelle ein Meisterwerk in deinem Tal auf (ab dem Rang Erzherzog).', test: h => MEISTER.some(g => h.bought[g]), reward: 3000 },
 ];

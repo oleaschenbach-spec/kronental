@@ -491,6 +491,8 @@ Ein **ganz eigener Modus** (*Entscheidung des Nutzers*), unabhängig vom Kartens
 
 Das ganze Konzept (Ränge statt Neustart, Verwalter mit Regeln, Forschung, Werkstätten, Ereignisse mit Drache, Prüfungen des Königs) und die Bauschritte stehen in [INCREMENTAL.md](INCREMENTAL.md). Gebaut ist Bauschritt 1 (Tage, Licht, Mithelfen, Marktkarren, Nacht-Bericht, Jahreszeiten). Ein Spielstand der ersten Fassung (Echtzeit) wird beim Laden umgewandelt.
 
+Seitdem dazugekommen sind Werkstätten mit vielen Rezepten, Ränge und Aufträge des Königs, Ereignisse und zuletzt **Hofwaren und Meisterwerke** (Kutschen für Träger, Ritter gegen Räuber, Turmuhr, Königskutsche, Thronsaal und der höchste Rang König, INCREMENTAL.md, Abschnitt 4d).
+
 **Technik:** Regeln in `src/logic/hof.js` (ohne Grafik und DOM), Laden, Preise und Ziele in `src/data/hof.js`, Bildschirm in `src/ui/hof.js`, neue Symbole in `src/pixel/hof.js`, Spielstand `kronental.hof` (`loadHof`/`saveHof` in `src/settings.js`). Die Welt zeichnet `src/render/world.js` wie im übrigen Spiel (freie Fläche), die goldenen Punkte an einer Landschaft zeigen hier die Arbeiter, das Licht zur Uhrzeit zeichnet `World.drawDay`. Simulation: `npm run hofsim` (ein Computer spielt 3 Jahre, läuft auch in `npm run check`).
 
 ---

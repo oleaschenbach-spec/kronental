@@ -13,7 +13,7 @@ import { GRID, key, TAL_MIN, TAL_MAX, BLOCK, CLASSIC_X0 } from '../logic/game.js
 import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
 import * as XA from '../pixel/extra.js';
 import * as WK from '../pixel/werk.js';
-import { levelSprite, LEVEL_OWN } from '../pixel/stufen.js';
+import { levelSprite, LEVEL_OWN, GREAT } from '../pixel/stufen.js';
 import { altArt } from '../pixel/waren.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
@@ -117,7 +117,7 @@ const seasonal = (k, make) => (SEASON < 0 || SEASON === 1 ? cached(k, make) : ca
 // Wachsendes Tal: so groß ist die Welt (Kartenkoordinaten), damit alle drei Ringe hineinpassen
 export const BIG_W = 1008, BIG_H = 1008;
 // v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
-export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (kind === 'kathedrale' ? levelSprite(kind) : XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
+export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (GREAT.has(kind) ? levelSprite(kind) : XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
 
 // Fürstenhof: Weide, Hügelland oder Gebirge mit ihrer zweiten Ernte (Milch, Sand, Edelsteine)
 export const altLand = (res, good) => cached(`land${res}_${good}`, () => {
@@ -929,7 +929,8 @@ export class World {
       const step = Math.floor(sec * (f.mode === 'work' ? 2.2 : 5) + f.look * 0.37) % 2;
       const X = Math.round(x + C / 2 + (f.dx || 0)), Y = Math.round(y + C - 3 + (f.dy || 0));
       shadow(ctx, X, Y - 1, 3);
-      ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode), X - 8, Y - 15);
+      if (f.wagen && f.mode === 'walk') ctx.drawImage(WK.wagon(f.look, step, f.left, f.res), X - 13, Y - 17);
+      else ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode, f.ritter), X - 8, Y - 15);
     }
   }
   // Wege der Leute am angetippten Feld: wandernde Punkte von Feldmitte zu Feldmitte (Gold = Träger, Weiß = Arbeiter)

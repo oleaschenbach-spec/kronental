@@ -7,7 +7,7 @@
 import * as H from '../src/logic/hof.js';
 import { techCost,
   SHOP, RES, ALL, GOODS, PRICE, GOALS, RECIPES, LUXURY, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec, RANKS, EVENTS,
-  BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS, RAW, MADE_IN, LAND_ALT, ADDONS, ADD_COST, ADD_FROM,
+  MEISTER, WAGEN, SCHATZ_CAP, SCHATZ_MAX, LOOT, WISH_PAY, WISH_PAY_KUTSCHE, CLOCK_MIN, BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS, RAW, MADE_IN, LAND_ALT, ADDONS, ADD_COST, ADD_FROM,
 } from '../src/data/hof.js';
 
 const YEARS = +(process.argv[2] || 3);
@@ -225,13 +225,17 @@ function werkRules() {
   // Jedes Rezept einzeln: erst ab seiner Stufe, und an einem Tag kommt wirklich etwas heraus
   for (const [id, list] of Object.entries(RECIPES)) list.forEach((r, i) => {
     const g = mit(id, r.lvl || 1), t0 = g.taler;
+    // Hofwaren und Meisterwerke: erst ab ihrem Rang
+    if (r.rank) { g.rank = r.rank - 1; if (r.lvl && !H.planSwitch(g, k, i)) fail(`${r.out} geht vor dem Rang`); same(H.wareState(g, r.out).state, 'rang', `Warenbuch: ${r.out} braucht einen Rang`); g.rank = r.rank; }
     H.setRecipe(g, 4, 6, i); same(on(g.grid[k]), r.out, `nur ${r.out}`);
     for (const z of Object.keys(r.in)) g.res[z] = 80;
     H.setJob(g, g.folk[0], 'both', k, 'store'); day(g);
+    if (r.one && !g.made[r.out]) { H.endDay(g); g.res.getreide = 50; day(g); }   // Meisterwerke dürfen zwei Tage dauern
     if (r.out === 'taler' ? g.taler <= t0 : !g.made[r.out]) fail(`${r.out} kommt nicht aus ${id}`);
     if (r.out !== 'taler' && (MADE_IN[r.out][0] !== id || MADE_IN[r.out][1] !== i)) fail(`${r.out} steht falsch im Warenbuch`);
     if (r.lvl > 1) { g.grid[k].lvl = r.lvl - 1; if (!H.planSwitch(g, k, i)) fail(`${r.out} geht zu früh`); }
   });
+  hofRules(mit);
   // Königsmahl
   g = neu(); g.res.brot = 3; g.res.bier = 2; g.res.kaese = 1; H.endDay(g);
   same(g.folk.slice(0, 3).map(f => f.food).sort().join(), 'brot,fest,mahl', 'Königsmahl');
@@ -258,9 +262,62 @@ function werkRules() {
   for (const x of [...Object.values(LAND_ALT).map(a => a.good), 'kaese', 'standuhr']) for (const m of ['res', 'cart', 'made']) delete v5[m][x];
   v5.grid[k].in = { bretter: 10 }; Object.assign(v5.folk[0], { job: 'both', at: k, to: 'store', s: 'work', here: k, batch: 3, bm: 1, p: 0.5 }); delete v5.folk[0].used;
   const n6 = H.loadable(v5);
-  same(on(n6.grid[k]), 'moebel', 'Rezept nach der Umwandlung'); same(n6.res.standuhr, 0, 'neue Waren'); same(n6.menu[0], 'mahl', 'Essensliste'); same(n6.given.dom3.fenster, 20, 'Kathedrale');
+  same(on(n6.grid[k]), 'moebel', 'Rezept nach der Umwandlung'); same(n6.res.standuhr, 0, 'neue Waren'); same(n6.menu.slice(0, 2).join(), 'bankett,mahl', 'Essensliste'); same(n6.given.dom3.fenster, 20, 'Kathedrale');
   H.setJob(n6, n6.folk[0], null); same(n6.grid[k].in.bretter, 16, 'angefangener Korb');
   for (let i = 0; i < 10; i++) { n6.res.getreide = 50; H.setJob(n6, n6.folk[0], 'both', k, 'store'); day(n6); H.endDay(n6); }
+}
+// Hofwaren und Meisterwerke: was sie bewirken
+function hofRules(mit) {
+  const k = '4,6';
+  // Ein Meisterwerk gibt es nur einmal: Danach geht das Rezept aus, die Werkstatt macht weiter, übrige Zutaten kommen zurück
+  let g = mit('uhrmacher', 5); g.rank = 5; H.setRecipe(g, 4, 6, 1);
+  for (const z of ALL) if (!MEISTER.includes(z)) g.res[z] = 40;
+  for (const f of g.folk) H.setJob(g, f, 'both', k, 'store');
+  for (let i = 0; i < 6; i++) { day(g); H.endDay(g); g.res.getreide = 50; }
+  same(g.made.turmuhr, 1, 'nur eine Turmuhr'); same(g.res.turmuhr, 1, 'Turmuhr im Vorrat');
+  if (!H.planSwitch(g, k, 1)) fail('zweite Turmuhr'); if (g.grid[k].in.standuhr) fail('übrige Standuhren liegen herum');
+  same(H.wareState(g, 'turmuhr').state, 'fertig', 'Warenbuch: Turmuhr fertig');
+  for (const m of MEISTER) if (H.sells(m)) fail(`${m} lässt sich verkaufen`);
+  // Aufstellen: Die Turmuhr weckt das Tal eine Stunde früher. Abreißen gibt sie zurück.
+  same(H.workFrom(g), WORK_FROM, 'Arbeitsbeginn ohne Turmuhr');
+  const [x, y] = H.targets(g, SHOP.find(i => i.id === 'turmuhr'))[0];
+  same(H.buy(g, 'turmuhr', x, y), null, 'Turmuhr aufstellen'); same(g.res.turmuhr, 0, 'Turmuhr verbraucht');
+  same(H.workFrom(g), WORK_FROM - CLOCK_MIN, 'Arbeitsbeginn mit Turmuhr');
+  if (!H.buy(g, 'turmuhr', ...H.targets(g, SHOP[0])[0])) fail('zweite Turmuhr aufgestellt');
+  same(H.remove(g, x, y), null, 'Turmuhr abbauen'); same(g.res.turmuhr, 1, 'Turmuhr zurück'); same(g.bought.turmuhr, 0, 'wieder zu haben');
+  // Königskutsche: der König zahlt das Dreifache
+  same(H.wishPay(g), WISH_PAY, 'Lohn vorher'); g.res.hofkutsche = 1; H.buy(g, 'hofkutsche', x, y); same(H.wishPay(g), WISH_PAY_KUTSCHE, 'Lohn nachher');
+  // Kutschen: nachts an die Träger, doppelt so viele Körbe, wer nicht mehr trägt, gibt sie zurück
+  g = neu(); g.special = true; g.res.kutsche = 2; H.setJob(g, g.folk[1], 'work', '6,5'); H.setJob(g, g.folk[0], 'carry', '6,5', 'store');
+  same(H.endDay(g).wagen, 1, 'Kutschen verteilt'); same(g.res.kutsche, 1, 'eine Kutsche übrig'); same(H.carry(g, g.folk[0]), CARRY * WAGEN, 'Träger mit Kutsche'); same(H.carry(g, g.folk[1]), CARRY, 'Arbeiter ohne Kutsche');
+  H.setJob(g, g.folk[0], 'work', '6,5'); g.res.getreide = 50; H.endDay(g); same(g.res.kutsche, 2, 'Kutsche zurück');
+  // Ritter: jeder vertreibt einen Räuber
+  const raub = n => { const g = neu(); g.folk.push({ ...g.folk[0], id: 99, load: {} }); g.res.holz = 50; g.res.ritter = n; for (let i = 0; i < n; i++) if (typeof H.makeKnight(g) === 'string') fail('kein Ritter'); g.event = { type: 'raeuber', limit: 10, band: 4, pay: 5 }; const t = g.taler, r = H.endDay(g); return [r.stolen.holz || 0, g.taler - t]; };
+  if (typeof H.makeKnight(neu()) !== 'string') fail('Ritter ohne Ausrüstung');
+  same(raub(0).join(), '20,0', 'Räuber ohne Ritter'); same(raub(2).join(), '10,0', 'zwei Ritter gegen vier Räuber'); same(raub(4).join(), `0,${4 * LOOT}`, 'vier Ritter gegen vier Räuber');
+  // Festbankett: das beste Essen
+  g = neu(); g.res.bankett = 2; H.endDay(g); same(g.folk.filter(f => f.food === 'bankett').length, 2, 'Festbankett'); same(g.res.bankett, 0, 'Festbankett gegessen');
+  // Schatztruhen: mehr Platz, aber nicht unendlich
+  g = neu(); const c0 = H.cap(g); g.res.schatz = SCHATZ_MAX + 1;
+  for (let i = 0; i < SCHATZ_MAX; i++) same(H.placeChest(g), null, 'Schatztruhe'); if (!H.placeChest(g)) fail('zu viele Schatztruhen');
+  same(H.cap(g), c0 + SCHATZ_CAP * SCHATZ_MAX, 'Platz durch Schatztruhen');
+  // Verkaufen: Das Eigene bleibt da, von fertigen Zutaten ein Vorrat
+  g = mit('ausstatter'); g.res.moebel = 45; g.res.kutsche = 3; g.res.uhr = 0; H.setJob(g, g.folk[0], 'carry', k, 'store'); H.loadAll(g);
+  same(g.cart.moebel, 15, 'Möbel für den Hofausstatter behalten'); same(g.cart.kutsche, 2, 'Kutsche für den Träger behalten');
+  // König werden
+  g = neu(); g.rank = 6; g.taler = 50000; g.res.thron = 1; for (const z of ['kutsche', 'kronen']) g.res[z] = 10; g.schatz = 5; g.res.bankett = 130;
+  H.deliver(g, 'kroenungsfest'); same(H.checkRank(g), null, 'König ohne Thronsaal');
+  H.buy(g, 'thron', ...H.targets(g, SHOP.find(i => i.id === 'thron'))[0]); while (g.folk.length < 8) g.folk.push({ ...g.folk[0], id: 100 + g.folk.length, load: {} });
+  for (let i = 0; i < 8; i++) { g.res.ritter = 1; H.makeKnight(g); }
+  same(H.checkRank(g)?.name, 'König', 'Krönung'); same(H.checkRank(g), null, 'höher geht es nicht');
+  // Fassung 6 -> 7: alles bleibt, neue Waren stehen auf null
+  const v6 = JSON.parse(JSON.stringify(mit('goldschmiede', 4))); v6.v = 6; v6.day = 70; v6.rank = 6; v6.menu = ['mahl', 'fest', 'brot', 'getreide']; delete v6.schatz; v6.res.schmuck = 12;
+  v6.grid[k].plan = [{ i: 0, on: true, max: 0 }, { i: 1, on: true, max: 25 }];
+  for (const x of ['kutsche', 'tafel', 'ritter', 'schatz', 'bankett', 'kronen', ...MEISTER]) for (const m of ['res', 'cart', 'made']) delete v6[m][x];
+  const n7 = H.loadable(v6);
+  same(n7.res.kronen, 0, 'neue Waren'); same(n7.res.schmuck, 12, 'alte Waren'); same(n7.menu[0], 'bankett', 'Essensliste'); same(n7.news, 7, 'Neuigkeiten'); same(n7.rank, 6, 'Rang');
+  same(H.active(n7.grid[k]).map(p => RECIPES.goldschmiede[p.i].out).join(), 'schmuck,diadem', 'neue Rezepte sind aus');
+  n7.res.getreide = 50; day(n7); H.endDay(n7);
 }
 rules();
 
@@ -276,6 +333,8 @@ const total = g => {
   for (const f of h.folk) n += (f.load[g] || 0) + (f.batch ? H.usedBy(h.grid[f.at], f)[g] || 0 : 0);
   return n;
 };
+// Waren, die keine Werkstatt weiterverarbeitet: Davon darf auch nichts verschwinden
+const ENDE = GOODS.filter(g => !H.usesOf(g).length && g !== 'bier');
 const seen = new Set();   // Ereignisse, die vorgekommen sind
 function mess() {
   h = neu();
@@ -311,12 +370,14 @@ function mess() {
     for (let j = 0; j < 20; j++) H.tick(h, 5 + rnd() * 20);
     // Rohstoffe: nur so viel mehr, wie geerntet wurde. Waren: nur so viel mehr, wie hergestellt wurde.
     for (const g of ALL) if (total(g) - sumBefore[g] > h.made[g] - made[g]) fail(`${g} aus dem Nichts: +${total(g) - sumBefore[g]}, hergestellt ${h.made[g] - made[g]}`);
-    for (const g of ['brot', 'kleider', 'schmuck', 'standuhr', 'fenster', 'truhe']) if (total(g) - sumBefore[g] !== h.made[g] - made[g]) fail(`${g} verschwunden`);
+    for (const g of ENDE) if (total(g) - sumBefore[g] !== h.made[g] - made[g]) fail(`${g} verschwunden`);
     check();
     if (i % 5 === 0) H.autoAssign(h);
     // Ein paar Leute ziehen weg, damit wieder Platz für neue Familien ist
     if (i % 40 === 20) for (const f of h.folk.splice(5)) if (f.load && Object.values(f.load).some(n => n) || f.batch) h.folk.push(f);
     if (i === 50) Object.assign(h, { rank: 3, berta: true, konrad: true });
+    if (i === 200) h.rank = 6;
+    if (rnd() < 0.1) H.makeKnight(h); if (rnd() < 0.05) H.placeChest(h);
     H.problems(h); h.folk.forEach(f => H.estimate(h, f));
     for (const o of [...RANKS[h.rank].orders.map(o => o.id), 'wish']) H.deliver(h, o);
     if (h.event) for (const j of [0, 1, 2]) H.answerEvent(h, j);
@@ -376,9 +437,10 @@ function findSpot(item) {
 }
 
 const hasShop = id => all().some(([, , c]) => c.id === id);
-const canMake = g => lands().some(([, , c]) => c.res === g || H.altOf(h, c)?.good === g) || shops().some(([, , c]) => RECIPES[c.id].some((r, i) => r.out === g && H.recipeOpen(c, i)));
+const canMake = g => lands().some(([, , c]) => c.res === g || H.altOf(h, c)?.good === g) || shops().some(([, , c]) => RECIPES[c.id].some((r, i) => r.out === g && offen(c, i)));
+const offen = (c, i) => H.recipeOpen(c, i, h) && !H.workDone(h, RECIPES[c.id][i]);
 // Reihenfolge, in der der Computer die Werkstätten haben will
-const ORDER = ['saegewerk', 'muehle', 'baeckerei', 'ziegelei', 'toepferei', 'tischlerei', 'weberei', 'brauhaus', 'schneiderei', 'wirtshaus', 'giesserei', 'koehlerei', 'bauhof', 'schmiede', 'kaeserei', 'muenze', 'goldschmiede', 'glashuette', 'markt', 'denkmal', 'badhaus', 'uhrmacher', 'rathaus', 'kathedrale'];
+const ORDER = ['saegewerk', 'muehle', 'baeckerei', 'ziegelei', 'toepferei', 'tischlerei', 'weberei', 'brauhaus', 'schneiderei', 'wirtshaus', 'giesserei', 'koehlerei', 'bauhof', 'schmiede', 'kaeserei', 'muenze', 'goldschmiede', 'glashuette', 'markt', 'denkmal', 'badhaus', 'uhrmacher', 'rathaus', 'wagnerei', 'waffenkammer', 'hofkueche', 'ausstatter', 'kathedrale', 'turmuhr', 'hofkutsche', 'thron'];
 
 // Was will der Computer als Nächstes? (einfache Reihenfolge)
 function wish() {
@@ -390,7 +452,7 @@ function wish() {
   const places = ls.filter(([x, y]) => !H.resting(h, x, y)).length * (h.taler > 3000 ? 2 : MAX_WORKERS) + shops().length / 2;
   let noLand = false;
   // Sind alle Siedlungen gebaut, bleibt Platz für die Werkstätten frei, die noch fehlen
-  const keep = nextPlan() ? 1 : ORDER.filter(id => !hasShop(id) && SHOP.find(i => i.id === id)).length;
+  const keep = nextPlan() ? 1 : ORDER.filter(id => !hasShop(id) && !H.atEdge(SHOP.find(i => i.id === id))).length;
   if (places < h.folk.length + 1 && spots > keep) {
     const order = ls.filter(l => l[2].res === 'getreide').length * 8 < h.folk.length * 1.5 ? ['getreide'] : ['gold', 'erz', 'wolle', 'lehm', 'holz', 'getreide'].sort((a, b) => ls.filter(l => l[2].res === a).length - ls.filter(l => l[2].res === b).length);
     noLand = true;
@@ -405,7 +467,9 @@ function wish() {
   // Die nächste Werkstatt, deren Zutaten schon da sind
   for (const id of ORDER) {
     const it = can(id);
-    if (!it || hasShop(id)) continue;
+    if (!it || hasShop(id) || (it.work && !h.res[id] && !canMake(id))) continue;
+    // Hofwerkstätten erst, wenn das Tal groß genug ist
+    if (H.atEdge(it) && !it.work && (h.folk.length < 60 || h.taler < it.cost.taler * 3)) continue;
     if (RECIPES[id] && !it.boost && !Object.keys(RECIPES[id][0].in).every(canMake)) continue;
     if (it.boost && !ls.some(([, , c]) => c.res === it.boost)) continue;
     // Werkstätten zuerst, sobald die Taler reichen
@@ -414,7 +478,7 @@ function wish() {
   }
   // Fehlt für den ersten Wunsch ein Rohstoff ganz, erst eine Landschaft dafür kaufen
   if (list[0]) {
-    const miss = Object.keys(list[0].cost).find(k => k !== 'taler' && !canMake(k));
+    const miss = Object.keys(list[0].cost).find(k => k !== 'taler' && !canMake(k) && h.res[k] < list[0].cost[k]);
     if (miss) { if (can(`land_${miss}`)) list.unshift(can(`land_${miss}`)); else if (GOODS.includes(miss)) list.shift(); }
   }
   return list;
@@ -436,10 +500,15 @@ function wants() {
   // Von jeder Ware ein paar
   for (const g of GOODS) if (canMake(g) && !LUXURY.includes(g) && g !== 'holzw') w[g] = Math.max(w[g] || 0, 8);
   if (hasShop('kaeserei')) add('kaese', n / 2);
+  // Hofwaren: Kutschen für die Träger, Ritter gegen die Räuber, Schatztruhen, Festbankett
+  if (canMake('kutsche')) add('kutsche', H.ownUse(h, 'kutsche'));
+  if (canMake('ritter')) add('ritter', Math.min(2, Math.max(H.bandOf(h), 8) - H.knights(h)));
+  if (canMake('schatz') && h.schatz < SCHATZ_MAX) add('schatz', 1);
+  if (canMake('bankett')) add('bankett', n / 2);
   // Zahnräder für den nächsten Anbau
   if (canMake('raedchen') && shops().some(([, , c]) => c.lvl >= ADD_FROM && !c.add)) add('raedchen', ADD_COST.raedchen);
-  for (const g of ['standuhr', 'diadem', 'ruestung', 'truhe', 'pracht', 'teppich', 'fein', 'fassbier', 'kuchen', 'fenster', 'schmuck', 'eisenw', 'holzw', 'moebel', 'kleider', 'fass', 'raedchen', 'glas', 'baustoff', 'geschirr', 'bier', 'brot', 'kaese', 'mehl', 'tuch', 'ziegel', 'bretter', 'eisen', 'kohle']) {
-    const s = shops().find(([, , c]) => RECIPES[c.id].some((r, i) => r.out === g && H.recipeOpen(c, i)));
+  for (const g of ['thron', 'hofkutsche', 'turmuhr', 'tafel', 'kronen', 'schatz', 'ritter', 'kutsche', 'bankett', 'standuhr', 'diadem', 'ruestung', 'truhe', 'pracht', 'teppich', 'fein', 'fassbier', 'kuchen', 'fenster', 'schmuck', 'eisenw', 'holzw', 'moebel', 'kleider', 'fass', 'raedchen', 'glas', 'baustoff', 'geschirr', 'bier', 'brot', 'kaese', 'mehl', 'tuch', 'ziegel', 'bretter', 'eisen', 'kohle']) {
+    const s = shops().find(([, , c]) => RECIPES[c.id].some((r, i) => r.out === g && offen(c, i)));
     const lack = (w[g] || 0) - h.res[g];
     if (!s || lack <= 0) continue;
     const r = RECIPES[s[2].id].find(r => r.out === g);
@@ -475,6 +544,10 @@ function addons(cost) {
 function assign() {
   const w = wants(), plan = [], stock = { ...h.res }, needNow = { ...cityCost() };
   if (wish()[0]) for (const [g, k] of Object.entries(H.price(h, wish()[0]))) needNow[g] = (needNow[g] || 0) + k;
+  // Ist nichts zu kaufen, geht der nächste Ausbau vor
+  if (!wish()[0] && h.day > 56) for (const [g, k] of Object.entries(nextUp(false)?.[2] || {})) needNow[g] = (needNow[g] || 0) + k;
+  // Die Garde für den Rang König und das Fest zur Krönung gehen vor
+  if (h.rank === 6 && canMake('ritter') && H.knights(h) < 8) needNow.ritter = 1;
   delete needNow.taler;
   const forWish = { ...needNow };   // bleibt liegen, auch wenn der König gerade etwas anderes will
   for (const [g, k] of Object.entries(H.kingNeeds(h))) needNow[g] = (needNow[g] || 0) + Math.min(k, 30);
@@ -496,9 +569,9 @@ function assign() {
     } else {
       const rs = RECIPES[c.id];
       // Was gebraucht wird, zuerst, sonst das, was am meisten bringt. Nur, wofür die Zutaten reichen.
-      const ok = r => Object.entries(r.in).every(([g, m]) => stock[g] - (g === 'getreide' ? foodReserve() : !forWish[r.out] ? forWish[g] || 0 : 0) >= m * Math.max(2, c.lvl));
+      const ok = r => Object.entries(r.in).every(([g, m]) => stock[g] - (g === 'getreide' ? foodReserve() : !forWish[r.out] ? forWish[g] || 0 : 0) >= m * (r.one ? 1 : Math.max(r.bin ? 1 : 2, c.lvl)));
       const gain = r => ((needNow[r.out] || 0) > stock[r.out] ? 1000 : (w[r.out] || 0) > stock[r.out] ? 200 : 0) + ((PRICE[r.out] || 1) * r.n - Object.entries(r.in).reduce((s, [g, m]) => s + (PRICE[g] || 3) * m, 0)) * (LUXURY.includes(r.out) || r.out === 'taler' ? H.moodOf(h, r.out) : 0);
-      const best = rs.map((r, i) => [r, i]).filter(([r, i]) => H.recipeOpen(c, i) && ok(r)).sort((a, b) => gain(b[0]) - gain(a[0]))[0];
+      const best = rs.map((r, i) => [r, i]).filter(([r, i]) => offen(c, i) && ok(r)).sort((a, b) => gain(b[0]) - gain(a[0]))[0];
       if (!best) return -1;
       if (rs.length > 1 && !count[k]) H.setRecipe(h, ...H.unkey(k), best[1]);
       const r = H.recipe(c);
@@ -537,10 +610,13 @@ function assign() {
 const food = (c, it) => !c.getreide || h.res.getreide - c.getreide >= (it?.kind === 'settlement' && H.seasonOf(h.day) < 2 ? H.eatNeed(h) * 2 : foodReserve());
 const ups = () => all().filter(([, , c]) => c.type === 'building').map(([x, y, c]) => [x, y, H.upgradeCost(h, x, y), c]).filter(u => u[2] && Object.keys(u[2]).every(g => g === 'taler' || canMake(g)));
 // Nächster Ausbau: zuerst Werkstätten, die damit ein neues Rezept bekommen, sonst das günstigste Gebäude
-const opens = c => (RECIPES[c.id] || []).some(r => r.lvl === c.lvl + 1) || (H.isShop(c) && c.lvl === ADD_FROM - 1);
+// (für ein Meisterwerk fehlt noch eine Stufe: das geht vor)
+const opens = c => (h.rank >= 5 && (RECIPES[c.id] || []).some(r => r.one && r.lvl > c.lvl) ? 2 : 0) + (RECIPES[c.id] || []).some(r => r.lvl === c.lvl + 1) || (H.isShop(c) && c.lvl === ADD_FROM - 1);
 const upList = store => ups().sort((a, b) => store * ((b[3].id === 'lager') - (a[3].id === 'lager')) || (h.day > 28) * (opens(b[3]) - opens(a[3])) || talerValue(a[2]) - talerValue(b[2]));
 const nextUp = store => upList(store)[0];
 function shop() {
+  while (h.res.schatz && h.schatz < SCHATZ_MAX) H.placeChest(h);
+  while (h.res.ritter && H.knights(h) < Math.max(8, H.bandOf(h))) H.makeKnight(h);
   // Fähigkeitenbaum: der Computer schaltet frei, was als Nächstes kommt (zuerst mit Wissen, sonst mit Talern)
   for (const it of SHOP) {
     if (H.techBlock(h, it)) continue;
@@ -582,7 +658,7 @@ function shop() {
 function loadCart() {
   const w = wants();
   const up = nextUp(false)?.[2] || {};
-  const used = new Set(shops().flatMap(([, , c]) => RECIPES[c.id].filter((r, i) => H.recipeOpen(c, i)).flatMap(r => Object.keys(r.in))));
+  const used = new Set(shops().flatMap(([, , c]) => RECIPES[c.id].filter((r, i) => offen(c, i)).flatMap(r => Object.keys(r.in))));
   for (const k of ALL) {
     const keep = Math.max(w[k] || 0, up[k] || 0, LUXURY.includes(k) ? 0 : used.has(k) ? 25 : 10) + (k === 'getreide' ? foodReserve() : 0);
     if (h.res[k] > keep) H.load(h, k, Math.floor(h.res[k] - keep));
@@ -678,5 +754,5 @@ if (YEARS >= 3 && !(rankAt[3] <= 12 * SEASON_DAYS)) fail('zu langsam im Rang auf
 if (hungryDays > DAYS / 10) fail(`zu viele Hungertage (${hungryDays})`);
 // Fast jede Ware kommt auch in einer normalen Partie vor (jedes Rezept einzeln prüft werkRules)
 const never = GOODS.filter(g => !h.made[g]);
-if (never.length > 6) fail(`nie hergestellt: ${never.join(', ')}`);
+if (never.length > 8) fail(`nie hergestellt: ${never.join(', ')}`);
 console.log('BESTANDEN');

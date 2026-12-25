@@ -336,9 +336,51 @@ Jede hergestellte Ware hat 0 bis 100 Punkte: Einfach, Gut (ab 25), Fein (ab 50),
 Der Knopf „Waren“ (oder ein Tipp auf die Leiste oben) zeigt alle Waren in sechs Gruppen, mit Vorrat, gestern dazugekommen und verbraucht, Güte und einem Punkt: läuft, es fehlt etwas, machst du nicht. Ganz oben stehen bis zu drei Stellen, an denen es gerade hakt.
 Tippt man eine Ware an, sieht man ihre **ganze Kette** vom Rohstoff bis zum fertigen Stück, was 1 Stück insgesamt braucht, was das roh wert wäre, und den **Engpass** in einem Satz mit einem Knopf, der direkt dorthin führt. „Oben anzeigen“ heftet eine Ware an die Leiste. Dort stehen sonst nur noch die Rohstoffe und die wichtigsten Waren.
 
-**Ziele und Ränge dazu:** fünf neue Ziele (Zahnräder, Anbau, Glas, meisterhafte Ware, Standuhr), drei Aufträge als Erzherzog und der neue höchste Rang Reichsfürst (Abschnitt 6b).
+**Ziele und Ränge dazu:** fünf neue Ziele (Zahnräder, Anbau, Glas, meisterhafte Ware, Standuhr), drei Aufträge als Erzherzog und der Rang Reichsfürst (Abschnitt 6b). Wie es danach weitergeht, steht in Abschnitt 4d.
 
 **Geprüft mit der Simulation** (acht verschiedene Zufälle, je 3 Jahre): Alle bestanden. Die ersten beiden Jahre laufen etwa so schnell wie vorher, im dritten Jahr bringen die langen Ketten deutlich mehr (zusammen 100.000 bis 197.000 Taler bis zum Ende). Alle Prüfungen zu den neuen Regeln stehen in `werkRules()` in `tools/hofsim.mjs`.
+
+---
+
+## 4d. Hofwaren und Meisterwerke
+
+*Wunsch des Nutzers („eine Stufe weiter entwickeln, die Stufe-drei-Sachen noch 1-2 Mal weiter verarbeiten“), gebaut im Dezember 2026. Spielstand Fassung 7.*
+
+**Grundsatz:** Zwei weitere Schritte nach den Waren aus 4c. Sie sind für das späte Spiel gedacht, wenn viel Geld und viele Waren da sind. Fast alles davon **benutzt man selbst**, es ist also mehr als nur teurer zu verkaufen.
+
+### Dritter Schritt: Hofwaren (ab dem Rang Herzog)
+
+| Ware | Werkstatt | Rezept (Stufe 1 gerechnet) | Verkauf | Wozu |
+|---|---|---|---|---|
+| Kutsche | **Wagnerei** (neu, 1.500 Taler) | 1 Möbel + 2 Zahnräder + 1 Fenster | 160 | wird nachts an Träger verteilt, sie tragen doppelt so viel |
+| Festtafel | **Hofausstatter** (neu, 1.800 Taler) | 2 Möbel + 2 Feines Geschirr + 1 Tuch | 115 | Zutat für den Thronsaal |
+| Ritterausrüstung | **Waffenkammer** (neu, 2.000 Taler) | 1 Rüstung + 1 Eisenwerkzeug + 1 Kleid | 210 | macht aus einem Einwohner einen Ritter |
+| Festbankett | **Hofküche** (neu, 1.500 Taler) | 2 Kuchen + 2 Fassbier + 2 Käse → 4 | 26 | bestes Essen, 140 % Tempo |
+| Schatztruhe | Goldschmiede ab Stufe 4 | 1 Truhe + 2 Schmuck | 175 | aufstellen: für immer 20 mehr Platz für jede Ware, höchstens 10 Truhen |
+| Krone | Goldschmiede ab Stufe 4 | 1 Diadem + 1 Schmuck + 2 Edelsteine | 185 | Zutat für den Thronsaal, Krönung |
+
+- **Kutschen:** Wer „Nur Tragen“ hat, bekommt nachts eine, solange welche da sind. Bekommt er eine andere Aufgabe, geht sie zurück in den Vorrat. Im Tal sieht man die Kutsche mit Pferd fahren.
+- **Ritter:** Eine Räuberbande hat 1 Räuber je 12 Einwohner, mindestens 2. Jeder Ritter vertreibt einen davon, und entsprechend weniger wird gestohlen. Sind es genug Ritter, nimmt die Bande gar nichts mit und lässt 40 Taler je Räuber liegen. Ritter arbeiten tagsüber normal weiter und tragen im Tal Helm und Wappenrock.
+- **Platz:** Hofwerkstätten und Meisterwerke dürfen auch am **Rand** stehen, also neben irgendetwas Gebautem. Neben den Siedlungen ist so spät im Spiel meistens nichts mehr frei.
+- **Berta** behält von den Luxuswaren, die als Zutat gebraucht werden, immer 30 Stück zurück.
+
+### Vierter Schritt: Meisterwerke (ab dem Rang Erzherzog)
+
+Jedes gibt es nur einmal, sie sind unverkäuflich und brauchen etwa einen ganzen Arbeitstag. Ist eins fertig, meldet es der Herold, und man stellt es über den Laden im Tal auf. Abbauen legt es zurück in den Vorrat.
+
+| Meisterwerk | Werkstatt | Rezept | Wirkung |
+|---|---|---|---|
+| Turmuhr | Uhrmacher ab Stufe 3 | 1 Standuhr + 2 Zahnräder + 2 Baustoffe | Arbeitsbeginn schon um 7 Uhr |
+| Königskutsche | Wagnerei ab Stufe 3 | 1 Kutsche + 1 Prachtkleid + 1 Schmuck | der König zahlt für Wünsche das Dreifache statt das Doppelte |
+| Thronsaal | Hofausstatter ab Stufe 3 | 1 Festtafel + 1 Teppich + 1 Krone | jede Nacht 1 Zuzug mehr, nötig für den Rang König |
+
+**Neuer höchster Rang: König.** Aufträge als Reichsfürst: Thronsaal aufstellen, eine Garde aus 8 Rittern, und die Krönung mit 6 Kutschen, 4 Kronen, 120 Festbankett und 50.000 Talern. Als König arbeiten alle 10 % schneller.
+
+**Fenster:** Das Warenbuch hat zwei neue Gruppen (Hofwaren, Meisterwerke). Sehr lange Ketten zeigen nur die letzten Schritte, bei „…“ geht es nach dem Antippen der Zutat weiter. „Aufstellen“ und „Zum Ritter schlagen“ stehen bei der Ware, das zweite auch beim Einwohner und unter „Leute“, „Essen und Ausrüstung“.
+
+**Technik:** Ein Rezept kann in `RECIPES` jetzt auch `rank` (ab welchem Rang), `time` (dauert so viel Mal länger), `bin` (wie viele Körbe Zutaten an die Werkstatt passen) und `one` (gibt es nur einmal) haben. Die Bilder stehen in `src/pixel/hofwerk.js`. Die Prüfungen stehen in `hofRules()` in `tools/hofsim.mjs`.
+
+**Geprüft mit der Simulation** (vier verschiedene Zufälle, je 5 Jahre): Alle bestanden. Die Hofwerkstätten stehen meist um Tag 55 bis 70. Zwei der vier Computer-Fürsten wurden König (Tag 93 und Tag 123), die beiden anderen waren nach 5 Jahren noch Erzherzog. Der Computer spielt dabei nicht besonders geschickt. Am Ende bleiben ihm 276.000 bis 412.000 Taler übrig, für das ganz späte Spiel fehlt also weiterhin etwas, wofür man Geld ausgeben kann. Nach nur 3 Jahren schaffen es nicht alle Zufälle bis zu den Meisterwerken, der feste Prüf-Lauf (Zufall 4711) schon.
 
 ---
 
@@ -397,7 +439,8 @@ Die Tabellen in den Abschnitten 5, 6 und 7 sind die große Idee. Das hier ist de
 | Herzog | Königsstatue, 7 Wünsche, 30 Eisenwerkzeug und 20 Schmuck | 1500 Taler, **Handkarren** (Träger nehmen 6 statt 4 Körbe) |
 | Großherzog | drei Bauabschnitte der **Kathedrale** (200 Ziegel, 200 Baustoffe, 60 Schmuck, 20 Fenster, 30.000 Taler) | 4000 Taler |
 | Erzherzog | 20 Standuhren, 12 Diademe und 25 Prachtkleider, Festmahl (80 Feines Geschirr, 80 Kuchen, 60 Fassbier) | die Kathedrale zum Aufstellen |
-| Reichsfürst | höchster Rang | 20.000 Taler, **Meister aller Zünfte** (alles Hergestellte ist 10 Punkte besser) |
+| Reichsfürst | Thronsaal, Garde aus 8 Rittern, Krönung (6 Kutschen, 4 Kronen, 120 Festbankett, 50.000 Taler) | 20.000 Taler, **Meister aller Zünfte** (alles Hergestellte ist 10 Punkte besser) |
+| König | höchster Rang | alle arbeiten 10 % schneller |
 
 In der Simulation: Graf um Tag 16 bis 20, Markgraf um Tag 35, Herzog um Tag 40, Großherzog um Tag 60 bis 85, Erzherzog ab Tag 70, Reichsfürst Ende des dritten Jahres oder später.
 
@@ -415,7 +458,7 @@ In der Simulation: Graf um Tag 16 bis 20, Markgraf um Tag 35, Herzog um Tag 40, 
 
 **Träger-Lernpartie** (`src/ui/hofcoach.js`): beginnt, sobald sich zum ersten Mal ein Träger lohnt (meist bei 3 Leuten an einem Feld, dann etwa 13 % mehr am Tag). Der Knopf „Träger einsetzen“ erscheint am Feld nur, wenn es sich lohnt.
 
-**Noch nicht gebaut:** die übrigen Verwalter und Regeln aus Abschnitt 5, Roden, Ritter, Drache, Forschung, Hafen, zweites Tal.
+**Noch nicht gebaut:** die übrigen Verwalter und Regeln aus Abschnitt 5, Roden, Drache, Forschung, Hafen, zweites Tal.
 
 ---
 

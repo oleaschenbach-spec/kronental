@@ -4,6 +4,7 @@ import { px, hash, sprite, cv } from './core.js';
 import * as S from './sprites.js';
 import { lookCache } from './look.js';
 import { WAREN_ICONS, WAREN_FILL, drawWare, addonArt } from './waren.js';
+import { HOFWERK, HOFWERK_WINDOWS, MEISTER_WINDOWS, hofwerk, drawWagon } from './hofwerk.js';
 
 const { PAL } = S;
 const X = S.CELL_OX, Y = S.CELL_OY; // Zelle beginnt bei (6, 28) im 36 × 54 großen Bild
@@ -40,7 +41,7 @@ function sign(o, x, y, draw) {
 }
 
 // ---------- Gebäude ----------
-export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede', 'kaeserei', 'glashuette', 'uhrmacher']);
+export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede', 'kaeserei', 'glashuette', 'uhrmacher', ...HOFWERK]);
 const GROUND = {
   koehlerei: ['#5a4a3a', '#6e5a46', '#463828'],
   bauhof: PAL.sand, wirtshaus: PAL.sand,
@@ -158,7 +159,7 @@ export function cellSprite(kind) {
         px(o, '#4a2c14', X + 3, Y + 20, 2, 4); px(o, '#f4c22a', X + 3, Y + 20, 1, 2); px(o, '#f4c22a', X + 3, Y + 22, 2, 1);
         S.crates(o, X + 9, Y + 25);
         break;
-      default: break;
+      default: hofwerk(o, kind); break;
     }
   });
   g.drawImage(obj, 0, 0);
@@ -171,10 +172,11 @@ export const WERK_WINDOWS = {
   baeckerei: [[3, 11, 3, 2], [18, 11, 3, 2]], brauhaus: [[2, 12, 3, 2], [18, 16, 4, 1]], wirtshaus: [[2, 12, 3, 2], [2, 9, 3, 1]],
   schneiderei: [[3, 9, 3, 2]], toepferei: [[3, 10, 3, 2], [17, 12, 3, 2]], koehlerei: [[9, 16, 2, 3]], tischlerei: [[3, 10, 3, 2]],
   goldschmiede: [[3, 11, 3, 2]], kaeserei: [[3, 11, 3, 2]], glashuette: [[2, 10, 3, 2], [16, 13, 4, 4]], uhrmacher: [[3, 12, 3, 2], [6, 0, 5, 5]],
+  ...HOFWERK_WINDOWS, ...MEISTER_WINDOWS,
 };
 
 // Höhe des Fensters im oberen Stock (ab Stufe 3): je nach Wandhöhe des Hauses (siehe house in sprites.js)
-export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9, uhrmacher: 10 }[id] || 6);
+export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9, uhrmacher: 10, ausstatter: 7, waffenkammer: 7, hofkueche: 7 }[id] || 6);
 
 // ---------- Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
 export const WERK_ICONS = new Set(['mehl', 'brot', 'bier', 'tuch', 'kleider', 'geschirr', 'bretter', 'moebel', 'ziegel', 'baustoff', 'kohle', 'eisen', 'holzw', 'eisenw', 'schmuck',
@@ -312,15 +314,26 @@ const HAIR = ['#6a3e1e', '#2a1a10', '#e0b050', '#a04a1e', '#8a8a8a', '#4a2a14'];
 const LEGS = ['#5a4a3a', '#3a4a6a', '#6a5a3a', '#4a3a2a'];
 // Kopfbedeckung/Frisur: 0 kurz, 1 Zopf, 2 Kappe, 3 Strohhut, 4 Kopftuch, 5 Locken
 const STYLES = 6;
-// look = Nummer, step = 0 oder 1 (Beine), left = schaut nach links, res = was im Korb liegt (oder null), mode = 'walk' | 'work' | 'stand'
-export function walker(look, step, left, res, mode = 'walk') {
-  const k = [look, step, left, res, mode].join();
-  return cached(k, () => drawWalker(look, step, left, res, mode));
+// look = Nummer, step = 0 oder 1 (Beine), left = schaut nach links, res = was im Korb liegt (oder null), mode = 'walk' | 'work' | 'stand', ritter = trägt Helm und Wappenrock
+export function walker(look, step, left, res, mode = 'walk', ritter = false) {
+  const k = [look, step, left, res, mode, ritter].join();
+  return cached(k, () => drawWalker(look, step, left, res, mode, ritter));
 }
-function drawWalker(look, step, left, res, mode) {
+// Träger mit Kutsche (26 × 18, Fußpunkt bei (13, 17))
+export function wagon(look, step, left, res) {
+  const v = n => Math.floor(look / n) % 997;
+  return cached(['wagen', look, step, left, res].join(), () => flip(sprite(26, 18, o => drawWagon(o, step, CLOTH[look % CLOTH.length], SKIN[v(3) % SKIN.length][0], HAIR[v(5) % HAIR.length], res ? FILL[res] || '#ffd84a' : null)), left));
+}
+function flip(base, left) {
+  if (!left) return base;
+  const [c, g] = cv(base.width, base.height);
+  g.translate(base.width, 0); g.scale(-1, 1); g.drawImage(base, 0, 0);
+  return c;
+}
+function drawWalker(look, step, left, res, mode, ritter) {
   const v = n => Math.floor(look / n) % 997;
   const [cl, clD] = CLOTH[look % CLOTH.length], [sk, skD] = SKIN[v(3) % SKIN.length], hair = HAIR[v(5) % HAIR.length];
-  const legs = LEGS[v(7) % LEGS.length], style = v(2) % STYLES, dress = v(11) % 3 === 0;
+  const legs = ritter ? '#6a6e7a' : LEGS[v(7) % LEGS.length], style = ritter ? 'helm' : v(2) % STYLES, dress = !ritter && v(11) % 3 === 0;
   const base = sprite(16, 16, o => {
     const x = 8, y = 15;
     const up = mode === 'walk' && !step ? 1 : 0;
@@ -340,6 +353,7 @@ function drawWalker(look, step, left, res, mode) {
     const by = y - 8 - up;
     px(o, cl, x - 2, by, 5, 4); px(o, clD, x - 2, by + 3, 5, 1);
     if (!dress) px(o, '#5a3a1a', x - 2, by + 3, 5, 1);
+    if (ritter) { px(o, '#c8ccd6', x - 2, by, 1, 3); px(o, '#9aa0ae', x + 2, by, 1, 3); px(o, '#ffd84a', x, by + 1, 1, 2); }   // Harnisch mit Wappenrock
     px(o, 'rgba(255,255,255,0.25)', x - 1, by, 2, 1);
     // Arme (schwingen beim Gehen)
     const sw = mode === 'walk' ? (step ? 1 : -1) : 0;
@@ -349,7 +363,8 @@ function drawWalker(look, step, left, res, mode) {
     const hy = by - 4;
     px(o, sk, x - 1, hy, 4, 4); px(o, skD, x + 2, hy + 1, 1, 3);
     px(o, '#2a1a10', x + 1, hy + 2, 1, 1); px(o, '#e08a7a', x + 2, hy + 3, 1, 1);
-    if (style === 0) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 2); }
+    if (style === 'helm') { px(o, '#e2e6ee', x - 1, hy - 1, 4, 2); px(o, '#c8ccd6', x - 2, hy, 1, 4); px(o, '#9aa0ae', x + 2, hy - 1, 1, 2); px(o, '#ffffff', x - 1, hy - 1, 1, 1); px(o, '#e4342e', x - 2, hy - 3, 3, 2); px(o, '#a82020', x - 3, hy - 2, 1, 2); }
+    else if (style === 0) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 2); }
     else if (style === 1) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 4); px(o, hair, x - 3, hy + 2, 1, 3); }
     else if (style === 2) { px(o, cl, x - 1, hy - 1, 4, 2); px(o, clD, x + 2, hy, 2, 1); px(o, hair, x - 2, hy + 1, 1, 1); }
     else if (style === 3) { px(o, '#f0d070', x - 3, hy, 8, 1); px(o, '#e0b850', x - 1, hy - 2, 4, 2); px(o, '#a8501e', x - 1, hy - 1, 4, 1); }
@@ -367,10 +382,7 @@ function drawWalker(look, step, left, res, mode) {
       else { px(o, sk, x + 3, by + 2, 1, 1); px(o, '#8a5a32', x + 3, by + 2, 4, 1); px(o, '#c8ccd6', x + 6, by + 1, 2, 4); }
     }
   });
-  if (!left) return base;
-  const [c, g] = cv(16, 16);
-  g.translate(16, 0); g.scale(-1, 1); g.drawImage(base, 0, 0);
-  return c;
+  return flip(base, left);
 }
 
 // Stapel vor einem Feld: 1 bis 3 Körbe mit der Ware darin
