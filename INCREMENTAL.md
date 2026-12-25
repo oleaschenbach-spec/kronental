@@ -327,7 +327,7 @@ Werkstatt antippen, dann „Einstellen“:
 ### Güte
 
 Jede hergestellte Ware hat 0 bis 100 Punkte: Einfach, Gut (ab 25), Fein (ab 50), Meisterhaft (ab 80).
-- Punkte kommen aus dem **Können** der Handwerker (20 je Stern), der Güte der **Zutaten** (40 % davon gehen über), der **Meisterstube** (25) und ganz am Ende aus dem Geschenk zum Rang Reichsfürst (10).
+- Punkte kommen aus dem **Können** der Leute (6 je Stufe, dazu Fähigkeiten und Eigenschaften, siehe Abschnitt 4e), der Güte der **Zutaten** (40 % davon gehen über), der **Meisterstube** (25) und ganz am Ende aus dem Geschenk zum Rang Reichsfürst (10).
 - Im Vorrat steht je Ware der Durchschnitt, es gibt also keine getrennten Stapel.
 - Wirkung: Der Markt zahlt bis zu 50 % mehr, der König auch, und Werkzeug hält bis zu 3 Tage länger.
 
@@ -381,6 +381,62 @@ Jedes gibt es nur einmal, sie sind unverkäuflich und brauchen etwa einen ganzen
 **Technik:** Ein Rezept kann in `RECIPES` jetzt auch `rank` (ab welchem Rang), `time` (dauert so viel Mal länger), `bin` (wie viele Körbe Zutaten an die Werkstatt passen) und `one` (gibt es nur einmal) haben. Die Bilder stehen in `src/pixel/hofwerk.js`. Die Prüfungen stehen in `hofRules()` in `tools/hofsim.mjs`.
 
 **Geprüft mit der Simulation** (vier verschiedene Zufälle, je 5 Jahre): Alle bestanden. Die Hofwerkstätten stehen meist um Tag 55 bis 70. Zwei der vier Computer-Fürsten wurden König (Tag 93 und Tag 123), die beiden anderen waren nach 5 Jahren noch Erzherzog. Der Computer spielt dabei nicht besonders geschickt. Am Ende bleiben ihm 276.000 bis 412.000 Taler übrig, für das ganz späte Spiel fehlt also weiterhin etwas, wofür man Geld ausgeben kann. Nach nur 3 Jahren schaffen es nicht alle Zufälle bis zu den Meisterwerken, der feste Prüf-Lauf (Zufall 4711) schon.
+
+---
+
+## 4e. Berufe, Stufen, Fähigkeiten, Eigenschaften
+
+*Wunsch des Nutzers („das Arbeiter-System nochmal mit den Skills überarbeiten“), gebaut im Dezember 2026. Spielstand Fassung 8. Ersetzt die Talente mit drei Sternen.*
+
+**Berufe:** Jede Arbeit gehört zu einem von zwölf Berufen. Holzfäller, Bauer, Lehmstecher, Schäfer, Bergmann, Goldwäscher und Läufer gab es sinngemäß schon. Aus dem einen „Handwerker“ sind fünf geworden: **Koch, Schneider, Schreiner, Schmied und Baumeister** (Ziegel, Töpfe, Glas). Welche Werkstatt zu welchem Beruf gehört, steht in `TRADE`.
+
+**Stufen 1 bis 10:** Wer arbeitet, lernt (Arbeitsminuten je Beruf, `f.xp`, Grenzen in `XP_LEVELS`). Warten zählt nicht.
+- Jede Stufe macht 4 % schneller, ganz oben also 40 %. In Werkstätten bringt jede Stufe auch 6 Punkte Güte.
+- Jeder hat ein **Talent**: In diesem Beruf beginnt er auf Stufe 2 und lernt anderthalbmal so schnell.
+- **Stufe 10 heißt Meister.** Meister tragen im Tal eine goldene Schärpe. Wer im selben Beruf am selben Ort arbeitet, lernt doppelt so schnell.
+
+**Fähigkeiten:** Auf Stufe 5 und 10 sucht man eine von zweien aus (`SKILLS`). Sie gilt nur in diesem Beruf. Umlernen kostet 100 Taler.
+
+| | Stufe 5 (eine von zwei) | Stufe 10 (eine von zwei) |
+|---|---|---|
+| Felder | jeder achte Korb doppelt, oder ein Fund (Holz: Getreide, Lehm: Erz, Berg und Gold: Edelsteine), oder Arbeit im Winter (Acker und Weide, halbe Körbe) | 20 % schneller, oder alle am Ort 10 % schneller |
+| Werkstätten | jeder sechste Korb ohne Zutaten, oder 15 Punkte Güte | jeder sechste Korb doppelt, oder alle am Ort 10 % schneller |
+| Läufer | 2 Körbe mehr, oder ein Viertel schneller laufen | 3 Körbe mehr, oder ein Drittel schneller laufen |
+
+**Eigenschaften** (`TRAITS`, jeder hat genau eine): Frühaufsteher, Langschläfer, Vielfraß, Genügsam, Schlaukopf, Gesellig, Flinke Beine, Glückspilz, Sehr genau, Ordentlich.
+
+**Weniger Tipperei:** Im Fenster „Leute“ gibt es den Reiter „Können“. Dort steht, welche Fähigkeiten auf eine Wahl warten. „Alle passend aussuchen lassen“ erledigt alle auf einmal, und mit einem Schalter suchen sich die Leute ihre Fähigkeiten immer selbst aus. **„Alle nach Können verteilen“** lässt alle Aufgaben, wie sie sind, und gibt jede dem, der sie am besten kann. Freie Leute bekommen dabei auch Arbeit. Die Liste lässt sich nach Beruf, Stufe und Name sortieren.
+
+**Alte Spielstände:** Aus 1, 2 und 3 Sternen werden die Stufen 3, 6 und 9. Wer als Handwerker Sterne hatte, bekommt sie im Beruf seiner Werkstatt. Jeder bekommt eine Eigenschaft (`toV8`).
+
+**Technik:** Daten in `src/data/hof.js` (`KINDS`, `TRADE`, `SKILLS`, `TRAITS`), Regeln in `src/logic/hof.js` (`fxOf`, `tempo`, `learnRate`, `sortFolk`, `pickSkill`), Fenster in `src/ui/hofleute.js`, Bilder in `src/pixel/leute.js` (Berufszeichen, Porträts, Hüte). Die Wirkungen stehen als Felder in `fx`: `tempo`, `team`, `more`, `free`, `guete`, `find`, `winter`, `load`, `walk`, `learn`, `eat`, `start`, `wear`. Die festen Prüfungen stehen in `folkRules()` in `tools/hofsim.mjs`.
+
+**Geprüft mit der Simulation** (vier verschiedene Zufälle, je 4 Jahre): Alle bestanden. Das erste Jahr läuft gleich schnell wie vorher. Im zweiten Jahr sind die Einnahmen 30 bis 70 % höher, im vierten etwa anderthalb- bis knapp dreimal so hoch. Die ersten Meister gibt es im dritten Jahr, nach vier Jahren sind es 19 bis 33. Drei der vier Computer-Fürsten wurden König (Tag 77 bis 97).
+
+---
+
+## 4f. Aufgeräumtes Tal
+
+*Wunsch des Nutzers („an der Übersichtlichkeit arbeiten, dass nicht so viele Leute überall stehen“), gebaut im Dezember 2026.*
+
+Ab **21 Einwohnern** (`QUIET_FROM`) zeigt das Spiel nur noch das Wichtigste. An den Regeln ändert sich nichts, es arbeiten weiter alle.
+
+| | Vorher | Aufgeräumt |
+|---|---|---|
+| Felder | bis zu 3 Leute und wartende Träger | eine Person |
+| Werkstätten | Leute vor der Tür | alle arbeiten drinnen, kleine Rauchwolken zeigen, dass gearbeitet wird |
+| Wege | alle Träger und Kutschen | höchstens 10, von jeder Art Ort eine Person |
+| Schilder an den Häusern | immer | nur, wo noch Platz frei ist |
+| Kreis mit dem Fortschritt | an jedem Ort | nur am angetippten Ort |
+| Warnzeichen | an jedem Feld | jedes Problem nur einmal, „Vorrat voll“ steht nur noch oben in der Leiste |
+| Aufsteigende Zahlen | jeder Korb einzeln | je Ware gesammelt, höchstens eine pro Sekunde |
+| Leiste oben | bis zu drei Reihen | die sechs Grundstoffe, Brot, Bier und was man selbst angeheftet hat |
+
+- **Einen Ort antippen** zeigt dort wieder alle Leute, den Fortschritt und ihre Wege.
+- Im Menü des Fürstenhofs schaltet „Tal zeigen“ zwischen **Aufgeräumt** und **Alles** um (`h.showAll`).
+- **Fenster „Leute“:** Ab 9 Orten werden gleiche zusammengefasst („13-mal Acker“, mit Arbeitern, Trägern und Meistern). Ein Tipp klappt sie auf. „+“ setzt jemanden auf das Feld mit den wenigsten Leuten. Unter „Können“ stehen je Beruf zuerst nur die drei Besten.
+
+**Technik:** `quiet`, `shownFolk` und `mainProblems` in `src/logic/hof.js`, benutzt in `updateDay()`, `updateBar()` und `basketSum()` in `src/ui/hof.js`. Geprüft wird die Auswahl am Ende von `tools/hofsim.mjs`.
 
 ---
 
@@ -596,7 +652,7 @@ Grundlage: vier simulierte Spiele über je 3 Jahre (gleicher Computer-Spieler, v
 3. **Roden:** Waldstücke rundherum für Taler und Werkzeug freiräumen, mit Funden. Bringt Platz und gibt den Talern einen Sinn.
 4. **Forschung mit echter Wahl:** Mit Wissen eine von zwei Verbesserungen wählen, zum Beispiel Vorratskeller oder Fruchtwechsel. Damit lohnt sich die Schreibstube dauerhaft.
 5. **Drache und Ritter:** wie in Abschnitt 7 beschrieben, als großes Ziel nach der Kathedrale.
-6. **Leute-Fenster bei vielen Einwohnern:** gleiche Orte zusammenfassen („Acker, 6 Felder, 14 Leute“) und Probleme mit dem echten Grund oben anzeigen.
+6. *(gebaut, siehe Abschnitt 4f)* **Leute-Fenster bei vielen Einwohnern:** gleiche Orte zusammenfassen („Acker, 6 Felder, 14 Leute“) und Probleme mit dem echten Grund oben anzeigen.
 
 ---
 

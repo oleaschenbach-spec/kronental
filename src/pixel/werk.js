@@ -3,6 +3,7 @@
 import { px, hash, sprite, cv } from './core.js';
 import * as S from './sprites.js';
 import { lookCache } from './look.js';
+import { looks, hat, apron } from './leute.js';
 import { WAREN_ICONS, WAREN_FILL, drawWare, addonArt } from './waren.js';
 import { HOFWERK, HOFWERK_WINDOWS, MEISTER_WINDOWS, hofwerk, drawWagon } from './hofwerk.js';
 
@@ -308,21 +309,17 @@ const FILL = {
 };
 const cached = lookCache();
 // Aussehen der Einwohner: Kleidung, Haut, Haare und Kopf ergeben sich aus der Nummer (look)
-const CLOTH = [['#d8463a', '#a02e26'], ['#3e64d0', '#2a4498'], ['#4f9a3a', '#356c26'], ['#8a50c8', '#62369a'], ['#e0a020', '#a8740e'], ['#3aa8a0', '#267670'], ['#c8643a', '#944422'], ['#6a7a8a', '#4a5866']];
-const SKIN = [['#f2c49c', '#d8a47a'], ['#e0aa7a', '#c08a5a'], ['#b87a4e', '#966040'], ['#f6d2b0', '#dcb08e']];
-const HAIR = ['#6a3e1e', '#2a1a10', '#e0b050', '#a04a1e', '#8a8a8a', '#4a2a14'];
 const LEGS = ['#5a4a3a', '#3a4a6a', '#6a5a3a', '#4a3a2a'];
-// Kopfbedeckung/Frisur: 0 kurz, 1 Zopf, 2 Kappe, 3 Strohhut, 4 Kopftuch, 5 Locken
-const STYLES = 6;
 // look = Nummer, step = 0 oder 1 (Beine), left = schaut nach links, res = was im Korb liegt (oder null), mode = 'walk' | 'work' | 'stand', ritter = trägt Helm und Wappenrock
-export function walker(look, step, left, res, mode = 'walk', ritter = false) {
-  const k = [look, step, left, res, mode, ritter].join();
-  return cached(k, () => drawWalker(look, step, left, res, mode, ritter));
+// kind = Beruf (für Hut und Schürze), master = Meister (goldene Schärpe)
+export function walker(look, step, left, res, mode = 'walk', ritter = false, kind = null, master = false) {
+  const k = [look, step, left, res, mode, ritter, kind, master].join();
+  return cached(k, () => drawWalker(look, step, left, res, mode, ritter, kind, master));
 }
 // Träger mit Kutsche (26 × 18, Fußpunkt bei (13, 17))
 export function wagon(look, step, left, res) {
-  const v = n => Math.floor(look / n) % 997;
-  return cached(['wagen', look, step, left, res].join(), () => flip(sprite(26, 18, o => drawWagon(o, step, CLOTH[look % CLOTH.length], SKIN[v(3) % SKIN.length][0], HAIR[v(5) % HAIR.length], res ? FILL[res] || '#ffd84a' : null)), left));
+  const l = looks(look);
+  return cached(['wagen', look, step, left, res].join(), () => flip(sprite(26, 18, o => drawWagon(o, step, l.cloth, l.skin[0], l.hair, res ? FILL[res] || '#ffd84a' : null)), left));
 }
 function flip(base, left) {
   if (!left) return base;
@@ -330,12 +327,12 @@ function flip(base, left) {
   g.translate(base.width, 0); g.scale(-1, 1); g.drawImage(base, 0, 0);
   return c;
 }
-function drawWalker(look, step, left, res, mode, ritter) {
+function drawWalker(look, step, left, res, mode, ritter, kind, master) {
   const v = n => Math.floor(look / n) % 997;
-  const [cl, clD] = CLOTH[look % CLOTH.length], [sk, skD] = SKIN[v(3) % SKIN.length], hair = HAIR[v(5) % HAIR.length];
-  const legs = ritter ? '#6a6e7a' : LEGS[v(7) % LEGS.length], style = ritter ? 'helm' : v(2) % STYLES, dress = !ritter && v(11) % 3 === 0;
-  const base = sprite(16, 16, o => {
-    const x = 8, y = 15;
+  const { cloth: [cl, clD], skin: [sk, skD], hair, woman, dress: skirt } = looks(look);
+  const legs = ritter ? '#6a6e7a' : LEGS[v(7) % LEGS.length], style = ritter ? 'helm' : kind ? 'hut' : woman ? [1, 4, 0][v(4) % 3] : [0, 2, 3, 5][v(4) % 4], dress = !ritter && skirt;
+  const base = sprite(16, 18, o => {
+    const x = 8, y = 17;
     const up = mode === 'walk' && !step ? 1 : 0;
     // Beine und Schuhe
     if (dress) {
@@ -355,6 +352,8 @@ function drawWalker(look, step, left, res, mode, ritter) {
     if (!dress) px(o, '#5a3a1a', x - 2, by + 3, 5, 1);
     if (ritter) { px(o, '#c8ccd6', x - 2, by, 1, 3); px(o, '#9aa0ae', x + 2, by, 1, 3); px(o, '#ffd84a', x, by + 1, 1, 2); }   // Harnisch mit Wappenrock
     px(o, 'rgba(255,255,255,0.25)', x - 1, by, 2, 1);
+    if (kind && !ritter) apron(o, kind, x, by + 1, 3, dress ? 6 : 4);
+    if (master) { px(o, '#ffd84a', x - 2, by, 1, 1); px(o, '#ffd84a', x - 1, by + 1, 1, 1); px(o, '#ffd84a', x, by + 2, 1, 1); px(o, '#fff0a0', x + 1, by + 3, 2, 1); }
     // Arme (schwingen beim Gehen)
     const sw = mode === 'walk' ? (step ? 1 : -1) : 0;
     px(o, clD, x - 3, by + 1 + Math.max(0, sw), 1, 2); px(o, sk, x - 3, by + 3 + Math.max(0, sw), 1, 1);
@@ -364,6 +363,7 @@ function drawWalker(look, step, left, res, mode, ritter) {
     px(o, sk, x - 1, hy, 4, 4); px(o, skD, x + 2, hy + 1, 1, 3);
     px(o, '#2a1a10', x + 1, hy + 2, 1, 1); px(o, '#e08a7a', x + 2, hy + 3, 1, 1);
     if (style === 'helm') { px(o, '#e2e6ee', x - 1, hy - 1, 4, 2); px(o, '#c8ccd6', x - 2, hy, 1, 4); px(o, '#9aa0ae', x + 2, hy - 1, 1, 2); px(o, '#ffffff', x - 1, hy - 1, 1, 1); px(o, '#e4342e', x - 2, hy - 3, 3, 2); px(o, '#a82020', x - 3, hy - 2, 1, 2); }
+    else if (style === 'hut') { px(o, hair, x - 2, hy, 1, woman ? 4 : 2); if (woman && v(4) % 3) px(o, hair, x - 3, hy + 2, 1, 3); hat(o, kind, x, hy); }
     else if (style === 0) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 2); }
     else if (style === 1) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 4); px(o, hair, x - 3, hy + 2, 1, 3); }
     else if (style === 2) { px(o, cl, x - 1, hy - 1, 4, 2); px(o, clD, x + 2, hy, 2, 1); px(o, hair, x - 2, hy + 1, 1, 1); }

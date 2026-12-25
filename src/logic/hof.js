@@ -23,6 +23,8 @@
 // s = was er gerade tut: 'work', 'go' (unterwegs), 'drop' (abgeben), 'take' (aufladen), 'fetch' (Zutaten holen), 'unpack' (Zutaten hinlegen)
 // p = Fortschritt des Korbs, batch = verarbeitete Menge, bm = Rezept dazu, used = dafür genommene Zutaten, load = was er trägt,
 // why = warum es gerade nicht weitergeht, wagen = hat eine Kutsche (hilft nur beim Tragen), ritter = zum Ritter geschlagen
+// Können: talent = Beruf, der ihm liegt, xp = { Beruf: Arbeitsminuten } (daraus ergibt sich die Stufe), trait = Eigenschaft (TRAITS),
+// skill = { Beruf: [Wahl auf Stufe 5, Wahl auf Stufe 10] } mit 0, 1 oder null (noch nicht gewählt), acc = angesammelte Anteile für doppelte und geschenkte Körbe
 import {
   RES, RAW, ALL, GOODS, LUXURY, SHOP, shopItem, PRICE, BASKET_MIN, BASKET, MAX_WORKERS, DEEDS, HELP_BASKETS, BASE_CAP, STORE, HOMES,
   LEVEL_MAX, GOALS, DAY_MIN, WORK_FROM, WORK_TO, FIRST_CLOCK, DAY_START,
@@ -30,13 +32,13 @@ import {
   FOODS, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUPS, NAMES, CITY_COST, LEVEL_STUFF,
   MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, RANKS, WISH_FROM, WISH_DAYS, WISH_PAUSE, WISH_PAY, CARRY_PLUS,
   SAT, SAT_DROP, SAT_MIN, SAT_BACK, TREND, SEASON_PRICE, EVENT_FROM, CHEER_DAYS, CHEER_TEMPO, ILL_TEMPO, MUD,
-  isTech, techCost, techBefore, WISSEN, TALENTS, TALENT_TEMPO, XP_STEPS,
-  LAND_ALT, MADE_IN, LIMITS, ADD_FROM, ADDONS, ADD_COST, ADD_TIME, ADD_USE, ADD_GUETE, GUETE_STAR, GUETE_IN, GUETE_PRICE, GUETE_DAYS, GUETE_NAME, ZUNFT_GUETE, FOOD_NEED, PINS,
-  MEISTER, KEEP_USED, WAGEN, SCHATZ_CAP, SCHATZ_MAX, BAND_POP, LOOT, CLOCK_MIN, WISH_PAY_KUTSCHE, KING_TEMPO,
+  isTech, techCost, techBefore, WISSEN, KINDS, TRADE, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, SKILLS, TRAITS,
+  LAND_ALT, MADE_IN, LIMITS, ADD_FROM, ADDONS, ADD_COST, ADD_TIME, ADD_USE, ADD_GUETE, GUETE_LEVEL, GUETE_IN, GUETE_PRICE, GUETE_DAYS, GUETE_NAME, ZUNFT_GUETE, FOOD_NEED, PINS, PINS_QUIET, QUIET_FROM, QUIET_WALK,
+  MEISTER, KEEP_USED, WAGEN, SCHATZ_CAP, SCHATZ_MAX, BAND_POP, LOOT, CLOCK_MIN, WISH_PAY_KUTSCHE, KING_TEMPO, CRAFTS,
 } from '../data/hof.js';
 
 export const GRID = 12;
-export const HOF_VERSION = 7;
+export const HOF_VERSION = 8;
 export const key = (x, y) => `${x},${y}`;
 export const unkey = k => k.split(',').map(Number);
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -59,6 +61,7 @@ const fresh4 = () => ({
   berta: false, konrad: false,   // Verwalter eingeschaltet?
   tech: {},                      // im Fähigkeitenbaum freigeschaltet: { Laden-Eintrag: true }
   wissen: 0,                     // Wissen aus der Schreibstube
+  autoSkill: false,              // Fähigkeiten sucht sich jeder selbst aus
 });
 const newDay = () => ({ got: zero(), baskets: 0, made: {}, used: {} });
 const count = (h, part, g, n) => { const t = (h.today[part] ||= {}); t[g] = (t[g] || 0) + n; };
@@ -112,13 +115,14 @@ export function loadable(h) {
   if (h.v === HOF_VERSION) return Array.isArray(h.folk) ? h : null;
   let n = null;
   // Fassung 3 (Werkstätten und Träger): es kommen nur Felder dazu
-  if (h.v === 6) return Array.isArray(h.folk) ? toV7(h) : null;
-  if (h.v === 5) return Array.isArray(h.folk) ? toV7(toV6(h)) : null;
+  if (h.v === 7) return Array.isArray(h.folk) ? toV8(h) : null;
+  if (h.v === 6) return Array.isArray(h.folk) ? toV8(toV7(h)) : null;
+  if (h.v === 5) return Array.isArray(h.folk) ? toV8(toV7(toV6(h))) : null;
   if (h.v === 4) n = Array.isArray(h.folk) ? h : null;
   else if (h.v === 3) n = Array.isArray(h.folk) ? { ...fresh4(), ...h, nextWish: h.day + 2, news: 4 } : null;
   else if (h.v === 1) n = fromV2(fromV1(h));
   else if (h.v === 2) n = fromV2(h);
-  return n && toV7(toV6(toV5(n)));
+  return n && toV8(toV7(toV6(toV5(n))));
 }
 // Fassung 4 -> 5: Fähigkeitenbaum und Talente. Was schon im Laden war, bleibt freigeschaltet.
 function toV5(h) {
@@ -126,7 +130,7 @@ function toV5(h) {
   h.tech ||= {};
   for (const it of SHOP) if (isTech(it) && (h.earned >= (it.need || 0) || h.bought[it.id])) h.tech[it.id] = true;
   h.wissen ||= 0;
-  for (const f of h.folk) { f.talent ||= talentFor(h, f.id); f.xp ||= {}; }
+  for (const f of h.folk) { f.talent ||= KINDS[numberFor(h, f.id) % KINDS.length]; f.xp ||= {}; }
   return h;
 }
 // Fassung 5 -> 6: neue Waren, Produktionslisten, Güte und Anbauten. Jede Werkstatt macht erst einmal genau das weiter, was sie gerade macht.
@@ -146,12 +150,35 @@ function toV6(h) {
 }
 // Fassung 6 -> 7: Hofwaren und Meisterwerke. Neue Rezepte sind erst einmal aus (planOf ergänzt sie), das Festbankett steht oben auf der Essensliste.
 function toV7(h) {
-  h.v = HOF_VERSION;
+  h.v = 7;
   for (const k of ['res', 'cart', 'made']) h[k] = { ...zero(), ...h[k] };
   h.today = { ...newDay(), ...h.today, got: { ...zero(), ...h.today?.got } };
   h.schatz ||= 0;
   if (!h.menu.includes('bankett')) h.menu.unshift('bankett');
   if (h.day > 1 && !h.news && !h.migrated) h.news = 7;
+  return h;
+}
+// Fassung 7 -> 8: Berufe mit zehn Stufen statt drei Sterne. Aus einem Stern wird Stufe 3, aus zwei Stufe 6, aus drei Stufe 9.
+// „Handwerker“ gibt es nicht mehr: Wer in einer Werkstatt steht, bekommt sein Können im Beruf dieser Werkstatt, alle anderen in einem der fünf.
+const STARS_V7 = [1800, 6000, 15000], LEVEL_V7 = [0, 3, 6, 9];
+function toV8(h) {
+  h.v = HOF_VERSION;
+  h.autoSkill ||= false;
+  for (const f of h.folk) {
+    const xp = f.xp || {}, had = f.trait !== undefined, trade = TRADE[h.grid[f.at]?.id] || CRAFTS[numberFor(h, f.id + 5) % CRAFTS.length];
+    f.trait ??= traitFor(h, f.id); f.skill ||= {}; f.acc ||= {};
+    if (had) continue;
+    const old = f.talent, name = k => (k === 'werk' ? trade : k);
+    f.talent = old ? name(old) : null; f.xp = {};
+    for (const k of new Set([...Object.keys(xp), ...(old ? [old] : [])])) {
+      const stars = Math.min(3, (old === k ? 1 : 0) + STARS_V7.filter(m => (xp[k] || 0) >= m).length);
+      f.xp[name(k)] = Math.max(f.xp[name(k)] || 0, xp[k] || 0, stars ? XP_LEVELS[LEVEL_V7[stars] - 1] : 0);
+    }
+  }
+  // Neue Ziele stehen mitten in der Liste: Was schon geschafft war, wird übersprungen
+  h.doneGoals = [...new Set([...(h.doneGoals || []), ...GOALS.filter(g => !g.since).slice(0, h.goal || 0).map(g => g.id)])];
+  h.goal = 0; skipGoals(h);
+  if (h.day > 1 && !h.news && !h.migrated) h.news = 8;
   return h;
 }
 // Fassung 1 (Echtzeit): Gebautes bleibt stehen, Zahlen werden kleiner, die Zeit beginnt am ersten Frühlingsmorgen
@@ -205,8 +232,9 @@ export function clockText(h) {
   return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;
 }
 // Arbeitsbeginn: 8 Uhr, mit der Turmuhr schon um 7
-export const workFrom = h => WORK_FROM - (level(h, 'turmuhr') ? CLOCK_MIN : 0);
-export const working = h => h.clock >= workFrom(h) && h.clock < WORK_TO;
+// Mit f zählt auch die Eigenschaft (Frühaufsteher, Langschläfer)
+export const workFrom = (h, f = null) => Math.max(0, WORK_FROM - (level(h, 'turmuhr') ? CLOCK_MIN : 0) - (f ? fxOf(h, f).start : 0));
+export const working = (h, f = null) => h.clock >= workFrom(h, f) && h.clock < WORK_TO;
 export const canSleep = h => h.clock >= WORK_TO;
 export const dayOver = h => h.clock >= DAY_MIN;
 
@@ -254,10 +282,13 @@ export function setCrop(h, x, y, alt) {
   return null;
 }
 // So viel ist in einem Korb dieser Landschaft (mit Gebäuden daneben und Jahreszeit)
-export function basket(h, x, y) {
+// winter: so voll ist er auf einem ruhenden Feld (nur mit der passenden Fähigkeit, sonst 0)
+export function basket(h, x, y, winter = 0) {
   const c = h.grid[key(x, y)];
   if (!c || c.type !== 'land') return 0;
-  const n = (BASKET + boostOf(h, x, y)) * seasonMult(h, c.res) * (h.event?.type === 'ernte' && h.event.res === c.res ? 2 : 1);
+  const m = seasonMult(h, c.res);
+  if (!m) return winter ? Math.max(1, Math.floor((BASKET + boostOf(h, x, y)) * winter)) : 0;
+  const n = (BASKET + boostOf(h, x, y)) * m * (h.event?.type === 'ernte' && h.event.res === c.res ? 2 : 1);
   return c.alt && n ? Math.max(1, Math.floor(n * (LAND_ALT[c.res]?.part || 1))) : n;
 }
 
@@ -347,14 +378,14 @@ export const needOf = (c, r, m = mult(c, r)) => Object.fromEntries(Object.entrie
 export const gueteOf = (h, g) => Math.round(h.q?.[g] || 0);
 export const gueteStars = q => GUETE_NAME.filter(e => q >= e[0]).length - 1;
 export const gueteName = q => GUETE_NAME[gueteStars(q)][1];
-// Güte eines Korbs aus dieser Werkstatt: { all, stars, inp, add, zunft }
-export function gueteParts(h, c, r, stars) {
+// Güte eines Korbs aus dieser Werkstatt: { all, skill, inp, add, zunft }. pts = Punkte durch das Können (siehe skillPoints)
+export function gueteParts(h, c, r, pts) {
   const inp = Object.entries(r.in).filter(([g]) => GOODS.includes(g)), n = inp.reduce((s, e) => s + e[1], 0);
   const p = {
-    stars: stars * GUETE_STAR, inp: n ? Math.round(inp.reduce((s, [g, m]) => s + (h.q[g] || 0) * m, 0) / n * GUETE_IN) : 0,
+    skill: Math.round(pts), inp: n ? Math.round(inp.reduce((s, [g, m]) => s + (h.q[g] || 0) * m, 0) / n * GUETE_IN) : 0,
     add: c.add === 'meister' ? ADD_GUETE : 0, zunft: h.rank >= 6 ? ZUNFT_GUETE : 0,
   };
-  return { ...p, all: Math.min(100, p.stars + p.inp + p.add + p.zunft) };
+  return { ...p, all: Math.min(100, p.skill + p.inp + p.add + p.zunft) };
 }
 // Neue Ware mischt sich unter das, was schon da ist
 function mixGuete(h, g, n, q) {
@@ -370,8 +401,9 @@ export function basketSize(h, k) {
   const r = recipe(c);
   return r ? r.n * mult(c, r) : 0;
 }
-// So viel passt auf den Stapel davor (ein ruhendes Feld behält seinen alten Stapel)
-export const stackCap = (h, k) => STACK * Math.max(1, basketSize(h, k));
+// So viel passt auf den Stapel davor (auf einem ruhenden Feld so viel wie mit halb vollen Körben)
+const pileSize = (h, k) => Math.max(1, basketSize(h, k) || basket(h, ...unkey(k), 0.5));
+export const stackCap = (h, k) => STACK * pileSize(h, k);
 export const stackOf = (h, k) => sum(h.grid[k]?.out);
 // Welche Zutaten nimmt dieser Ort? { Ware: so viel passt hinein }
 export const binOf = (h, k) => Object.fromEntries(Object.entries(bins(h, k)).map(([g, b]) => [g, b[0]]));
@@ -451,26 +483,119 @@ export function pathOf(h, a, b) {
 }
 
 // ---------- Einwohner ----------
-// Talent eines neuen Einwohners: ergibt sich aus der Nummer (gleich auf allen Geräten)
-function talentFor(h, id) {
+// Eine Zufallszahl, die sich aus der Nummer ergibt (gleich auf allen Geräten)
+function numberFor(h, id) {
   let x = ((h.seed || 7) ^ (id * 2654435761)) >>> 0;
   x = Math.imul(x ^ (x >>> 15), 2246822507) >>> 0;
-  return TALENTS[((x ^ (x >>> 13)) >>> 0) % TALENTS.length];
+  return (x ^ (x >>> 13)) >>> 0;
 }
-// Welche Arbeit macht jemand gerade (für Talente)? 'holz' … 'gold', 'werk' oder 'carry'
-export function workKind(h, f) {
-  if (!f.job) return null;
-  if (f.job === 'carry') return 'carry';
-  const c = h.grid[f.at];
-  return c?.type === 'land' ? c.res : c ? 'werk' : null;
-}
-export const starsIn = (f, kind) => Math.min(3, (f.talent === kind ? 1 : 0) + XP_STEPS.filter(m => (f.xp?.[kind] || 0) >= m).length);
-export const starsNow = (h, f) => { const k = workKind(h, f); return k ? starsIn(f, k) : 0; };
+const TRAIT_IDS = Object.keys(TRAITS);
+const traitFor = (h, id) => TRAIT_IDS[numberFor(h, id * 31 + 17) % TRAIT_IDS.length];
 function addFolk(h) {
-  const id = h.nextId++;
-  const f = { id, n: id, talent: talentFor(h, id), xp: {}, job: null, at: null, to: null, food: 'getreide', tool: null, s: null, p: 0, batch: 0, bm: 0, load: {}, here: null, go: null, t: null, len: null, why: null };
+  const id = h.nextId++, talent = KINDS[numberFor(h, id) % KINDS.length];
+  const f = {
+    id, n: id, talent, trait: traitFor(h, id), xp: { [talent]: XP_LEVELS[TALENT_START - 1] }, skill: {}, acc: {},
+    job: null, at: null, to: null, food: 'getreide', tool: null, s: null, p: 0, batch: 0, bm: 0, load: {}, here: null, go: null, t: null, len: null, why: null,
+  };
   h.folk.push(f);
   return f;
+}
+// ---------- Können: Berufe, Stufen, Fähigkeiten ----------
+// Welcher Beruf wird an diesem Ort gebraucht? (null = hier arbeitet niemand)
+export const kindAt = c => (c?.type === 'land' ? c.res : TRADE[c?.id] || null);
+// Welchen Beruf übt jemand gerade aus?
+export const workKind = (h, f) => (!f.job ? null : f.job === 'carry' ? 'carry' : kindAt(h.grid[f.at]));
+export const levelIn = (f, kind) => { const x = f.xp?.[kind] || 0; let n = 0; while (n < XP_LEVELS.length && x >= XP_LEVELS[n]) n++; return n; };
+export const levelNow = (h, f) => { const k = workKind(h, f); return k ? levelIn(f, k) : 0; };
+export const isMaster = (f, kind) => levelIn(f, kind) >= MASTER;
+// Berufe, in denen er schon etwas kann, der beste zuerst
+export const kindsOf = f => KINDS.filter(k => k === f.talent || (f.xp?.[k] || 0) > 0).sort((a, b) => (f.xp?.[b] || 0) - (f.xp?.[a] || 0));
+// Alle Wirkungen zusammen: Eigenschaft und gewählte Fähigkeiten in diesem Beruf. Wird gemerkt (es gibt nur wenige Kombinationen).
+const fxMemo = new Map();
+export function fxFor(f, kind) {
+  const [a = null, b = null] = (kind && f.skill?.[kind]) || [], id = `${f.trait}|${kind}|${a}|${b}`;
+  let x = fxMemo.get(id);
+  if (x) return x;
+  x = { more: 0, free: 0, guete: 0, tempo: 0, team: 0, load: 0, walk: 0, winter: 0, find: null, start: 0, eat: 1, learn: 0, wear: 1 };
+  const parts = [TRAITS[f.trait]?.fx, a !== null && SKILLS[kind][0][a].fx, b !== null && SKILLS[kind][1][b].fx];
+  for (const p of parts) for (const [k, v] of Object.entries(p || {})) x[k] = k === 'find' || k === 'eat' || k === 'wear' ? v : k === 'team' ? Math.max(x.team, v) : x[k] + v;
+  fxMemo.set(id, x);
+  return x;
+}
+export const fxOf = (h, f) => fxFor(f, workKind(h, f));
+// Punkte Güte durch das Können in diesem Beruf
+export const skillPoints = (f, kind) => levelIn(f, kind) * GUETE_LEVEL + fxFor(f, kind).guete;
+// Im Durchschnitt aller, die an diesem Ort arbeiten
+export function pointsAt(h, k) { const l = workersAt(h, k), kind = kindAt(h.grid[k]); return l.length ? l.reduce((n, f) => n + skillPoints(f, kind), 0) / l.length : 0; }
+// Die Leute an einem Ort arbeiten zusammen (Träger mit den anderen Trägern vom selben Ort). Je Ort: { team: Prozent für alle, masters: wie viele Meister }
+const crewKey = f => (f.job === 'carry' ? `t${f.at === 'store' ? f.to : f.at}` : f.at);
+function crews(h, only = null) {
+  const out = {};
+  for (const f of h.folk) {
+    if (!f.job) continue;
+    const k = crewKey(f);
+    if (only !== null && k !== only) continue;
+    const kind = workKind(h, f), c = (out[k] ||= { team: 0, masters: 0 });
+    c.team = Math.max(c.team, fxFor(f, kind).team);
+    if (isMaster(f, kind)) c.masters++;
+  }
+  return out;
+}
+export const crewOf = (h, f) => (f.job ? crews(h, crewKey(f))[crewKey(f)] : { team: 0, masters: 0 });
+// So schnell lernt er gerade (1 = normal)
+export function learnRate(h, f, crew = crewOf(h, f)) {
+  const k = workKind(h, f);
+  if (!k) return 0;
+  return (f.talent === k ? TALENT_LEARN : 1) * (1 + fxFor(f, k).learn / 100) * (crew.masters && !isMaster(f, k) ? MASTER_LEARN : 1);
+}
+// Offene Entscheidungen: [{ f, kind, tier }]. tier 0 = Stufe 5, 1 = Stufe 10
+export const openPicks = f => kindsOf(f).flatMap(kind => PICK_AT.map((lvl, tier) => ({ f, kind, tier, lvl })).filter(p => levelIn(f, kind) >= p.lvl && (f.skill?.[kind]?.[p.tier] ?? null) === null));
+export const allPicks = h => h.folk.flatMap(openPicks);
+// Eine Fähigkeit aussuchen (i = 0 oder 1). Später tauschen kostet Taler. Gibt einen Fehlertext oder null zurück.
+export function pickSkill(h, f, kind, tier, i) {
+  if (!SKILLS[kind]?.[tier]?.[i]) return 'Gibt es nicht.';
+  if (levelIn(f, kind) < PICK_AT[tier]) return `Das geht erst ab Stufe ${PICK_AT[tier]}.`;
+  const now = f.skill?.[kind]?.[tier] ?? null;
+  if (now === i) return 'Das kann er schon.';
+  if (now !== null) { if (h.taler < RELEARN) return `Umlernen kostet ${RELEARN} Taler.`; h.taler -= RELEARN; }
+  f.skill ||= {};
+  (f.skill[kind] ||= [null, null])[tier] = i;
+  return null;
+}
+// Was wäre hier sinnvoll? Schaut, was am selben Ort noch fehlt.
+export function bestPick(h, f, kind, tier) {
+  const mates = h.folk.filter(o => o !== f && workKind(h, o) === kind), near = f.job && workKind(h, f) === kind ? mates.filter(o => crewKey(o) === crewKey(f)) : [];
+  const has = (l, i) => l.filter(o => o.skill?.[kind]?.[tier] === i).length;
+  // Stufe 10: einer am Ort führt die anderen an, der Rest wird selbst besser
+  if (tier === 1) return kind !== 'carry' && near.length && !has(near, 1) ? 1 : 0;
+  // Auf Acker und Weide soll jeder Dritte auch im Winter arbeiten, im Gebirge und am Fluss sucht jeder Dritte Edelsteine
+  if (SKILLS[kind][0][1].fx.winter) return has(mates, 1) * 3 < mates.length + 1 ? 1 : 0;
+  if (SKILLS[kind][0][1].fx.find) return has(mates, 1) * 4 < mates.length - 1 ? 1 : 0;
+  // Werkstätten: Bei teuren Waren lohnt sich die Güte, bei einfachen das Sparen. Träger: abwechselnd
+  if (kind === 'carry') return has(mates, 1) < has(mates, 0) ? 1 : 0;
+  const g = goodOf(h.grid[f.at] || null);
+  return near.length || f.job ? (g !== 'taler' && (PRICE[g] || 0) >= 15 ? 1 : 0) : 0;
+}
+// Alle offenen Fähigkeiten auf einmal aussuchen. Gibt zurück, wie viele es waren.
+export function pickAll(h, folk = h.folk) {
+  let n = 0;
+  for (const f of folk) for (const p of openPicks(f)) if (!pickSkill(h, f, p.kind, p.tier, bestPick(h, f, p.kind, p.tier))) n++;
+  return n;
+}
+// Erfahrung dazu. Neue Stufen 5 und 10 stehen im Nacht-Bericht.
+function learn(h, f, kind, xp) {
+  const lvl = levelIn(f, kind);
+  f.xp[kind] = (f.xp[kind] || 0) + xp;
+  if (lvl >= MASTER || f.xp[kind] < XP_LEVELS[lvl]) return;
+  if (PICK_AT.includes(lvl + 1)) { (h.today.grown ||= []).push({ id: f.id, kind, lvl: lvl + 1 }); if (h.autoSkill) pickAll(h, [f]); }
+}
+// Wie gut passt jemand auf eine Aufgabe? Ungefähr in Prozent Tempo. land = Feld, das gerade ruht
+export function fit(f, kind, rests = false) {
+  if (!kind) return 0;
+  const x = fxFor(f, kind), sort = kind === 'carry' ? 'carry' : CRAFTS.includes(kind) ? 'craft' : 'field';
+  if (rests && !x.winter) return -50;
+  return levelIn(f, kind) * LEVEL_TEMPO + (f.talent === kind ? 6 : 0) + x.tempo * 0.3 + x.more * (sort === 'carry' ? 0 : 0.6) + x.free * 0.4 + (sort === 'craft' ? x.guete * 0.3 : 0)
+    + x.load * 4 + x.walk * (sort === 'carry' ? 0.5 : 0.1) + x.team + (x.find ? 10 : 0) + (rests ? 60 : 0);
 }
 export const groupOf = (h, f) => (f.job === 'carry' ? 'carry' : f.job && isShop(h.grid[f.at]) ? 'craft' : f.job ? 'field' : null);
 // Tempo in Prozent: Essen, Werkzeug und alles andere werden zusammengezählt
@@ -479,10 +604,12 @@ export const tempoAll = h => [
   ['Königsstatue', proud(h) ? STATUE_TEMPO : 0], ['Badhaus', BATH_TEMPO * level(h, 'badhaus')], ['Kathedrale', level(h, 'kathedrale') ? DOM_TEMPO : 0], ['Dorffest', h.cheer ? CHEER_TEMPO : 0],
   ['Rang König', h.rank >= 7 ? KING_TEMPO : 0],
 ].filter(t => t[1]);
-export const tempo = (h, f) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + TALENT_TEMPO * starsNow(h, f) + tempoAll(h).reduce((n, t) => n + t[1], 0));
+const allTempo = h => tempoAll(h).reduce((n, t) => n + t[1], 0);
+// crew und all nur, damit in einer Minute nicht für jeden alles neu gezählt wird
+export const tempo = (h, f, crew = crewOf(h, f), all = allTempo(h)) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + LEVEL_TEMPO * levelNow(h, f) + fxOf(h, f).tempo + crew.team + all);
 // So viele Körbe nimmt ein Träger auf einmal mit, und so lange dauert ein Feld Weg
-export const carry = (h, f = null) => (CARRY + (h.rank >= 3 ? CARRY_PLUS : 0)) * (f?.wagen && f.job === 'carry' ? WAGEN : 1);
-export const walkMin = h => WALK * (h.event?.type === 'sturm' ? MUD : 1);
+export const carry = (h, f = null) => (CARRY + (h.rank >= 3 ? CARRY_PLUS : 0) + (f?.job === 'carry' ? fxFor(f, 'carry').load : 0)) * (f?.wagen && f.job === 'carry' ? WAGEN : 1);
+export const walkMin = (h, f = null) => WALK * (h.event?.type === 'sturm' ? MUD : 1) / (1 + (f ? fxOf(h, f).walk : 0) / 100);
 // Reihenfolge bei Essen und Werkzeug: nach Gruppe. Wer nichts zu tun hat, kommt zuletzt.
 function ranked(h) {
   const r = f => { const g = groupOf(h, f); return g ? h.prio.indexOf(g) : 9; };
@@ -518,13 +645,14 @@ export function setJob(h, f, job, at = null, to = null) {
 export const usedBy = (c, f) => (!f.batch ? {} : f.used || Object.fromEntries(Object.entries(RECIPES[c.id][f.bm || 0].in).map(([g, n]) => [g, n * f.batch])));
 // Echtes Feld für at oder to ('store' = nächste Abgabestelle vom anderen Ende der Strecke aus)
 const spot = (h, f, k) => (k !== 'store' ? k : storeNear(h, f.at !== 'store' ? f.at : f.to));
+// Wer aus dieser Liste kann das am besten?
+const bestOf = (l, kind, rests = false) => l.reduce((a, f) => (!a || fit(f, kind, rests) > fit(a, kind, rests) ? f : a), null);
 // d = +1 (freier Einwohner an diesen Ort) oder -1 (zurück ins Dorf). Gibt einen Fehlertext oder null zurück.
 export function setWorker(h, x, y, d) {
   const k = key(x, y);
   if (d > 0) {
-    // Wer am besten passt (meiste Sterne für diese Arbeit), kommt zuerst
-    const c = h.grid[k], kind = c?.type === 'land' ? c.res : 'werk';
-    const f = [...freeFolk(h)].sort((a, b) => starsIn(b, kind) - starsIn(a, kind))[0];
+    // Wer das am besten kann, kommt zuerst
+    const f = bestOf(freeFolk(h), kindAt(h.grid[k]), resting(h, x, y));
     if (workersAt(h, k).length >= MAX_WORKERS) return `Mehr als ${MAX_WORKERS} Arbeiter passen hier nicht hin.`;
     if (!f) return 'Alle Einwohner haben schon etwas zu tun. Neue Siedlungen bringen mehr Wohnplätze.';
     // Holt hier schon ein Träger ab, kann der Neue einfach nur arbeiten
@@ -537,19 +665,19 @@ export function setWorker(h, x, y, d) {
 // Ungefähre Leistung eines Einwohners an einem ganzen Arbeitstag: { n: Stück, g: Ware }
 export function estimate(h, f) {
   if (!f.job) return null;
-  const min = (WORK_TO - workFrom(h)) * tempo(h, f) / 100;
+  const min = (WORK_TO - workFrom(h, f)) * tempo(h, f) / 100, x = fxOf(h, f);
   if (f.job === 'carry') {
     const bin = f.to === 'store' ? null : binOf(h, f.to), g = f.at === 'store' ? Object.keys(bin)[0] : goodOf(h.grid[f.at]);
-    const per = f.at === 'store' ? Math.max(1, sum(bin) / BIN) * carry(h, f) : carry(h, f) * basketSize(h, f.at);
-    return { n: Math.floor(min / (2 * walkMin(h) * distance(h, f.at, f.to)) * per), g };
+    const per = f.at === 'store' ? Math.max(1, sum(bin) / BIN) * carry(h, f) : carry(h, f) * pileSize(h, f.at);
+    return { n: Math.floor(min / (2 * walkMin(h, f) * distance(h, f.at, f.to)) * per), g };
   }
   const c = h.grid[f.at], g = goodOf(c);
   let cycle = basketMin(c);
   if (f.job === 'both') {
-    if (g !== 'taler') cycle += 2 * walkMin(h) * distance(h, f.at, f.to);
-    if (isShop(c)) cycle += 2 * walkMin(h) * distance(h, f.at, 'store') / carry(h);
+    if (g !== 'taler') cycle += 2 * walkMin(h, f) * distance(h, f.at, f.to);
+    if (isShop(c)) cycle += 2 * walkMin(h, f) * distance(h, f.at, 'store') / carry(h);
   }
-  return { n: Math.floor(min / cycle * basketSize(h, f.at)), g };
+  return { n: Math.floor(min / cycle * (basketSize(h, f.at) || basket(h, ...unkey(f.at), x.winter)) * (1 + x.more / 100)), g };
 }
 
 // ---------- Essen ----------
@@ -560,16 +688,21 @@ export function planMeals(h) {
   const NEED = { ...FOOD_NEED, getreide: { getreide: grain } };
   let hungry = 0;
   for (const f of ranked(h)) {
-    const m = h.menu.find(m => Object.entries(NEED[m]).every(([g, n]) => left[g] >= n));
-    const need = m ? NEED[m] : { getreide: Math.min(left.getreide, grain) }; // zu wenig: isst den Rest und bleibt hungrig
-    for (const [g, n] of Object.entries(need)) { left[g] -= n; use[g] += n; }
+    // Vielfraße essen doppelt, Genügsame nur jeden zweiten Tag (dann sind sie auch ohne Essen satt)
+    const e = fxFor(f, null).eat, skip = e < 1 && (h.day + f.id) % 2 === 0, k = Math.max(1, e);
+    const m = h.menu.find(m => Object.entries(NEED[m]).every(([g, n]) => left[g] >= n * k));
+    if (skip) { eat[f.id] = m || 'getreide'; continue; }
+    const need = m ? NEED[m] : { getreide: Math.min(left.getreide, grain * k) }; // zu wenig: isst den Rest und bleibt hungrig
+    for (const [g, n] of Object.entries(need)) { left[g] -= m ? n * k : n; use[g] += m ? n * k : n; }
     eat[f.id] = m || 'hunger';
     if (!m) hungry++;
   }
   return { eat, use, hungry };
 }
 // So viel Getreide bräuchte das ganze Tal heute, wenn es nur Getreide gäbe
-export const eatNeed = h => h.folk.length * SEASON_EAT[seasonOf(h.day)];
+// Mit so vielen Mündern: Vielfraße zählen doppelt, Genügsame halb
+export const mouths = h => Math.ceil(h.folk.reduce((n, f) => n + fxFor(f, null).eat, 0));
+export const eatNeed = h => mouths(h) * SEASON_EAT[seasonOf(h.day)];
 
 // ---------- Zeit vergeht ----------
 // In den Vorrat legen. Gibt zurück, wie viel hineingepasst hat.
@@ -589,6 +722,14 @@ function batches(c, r, extra = () => 0) {
   for (let m = mult(c, r); m > 0; m--) if (Object.entries(needOf(c, r, m)).every(([g, n]) => ready(c, g) + extra(g) >= n)) return m;
   return 0;
 }
+// „Jeder vierte Korb“ und so weiter: sammelt Anteile und gibt true zurück, wenn es wieder so weit ist. look = nur nachsehen
+function lucky(f, what, pct, look = false) {
+  if (!pct) return false;
+  const n = (f.acc?.[what] || 0) + pct;
+  const now = n >= 100 - 1e-6;
+  if (!look) (f.acc ||= {})[what] = now ? Math.max(0, n - 100) : n;
+  return now;
+}
 // Zutaten für den nächsten Korb nehmen: das erste Rezept der Liste, für das sie reichen. Gibt true zurück, wenn es losgeht.
 function startBatch(h, f, c, list) {
   for (const p of list) {
@@ -596,6 +737,8 @@ function startBatch(h, f, c, list) {
     // Wer selbst holt, holt lieber für das obere Rezept, als mit dem unteren anzufangen
     if (!m) { if (f.job === 'both' && batches(c, r, g => inStore(h, g))) return false; continue; }
     f.batch = m; f.bm = p.i; f.used = needOf(c, r, m); c.make = p.i;
+    // Geschenkter Korb: Die Zutaten müssen da sein, werden aber nicht verbraucht (Meisterwerke ausgenommen)
+    if (!r.one && lucky(f, 'free', fxOf(h, f).free)) f.used = {};
     for (const [g, n] of Object.entries(f.used)) {
       const a = Math.min(n, c.in[g] || 0);
       if (a) c.in[g] -= a;
@@ -621,7 +764,7 @@ function walk(f, to, then) { f.go = { to, then }; f.s = 'go'; f.t = null; }
 function act(h, f, t, out) {
   const c = h.grid[f.at];
   if (f.s === 'go') {
-    if (f.t === null) f.t = f.len = walkMin(h) * way(h, f.here, f.go.to);
+    if (f.t === null) f.t = f.len = walkMin(h, f) * way(h, f.here, f.go.to);
     if (t < f.t) { f.t -= t; return 0; }
     const rest = t - f.t;
     f.here = f.go.to; f.s = f.go.then; f.go = null; f.t = null;
@@ -655,7 +798,7 @@ function act(h, f, t, out) {
     if (f.at === 'store') load = pickup(h, f.to, f);
     else {
       const bin = f.to === 'store' ? null : binOf(h, f.to);
-      let room = carry(h, f) * Math.max(1, basketSize(h, f.at));
+      let room = carry(h, f) * pileSize(h, f.at);
       for (const [g, n] of Object.entries(c.out)) {
         const k = bin && !(g in bin) ? 0 : Math.min(n, room);
         if (k <= 0) continue;
@@ -681,7 +824,8 @@ function act(h, f, t, out) {
     return t;
   }
   // Arbeiten
-  if (c.type === 'land' && resting(h, ...unkey(f.at))) { f.why = 'ruht'; return 0; }
+  const x = fxOf(h, f);
+  if (c.type === 'land' && !x.winter && resting(h, ...unkey(f.at))) { f.why = 'ruht'; return 0; }
   if (isShop(c) && !f.batch) {
     const list = todo(h, c);
     if (!list.length) { f.why = 'genug'; return 0; }
@@ -701,10 +845,16 @@ function act(h, f, t, out) {
   }
   // Korb fertig
   const r = isShop(c) ? RECIPES[c.id][f.bm || 0] : null;
-  const g = r ? r.out : cropOf(c), n = r ? r.n * f.batch : basket(h, ...unkey(f.at));
+  const more = r?.one ? 0 : x.more, g = r ? r.out : cropOf(c), n = (r ? r.n * f.batch : basket(h, ...unkey(f.at), x.winter)) * (lucky(f, 'more', more, true) ? 2 : 1);
   if (f.job === 'work' && g !== 'taler' && stackOf(h, f.at) + n > stackCap(h, f.at)) { f.why = 'stapel'; return 0; }
   f.p = 0; f.batch = 0; f.used = null; f.why = null;
+  lucky(f, 'more', more);
   if (!r) h.today.baskets++;
+  // Fund am Wegrand: kommt gleich in den Vorrat
+  if (!r && x.find) {
+    const [z, m] = x.find, k = store(h, z, m), [a, b] = unkey(f.at);
+    if (k) { h.made[z] += k; count(h, 'made', z, k); out.push({ x: a, y: b, res: z, n: k }); }
+  }
   count(h, 'made', g, n);
   if (g === 'taler') {
     h.taler += n; h.earned += n; h.today.coins = (h.today.coins || 0) + n;
@@ -713,7 +863,7 @@ function act(h, f, t, out) {
     return t;
   }
   h.made[g] += n;
-  if (r) mixGuete(h, g, n, gueteParts(h, c, r, starsIn(f, 'werk')).all);
+  if (r) mixGuete(h, g, n, gueteParts(h, c, r, skillPoints(f, kindAt(c))).all);
   if (r?.one) endWork(h, c, r);
   if (f.job === 'work') { c.out[g] = (c.out[g] || 0) + n; return t; }
   // Den eigenen Korb wegbringen. Liegt noch etwas auf dem Stapel, nimmt er bis zu einem Korb davon mit.
@@ -731,21 +881,25 @@ function endWork(h, c, r) {
   for (const g of Object.keys(r.in)) if (c.in[g] && !keep.has(g)) { const n = Math.min(c.in[g], cap(h) - h.res[g]); h.res[g] += n; c.in[g] -= n; if (!c.in[g]) delete c.in[g]; }
   replan(h, c);
 }
+// So viel früher als alle anderen fängt höchstens jemand an
+const EARLY = Math.max(...Object.values(TRAITS).map(t => t.fx.start || 0));
 // min Minuten Spielzeit vergehen (höchstens bis 2 Uhr). Gibt zurück, was angekommen ist: [{ x, y, res, n }]
 export function tick(h, min) {
   const out = [];
   if (!(min > 0) || dayOver(h)) return out;
   const from = h.clock, to = Math.min(DAY_MIN, from + min);
-  // Nur die Minuten innerhalb der Arbeitszeit zählen
-  const work = Math.max(0, Math.min(to, WORK_TO) - Math.max(from, workFrom(h)));
-  if (work > 0) {
+  // Nur die Minuten innerhalb der Arbeitszeit zählen (Frühaufsteher fangen eher an)
+  const start = workFrom(h);
+  if (from < WORK_TO && to > start - EARLY) {
+    const crew = crews(h), all = allTempo(h);
     for (const f of h.folk) {
       if (!f.job) continue;
-      const kind = workKind(h, f);
-      let t = work * tempo(h, f) / 100;
+      const kind = workKind(h, f), work = Math.min(to, WORK_TO) - Math.max(from, Math.max(0, start - fxFor(f, kind).start)), team = crew[crewKey(f)];
+      if (work <= 0) continue;
+      let t = work * tempo(h, f, team, all) / 100;
       for (let i = 0; t > 1e-9 && i < 200; i++) t = act(h, f, t, out);
       // Erfahrung gibt es nur fürs Arbeiten, nicht fürs Warten
-      if (kind && !f.why) { f.xp ||= {}; f.xp[kind] = (f.xp[kind] || 0) + work; }
+      if (kind && !f.why) learn(h, f, kind, work * learnRate(h, f, team));
     }
   }
   h.clock = to;
@@ -773,6 +927,31 @@ export function problems(h) {
   }
   return Object.values(out);
 }
+// ---------- Aufgeräumtes Tal ----------
+// Leben viele Leute im Tal, zeigt das Bild nur noch das Wichtigste (h.showAll = der Spieler möchte trotzdem alles sehen)
+export const quiet = h => !h.showAll && h.folk.length >= QUIET_FROM;
+// Wer ist dann zu sehen? Je Landschaft einer, dazu ein paar Leute auf den Wegen (je Art von Ort einer, höchstens QUIET_WALK). Am angetippten Ort (sel) alle.
+// Die Auswahl hängt nur an den Aufgaben, damit niemand mitten auf dem Weg verschwindet.
+export function shownFolk(h, sel = null) {
+  const best = {}, walk = {}, out = new Set();
+  // Wer am Platz bleibt, steht vorn. Bei den Trägern sind es die mit einer Kutsche.
+  const rank = f => (f.job === 'carry' ? (f.wagen ? 0 : 1) : f.job === 'work' ? 0 : 1);
+  for (const f of h.folk) {
+    if (!f.job) continue;
+    if (sel && (f.at === sel || f.to === sel)) out.add(f.id);
+    if (f.job !== 'carry' && resting(h, ...unkey(f.at))) continue;
+    const c = h.grid[f.at === 'store' ? f.to : f.at], field = f.job !== 'carry' && c.type === 'land', l = field ? best : walk, k = field ? f.at : c.id || c.res, b = l[k];
+    if (!b || rank(f) < rank(b) || (rank(f) === rank(b) && f.id < b.id)) l[k] = f;
+  }
+  for (const f of [...Object.values(best), ...Object.values(walk).sort((a, b) => rank(a) - rank(b) || a.id - b.id).slice(0, QUIET_WALK)]) out.add(f.id);
+  return out;
+}
+// Warnzeichen im aufgeräumten Tal: jedes Problem nur einmal. Ein voller Vorrat steht schon oben in der Leiste.
+export function mainProblems(h) {
+  const seen = new Set();
+  return problems(h).filter(p => p.why !== 'lager' && p.why !== 'voll' && !seen.has(p.why + p.g) && seen.add(p.why + p.g));
+}
+
 // Welche Zutat fehlt in dieser Werkstatt?
 export function missing(h, k) {
   const c = h.grid[k], r = recipe(c);
@@ -798,7 +977,8 @@ export function bestTeam(h) {
 // Einer wird Träger, die anderen arbeiten nur noch
 export function makeTeam(h, k) {
   if (!teamGain(h, k)) return 'Hier braucht es keinen Träger.';
-  const [f, ...rest] = workersAt(h, k).reverse(), err = setJob(h, f, 'carry', k, f.to || 'store');
+  // Wer am besten läuft und am wenigsten von der Feldarbeit versteht, trägt
+  const kind = kindAt(h.grid[k]), ws = workersAt(h, k), f = ws.reduce((a, o) => (fit(o, 'carry') - fit(o, kind) >= fit(a, 'carry') - fit(a, kind) ? o : a)), rest = ws.filter(o => o !== f), err = setJob(h, f, 'carry', k, f.to || 'store');
   if (err) return err;
   for (const o of rest) setJob(h, o, 'work', k, 'store');
   return null;
@@ -852,7 +1032,7 @@ export function saleValue(h, res, n) {
 export const cartValue = h => ALL.reduce((n, r) => n + saleValue(h, r, h.cart[r]), 0);
 // So viel Getreide soll beim Aufladen liegen bleiben: Essen für 2 Tage, ab Herbst für den ganzen Winter
 export function keepFood(h) {
-  const s = seasonOf(h.day), n = h.folk.length;
+  const s = seasonOf(h.day), n = mouths(h);
   if (s === 3) return n * 2 * (SEASON_DAYS - dayInSeason(h.day) + 1);
   return s === 2 ? n * 2 * (SEASON_DAYS + 1) : eatNeed(h) * 2;
 }
@@ -961,6 +1141,7 @@ export function endDay(h) {
     if (m) { c.in.bier -= m * PUB_BEER; pubs += m; count(h, 'used', 'bier', m * PUB_BEER); }
   }
   r.beer = pubs * PUB_BEER;
+  r.grown = h.today.grown || [];
   // Zuzug: freie Wohnplätze und alle satt (außer im Frühling muss noch etwas Essen übrig bleiben).
   // Im Winter zieht nur jemand zu, wenn ein Wirtshaus Bier ausschenkt.
   r.space = homes(h) - h.folk.length;
@@ -970,7 +1151,7 @@ export function endDay(h) {
   for (let i = 0; i < r.moved; i++) addFolk(h);
   // Werkzeug: altes nutzt sich ab, neues wird nach der Reihenfolge verteilt
   r.tools = 0; r.worn = 0;
-  for (const f of h.folk) if (f.tool && f.job && --f.tool.d <= 0) { f.tool = null; r.worn++; }
+  for (const f of h.folk) if (f.tool && f.job && (f.tool.d -= fxFor(f, null).wear) <= 0) { f.tool = null; r.worn++; }
   for (const f of ranked(h)) {
     if (!f.job || f.tool) continue;
     const k = TOOLS.find(k => h.res[k] >= 1);
@@ -1209,7 +1390,12 @@ export function autoAssign(h) {
     if (h.res[g] >= cap(h) * 0.8) v *= 0.1;
     return v / (1 + workersAt(h, k).length * 0.2);
   };
-  for (const f of freeFolk(h)) {
+  // Im Winter: Wer auch auf ruhenden Feldern arbeiten kann, geht zuerst dorthin
+  if (winter) for (const f of freeFolk(h)) {
+    const k = keys.filter(k => h.grid[k].type === 'land' && resting(h, ...unkey(k)) && fits(k) && fxFor(f, h.grid[k].res).winter).sort((a, b) => boostOf(h, ...unkey(b)) - boostOf(h, ...unkey(a)))[0];
+    if (k && !setJob(h, f, 'both', k, 'store')) out.push({ f, at: k });
+  }
+  for (let left = freeFolk(h); left.length; left = freeFolk(h)) {
     let k = null, job = null;
     if (grain() < wantGrain()) k = keys.filter(k => h.grid[k].res === 'getreide' && value(k) >= 0).sort((a, b) => day(b) - day(a))[0] || null;
     if (!k && h.special) {
@@ -1219,10 +1405,33 @@ export function autoAssign(h) {
     if (!k) { const best = keys.map(k => [value(k), k]).filter(e => e[0] >= 0).sort((a, b) => b[0] - a[0])[0]; k = best ? best[1] : null; }
     if (!k) break;
     if (!job) job = h.special && h.folk.some(o => o.job === 'carry' && o.at === k) ? 'work' : 'both';
+    // Von allen Freien geht, wer das am besten kann
+    const f = bestOf(left, job === 'carry' ? 'carry' : kindAt(h.grid[k]));
     if (setJob(h, f, job, k, 'store')) break;
     out.push({ f, at: k });
   }
   return out;
+}
+// Alle nach Können verteilen: Die Aufgaben bleiben, wie sie sind, aber jede bekommt, wer sie am besten kann (auch Freie tauschen mit).
+// Danach bekommen die übrigen Freien eine Arbeit. Gibt { moved: [{ f, at }], added } zurück.
+const STAY = 5;   // so viel besser muss ein Tausch insgesamt sein, sonst bleibt alles, wie es ist
+export function sortFolk(h) {
+  const folk = [...h.folk], n = folk.length;
+  const slots = folk.map(f => (f.job ? { job: f.job, at: f.at, to: f.to, kind: workKind(h, f), wagen: !!f.wagen, rests: f.job !== 'carry' && resting(h, ...unkey(f.at)) } : null));
+  const val = (i, s) => (slots[s] ? fit(folk[i], slots[s].kind, slots[s].rests) : 0);
+  const at = folk.map((_, i) => i);   // at[i] = Aufgabe von Person i
+  for (let again = true, r = 0; again && r < 12; r++) {
+    again = false;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      if (slots[at[i]] === slots[at[j]] || slots[at[i]]?.kind === slots[at[j]]?.kind && slots[at[i]]?.rests === slots[at[j]]?.rests) continue;
+      if (val(i, at[j]) + val(j, at[i]) > val(i, at[i]) + val(j, at[j]) + STAY) { [at[i], at[j]] = [at[j], at[i]]; again = true; }
+    }
+  }
+  const change = folk.map((f, i) => [f, slots[at[i]]]).filter(([, s], i) => s !== slots[i]);
+  for (const [f] of change) { f.wagen = false; setJob(h, f, null); }
+  const moved = [];
+  for (const [f, s] of change) if (s) { if (!setJob(h, f, s.job, s.at, s.to)) moved.push({ f, at: s.at === 'store' ? s.to : s.at }); f.wagen = s.wagen; }
+  return { moved, added: autoAssign(h).length };
 }
 // Vogt Konrad am Morgen: holt die Leute im Winter von den ruhenden Feldern, schickt sie im Frühling zurück und verteilt alle Freien
 function konradMorning(h) {
@@ -1232,7 +1441,7 @@ function konradMorning(h) {
   }
   const moved = [];
   for (const f of h.folk) {
-    if (!f.job || f.at === 'store' || h.grid[f.at].type !== 'land' || !resting(h, ...unkey(f.at)) || stackOf(h, f.at)) continue;
+    if (!f.job || f.at === 'store' || h.grid[f.at].type !== 'land' || !resting(h, ...unkey(f.at)) || stackOf(h, f.at) || fxOf(h, f).winter) continue;
     const back = { job: f.job, at: f.at, to: f.to };
     setJob(h, f, null); moved.push([f, back]);
   }
@@ -1435,8 +1644,9 @@ export function bottleneck(h, g) {
 // Wofür wird eine Ware gebraucht? (Rezepte)
 export const usesOf = g => Object.entries(MADE_IN).filter(([, [id, i]]) => RECIPES[id][i].in[g]).map(([o]) => o);
 // Was steht oben in der Leiste?
-export const pinned = (h, g) => (h.pins || PINS).includes(g);
-export function setPin(h, g) { const l = h.pins || [...PINS]; h.pins = l.includes(g) ? l.filter(x => x !== g) : [...l, g]; }
+const pinsOf = h => h.pins || (quiet(h) ? PINS_QUIET : PINS);
+export const pinned = (h, g) => pinsOf(h).includes(g);
+export function setPin(h, g) { const l = [...pinsOf(h)]; h.pins = l.includes(g) ? l.filter(x => x !== g) : [...l, g]; }
 
 // ---------- Ziele ----------
 function skipGoals(h) { while (GOALS[h.goal] && h.doneGoals?.includes(GOALS[h.goal].id)) h.goal++; }

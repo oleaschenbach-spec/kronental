@@ -2,8 +2,8 @@
 // Gehört zu HofScreen (src/ui/hof.js), s = der Bildschirm. Regeln stehen in src/logic/hof.js.
 import * as H from '../logic/hof.js';
 import {
-  RES_NAME, RECIPES, LAND_NAME, LAND_ALT, CHAINS, PRICE, ADDONS, ADD_FROM, ADD_COST, GUETE_NAME, GUETE_DAYS, TOOLS, TOOL_DAYS, FOOD_NEED, FOOD_NAME, SHOP, shopItem, ALL, nameFor,
-  RANKS, MEISTER, SCHATZ_CAP, SCHATZ_MAX,
+  RES, RES_NAME, RECIPES, LAND_NAME, LAND_ALT, CHAINS, PRICE, ADDONS, ADD_FROM, ADD_COST, GUETE_NAME, GUETE_DAYS, TOOLS, TOOL_DAYS, FOOD_NEED, FOOD_NAME, SHOP, shopItem, ALL, nameFor,
+  RANKS, MEISTER, SCHATZ_CAP, SCHATZ_MAX, KIND_MANY,
 } from '../data/hof.js';
 import { ic, img, head, plankBtn } from './hud.js';
 import { starUrl } from './minigame.js';
@@ -12,7 +12,6 @@ const short = n => String(Math.round(n));
 // Güte als drei kleine Sterne
 export const gueteHtml = q => `<span class="stars">${[0, 1, 2].map(i => img(starUrl(i < H.gueteStars(q)), 'st')).join('')}</span>`;
 export const recipeLine = (c, r) => `${Object.entries(H.needOf(c, r)).map(([g, n]) => `${n}${ic(g, 'inl')}`).join(' + ')} <b>→ ${r.n * H.mult(c, r)}</b>${ic(r.out, 'inl')}`;
-const starsAt = (h, k) => { const l = H.workersAt(h, k); return l.length ? l.reduce((n, f) => n + H.starsIn(f, 'werk'), 0) / l.length : 0; };
 
 // Zustand in Worten: [Farbe, kurz]
 const STATE = {
@@ -29,7 +28,7 @@ export function werkModal(s, k = s.werkAt) {
   const h = s.h, c = h.grid[k];
   if (!H.isShop(c)) return;
   s.open = 'werk'; s.werkAt = k;
-  const list = H.planOf(c), it = shopItem(c.id), stars = starsAt(h, k), n = H.workersAt(h, k).length, on = H.active(c);
+  const list = H.planOf(c), it = shopItem(c.id), pts = H.pointsAt(h, k), n = H.workersAt(h, k).length, on = H.active(c);
   let nr = 0;
   const rows = list.map(p => {
     const r = RECIPES[c.id][p.i], open = H.recipeOpen(c, p.i, h), coin = r.out === 'taler', act = p.on && open;
@@ -37,7 +36,7 @@ export function werkModal(s, k = s.werkAt) {
     // Ein Meisterwerk, das schon fertig ist
     if (H.workDone(h, r)) return `<div class="wprow"><span class="wn"></span><button class="wi" data-act="hofware" data-g="${r.out}">${ic(r.out)}</button><span class="wpt"><b>${RES_NAME[r.out]}<i class="wst ok">geschafft</i></b><small>Dieses Meisterwerk gibt es nur einmal.</small></span></div>`;
     nr += act ? 1 : 0;
-    const q = H.gueteParts(h, c, r, stars).all, st = coin ? '' : act ? chip(h, H.enough(h, c, p) ? { state: 'genug' } : H.wareState(h, r.out)) : '';
+    const q = H.gueteParts(h, c, r, pts).all, st = coin ? '' : act ? chip(h, H.enough(h, c, p) ? { state: 'genug' } : H.wareState(h, r.out)) : '';
     return `<div class="wprow ${act ? 'on' : ''}"><span class="wn">${act ? `${nr}.` : ''}</span>
       <button class="wi" ${coin ? 'disabled' : `data-act="hofware" data-g="${r.out}"`}>${ic(r.out)}</button>
       <span class="wpt"><b>${coin ? 'Taler prägen' : RES_NAME[r.out]}${st}</b><small>${recipeLine(c, r)}${coin ? '' : ` · da: ${h.res[r.out]}`}</small></span>
@@ -46,12 +45,12 @@ export function werkModal(s, k = s.werkAt) {
       <span class="wb">${list.length > 1 ? `<button class="btn tiny ${p.on ? 'blue' : ''}" data-act="hofplan" data-f="on" data-i="${p.i}">${p.on ? 'An' : 'Aus'}</button><button class="btn tiny" data-act="hofplan" data-f="up" data-i="${p.i}" ${list.indexOf(p) > 0 ? '' : 'disabled'}>Hoch</button>` : ''}</span></div>`;
   }).join('');
   // Güte des obersten Rezepts erklären
-  const top = on[0] && RECIPES[c.id][on[0].i], g = top && top.out !== 'taler' ? H.gueteParts(h, c, top, stars) : null;
+  const top = on[0] && RECIPES[c.id][on[0].i], g = top && top.out !== 'taler' ? H.gueteParts(h, c, top, pts) : null;
   const part = (name, v, icon) => `<span class="${v ? '' : 'nil'}">${ic(icon)}${name} <b>+${short(v)}</b></span>`;
   const hasIn = top && Object.keys(top.in).some(z => RECIPES_GOODS.has(z));
   const guete = g ? `<div class="fsec">Güte: ${RES_NAME[top.out]} <small>${H.gueteName(g.all)}, ${short(g.all)} von 100 Punkten, der Markt zahlt ${short(g.all / 2)} % mehr</small></div>
     <div class="wguete"><span class="gbar"><u style="width:${g.all}%"></u>${GUETE_NAME.slice(1).map(([m]) => `<i style="left:${m}%"></i>`).join('')}</span>
-      <div>${part(n ? 'Können der Leute' : 'Können (noch niemand hier)', g.stars, 'arbeiter')}${hasIn ? part('Gute Zutaten', g.inp, Object.keys(top.in).find(z => RECIPES_GOODS.has(z))) : ''}${part('Meisterstube', g.add, 'meister')}${g.zunft ? part('Zünfte', g.zunft, 'krone') : ''}</div></div>` : '';
+      <div>${part(n ? `Können der ${KIND_MANY[H.kindAt(c)]}` : 'Können (noch niemand hier)', g.skill, `job_${H.kindAt(c)}`)}${hasIn ? part('Gute Zutaten', g.inp, Object.keys(top.in).find(z => RECIPES_GOODS.has(z))) : ''}${part('Meisterstube', g.add, 'meister')}${g.zunft ? part('Zünfte', g.zunft, 'krone') : ''}</div></div>` : '';
   const adds = c.lvl < ADD_FROM ? `<div class="wadd lock">${ic('hammer')}<span>Ab <b>Stufe ${ADD_FROM}</b> bekommt diese Werkstatt einen Anbau: ${Object.values(ADDONS).map(a => a.name).join(', ')}. Du musst dich für einen entscheiden.</span></div>`
     : `<div class="wadds">${Object.entries(ADDONS).map(([id, a]) => {
       const own = c.add === id, err = own ? null : H.addBlock(h, k, id);
@@ -151,7 +150,7 @@ function ownHtml(h, g) {
 
 // Eine Ware mit ihrer ganzen Kette
 export function wareModal(s, g = s.ware) {
-  const h = s.h, w = H.chainOf(h, g), q = H.gueteOf(h, g), raw = !w.shop;
+  const h = s.h, w = H.chainOf(h, g), q = H.gueteOf(h, g), raw = !w.shop, fixed = raw && (RES.includes(g) || !H.quiet(h));
   s.open = 'waren'; s.ware = g;
   // Kettenbild: links die Rohstoffe, rechts die fertige Ware (Mengen für 1 Stück). Sehr lange Ketten zeigen nur die letzten Schritte, der Rest kommt beim Antippen.
   const sum = {}, amount = n => String(Math.round(n * 10) / 10).replace('.', ','), perOf = t => (t.shop ? RECIPES[t.shop][t.i].n : 1);
@@ -198,7 +197,7 @@ export function wareModal(s, g = s.ware) {
     <div class="kette">${tree}</div>${raw ? '' : `<div class="phint total">Für 1 Stück brauchst du ${Object.entries(sum).map(([z, n]) => `${amount(n)} ${ic(z, 'inl')}`).join(' + ')}. Roh verkauft wäre das ${amount(Object.entries(sum).reduce((n, [z, m]) => n + m * H.sellPrice(h, z), 0))} ${ic('taler', 'inl')} wert.</div>`}${alt}
     <div class="fsec">Wozu ist es gut?</div>
     <div class="wuses">${uses.join('')}<small>${uses.length ? 'Außerdem: ' : ''}${also.join(', ')}</small></div>
-    <div class="mbtns">${plankBtn('hofwaren', 72, 22, 'wood', `${ic('pfeilL')}<span>Alle Waren</span>`, 74)}${plankBtn('hofpin', 92, 22, 'wood', `<span>Oben anzeigen: ${raw || H.pinned(h, g) ? 'Ja' : 'Nein'}</span>`, 75).replace('data-act="hofpin"', raw ? 'disabled' : `data-act="hofpin" data-g="${g}"`)}${at && !raw ? plankBtn('hofwerk', 72, 22, 'wood', '<span>Werkstatt</span>', 76).replace('data-act="hofwerk"', `data-act="hofwerk" data-k="${at}"`) : ''}${plankBtn('hofclose', 60, 22, 'royal', '<span>Fertig</span>', 77)}</div>`, 'hofl ware');
+    <div class="mbtns">${plankBtn('hofwaren', 72, 22, 'wood', `${ic('pfeilL')}<span>Alle Waren</span>`, 74)}${plankBtn('hofpin', 92, 22, 'wood', `<span>Oben anzeigen: ${fixed || H.pinned(h, g) ? 'Ja' : 'Nein'}</span>`, 75).replace('data-act="hofpin"', fixed ? 'disabled' : `data-act="hofpin" data-g="${g}"`)}${at && !raw ? plankBtn('hofwerk', 72, 22, 'wood', '<span>Werkstatt</span>', 76).replace('data-act="hofwerk"', `data-act="hofwerk" data-k="${at}"`) : ''}${plankBtn('hofclose', 60, 22, 'royal', '<span>Fertig</span>', 77)}</div>`, 'hofl ware');
   if (st0) document.getElementById('modal').scrollTop = 0;
 }
 
