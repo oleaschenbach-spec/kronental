@@ -284,7 +284,7 @@ export class App {
   async changeLook() {
     applyLook(this.settings.look);
     // Erst weitermachen, wenn die Schrift da ist (die Bänder sind genau so breit wie ihr Text)
-    try { await Promise.all([400, 600].map(w => document.fonts.load(`${w} 8px "${LOOK.font}"`))); } catch { /* dann mit Ersatzschrift */ }
+    try { await Promise.all([[400, LOOK.font], [600, LOOK.font], [600, LOOK.tfont || LOOK.font]].map(([w, f]) => document.fonts.load(`${w} 8px "${f}"`))); } catch { /* dann mit Ersatzschrift */ }
     redrawArt(document.body);
     this.world.relook();
     this.applyClouds();
@@ -342,6 +342,13 @@ export class App {
     const ui = document.getElementById('ui');
     ui.style.width = `${w}px`;
     ui.style.height = `${h}px`;
+    // Fenster etwa ein Viertel größer als die übrige Oberfläche, damit die Schrift gut lesbar ist.
+    // Möglichst so, dass ein Pixel der Bilder ganze Geräte-Pixel groß bleibt. Höchstens 1,34, sonst passen breite Fenster nicht.
+    const k = Math.floor(s * dpr * 1.34);
+    const mz = k / (s * dpr) >= 1.2 ? k / (s * dpr) : 1.25;
+    ui.style.setProperty('--mz', String(mz));
+    ui.style.setProperty('--mw', `${Math.floor(w / mz) - 20}px`); // und so breit
+    ui.style.setProperty('--mh', `${Math.floor(h * 0.97 / mz)}px`); // so hoch darf ein Fenster innen sein
     // zoom statt transform: scale. Mit scale malt Safari die Oberfläche als kleines Bild und vergrößert es,
     // solange darin etwas animiert ist (Glanz auf Knöpfen, Meldungen). Das sieht dann unscharf aus.
     // zoom zeichnet alles gleich in voller Auflösung.

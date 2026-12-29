@@ -541,7 +541,7 @@ Der Nutzer wollte die Grafik des ganzen Spiels sauberer und schöner, in drei Va
 
 1. **Sonnental**: frisch, klar und warm. Helles Holz, kräftige Farben, runde Wolkenbäume, Schrift Jersey 10.
 2. **Bilderbuch**: zart, hell und verspielt. Pastellfarben, Papierfenster mit runden Ecken, Kugelbäume mit Blüten, Schrift Fredoka.
-3. **Abendgold** (Standard, vom Nutzer gewählt): goldene Stunde. Tiefes Licht mit langen Schatten, Herbstlaub, dunkle Fenster mit Goldrand, Schrift Grenze.
+3. **Abendgold** (Standard, vom Nutzer gewählt): goldene Stunde. Tiefes Licht mit langen Schatten, Herbstlaub, dunkle Fenster mit Goldrand, Titel in der Zierschrift Grenze, alle anderen Texte in der klaren Schrift Alegreya Sans (die Zierschrift war klein nicht gut lesbar).
 
 **Was in allen Looks sauberer ist:**
 - Wiesen und Wasser sind ruhige Flächen mit weichen Flecken statt Punktmuster, Bäume haben klare Formen und eine Lichtseite, die Berge sind eine Bergkette auf Felsboden.

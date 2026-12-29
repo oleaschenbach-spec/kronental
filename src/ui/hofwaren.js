@@ -78,7 +78,7 @@ export function warenModal(s) {
   const tile = g => {
     const w = H.wareState(h, g), [cls] = STATE[w.state], f = Math.min(1, h.res[g] / cap), q = H.gueteOf(h, g), ok = known(h, g);
     return `<button class="wtile ${cls} ${ok ? '' : 'lock'}" data-act="hofware" data-g="${g}">${ic(g)}<b>${s.num(h.res[g])}</b>
-      <small class="nm ${RES_NAME[g].length > 13 ? 'lg' : ''}">${RES_NAME[g]}</small>
+      <small class="nm ${RES_NAME[g].length > 14 ? 'lg xl' : RES_NAME[g].length > 11 ? 'lg' : ''}">${RES_NAME[g]}</small>
       <small class="io">${w.made ? `<i class="p">+${s.num(w.made)}</i>` : ''}${w.used ? `<i class="m">−${s.num(w.used)}</i>` : ''}${!w.made && !w.used ? '&nbsp;' : ''}</small>
       ${H.gueteStars(q) ? gueteHtml(q) : ''}<span class="fill"><u style="width:${Math.round(f * 100)}%"></u></span><i class="dot"></i></button>`;
   };

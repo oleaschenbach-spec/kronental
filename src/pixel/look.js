@@ -49,7 +49,7 @@ const L1 = {
   css: {
     line: '#4e2e1c', wood: '#bd824b', 'wood-hi': '#e2ae74', 'wood-lo': '#955f35', wood2: '#a06a3c',
     paper: '#fdf0d2', 'paper-hi': '#fffaea', 'paper-lo': '#e6cc9c', paper2: '#fffaee', paper3: '#f2dcb0',
-    on: '#fffaec', on2: '#ffeec4', onhl: '#fff3a0', onc: '#ffffff', onpri: '#ffffff', ink: '#472a18', ink2: '#80593a', bad: '#b83426', good: '#357a2c', ongold: '#5c3808',
+    on: '#fffaec', on2: '#ffeec4', onhl: '#fff3a0', onc: '#ffffff', onpri: '#ffffff', ink: '#472a18', ink2: '#6e4a2e', bad: '#b83426', good: '#357a2c', ongold: '#5c3808',
     ts: '0 1px 0 #5e3820', tso: '0 1px 0 #4e2e1c, 1px 0 0 #4e2e1c, -1px 0 0 #4e2e1c, 0 -1px 0 #4e2e1c', tsc: '0 1px 0 rgba(50,24,12,.55)',
     tsco: '0 1px 0 #4a2c1c, 1px 0 0 #4a2c1c, -1px 0 0 #4a2c1c, 0 -1px 0 #4a2c1c', tsp: '0 1px 0 #33569c, 1px 0 0 #33569c, -1px 0 0 #33569c, 0 -1px 0 #33569c', tsp1: '0 1px 0 #33569c', tsr: '0 1px 0 #8c3034', tsg: '0 1px 0 #fff0b0',
     sel: '#fff0a6', okbg: '#e6f4cc', cool: '#e8f1fb', badbg: '#ffdccc', dark: '#5a3824',
@@ -98,7 +98,7 @@ const L2 = {
   css: {
     line: '#b98c78', wood: '#fdf0da', 'wood-hi': '#ffffff', 'wood-lo': '#ecd2b0', wood2: '#f6dfc0',
     paper: '#fffaf0', 'paper-hi': '#ffffff', 'paper-lo': '#f0dcc2', paper2: '#ffffff', paper3: '#faead0',
-    on: '#6c4450', on2: '#96707a', onhl: '#d0607a', onc: '#ffffff', onpri: '#ffffff', ink: '#6c4450', ink2: '#98727a', bad: '#d0505a', good: '#4c9468', ongold: '#8a5438',
+    on: '#6c4450', on2: '#96707a', onhl: '#d0607a', onc: '#ffffff', onpri: '#ffffff', ink: '#6c4450', ink2: '#85606a', bad: '#d0505a', good: '#4c9468', ongold: '#8a5438',
     ts: 'none', tso: '0 0 1px #fffaf0, 0 1px 0 #fffaf0, 1px 0 0 #fffaf0, -1px 0 0 #fffaf0, 0 -1px 0 #fffaf0', tsc: '0 1px 0 rgba(110,60,80,.45)',
     tsco: '0 1px 0 #a07886, 1px 0 0 #a07886, -1px 0 0 #a07886, 0 -1px 0 #a07886', tsp: '0 1px 0 #5576b8, 0 0 2px #5576b8', tsp1: '0 1px 0 #5576b8, 0 0 1px #5576b8', tsr: '0 1px 0 #c86a78', tsg: 'none',
     sel: '#ffeec2', okbg: '#e4f6dc', cool: '#e8f3fc', badbg: '#ffe0de', dark: '#a07886',
@@ -109,7 +109,7 @@ const L2 = {
 };
 
 const L3 = {
-  id: 3, name: 'Abendgold', text: 'Goldene Stunde, edel und warm', font: 'Crownlet Edel',
+  id: 3, name: 'Abendgold', text: 'Goldene Stunde, edel und warm', font: 'Crownlet Lese', tfont: 'Crownlet Edel',
   tone: { sat: 0.98, gamma: 1.02, lift: [36, 20, 46], gain: [255, 240, 208] },
   line: { k: 0.3, m: 0.5, ink: [40, 20, 48], top: 1.7 },
   tree: 'krone', gap: 12, blossom: 0.14, autumn: 0.42, flowers: 0.8,
@@ -148,7 +148,7 @@ const L3 = {
   css: {
     line: '#2a1628', wood: '#523440', 'wood-hi': '#c8964a', 'wood-lo': '#3a2230', wood2: '#6e4a4c',
     paper: '#fbe9c8', 'paper-hi': '#fff8e4', 'paper-lo': '#dcbc8c', paper2: '#fff4dc', paper3: '#eed4a4',
-    on: '#ffedc4', on2: '#e4c290', onhl: '#ffdc7c', onc: '#fff4d8', onpri: '#48261e', ink: '#40222e', ink2: '#86604e', bad: '#aa2e34', good: '#4c7030', ongold: '#48261e',
+    on: '#ffedc4', on2: '#e4c290', onhl: '#ffdc7c', onc: '#fff4d8', onpri: '#48261e', ink: '#40222e', ink2: '#6e4a3c', bad: '#aa2e34', good: '#4c7030', ongold: '#48261e',
     ts: '0 1px 0 rgba(20,8,24,.7)', tso: '0 1px 0 #281436, 1px 0 0 #281436, -1px 0 0 #281436, 0 -1px 0 #281436', tsc: '0 1px 0 rgba(30,10,24,.6)',
     tsco: '0 1px 0 #281436, 1px 0 0 #281436, -1px 0 0 #281436, 0 -1px 0 #281436', tsp: '0 1px 0 #ffe6a0', tsp1: '0 1px 0 #ffe6a0', tsr: '0 1px 0 #481630', tsg: '0 1px 0 #ffe8a8',
     sel: '#ffe290', okbg: '#e6e8b8', cool: '#f0e2e4', badbg: '#fcd0b4', dark: '#3a2030',

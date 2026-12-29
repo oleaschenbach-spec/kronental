@@ -74,7 +74,7 @@ const ui = () => `
 `;
 
 const c0 = (h, k) => h.grid[k]?.type;
-const subOf = h => `${dayName(h)}, Jahr ${H.yearOf(h.day)} · ${H.population(h)} Einwohner · ${num(h.taler)} Taler`;
+const subOf = h => `${dayName(h)}, Jahr ${H.yearOf(h.day)} · ${H.population(h)} Einwohner`;
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 
 export class HofScreen {
@@ -261,7 +261,7 @@ export class HofScreen {
         <label>Passwort (mindestens 6 Zeichen)<input id="cloudpw" type="password" autocomplete="current-password"></label>
       </div>
       <div class="cloudmsg${err ? '' : ' hidden'}" id="cloudmsg">${err}</div>
-      <div class="mbtns">${plankBtn('phof', 64, 22, 'wood', '<span>Zurück</span>', 44)}${plankBtn('hofcloudnew', 80, 22, 'wood', '<span>Neues Konto</span>', 45)}${plankBtn('hofcloudin', 76, 22, 'royal', '<span>Anmelden</span>', 46)}</div>`, 'narrow');
+      <div class="mbtns">${plankBtn('phof', 64, 22, 'wood', '<span>Zurück</span>', 44)}${plankBtn('hofcloudnew', 80, 22, 'wood', '<span>Neues Konto</span>', 45)}${plankBtn('hofcloudin', 76, 22, 'royal', '<span>Anmelden</span>', 46)}</div>`, '');
   }
   async cloudLogin(create) {
     const mail = document.getElementById('cloudmail')?.value || '', pw = document.getElementById('cloudpw')?.value || '';
@@ -1075,15 +1075,17 @@ export class HofScreen {
     this.panelOf = H.key(x, y);
     // Neben das Feld setzen (rechts, wenn Platz ist, sonst links)
     const p = this.app.toScreen(this.world.cellPos(x, y)), s = C * p.z;
-    const W = 108, aw = this.app.w, ah = this.app.h;
+    // (die Tafel ist vergrößert, deshalb in Pixeln der übrigen Oberfläche messen)
+    el.classList.remove('hidden');
+    const r = el.getBoundingClientRect(), mz = parseFloat(this.hud.root.style.getPropertyValue('--mz')) || 1;
+    const W = r.width / this.app.s, aw = this.app.w, ah = this.app.h;
     let left = p.x + s + 4;
     if (left + W > aw - 4) left = p.x - W - 4;
     // (nicht über die Leiste oben und die Knöpfe unten, solange es passt)
-    const bar = this.$('hofbar'), low = ah - el.offsetHeight - 34;
+    const bar = this.$('hofbar'), low = ah - r.height / this.app.s - 34;
     const top = Math.max(Math.min(bar.offsetTop + bar.offsetHeight + 3, Math.max(4, low)), Math.min(low, p.y - 6));
-    el.style.left = `${Math.max(4, left)}px`;
-    el.style.top = `${top}px`;
-    el.classList.remove('hidden');
+    el.style.left = `${Math.max(4, left) / mz}px`;
+    el.style.top = `${top / mz}px`;
     if (fresh) move(el, [{ opacity: 0, scale: 0.94, translate: `${left > p.x ? -5 : 5}px 0` }, { opacity: 1, scale: 1, translate: '0 0' }], 170, OUT);
   }
 

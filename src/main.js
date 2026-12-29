@@ -18,7 +18,7 @@ applyLook(loadSettings().look); // Grafik wie in den Einstellungen gewählt
 // Erst starten, wenn die Schrift des Looks geladen ist (sonst springt die Oberfläche).
 const start = () => { window.kronental = new App(); };
 if (document.fonts?.load) {
-  Promise.all([document.fonts.load(`400 8px "${LOOK.font}"`), document.fonts.load(`600 8px "${LOOK.font}"`)])
+  Promise.all([document.fonts.load(`400 8px "${LOOK.font}"`), document.fonts.load(`600 8px "${LOOK.font}"`), document.fonts.load(`600 8px "${LOOK.tfont || LOOK.font}"`)])
     .catch(() => {}).then(start);
 } else start();
 

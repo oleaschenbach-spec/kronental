@@ -7,6 +7,7 @@ export function applyLook(n) {
   const root = document.documentElement;
   root.dataset.look = LOOK.id;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', LOOK.css.bg);
-  root.style.setProperty('--font', `"${LOOK.font}"`);
+  root.style.setProperty('--font', `"${LOOK.font}"`); // Schrift für alle Texte
+  root.style.setProperty('--tfont', `"${LOOK.tfont || LOOK.font}"`); // Zierschrift für die Titelbänder
   for (const [k, v] of Object.entries(LOOK.css)) root.style.setProperty(`--${k}`, v);
 }
