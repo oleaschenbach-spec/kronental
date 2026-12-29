@@ -75,6 +75,7 @@ const ui = () => `
 
 const c0 = (h, k) => h.grid[k]?.type;
 const subOf = h => `${dayName(h)}, Jahr ${H.yearOf(h.day)} · ${H.population(h)} Einwohner`;
+const subLong = h => `${subOf(h)} · ${num(h.taler)} Taler`;
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 
 export class HofScreen {
@@ -98,7 +99,7 @@ export class HofScreen {
   // ---------- Startbild ----------
   savedInfo() {
     const h = H.loadable(loadHof(x => !!x));
-    return h ? { h, sub: subOf(h) } : null;
+    return h ? { h, sub: subOf(h), long: subLong(h) } : null;
   }
   startModal(synced) {
     // Mit Online-Speicher: erst den neuesten Stand holen, dann das Fenster zeigen
@@ -281,14 +282,14 @@ export class HofScreen {
     this.cloudModal();
   }
   pickModal(local, online) {
-    const W = 168;
+    const W = 226;
     this.hud.openModal(`
       ${head('Welcher Fürstenhof?', 'wolke')}
       <div class="mtext">Auf diesem Gerät und online liegt je ein Fürstenhof. Welchen willst du behalten? Der andere wird überschrieben.</div>
       <div class="mlist">
-        ${plankBtn('hofkeepcloud', W, 30, 'royal', `${medal('wolke')}<span>Online<small>${subOf(online)}</small></span>`, 47, 'big')}
-        ${plankBtn('hofkeeplocal', W, 30, 'wood', `${medal('haus')}<span>Dieses Gerät<small>${local.sub}</small></span>`, 48, 'big')}
-      </div>`, 'narrow');
+        ${plankBtn('hofkeepcloud', W, 30, 'royal', `${medal('wolke')}<span>Online<small>${subLong(online)}</small></span>`, 47, 'big')}
+        ${plankBtn('hofkeeplocal', W, 30, 'wood', `${medal('haus')}<span>Dieses Gerät<small>${local.long || local.sub}</small></span>`, 48, 'big')}
+      </div>`);
   }
 
   // ---------- Begrüßung ----------
