@@ -495,6 +495,8 @@ Seitdem dazugekommen sind Werkstätten mit vielen Rezepten, Ränge und Aufträge
 
 **Technik:** Regeln in `src/logic/hof.js` (ohne Grafik und DOM), Laden, Preise und Ziele in `src/data/hof.js`, Bildschirm in `src/ui/hof.js`, neue Symbole in `src/pixel/hof.js`, Spielstand `kronental.hof` (`loadHof`/`saveHof` in `src/settings.js`). Die Welt zeichnet `src/render/world.js` wie im übrigen Spiel (freie Fläche), die goldenen Punkte an einer Landschaft zeigen hier die Arbeiter, das Licht zur Uhrzeit zeichnet `World.drawDay`. Simulation: `npm run hofsim` (ein Computer spielt 3 Jahre, läuft auch in `npm run check`).
 
+**Mehr Platz, neue Leute und Flussbau** (Dezember 2026): Zwischen den Gebäuden ist mehr Wiese, die Einwohner laufen auf Straßen und Trampelpfaden, und mit dem Finger gräbt man Flüsse, auf denen Flöße die Waren von selbst mitnehmen. Alles dazu in [INCREMENTAL.md](INCREMENTAL.md), Abschnitt 4g.
+
 ---
 
 ## 12o. Online-Speicher für den Fürstenhof (Dezember 2026)

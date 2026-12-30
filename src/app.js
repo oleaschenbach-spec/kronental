@@ -364,10 +364,10 @@ export class App {
 
   // ---------- Zoomen ----------
   // Das Spielfeld wird als Ganzes vergrößert und verschoben (scharf, weil die Pixel nur größer werden).
-  // Im wachsenden Tal ist die Welt größer als der Bildschirm: Man kann sie verschieben und
+  // Im wachsenden Tal und im Fürstenhof ist die Welt größer als der Bildschirm: Man kann sie verschieben und
   // auch verkleinern, bis das ganze Tal zu sehen ist.
   canZoom() { return this.screen === 'game' || this.screen === 'hof'; }
-  canPan() { return this.zoom.z > 1 || this.world.big; }
+  canPan() { return this.zoom.z > 1 || this.world.wide; }
   // Die Bildfläche ist so groß wie die Welt (normal: wie der Bildschirm)
   sizeCanvas() {
     const VW = this.w * this.s, VH = this.h * this.s, dpr = window.devicePixelRatio || 1;
@@ -388,15 +388,16 @@ export class App {
     c.drawImage(src, dx, dy, dw, dh);
   }
   zoomMin() {
-    if (!this.world.big) return 1;
+    if (!this.world.wide) return 1;
     const VW = this.w * this.s, VH = this.h * this.s, cw = this.world.W * this.s, ch = this.world.H * this.s;
     return Math.min(1, Math.max(VW / cw, VH / ch));
   }
   clampZ(z) { return Math.max(this.zoomMin(), Math.min(ZOOM_MAX, z)); }
-  // Ausgangsansicht: die Lichtung in der Mitte, nicht vergrößert (glide: weich dorthin fahren)
+  // Ausgangsansicht: die Lichtung in der Mitte, nicht vergrößert (glide: weich dorthin fahren). Im Fürstenhof das eigene Dorf.
   homeZoom(glide = false) {
+    if (this.screen === 'hof' && this.hof.h) { this.hof.focus(glide); return; }
     const VW = this.w * this.s, VH = this.h * this.s;
-    const [x, y] = this.world.big ? [-(this.world.W * this.s - VW) / 2, -(this.world.H * this.s - VH) / 2] : [0, 0];
+    const [x, y] = this.world.wide ? [-(this.world.W * this.s - VW) / 2, -(this.world.H * this.s - VH) / 2] : [0, 0];
     if (glide) this.cam.to(1, x, y); else { this.cam.stop(); this.setZoom(1, x, y); }
   }
   // Ausschnitt so begrenzen, dass man nie über den Rand der Welt hinaussieht
@@ -404,7 +405,7 @@ export class App {
     const VW = this.w * this.s, VH = this.h * this.s;
     const cw = (this.world.W || this.w) * this.s, ch = (this.world.H || this.h) * this.s;
     z = this.clampZ(z);
-    if (!this.world.big && z < 1.004) { z = 1; x = 0; y = 0; }
+    if (!this.world.wide && z < 1.004) { z = 1; x = 0; y = 0; }
     const fitAxis = (v, V, size) => (size * z <= V ? (V - size * z) / 2 : Math.max(V - size * z, Math.min(0, v)));
     // Auf echte Geräte-Pixel runden: ruhig beim Gleiten und trotzdem scharf
     const d = this.dpr || 1, r = v => Math.round(v * d) / d;
@@ -413,11 +414,11 @@ export class App {
   setZoom(nz, nx, ny) {
     const VW = this.w * this.s, VH = this.h * this.s;
     const cw = (this.world.W || this.w) * this.s, ch = (this.world.H || this.h) * this.s;
-    const big = this.world.big, was = this.zoom || {}, { z, x, y } = this.zoom = this.clampView(nz, nx, ny);
+    const big = this.world.wide, was = this.zoom || {}, { z, x, y } = this.zoom = this.clampView(nz, nx, ny);
     if (was.z !== z || was.x !== x || was.y !== y) this.moved = true;
     if (this.hud) {
       const hx = -Math.round((cw - VW) / 2), hy = -Math.round((ch - VH) / 2);
-      this.hud.zoomed(big ? z !== 1 || Math.abs(x - hx) > 4 || Math.abs(y - hy) > 4 : z > 1.02);
+      this.hud.zoomed(this.screen === 'hof' ? z < 0.96 || z > 1.55 : big ? z !== 1 || Math.abs(x - hx) > 4 || Math.abs(y - hy) > 4 : z > 1.02);
       if (this.hud.tileAt && (was.z !== z || was.x !== x || was.y !== y)) this.hud.hideTileInfo();
     }
   }
@@ -430,9 +431,10 @@ export class App {
   // ziehen: verschieben mit Schwung, wenn vergrößert. Doppeltipp auf die Wiese: hinein oder ganz heraus. Mausrad: zoomen.
   setupInput() {
     const cv = this.canvas, pts = new Map();
+    let line = false; // Fürstenhof: der Finger zieht gerade einen Fluss
     let down = null, pan = null, pinch = null, last = null, snap = null, wheelZ = 0, wheelAt = 0;
     const at = e => ({ x: e.clientX - this.ox, y: e.clientY - this.oy });
-    const cellOf = p => this.world.cellAt(...this.toWorld(p.x, p.y));
+    const cellOf = p => this.world.cellAt(...this.toWorld(p.x, p.y)), rawCell = p => this.world.rawCell(...this.toWorld(p.x, p.y));
     const pinchState = () => {
       const [a, b] = [...pts.values()];
       return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, from: { ...this.zoom } };
@@ -448,6 +450,9 @@ export class App {
       pts.set(e.pointerId, p);
       this.cam.stop(); this.cam.trail = [];
       try { cv.setPointerCapture(e.pointerId); } catch { /* egal */ }
+      // Flussbau: Ein Finger auf dem Wasser zieht eine Linie, ein zweiter Finger macht daraus wieder das Zoomen
+      if (line) { line = false; this.hof.digUp(); }
+      if (pts.size === 1 && this.screen === 'hof' && !this.busy && this.hof.digDown(rawCell(p))) { line = true; down = pan = pinch = null; return; }
       if (pts.size === 1) { down = p; pan = startPan(p); pinch = null; this.touchTile(cellOf(p)); }
       else if (pts.size === 2 && this.canZoom()) { down = null; pan = null; pinch = pinchState(); this.untouchTile(); }
     });
@@ -455,6 +460,7 @@ export class App {
       const p = at(e);
       if (pts.has(e.pointerId)) {
         pts.set(e.pointerId, p);
+        if (line) { this.hof.digMove(rawCell(p)); return; }
         if (pinch && pts.size >= 2) {
           const now = pinchState(), f = pinch.from;
           const nz = f.z * now.d / pinch.d;
@@ -495,6 +501,7 @@ export class App {
       return pts.size === 0;
     };
     cv.addEventListener('pointerup', e => {
+      if (line) { line = false; pts.delete(e.pointerId); this.hof.digUp(); return; }
       if (!lift(e)) return;
       const p = at(e), slid = !!(pan && pan.on);
       const tap = down && Math.hypot(p.x - down.x, p.y - down.y) <= 12 && !slid;
@@ -518,7 +525,7 @@ export class App {
       else { this.hud.hideTileInfo(); if (this.mode) this.wrongTile(null, 'Tippe auf ein leuchtendes Feld.'); }
       if (e.pointerType !== 'mouse') this.world.setGhost(null);
     });
-    cv.addEventListener('pointercancel', e => { lift(e); this.untouchTile(); if (!pts.size) { down = null; pan = null; pinch = null; } });
+    cv.addEventListener('pointercancel', e => { if (line) { line = false; this.hof.digUp(); } lift(e); this.untouchTile(); if (!pts.size) { down = null; pan = null; pinch = null; } });
     cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { this.hud.hideTileInfo(); this.world.setGhost(null); } });
     cv.addEventListener('wheel', e => {
       if (!this.canZoom()) return;

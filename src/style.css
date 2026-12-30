@@ -725,7 +725,11 @@ html, body {
 #modal .pace .btn i { font-style: normal; font-size: 6px; opacity: .8; }
 #hofpanel .pl .good { color: var(--good); font-weight: 600; }
 #hofbtns { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; }
-#hofbtns .pbtn { justify-content: center; gap: 3px; }
+#hofbtns .pbtn, #hofdig .pbtn { justify-content: center; gap: 3px; }
+#hofdig { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; align-items: center; }
+#hofdig .pbtn:active { transform: translateY(1px); }
+#ui.digging #toasts { top: 74px; } /* im Baumodus unter der Tafel */
+#hofpanel .pl.dock { border-top: 1px solid var(--paper-lo); padding-top: 2px; }
 #hofbtns .rbtn:active, #hofbtns .pbtn:active { transform: translateY(1px); }
 #hofleft { position: absolute; left: 8px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
 #ui #hofleft > button { position: relative; pointer-events: auto; text-align: left; background: var(--wood); border: 1px solid var(--line); color: var(--on); font-size: 7.5px; font-weight: 600; }
@@ -743,9 +747,13 @@ html, body {
 #hofplace img.part { border: 1px solid var(--line); width: 30px; height: auto; }
 #hofplace .pc, #hofpanel .pc, .sitem .pc { display: flex; gap: 1px; flex-wrap: wrap; }
 #hofplace .btn { margin-top: 0; }
+#hofplace { width: max-content; max-width: min(340px, 96%); }
+#hofplace .slot { color: var(--ink); text-shadow: none; }
+#hofplace .pc { flex-wrap: nowrap; }
 #hofpanel { zoom: var(--mz, 1); position: absolute; width: 104px; background: var(--paper); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--paper-hi), var(--drop); }
 #hofpanel .phead { position: relative; color: var(--onc); font-weight: 600; font-size: 7.5px; padding: 3px 14px 3px 4px; border-bottom: 1px solid var(--line); text-shadow: var(--tsc); background: var(--green); }
 #hofpanel .phead.red { background: var(--red); }
+#hofpanel .phead.blue { background: var(--pri); }
 #hofpanel .phead button { position: absolute; right: 2px; top: 1px; width: 11px; height: 11px; color: var(--onc); font-weight: 600; font-size: 8px; }
 #hofpanel .pbody { padding: 3px 4px 4px; font-size: 7px; line-height: 1.35; color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
 #hofpanel .pl b { color: var(--ink); }

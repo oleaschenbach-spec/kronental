@@ -1,11 +1,10 @@
-// Pixel-Grafiken für die Werkstätten im Fürstenhof: neue Gebäude, Symbole für alle Waren und die Träger.
+// Pixel-Grafiken für die Werkstätten im Fürstenhof: neue Gebäude, Symbole für alle Waren und Körbe.
 // Gleicher Stil wie sprites.js: von oben, kleine Pixel, dunkler Umriss (sprite() setzt ihn).
 import { px, hash, sprite, cv } from './core.js';
 import * as S from './sprites.js';
 import { lookCache } from './look.js';
-import { looks, hat, apron } from './leute.js';
 import { WAREN_ICONS, WAREN_FILL, drawWare, addonArt } from './waren.js';
-import { HOFWERK, HOFWERK_WINDOWS, MEISTER_WINDOWS, hofwerk, drawWagon } from './hofwerk.js';
+import { HOFWERK, HOFWERK_WINDOWS, MEISTER_WINDOWS, hofwerk } from './hofwerk.js';
 
 const { PAL } = S;
 const X = S.CELL_OX, Y = S.CELL_OY; // Zelle beginnt bei (6, 28) im 36 × 54 großen Bild
@@ -301,90 +300,13 @@ export function icon(name, size = 9) {
 // Symbol für jeden Rohstoff und jede Ware (Rohstoffe kommen aus sprites.js)
 export const wareIcon = name => (WERK_ICONS.has(name) ? icon(name) : S.icon(name));
 
-// ---------- Leute, die man im Tal herumlaufen sieht ----------
-// Farbe des Korbinhalts
-const FILL = {
+// ---------- Körbe ----------
+// Farbe der Waren (in Körben, auf Flößen und auf den Schultern der Leute, siehe figuren.js und fluss.js)
+export const FILL = {
   holz: '#a8703a', lehm: '#c8623a', wolle: '#ffffff', getreide: '#f0c040', erz: '#8a8e9a', gold: '#ffd84a', mehl: '#f8f2e2', brot: '#d88a3a', bier: '#e0982a', tuch: '#4a72d0', kleider: '#e8443a',
   geschirr: '#e08a5a', bretter: '#ecc488', moebel: '#c08548', ziegel: '#d85a40', baustoff: '#c87a5a', kohle: '#2a2a32', eisen: '#b8bec8', holzw: '#d8a868', eisenw: '#d8dce6', schmuck: '#6ad0ff', ...WAREN_FILL,
 };
 const cached = lookCache();
-// Aussehen der Einwohner: Kleidung, Haut, Haare und Kopf ergeben sich aus der Nummer (look)
-const LEGS = ['#5a4a3a', '#3a4a6a', '#6a5a3a', '#4a3a2a'];
-// look = Nummer, step = 0 oder 1 (Beine), left = schaut nach links, res = was im Korb liegt (oder null), mode = 'walk' | 'work' | 'stand', ritter = trägt Helm und Wappenrock
-// kind = Beruf (für Hut und Schürze), master = Meister (goldene Schärpe)
-export function walker(look, step, left, res, mode = 'walk', ritter = false, kind = null, master = false) {
-  const k = [look, step, left, res, mode, ritter, kind, master].join();
-  return cached(k, () => drawWalker(look, step, left, res, mode, ritter, kind, master));
-}
-// Träger mit Kutsche (26 × 18, Fußpunkt bei (13, 17))
-export function wagon(look, step, left, res) {
-  const l = looks(look);
-  return cached(['wagen', look, step, left, res].join(), () => flip(sprite(26, 18, o => drawWagon(o, step, l.cloth, l.skin[0], l.hair, res ? FILL[res] || '#ffd84a' : null)), left));
-}
-function flip(base, left) {
-  if (!left) return base;
-  const [c, g] = cv(base.width, base.height);
-  g.translate(base.width, 0); g.scale(-1, 1); g.drawImage(base, 0, 0);
-  return c;
-}
-function drawWalker(look, step, left, res, mode, ritter, kind, master) {
-  const v = n => Math.floor(look / n) % 997;
-  const { cloth: [cl, clD], skin: [sk, skD], hair, woman, dress: skirt } = looks(look);
-  const legs = ritter ? '#6a6e7a' : LEGS[v(7) % LEGS.length], style = ritter ? 'helm' : kind ? 'hut' : woman ? [1, 4, 0][v(4) % 3] : [0, 2, 3, 5][v(4) % 4], dress = !ritter && skirt;
-  const base = sprite(16, 18, o => {
-    const x = 8, y = 17;
-    const up = mode === 'walk' && !step ? 1 : 0;
-    // Beine und Schuhe
-    if (dress) {
-      px(o, cl, x - 2, y - 5 - up, 5, 3 + up); px(o, clD, x - 2, y - 3, 5, 1);
-      if (mode === 'walk') { px(o, '#3a2a1a', step ? x - 2 : x - 1, y - 1, 2, 1); px(o, '#3a2a1a', step ? x + 1 : x + 1, y - 1, 2, 1); }
-      else { px(o, '#3a2a1a', x - 1, y - 1, 1, 1); px(o, '#3a2a1a', x + 1, y - 1, 1, 1); }
-    } else if (mode === 'walk' && step) {
-      px(o, legs, x - 2, y - 4, 2, 3); px(o, legs, x + 1, y - 4, 2, 3);
-      px(o, '#2a1a10', x - 3, y - 1, 2, 1); px(o, '#2a1a10', x + 2, y - 1, 2, 1);
-    } else {
-      px(o, legs, x - 1, y - 4 - up, 3, 3 + up); px(o, 'rgba(0,0,0,0.25)', x, y - 4 - up, 1, 3 + up);
-      px(o, '#2a1a10', x - 1, y - 1, 1, 1); px(o, '#2a1a10', x + 1, y - 1, 1, 1);
-    }
-    // Körper mit Gürtel
-    const by = y - 8 - up;
-    px(o, cl, x - 2, by, 5, 4); px(o, clD, x - 2, by + 3, 5, 1);
-    if (!dress) px(o, '#5a3a1a', x - 2, by + 3, 5, 1);
-    if (ritter) { px(o, '#c8ccd6', x - 2, by, 1, 3); px(o, '#9aa0ae', x + 2, by, 1, 3); px(o, '#ffd84a', x, by + 1, 1, 2); }   // Harnisch mit Wappenrock
-    px(o, 'rgba(255,255,255,0.25)', x - 1, by, 2, 1);
-    if (kind && !ritter) apron(o, kind, x, by + 1, 3, dress ? 6 : 4);
-    if (master) { px(o, '#ffd84a', x - 2, by, 1, 1); px(o, '#ffd84a', x - 1, by + 1, 1, 1); px(o, '#ffd84a', x, by + 2, 1, 1); px(o, '#fff0a0', x + 1, by + 3, 2, 1); }
-    // Arme (schwingen beim Gehen)
-    const sw = mode === 'walk' ? (step ? 1 : -1) : 0;
-    px(o, clD, x - 3, by + 1 + Math.max(0, sw), 1, 2); px(o, sk, x - 3, by + 3 + Math.max(0, sw), 1, 1);
-    if (mode !== 'work') { px(o, clD, x + 3, by + 1 + Math.max(0, -sw), 1, 2); px(o, sk, x + 3, by + 3 + Math.max(0, -sw), 1, 1); }
-    // Kopf
-    const hy = by - 4;
-    px(o, sk, x - 1, hy, 4, 4); px(o, skD, x + 2, hy + 1, 1, 3);
-    px(o, '#2a1a10', x + 1, hy + 2, 1, 1); px(o, '#e08a7a', x + 2, hy + 3, 1, 1);
-    if (style === 'helm') { px(o, '#e2e6ee', x - 1, hy - 1, 4, 2); px(o, '#c8ccd6', x - 2, hy, 1, 4); px(o, '#9aa0ae', x + 2, hy - 1, 1, 2); px(o, '#ffffff', x - 1, hy - 1, 1, 1); px(o, '#e4342e', x - 2, hy - 3, 3, 2); px(o, '#a82020', x - 3, hy - 2, 1, 2); }
-    else if (style === 'hut') { px(o, hair, x - 2, hy, 1, woman ? 4 : 2); if (woman && v(4) % 3) px(o, hair, x - 3, hy + 2, 1, 3); hat(o, kind, x, hy); }
-    else if (style === 0) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 2); }
-    else if (style === 1) { px(o, hair, x - 1, hy - 1, 4, 2); px(o, hair, x - 2, hy, 1, 4); px(o, hair, x - 3, hy + 2, 1, 3); }
-    else if (style === 2) { px(o, cl, x - 1, hy - 1, 4, 2); px(o, clD, x + 2, hy, 2, 1); px(o, hair, x - 2, hy + 1, 1, 1); }
-    else if (style === 3) { px(o, '#f0d070', x - 3, hy, 8, 1); px(o, '#e0b850', x - 1, hy - 2, 4, 2); px(o, '#a8501e', x - 1, hy - 1, 4, 1); }
-    else if (style === 4) { px(o, '#f4ecd8', x - 2, hy - 1, 5, 2); px(o, '#f4ecd8', x - 2, hy + 1, 1, 3); px(o, '#c8b898', x - 2, hy + 3, 1, 1); }
-    else { px(o, hair, x - 2, hy - 1, 6, 2); px(o, hair, x - 2, hy + 1, 1, 2); px(o, hair, x - 1, hy - 2, 1, 1); px(o, hair, x + 1, hy - 2, 1, 1); }
-    if (res) {
-      // Korb auf dem Rücken
-      px(o, '#8a5a32', x - 6, by, 4, 4); px(o, '#c08548', x - 6, by + 1, 4, 1); px(o, '#6e4422', x - 6, by + 3, 4, 1);
-      px(o, FILL[res] || '#ffd84a', x - 6, by - 2, 4, 2); px(o, 'rgba(255,255,255,0.4)', x - 6, by - 2, 2, 1);
-      px(o, '#5a3a1a', x - 3, by, 1, 3);
-    }
-    if (mode === 'work') {
-      // Werkzeug schwingt auf und ab
-      if (step) { px(o, sk, x + 3, by, 1, 1); px(o, '#8a5a32', x + 3, by - 4, 1, 5); px(o, '#c8ccd6', x + 2, by - 5, 4, 2); px(o, '#ffffff', x + 3, by - 5, 1, 1); }
-      else { px(o, sk, x + 3, by + 2, 1, 1); px(o, '#8a5a32', x + 3, by + 2, 4, 1); px(o, '#c8ccd6', x + 6, by + 1, 2, 4); }
-    }
-  });
-  return flip(base, left);
-}
-
 // Stapel vor einem Feld: 1 bis 3 Körbe mit der Ware darin
 export function pile(res, n) {
   const k = `pile${res}${n}`;
