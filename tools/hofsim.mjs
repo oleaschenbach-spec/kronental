@@ -32,6 +32,7 @@ function check() {
   if (h.folk.length > H.homes(h)) fail('mehr Einwohner als Wohnplätze');
   if (!(h.deeds >= 0)) fail('Taten negativ');
   if (!(h.clock >= 0 && h.clock <= DAY_MIN)) fail(`Uhr ${h.clock}`);
+  for (const r of h.floss) if (!(r.n > 0) || !Number.isInteger(r.n) || !r.way?.length || !(r.t >= 0)) fail(`Floß ${JSON.stringify(r)}`);
   for (const f of h.folk) {
     if (f.job && f.job !== 'carry' && !h.grid[f.at]) fail(`${H.nameOf(f)} arbeitet im Nichts`);
     if (!(f.p >= 0 && f.p <= 1)) fail(`Korb ${f.p}`);
@@ -39,6 +40,7 @@ function check() {
   }
   for (const [x, y, c] of all()) {
     const k = H.key(x, y);
+    if (c.type === 'water') { if (c.up !== H.SOURCE && !H.isWater(h.grid[c.up])) fail(`Fluss ohne Zufluss: ${k}`); continue; }
     if (x < 0 || y < 0 || x >= H.GRID || y >= H.GRID) fail(`Feld außerhalb: ${x},${y}`);
     if (H.workersAt(h, k).length > MAX_WORKERS) fail(`zu viele Arbeiter auf ${k}`);
     if (c.type === 'building' && !(c.lvl >= 1 && c.lvl <= LEVEL_MAX)) fail(`Stufe ${c.lvl}`);
@@ -155,6 +157,81 @@ function rules() {
   same(H.freePeople(g), 0, 'alle haben Arbeit');
   werkRules();
   folkRules();
+  wegRules();
+  flussRules();
+}
+// Laufwege im Bild: Niemand läuft durch ein Haus, und wo eine Straße liegt, läuft man auf der Straße
+function wegRules() {
+  const g = neu(); g.grid = { '5,6': { type: 'settlement' }, '9,6': { type: 'settlement' } };
+  for (const x of [6, 7, 8]) g.grid[`${x},6`] = { type: 'road' };
+  g.grid['7,5'] = { type: 'land', res: 'holz', out: {} }; g.grid['7,3'] = { type: 'road' }; g.rev++;
+  const p = H.pathOf(g, '5,6', '9,6');
+  if (p.some(([, y]) => y !== 6)) fail('Neben der Straße gelaufen');
+  same(p[p.length - 1][2], 2, 'halbe Zeit auf der Straße');
+  same(JSON.stringify(H.pathOf(g, '9,6', '5,6').map(q => q[0])), JSON.stringify(p.map(q => q[0]).reverse()), 'Rückweg');
+  // Eine Straße mit Ecke: lieber außen herum auf der Straße als quer über die Wiese
+  g.grid = { '2,2': { type: 'settlement' }, '3,2': { type: 'road' }, '4,2': { type: 'road' }, '5,2': { type: 'road' }, '5,3': { type: 'road' }, '5,4': { type: 'road' }, '5,5': { type: 'settlement' } }; g.rev++;
+  if (!H.pathOf(g, '2,2', '5,5').some(([x, y]) => x === 5 && y === 2)) fail('Abkürzung über die Wiese statt Straße');
+  // Um ein Haus herum statt hindurch, auch nach dem Zufall gebaut
+  for (let i = 0; i < 60; i++) {
+    g.grid = {}; let n = i * 7919 + 13;
+    for (let j = 0; j < 40; j++) { n = (n * 48271) % 2147483647; const k = H.key(n % H.GRID, (n >> 8) % H.GRID); g.grid[k] = j % 3 ? { type: 'land', res: 'holz', out: {} } : { type: 'road' }; }
+    const ks = Object.keys(g.grid).filter(k => g.grid[k].type === 'land'); g.grid[ks[0]] = { type: 'settlement' }; g.rev++;
+    for (const a of ks.slice(1, 8)) {
+      const q = H.pathOf(g, a, ks[0]);
+      if (q.some(([x, y]) => ![a, ks[0]].includes(H.key(x, y)) && g.grid[H.key(x, y)] && g.grid[H.key(x, y)].type !== 'road')) fail(`mitten durch ein Haus: ${a} nach ${ks[0]}`);
+      for (let j = 1; j < q.length; j++) if (Math.max(Math.abs(q[j][0] - q[j - 1][0]), Math.abs(q[j][1] - q[j - 1][1])) !== 0.5) fail('Lücke im Weg');
+    }
+  }
+  if (!H.trailsOf(g).length) fail('keine Trampelpfade');
+  if (H.pathOf(neu(), H.GATE, '5,6')[0][0] !== -0.5) fail('Neue Einwohner kommen nicht über die Brücke');
+}
+// Flussbau: graben, zuschütten, Brücken, und die Flöße fahren von selbst
+function flussRules() {
+  const D = H.DIG, F = H.SOURCE, frisch = () => Object.assign(neu(), { earned: 1000, taler: 0 });
+  if (!H.dig(Object.assign(neu(), { taler: 99 }), F, ['0,2'])) fail('Fluss vor den ersten 100 Talern');
+  let g = frisch(); g.taler = 200; g.res.holz = 10;
+  // Anfang nur am großen Fluss, nicht unter der Brücke, nicht durch Häuser
+  if (!H.dig(g, F, ['3,3']) || !H.dig(g, F, ['0,6']) || !H.dig(g, F, ['0,5', '1,5', '2,5', '3,5', '4,5'])) fail('Fluss an der falschen Stelle');
+  same(H.dig(g, F, ['0,7', '1,7', '2,7', '3,7', '4,7', '5,7']), null, 'Graben'); same(g.taler, 200 - 6 * D, 'Preis fürs Graben');
+  if (H.waterMap(g).wet.length || H.atWater(g, '5,6')) fail('Wasser schon vor dem Morgen');
+  H.endDay(g); same(H.atWater(g, '5,6'), true, 'Steg an der Siedlung'); same(H.canPlace(g, SHOP[0], 5, 7), false, 'Bauen im Fluss');
+  // Mit der Strömung geht es, dagegen nicht
+  g.grid['3,6'] = { type: 'land', res: 'holz', out: {} }; g.rev++;
+  same(H.floatWay(g, '3,6', '5,6')?.join(' '), '3,7 4,7 5,7', 'mit der Strömung'); same(H.floatWay(g, '5,6', '3,6'), null, 'gegen die Strömung');
+  // Einer arbeitet am Wasser und trägt nichts: Alles kommt mit dem Floß an
+  for (const f of g.folk) H.setJob(g, f, null);
+  H.setJob(g, g.folk[0], 'both', '3,6', 'store'); const w0 = g.res.holz, m0 = g.made.holz;
+  while (g.clock < WORK_TO) { H.tick(g, 5); if (H.whereIs(g.folk[0]).from) fail('trägt selbst, obwohl der Fluss da ist'); }
+  const dry = neu(); dry.grid['3,6'] = { type: 'land', res: 'holz', out: {} }; dry.rev++; for (const f of dry.folk) H.setJob(dry, f, null); H.setJob(dry, dry.folk[0], 'both', '3,6', 'store'); day(dry);
+  if (!(g.made.holz - m0 > dry.made.holz * 1.3)) fail(`Fluss hilft nicht: ${g.made.holz - m0} statt ${dry.made.holz}`);
+  while (g.clock < 900) H.tick(g, 5);
+  H.endDay(g); same(g.res.holz + (g.grid['3,6'].out.holz || 0), w0 + g.made.holz - m0, 'nichts geht verloren'); if (!g.geflossen) fail('nichts geflossen');
+  // Zuschütten nur vom Ende her, die Hälfte kommt zurück
+  if (!H.fillIn(g, '3,7')) fail('in der Mitte zugeschüttet'); const t0 = g.taler; same(H.fillIn(g, '5,7'), null, 'Zuschütten'); same(g.taler, t0 + D / 2, 'halber Preis zurück');
+  // Rohstoff fährt direkt in die Werkstatt weiter unten, das Fertige weiter zum Ort. Eine Siedlung oben schickt Zutaten hinunter.
+  g = frisch(); g.special = true; g.taler = 500; g.grid = { '1,6': { type: 'settlement' }, '3,8': { type: 'land', res: 'holz', out: {} }, '4,6': { type: 'building', id: 'saegewerk', lvl: 1, in: {}, out: {}, make: 0 }, '6,8': { type: 'building', id: 'lager', lvl: 1 } }; g.rev++;
+  for (const f of g.folk) H.setJob(g, f, null);
+  same(H.dig(g, F, ['0,7', '1,7', '2,7', '3,7', '4,7', '5,7', '6,7']), null, 'Graben'); g.res.holz = H.cap(g); H.endDay(g);
+  H.setJob(g, g.folk[0], 'both', '3,8', 'store'); H.setJob(g, g.folk[1], 'both', '4,6', 'store');
+  let up = false, over = false;
+  while (g.clock < WORK_TO) { H.tick(g, 5); if (g.clock === 300) g.res.holz = 0; for (const r of g.floss) { if (r.a === '1,6' && r.b === '4,6') up = true; if (r.a === '3,8' && r.b === '4,6') over = true; } if (g.clock < 300 && H.whereIs(g.folk[1]).from) fail('Säger läuft'); }
+  if (!up || !over || !g.made.bretter || !g.res.bretter) fail(`Kette am Fluss: ${up} ${over} ${g.made.bretter} ${g.res.bretter}`);
+  // Über eine Straße kommt von selbst eine Brücke, am Ende muss es weitergehen
+  g = frisch(); g.taler = 200; g.res.holz = 10; g.grid['2,7'] = { type: 'road' }; g.grid['2,8'] = { type: 'road' }; g.rev++;
+  if (!H.dig(g, F, ['0,7', '1,7', '2,7'])) fail('Fluss endet unter der Brücke');
+  same(H.dig(g, F, ['0,7', '1,7', '2,7', '3,7']), null, 'Graben unter der Straße'); same(g.grid['2,7'].bridge, 'v', 'Brücke'); same(g.res.holz, 5, 'Holz für die Brücke');
+  if (!H.dig(g, '1,7', ['1,8', '2,8'])) fail('Fluss läuft an der Straße entlang'); H.endDay(g);
+  same(H.isRoad(g.grid['2,7']), true, 'Brücke ist Straße'); H.fillIn(g, '3,7'); H.fillIn(g, '2,7'); same(g.grid['2,7'].type, 'road', 'Straße wieder da');
+  // Eine Brücke nachträglich: nur, wo der Fluss gerade fließt
+  g.res.holz = 0; same(H.buildBridge(g, '1,7'), 'Dafür reicht es noch nicht.', 'Brücke ohne Holz'); g.res.holz = 5; same(H.buildBridge(g, '1,7'), null, 'Brücke bauen'); if (!H.buildBridge(g, '1,7')) fail('zwei Brücken übereinander');
+  // Wege im Bild: über die Brücke, nicht durchs Wasser
+  g = frisch(); g.taler = 900; g.res.holz = 50; H.dig(g, F, Array.from({ length: H.GRID }, (_, x) => `${x},8`)); g.grid['5,10'] = { type: 'land', res: 'holz', out: {} }; g.grid['3,8'].bridge = 'v'; H.endDay(g);
+  if (!H.pathOf(g, '5,10', '5,6').some(([x, y]) => x === 3 && y === 8)) fail('läuft durchs Wasser statt über die Brücke');
+  delete g.grid['3,8'].bridge; g.rev++; if (H.pathOf(g, '5,10', '5,6').length < 3 || !(H.distance(g, '5,10', 'store') >= 4)) fail('ohne Brücke geht es nur langsam durchs Wasser');
+  // Fassung 8 -> 9
+  const v8 = JSON.parse(JSON.stringify(neu())); v8.v = 8; v8.day = 40; delete v8.floss; delete v8.geflossen; v8.goal = GOALS.filter(o => (o.since || 0) < 9).findIndex(o => o.id === 'tool');
+  const n9 = H.loadable(v8); same(n9.news, 9, 'Neuigkeiten'); same(n9.floss.length, 0, 'Flöße'); same(H.currentGoal(n9).id, 'river', 'neues Ziel'); if (!n9.doneGoals.includes('skill') || n9.doneGoals.includes('tool')) fail('Ziele nach der Umwandlung');
 }
 // Leute: Berufe, Stufen, Fähigkeiten, Eigenschaften, Meister und Lehrlinge, Verteilen nach Können
 function folkRules() {
@@ -227,7 +304,10 @@ function folkRules() {
   Object.assign(v7.folk[0], { job: 'work', at: '4,6', to: null, s: 'work', here: '4,6', talent: 'werk', xp: { werk: 15500, holz: 700 } }); Object.assign(v7.folk[1], { talent: 'holz', xp: {} }); Object.assign(v7.folk[2], { talent: 'erz', xp: { lehm: 6500 } });
   const n8 = H.loadable(v7), [x, y, z] = n8.folk;
   same(x.talent, 'schmied', 'Talent Handwerker'); same(H.levelIn(x, 'schmied'), 9, 'drei Sterne'); same(H.levelIn(x, 'holz'), 1, 'ein bisschen Holz'); same(H.levelIn(y, 'holz'), 3, 'ein Stern'); same(H.levelIn(z, 'lehm'), 6, 'zwei Sterne'); same(H.levelIn(z, 'erz'), 3, 'Talent ohne Übung');
-  if (n8.folk.some(o => !TRAITS[o.trait])) fail('keine Eigenschaft'); same(n8.news, 8, 'Neuigkeiten'); same(H.currentGoal(n8).id, 'skill', 'neues Ziel'); H.pickAll(n8);
+  if (n8.folk.some(o => !TRAITS[o.trait])) fail('keine Eigenschaft'); same(n8.news, 8, 'Neuigkeiten'); H.pickAll(n8);
+  // Die Ziele aus Fassung 9 (Fluss) kommen zuerst, dann die aus Fassung 8, dann geht es weiter, wo man war
+  same(H.currentGoal(n8).id, 'river', 'neues Ziel'); n8.earned = 1000; n8.taler = 50; same(H.dig(n8, H.SOURCE, ['0,2']), null, 'Graben im alten Spielstand'); H.endDay(n8); same(H.checkGoal(n8)?.id, 'river', 'Ziel Fluss'); n8.geflossen = 50; same(H.checkGoal(n8)?.id, 'raft', 'Ziel Floß');
+  same(H.currentGoal(n8).id, 'skill', 'neues Ziel');
   const reward = H.checkGoal(n8); same(reward?.id, 'skill', 'Ziel geschafft'); same(GOALS.findIndex(o => o.id === H.currentGoal(n8).id) >= 20, true, 'danach geht es da weiter, wo man war');
   same(H.loadable(JSON.parse(JSON.stringify(n8))).folk[0].xp.schmied, x.xp.schmied, 'noch einmal laden'); day(n8); H.endDay(n8);
 }
@@ -399,7 +479,7 @@ const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 42
 const pick = a => a[Math.floor(rnd() * a.length)];
 // Alles im Tal, in Rohstoffe und Waren gezählt
 const total = g => {
-  let n = h.res[g] + h.cart[g];
+  let n = h.res[g] + h.cart[g] + h.floss.reduce((s, r) => s + (r.g === g ? r.n : 0), 0);
   for (const c of Object.values(h.grid)) n += (c.in?.[g] || 0) + (c.out?.[g] || 0);
   for (const f of h.folk) n += (f.load[g] || 0) + (f.batch ? H.usedBy(h.grid[f.at], f)[g] || 0 : 0);
   return n;
@@ -458,6 +538,17 @@ function mess() {
     if (h.event) for (const j of [0, 1, 2]) H.answerEvent(h, j);
     H.checkRank(h); check();
     if (H.canSleep(h)) { const r = H.endDay(h); if (r.event) seen.add(r.event.type); check(); }
+    // Am Fluss: graben, zuschütten, Brücken (dabei geht keine Ladung verloren)
+    if (i % 3 === 0) {
+      h.taler += 200; const before = {}; for (const g of ALL) before[g] = total(g) - (g === 'holz' ? h.res.holz : 0);
+      const s = pick(H.digSpots(h)), what = rnd();
+      if (what < 0.6 && s) { const l = [s.k]; for (let j = 0; j < 6; j++) { const [x, y] = H.unkey(l[l.length - 1]), [a, b] = pick([[1, 0], [1, 0], [0, 1], [0, -1]]); l.push(H.key(x + a, y + b)); } const p = H.planDig(h, s.from, l); while (p.list.length && !H.digEndsWell(p)) { p.list.pop(); p.cells = H.planDig(h, s.from, p.list).cells; } const e = p.list.length && H.canPay(h, H.digCost(p)) && H.dig(h, s.from, p.list); if (e) fail(`Graben: ${e}`); }
+      else if (what < 0.8) { const k = pick(H.fillSpots(h)); if (k) H.fillIn(h, k); }
+      else { const k = pick(H.bridgeSpots(h)); if (k && H.canPay(h, H.BRIDGE)) { const e = H.buildBridge(h, k); if (e) fail(`Brücke: ${e}`); } }
+      for (const g of ALL) if (g !== 'holz' && total(g) < before[g] && h.res[g] < H.cap(h)) fail(`Flussbau: ${g} verschwunden`);
+      for (const [k, c] of Object.entries(h.grid)) if (H.isWater(c) && c.up !== H.SOURCE && !H.isWater(h.grid[c.up])) fail(`Fluss ohne Zufluss: ${k}`);
+      H.trailsOf(h); check();
+    }
     // Ab und zu etwas abreißen
     if (i % 10 === 9) { const k = pick(Object.keys(h.grid)); if (H.removeGain(h, ...H.unkey(k)) !== null) { const e = H.remove(h, ...H.unkey(k)); if (e && !e.startsWith('Im Wirtshaus')) fail(e); check(); } }
     if (!H.loadable(JSON.parse(JSON.stringify(h)))) fail('Spielstand nicht ladbar');
@@ -485,18 +576,28 @@ const PLAN = [
   ['road', 8, 7], ['road', 8, 8], ['settlement', 8, 9], ['road', 7, 9], ['road', 6, 9], ['settlement', 5, 9], ['road', 4, 3], ['road', 3, 3], ['settlement', 2, 3],
   ['road', 4, 9], ['road', 3, 9], ['settlement', 2, 9], ['road', 2, 8], ['road', 2, 7], ['settlement', 2, 6],
 ];
-const nextPlan = () => PLAN.find(([, x, y]) => !h.grid[H.key(x, y)]);
+// Der Fluss des Computers: gerade durchs Tal, an den Siedlungen vorbei (FLUSS=0 spielt ohne Fluss, zum Vergleichen)
+const CANAL = process.env.FLUSS === '0' ? [] : ['0,7', '1,7', '2,7', '3,7', '4,7', '5,7'];
+const canalAt = (x, y) => CANAL.includes(H.key(x, y));
+function digCanal() {
+  if (!CANAL.length || !(h.bought.road >= 1)) return false;
+  if (!h.grid[CANAL[0]]) { if (h.taler < CANAL.length * H.DIG) return false; const e = H.dig(h, H.SOURCE, CANAL); if (e) fail(`Fluss: ${e}`); return true; }
+  // Führt der Bauplan die Straße hier hinüber, kommt eine Brücke hin
+  if (h.grid['2,8']?.type === 'road' && !h.grid['2,7'].bridge && H.canPay(h, H.BRIDGE)) { const e = H.buildBridge(h, '2,7'); if (e) fail(`Brücke: ${e}`); return true; }
+  return false;
+}
+const nextPlan = () => PLAN.find(([t, x, y]) => !h.grid[H.key(x, y)] && !(t === 'road' && canalAt(x, y)));
 // Gemerkt, solange sich auf der Karte nichts ändert (h.rev), das spart die meiste Rechenzeit
 let spotRev = null, spotMem = {};
 function bestSpot(item) {
   if (spotRev !== h.rev) { spotRev = h.rev; spotMem = {}; }
   return item.id in spotMem ? spotMem[item.id] : (spotMem[item.id] = findSpot(item));
 }
-const freeSpots = () => { bestSpot(SHOP[0]); return (spotMem.free ??= H.targets(h, SHOP[0]).filter(([x, y]) => !PLAN.some(p => p[1] === x && p[2] === y)).length); };
+const freeSpots = () => { bestSpot(SHOP[0]); return (spotMem.free ??= H.targets(h, SHOP[0]).filter(([x, y]) => !PLAN.some(p => p[1] === x && p[2] === y) && !canalAt(x, y)).length); };
 // Bester Platz: Gebäude neben möglichst viele passende Landschaften, Landschaften neben passende Gebäude
 function findSpot(item) {
   if (item.kind === 'road' || item.kind === 'settlement') { const p = nextPlan(); return p && p[0] === item.kind ? [p[1], p[2]] : null; }
-  const open = H.targets(h, item).filter(([x, y]) => !PLAN.some(p => p[1] === x && p[2] === y));
+  const open = H.targets(h, item).filter(([x, y]) => !PLAN.some(p => p[1] === x && p[2] === y) && !canalAt(x, y));
   if (!open.length) return null;
   const score = ([x, y]) => {
     let s = 0;
@@ -700,6 +801,7 @@ function shop() {
     if (h.wissen >= c.wissen) { H.research(h, it.id, 'wissen'); return true; }
     if (h.taler >= c.taler * 2 || (h.taler >= c.taler && it.need <= h.earned / 4)) { H.research(h, it.id, 'taler'); return true; }
   }
+  if (digCanal()) return true;
   const want = wish()[0];
   const cost = want ? H.price(h, want) : {};
   // Ist das aktuelle Ziel „Stufe 3“, baut der Computer zuerst ein Gebäude aus (wie ein Spieler, der dem Ziel folgt)
@@ -819,6 +921,7 @@ console.log('Ereignisse: ' + Object.entries(events).map(([k, n]) => `${k} ${n}`)
 console.log('Güte: ' + GOODS.filter(g => H.gueteOf(h, g)).map(g => `${g} ${H.gueteOf(h, g)}`).join(', '));
 console.log('Anbauten: ' + shops().filter(([, , c]) => c.add).map(([, , c]) => `${c.id} ${c.add}`).join(', '));
 console.log('Hergestellt: ' + ALL.map(g => `${g} ${h.made[g]}`).join(', '));
+console.log(`Mit dem Floß gefahren: ${h.geflossen}, getragen: ${h.carried}`);
 console.log(report.join('\n'));
 // Grobe Tempo-Prüfung: die ersten acht Ziele im ersten Frühling und Sommer, bis „Stufe 3“ alles im ersten Jahr, der Rest bis zum Ende des dritten
 const first = GOALS.findIndex(g => g.id === 'level');

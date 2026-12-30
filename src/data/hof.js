@@ -139,6 +139,16 @@ export const CARRY = 4;         // „Nur Tragen“: so viele Körbe auf einmal
 export const STACK = 6;         // so viele Körbe passen vor ein Feld oder eine Werkstatt
 export const BIN = 8;           // Zutaten für so viele Körbe passen in eine Werkstatt
 
+// ---------- Flussbau und Flöße (Regeln in src/logic/hoffluss.js) ----------
+export const DIG = 10;                       // Taler für ein Feld Fluss
+export const BRIDGE = { taler: 15, holz: 5 }; // eine Brücke über den Fluss
+export const WADE = 4;          // durch den Fluss waten (ohne Brücke) dauert so lange wie so viele Felder
+export const RAFT = 8;          // so viele Körbe passen auf ein Floß
+export const RAFT_MIN = 9;      // so viele Minuten treibt es für ein Feld
+export const RAFT_KEEP = 0.25;  // liegt weniger als dieser Teil im Vorrat, fährt jedes zweite Floß dorthin statt in eine Werkstatt
+export const RAFT_REST = 0.2;    // dieser Teil bleibt im Vorrat liegen, wenn Flöße Zutaten zu den Werkstätten bringen
+export const RAFT_GAP = 28;     // so viele Minuten nach einem Floß legt am selben Steg frühestens das nächste ab
+
 // ---------- Tempo: Essen und Werkzeug (in Prozent, werden zusammengezählt) ----------
 export const FOODS = ['bankett', 'mahl', 'fest', 'brot', 'getreide'];
 // Was ein Einwohner dafür isst (bei Getreide kommt es auf die Jahreszeit an, siehe SEASON_EAT)
@@ -227,6 +237,8 @@ export const SHOP = [
   land('gold', 120, 700),
   { id: 'road', tab: 'orte', kind: 'road', name: 'Straße', cost: { taler: 15, holz: 5, lehm: 5 }, add: 0.25, need: 100,
     text: 'Verbindet dein Fürstentum. Neue Siedlungen brauchen eine Straße.' },
+  { id: 'fluss', tab: 'orte', kind: 'fluss', name: 'Fluss graben', cost: { taler: DIG }, add: 0, need: 100,
+    text: 'Zieh mit dem Finger einen Fluss durch dein Tal. Häuser am Wasser schicken ihre Waren von selbst mit dem Floß los, ganz ohne Träger.' },
   { id: 'settlement', tab: 'orte', kind: 'settlement', name: 'Siedlung', cost: { taler: 60, holz: 15, lehm: 15, wolle: 5, getreide: 10 }, add: 1, need: 100,
     text: '5 Wohnplätze und viel Platz für Landschaften und Gebäude. Jede Nacht zieht 1 Einwohner ein, wenn genug Essen da ist. Muss an einer Straße liegen.' },
   boost('saegewerk', 'holz', 30, { holz: 10 }, 30),
@@ -281,7 +293,7 @@ export const shopItem = id => SHOP.find(s => s.id === id);
 // ---------- Fähigkeitenbaum (Wunsch des Nutzers) ----------
 // Alles im Laden mit need > 0 (außer Geschenken des Königs) muss erst im Baum freigeschaltet werden.
 // Das geht mit Talern oder mit Wissen (aus der Schreibstube). Jeder Ast ist eine Kette: erst das Vorige, dann das Nächste.
-export const TECH_FREE = new Set(['land_holz', 'land_getreide', 'road', 'settlement']);
+export const TECH_FREE = new Set(['land_holz', 'land_getreide', 'road', 'fluss', 'settlement']);
 export const TECH_BRANCHES = [['land', 'Land', 'korb'], ['bau', 'Bauen', 'stufe'], ['werk', 'Handwerk', 'arbeiter']];
 export const isTech = it => !TECH_FREE.has(it.id) && !it.rank && it.id !== 'kathedrale';
 export const techCost = it => ({ taler: Math.max(10, Math.round(it.cost.taler * 0.6 / 5) * 5), wissen: Math.max(2, Math.ceil(it.cost.taler / 20)) });
@@ -481,10 +493,12 @@ export const GOALS = [
   { id: 'store', text: 'Baue ein Befestigtes Lager für mehr Platz.', test: h => (h.bought.lager || 0) >= 1, reward: 15 },
   { id: 'planks', text: 'Setze jemanden ins Sägewerk (antippen, dann „+“) und mache die ersten Bretter.', test: h => h.made.bretter >= 1, reward: 20 },
   { id: 'road', text: 'Baue eine Straße an deine Siedlung.', test: h => (h.bought.road || 0) >= 1, reward: 15 },
+  { id: 'river', since: 9, text: 'Grabe einen Fluss ins Tal (Laden, dann „Orte“). Am nächsten Morgen kommt das Wasser.', test: h => Object.values(h.grid).some(c => c.type === 'water' && !c.neu), reward: 40 },
   { id: 'town', text: 'Gründe eine zweite Siedlung an der Straße.', test: h => (h.bought.settlement || 0) >= 1, reward: 30 },
   { id: 'people', text: 'Dein Tal wächst: Erreiche 10 Einwohner.', test: h => h.folk.length >= 10, reward: 30 },
   { id: 'bread', text: 'Besseres Essen: Baue Getreidemühle und Bäckerei und backe das erste Brot.', test: h => h.made.brot >= 1, reward: 40 },
   { id: 'carry', text: 'Gib jemandem die Aufgabe „Nur Tragen“ (Knopf Leute) und lass 20 Stück tragen.', test: h => h.carried >= 20, reward: 30 },
+  { id: 'raft', since: 9, text: 'Lass 50 Stück mit dem Floß fahren. Dafür müssen zwei Orte am selben Fluss liegen.', test: h => (h.geflossen || 0) >= 50, reward: 40 },
   { id: 'level', text: 'Baue ein Gebäude auf Stufe 3 aus (Gebäude antippen).', test: h => Object.values(h.grid).some(c => c.type === 'building' && c.lvl >= 3), reward: 40 },
   { id: 'skill', since: 8, text: 'Wer Stufe 5 in seinem Beruf erreicht, lernt eine Fähigkeit. Suche die erste aus (Knopf Leute, dann „Können“).', test: h => h.folk.some(f => Object.values(f.skill || {}).some(s => s.some(i => i !== null))), reward: 50 },
   { id: 'tool', text: 'Stelle das erste Werkzeug her (Tischlerei oder Schmiede).', test: h => h.made.holzw + h.made.eisenw >= 1, reward: 50 },
