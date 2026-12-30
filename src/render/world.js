@@ -13,9 +13,13 @@ import { GRID, key, TAL_MIN, TAL_MAX, BLOCK, CLASSIC_X0 } from '../logic/game.js
 import { CMAPS, CLASSIC_CLEAR } from './classicmaps.js';
 import * as XA from '../pixel/extra.js';
 import * as WK from '../pixel/werk.js';
+import * as FG from '../pixel/figuren.js';
 import { levelSprite, LEVEL_OWN, GREAT } from '../pixel/stufen.js';
 import { altArt } from '../pixel/waren.js';
 import { calm } from '../ui/feel.js';
+import { GRID as HOF_N } from '../logic/hof.js';
+import { floss, bruecke, welle } from '../pixel/fluss.js';
+import { RIVER, course, waterSigs, paintWater, waterItems, drawFlow, raftAt, drawPlan } from './flusslauf.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -55,6 +59,7 @@ const RING = (() => {
 
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
 const PATHY = new Set(['road', 'settlement', 'city', 'castle']);
+const TOWNY = new Set(['settlement', 'city']);
 
 export function kindOf(c) {
   if (c.type === 'land') return LAND_KIND[c.res];
@@ -63,13 +68,16 @@ export function kindOf(c) {
 }
 
 // ---------- Gelände ----------
-const ry = OY + 6 * C + 12;                                            // Höhe des Pfads zur Brücke
-const rx = y => OX - 46 + 8 * Math.sin(y / 41) + 3 * Math.sin(y / 13); // Fluss-Mitte
-const shoreX = y => OX + N * C + 18 + 5 * Math.sin(y / 21) + 3 * Math.sin(y / 8 + 1);
-const inClearing = (x, y, m = 0) => x >= OX - m && x < OX + N * C + m && y >= OY - m && y < OY + N * C + m;
-const isMountain = (x, y) => (y < 150 && x < rx(y) - 8) || (y < 38 && x < OX + 44);
-// Alles in der Lichtung hat seinen Fußpunkt zwischen diesen Höhen (Kartenkoordinaten)
-const CLEAR_MIN_Y = OY + 8, CLEAR_MAX_Y = OY + N * C + 4;
+// Maße der freien Fläche: P = Abstand der Felder, N = Felder je Seite, pad = Rand im Feld um das 24er-Bild, W × H = Kern der Karte,
+// ry = Höhe des Pfads zur Brücke, rx = Mitte des Flusses links, shoreX = Küste rechts, rr = halbe Breite des Flusses, way = Radius der Wege
+const NORMAL = { P: C, N, pad: 0, W: MAP_W, H: MAP_H, ry: OY + 6 * C + 12, rr: 7.5, way: 4.5,
+  rx: y => OX - 46 + 8 * Math.sin(y / 41) + 3 * Math.sin(y / 13),
+  shoreX: y => OX + N * C + 18 + 5 * Math.sin(y / 21) + 3 * Math.sin(y / 8 + 1) };
+// Fürstenhof: Zwischen den Häusern ist Platz für Wege, Gärten und Flüsse. Die Karte ist größer als der Bildschirm.
+const HOF_P = 40;
+const HOF = { P: HOF_P, N: HOF_N, pad: (HOF_P - C) / 2, W: OX * 2 + HOF_N * HOF_P, H: OY * 2 + HOF_N * HOF_P, ry: OY + 6 * HOF_P + 22, rr: RIVER, way: 5,
+  rx: y => OX - 50 + 7 * Math.sin(y / 53) + 3 * Math.sin(y / 19),
+  shoreX: y => OX + HOF_N * HOF_P + 22 + 5 * Math.sin(y / 27) + 3 * Math.sin(y / 9 + 1) };
 
 function segDist(x, y, x1, y1, x2, y2) {
   const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
@@ -160,7 +168,7 @@ const shadeFor = (k, img, foot, x, y) => {
 };
 const treeItem = (x, y, kind, v) => {
   const type = mixTree(x, y, kind), X = Math.round(x) - 32, Y = Math.round(y) - 58, img = treeSprite(type, v);
-  return { x, y, draw: g => g.drawImage(img, X, Y), shade: shadeFor(`t${type}${v}`, img, 58, X, Y) };
+  return { x, y, occ: { img, X, Y, fy: y }, draw: g => g.drawImage(img, X, Y), shade: shadeFor(`t${type}${v}`, img, 58, X, Y) };
 };
 
 const SHIRTS = [['#d8463a', '#6a3e1e'], ['#3e64d0', '#e0b050'], ['#4f9a3a', '#2a1a10'], ['#8a50c8', '#6a3e1e'], ['#e0a020', '#2a1a10']];
@@ -190,7 +198,20 @@ export class World {
     this.season = -1;    // Jahreszeit (Experimentell, Baustein „Jahreszeiten“)
     this.big = false;    // wachsendes Tal: die Welt ist größer als der Bildschirm
     this.tal = null;     // wachsendes Tal: { blocks, cleared } des angezeigten Spielers
+    this.G = NORMAL;     // Maße der Karte
+    this.plan = null;    // Fürstenhof: geplanter Fluss (siehe drawPlan in flusslauf.js)
+    this.occ = new Map(); // Fürstenhof: ausgeschnittene Bilder, hinter denen Leute verschwinden
   }
+  // Feld -> linke obere Ecke des Bilds (24 × 24) auf der Karte, ohne ex und ey
+  gx(x) { return OX + x * this.G.P + this.G.pad; }
+  gy(y) { return OY + y * this.G.P + this.G.pad; }
+  // Ganzes Feld auf dem Bildschirm (für Leuchten und Rahmen)
+  box(x, y) { const n = this.G.P, g = n > C ? 1 : 0; return { x: this.ex + OX + x * n + g, y: this.ey + OY + y * n + g, n: n - g * 2 }; }
+  // Ist die Welt größer als der Bildschirm (dann kann man sie verschieben)?
+  get wide() { return this.big || this.G === HOF; }
+  get hof() { return this.G === HOF; }
+  // Fürstenhof an/aus: danach resize() aufrufen
+  setHof(on) { const G = on ? HOF : NORMAL; if (G !== this.G) this.stale = true; this.G = G; this.plan = null; this.trails = []; this.docks = {}; this.occ.clear(); }
 
   // Jahreszeit setzen; ändert sich etwas, wird alles neu gezeichnet
   // (later: Es folgt gleich ein resize, dann hier nicht schon einmal malen)
@@ -220,7 +241,7 @@ export class World {
   }
   // Liegt das Feld im bebaubaren Bereich (Lichtung oder gerodet)?
   inArea(x, y) {
-    if (x >= (this.T ? CLASSIC_X0 : 0) && y >= 0 && x < N && y < N) return true;
+    if (x >= (this.T ? CLASSIC_X0 : 0) && y >= 0 && x < this.G.N && y < this.G.N) return true;
     return !!this.tal && this.tal.cleared.has(`${Math.floor(x / BLOCK)},${Math.floor(y / BLOCK)}`);
   }
 
@@ -243,11 +264,12 @@ export class World {
   resize(w, h) {
     this.vw = w; this.vh = h;
     if (this.big) { w = Math.max(w, BIG_W); h = Math.max(h, BIG_H); }
+    else if (this.hof) { w = Math.max(w, HOF.W); h = Math.max(h, HOF.H); }
     this.W = w; this.H = h;
     this.canvas.width = w; this.canvas.height = h;
     this.ctx.imageSmoothingEnabled = false;
-    this.ex = Math.floor((w - MAP_W) / 2) + (this.sx || 0);
-    this.ey = Math.floor((h - MAP_H) / 2) + (this.sy || 0);
+    this.ex = Math.floor((w - this.G.W) / 2) + (this.sx || 0);
+    this.ey = Math.floor((h - this.G.H) / 2) + (this.sy || 0);
     const [sc, sctx] = cv(w, h);
     this.scene = sc; this.sctx = sctx;
     this.groundSet = null;
@@ -259,9 +281,11 @@ export class World {
     this.rebuild();
   }
 
-  setGrid(grid, { targets = [], hide = null } = {}) {
+  // Nur im Fürstenhof: docks = { Ort: Richtung zum Steg }, trails = Trampelpfade [[x1, y1, x2, y2]] in Feldern
+  setGrid(grid, { targets = [], hide = null, docks = {}, trails = [] } = {}) {
     if (this.big && !this.tal) this.tal = { blocks: [], cleared: new Set(), key: '' };
     this.grid = grid;
+    this.docks = docks; this.trails = trails;
     // Neue Bauplätze: Sie tauchen als kleine Welle auf (siehe frame)
     const tk = targets.map(([x, y]) => key(x, y)).join(';');
     if (tk !== this.targetKey) {
@@ -281,12 +305,14 @@ export class World {
 
   // ---------- Umrechnung ----------
   cellAt(lx, ly) {
-    const cx = Math.floor((lx - this.ex - OX) / C), cy = Math.floor((ly - this.ey - OY) / C);
-    const [lo, hi] = this.big ? [TAL_MIN, TAL_MAX] : [0, N];
+    const P = this.G.P, cx = Math.floor((lx - this.ex - OX) / P), cy = Math.floor((ly - this.ey - OY) / P);
+    const [lo, hi] = this.big ? [TAL_MIN, TAL_MAX] : [0, this.G.N];
     const xlo = this.T ? CLASSIC_X0 : lo; // klassisch eine Spalte mehr links
     return cx >= xlo && cy >= lo && cx < hi && cy < hi ? [cx, cy] : null;
   }
-  cellPos(cx, cy) { return { x: this.ex + OX + cx * C, y: this.ey + OY + cy * C }; }
+  // Wie cellAt, aber auch außerhalb des Rasters (der große Fluss liegt links davon)
+  rawCell(lx, ly) { const P = this.G.P; return [Math.floor((lx - this.ex - OX) / P), Math.floor((ly - this.ey - OY) / P)]; }
+  cellPos(cx, cy) { return { x: this.ex + this.gx(cx), y: this.ey + this.gy(cy) }; }
 
   // ---------- Grundgelände (nur einmal je Bildschirmgröße): Gras, Fluss, Meer ----------
   buildBase() {
@@ -301,7 +327,7 @@ export class World {
     const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
     for (let cy = 0; cy < H; cy++) {
       const y = cy - ey;
-      const sx = big ? 1e9 : shoreX(y), rv = big ? -1e9 : rx(y);   // nur einmal pro Zeile berechnen
+      const sx = big ? 1e9 : this.G.shoreX(y), rv = big || this.hof ? -1e9 : this.G.rx(y);   // nur einmal pro Zeile berechnen (im Fürstenhof malt flusslauf.js den Fluss)
       for (let cx = 0; cx < W; cx++) {
         const x = cx - ex;
         const i = (cy * W + cx) * 4, k = cy * W + cx;
@@ -344,12 +370,11 @@ export class World {
   // Beim ersten Mal wird alles gemalt. Danach nur noch die Umgebung der Felder, die sich geändert haben
   // (das spart beim Bauen den größten Teil der Arbeit).
   drawGround() {
-    const now = new Map(Object.entries(this.grid).map(([k, c]) => [k, this.isPath(k, c) ? c.type[0] : '#']));
-    const old = this.groundSet;
+    const now = this.groundSigs(), old = this.groundSet;
     this.groundSet = now;
     const changed = old ? [...new Set([...old.keys(), ...now.keys()])].filter(k => old.get(k) !== now.get(k)) : null;
     if (changed && !changed.length) return;
-    if (!changed || changed.length > 14) {
+    if (!changed || changed.length > (this.hof ? 24 : 14)) {
       const [gc, ctx] = cv(this.W, this.H);
       this.ground = gc; this.gctx = ctx;
       this.kind = new Uint8Array(this.W * this.H);
@@ -358,14 +383,28 @@ export class World {
     }
     // Ein Wegstück reicht bis in die Mitte der Nachbarfelder: ein Feld Rand rundherum
     for (const k of changed) {
-      const p = this.cellPos(...k.split(',').map(Number)), m = C + 10;
-      const x0 = Math.max(0, p.x - m), y0 = Math.max(0, p.y - m), x1 = Math.min(this.W, p.x + C + m), y1 = Math.min(this.H, p.y + C + m);
-      if (x1 > x0 && y1 > y0) this.paintGround(x0, y0, x1, y1);
+      const r = this.reach(k, this.hof ? 27 : C + 10);
+      if (r) this.paintGround(r.x, r.y, r.x + r.w, r.y + r.h);
     }
+  }
+  // Kennung je Feld: Was liegt hier auf dem Boden (Weg, Fluss, Trampelpfad)?
+  groundSigs() {
+    const now = new Map(Object.entries(this.grid).map(([k, c]) => [k, this.isPath(k, c) ? c.type[0] : '#']));
+    if (!this.hof) return now;
+    const more = (k, v) => now.set(k, (now.get(k) || '') + v);
+    for (const [k, v] of Object.entries(waterSigs(this.grid))) more(k, v);
+    for (const p of this.trails) more(key(Math.round((p[0] + p[2]) / 2), Math.round((p[1] + p[3]) / 2)), 't' + p.join());
+    return now;
+  }
+  // Ausschnitt rund um ein Feld (m = Rand). Am Rand des Tals reicht ein Fluss bis zum großen Fluss oder ins Meer.
+  reach(k, m) {
+    const [cx, cy] = k.split(',').map(Number), { P, N } = this.G, x = this.ex + OX + cx * P, y = this.ey + OY + cy * P;
+    const x0 = Math.max(0, x - m - (this.hof && cx <= 0 ? 60 : 0)), y0 = Math.max(0, y - m), x1 = Math.min(this.W, x + P + m + (this.hof && cx >= N - 1 ? 50 : 0)), y1 = Math.min(this.H, y + P + m);
+    return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
   }
 
   // Führt hier ein Weg entlang? (Eine Straße, die gerade erst gebaut wird, noch nicht)
-  isPath(k, c) { return PATHY.has(c.type) && !(c.type === 'road' && k === this.hide); }
+  isPath(k, c) { return (PATHY.has(c.type) || (c.type === 'water' && !!c.bridge)) && !(c.type === 'road' && k === this.hide); }
 
   // Einen Ausschnitt des Bodens malen (von x0, y0 bis vor x1, y1)
   paintGround(x0, y0, x1, y1) {
@@ -380,38 +419,55 @@ export class World {
     const SA = (sp.sand || PAL.sand).map(hexRgb), PSH = hexRgb(sp.grass[2]);
     const put = (i, c) => { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; };
 
+    if (this.hof) paintWater(this, d, x0, y0, x1, y1, sp);
+
     // Wege: Abstand zum nächsten Wegstück, nur rund um die Wege berechnet
     const segs = [];
     for (const [k, c] of Object.entries(grid)) {
       if (!this.isPath(k, c)) continue;
       const [x, y] = k.split(',').map(Number);
-      const cx = OX + x * C + 12, cy = OY + y * C + 14;
-      if (c.type === 'road') segs.push([cx, cy, cx, cy, 4.5]);
+      const cx = this.gx(x) + 12, cy = this.gy(y) + 14, way = this.G.way;
+      if (c.type === 'road') segs.push([cx, cy, cx, cy, way]);
       for (const [a, b] of [[1, 0], [0, 1]]) {
         const nk = key(x + a, y + b), n = grid[nk];
-        if (n && this.isPath(nk, n)) segs.push([cx, cy, OX + (x + a) * C + 12, OY + (y + b) * C + 14, 4.5]);
+        // Über eine Brücke nur längs, und zwischen zwei Häusern ist im Fürstenhof kein Weg, wenn keine Straße dabei ist
+        if (!n || !this.isPath(nk, n) || (this.hof && TOWNY.has(c.type) && TOWNY.has(n.type)) || (c.bridge && c.bridge !== (a ? 'h' : 'v')) || (n.bridge && n.bridge !== (a ? 'h' : 'v'))) continue;
+        segs.push([cx, cy, this.gx(x + a) + 12, this.gy(y + b) + 14, way]);
       }
     }
+    // Trampelpfade: schmal und nur ein bisschen ausgetreten
+    const foot = this.hof ? this.trails.map(([ax, ay, bx, by]) => [this.gx(ax) + 12, this.gy(ay) + 14, this.gx(bx) + 12, this.gy(by) + 14, 1.7]) : [];
     if (this.T) segs.push(...this.T.paths({ X0: -ex - 12, X1: W - ex + 12, Y0: -ey - 12, Y1: H - ey + 12 }));
-    else if (!this.big) segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]);
-    const pv = new Float32Array(w * hgt).fill(99);
-    const touched = [];
-    for (const [ax, ay, bx, by, r] of segs) {
-      const minX = Math.max(x0, Math.floor(Math.min(ax, bx) - r - 3 + ex)), maxX = Math.min(x1 - 1, Math.ceil(Math.max(ax, bx) + r + 3 + ex));
-      const minY = Math.max(y0, Math.floor(Math.min(ay, by) - r - 3 + ey)), maxY = Math.min(y1 - 1, Math.ceil(Math.max(ay, by) + r + 3 + ey));
-      for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
-        if (kind[y * W + x] === 2) continue;
-        const k = (y - y0) * w + x - x0, v = segDist(x - ex, y - ey, ax, ay, bx, by) - r;
-        if (v < pv[k]) { if (pv[k] === 99) touched.push(k); pv[k] = v; }
+    else if (!this.big) { const { ry, rx } = this.G; segs.push([OX - 3, ry, rx(ry), ry, 3.5], [rx(ry), ry, -ex - 12, ry + 6, 3.5]); }
+    const near = list => {
+      const pv = new Float32Array(w * hgt).fill(99), touched = [];
+      for (const [ax, ay, bx, by, r] of list) {
+        const minX = Math.max(x0, Math.floor(Math.min(ax, bx) - r - 3 + ex)), maxX = Math.min(x1 - 1, Math.ceil(Math.max(ax, bx) + r + 3 + ex));
+        const minY = Math.max(y0, Math.floor(Math.min(ay, by) - r - 3 + ey)), maxY = Math.min(y1 - 1, Math.ceil(Math.max(ay, by) + r + 3 + ey));
+        for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+          if (kind[y * W + x] === 2 || kind[y * W + x] === 4) continue;
+          const k = (y - y0) * w + x - x0, v = segDist(x - ex, y - ey, ax, ay, bx, by) - r;
+          if (v < pv[k]) { if (pv[k] === 99) touched.push(k); pv[k] = v; }
+        }
+      }
+      return [pv, touched];
+    };
+    if (foot.length) {
+      const [pv, touched] = near(foot), edge = hexRgb(mixHex(sp.grass[2], (sp.sand || PAL.sand)[2], 0.3)), way = hexRgb(mixHex((sp.sand || PAL.sand)[2], sp.grass[1], 0.28));
+      for (const k of touched) {
+        const X = x0 + (k % w), Y = y0 + Math.floor(k / w), x = X - ex, y = Y - ey, p = pv[k] + (vnoise(x, y, 4) - 0.5) * 2.4;
+        if (p >= 1.3) continue;
+        if (p < 0.3 && hash(x, y) % 9) { kind[Y * W + X] = 1; put(k * 4, way); } else put(k * 4, edge);
       }
     }
+    const [pv, touched] = near(segs);
     for (const k of touched) {
       const X = x0 + (k % w), Y = y0 + Math.floor(k / w), x = X - ex, y = Y - ey;
       // Weich ausgetretener Weg: heller in der Mitte, zum Rand dunkler, der Rand leicht unruhig
       const p = pv[k] + (vnoise(x, y, 5) - 0.5) * 1.5;
       if (p >= 1.7) continue;
       if (p < 0.8) { kind[Y * W + X] = 1; put(k * 4, p >= -0.2 ? SA[2] : p > -2.4 || hash(x, y) % 41 === 0 ? SA[1] : SA[0]); }
-      else put(k * 4, PSH);
+      else if (kind[Y * W + X] !== 1) put(k * 4, PSH);
     }
     const ctx = this.gctx;
     ctx.putImageData(img, x0, y0);
@@ -463,7 +519,7 @@ export class World {
     list.sort((a, b) => a.y - b.y);
 
     // Aufteilen: hinten (immer hinter dem Dorf), Mitte (mit dem Dorf sortiert), vorne (immer davor)
-    const lo = this.T ? CLASSIC_CLEAR.min : CLEAR_MIN_Y, hi = this.T ? CLASSIC_CLEAR.max : CLEAR_MAX_Y;
+    const lo = this.T ? CLASSIC_CLEAR.min : OY + 8, hi = this.T ? CLASSIC_CLEAR.max : OY + this.G.N * this.G.P + 4; // hier liegen alle Fußpunkte in der Lichtung
     const back = list.filter(o => o.y < lo);
     const front = list.filter(o => o.y > hi);
     this.outerMid = list.filter(o => o.y >= lo && o.y <= hi);
@@ -478,6 +534,69 @@ export class World {
     this.frontLayer = layer(front)[0];
     this.findGlints(list);
   }
+
+  // ---------- Fürstenhof: Platz zwischen den Häusern ----------
+  // Steht hier (Kartenkoordinaten) ein Baum einem gegrabenen Fluss im Weg?
+  nearCanal(x, y) {
+    if (x > OX + 14 && x < OX + this.G.N * this.G.P - 14) return false;
+    for (const [k, c] of Object.entries(this.grid)) {
+      if (c.type !== 'water') continue;
+      const [cx, cy] = k.split(',').map(Number), d = y - this.gy(cy) - 14;
+      if (d > -14 && d < 27 && (cx === 0 ? x <= OX + 14 && x > this.G.rx(y) : cx === this.G.N - 1 && x > OX + 14)) return true;
+    }
+    return false;
+  }
+  // Büsche, Bäume und Steine auf der freien Wiese (nicht auf Wegen, am Wasser und an Häusern)
+  hofDeco(add) {
+    const { P, N } = this.G, { W, H, ex, ey, kind, grid } = this, step = 20, len = N * P;
+    const grass = (x, y) => { const X = Math.round(x) + ex, Y = Math.round(y) + ey; return X >= 0 && Y >= 0 && X < W && Y < H && kind[Y * W + X] === 0; };
+    for (let gy = 0; gy < len; gy += step) for (let gx = 0; gx < len; gx += step) {
+      const h = hash(gx * 7 + 3, gy * 13 + 5), edge = gx < P || gy < P || gx >= len - P || gy >= len - P;
+      if (h % 100 >= (edge ? 40 : 21)) continue;
+      const x = OX + gx + 4 + (h >>> 7) % 13, y = OY + gy + 6 + (h >>> 11) % 13, cx = Math.floor((x - OX) / P), cy = Math.floor((y - OY) / P), k = key(cx, cy);
+      if (this.targetSet.has(k)) continue;
+      const c = grid[k], under = grid[key(cx, cy + 1)], built = o => o && o.type !== 'road' && o.type !== 'water';
+      if (built(c) && x > this.gx(cx) - 6 && x < this.gx(cx) + 30 && y > this.gy(cy) - 2) continue;
+      if (built(under) && y > this.gy(cy + 1) - 6) continue;
+      if (c && y > this.gy(cy) + 22) continue;
+      if (![[0, 0], [-8, 0], [8, 0], [0, -6], [0, 4], [-6, -5], [6, -5]].every(([a, b]) => grass(x + a, y + b))) continue;
+      const t = (h >>> 15) % 20, v = (h >>> 20) % 2;
+      // Neben Häusern nur Kleines, damit nichts verdeckt wird
+      if (c || under || grid[key(cx, cy - 1)]) add(x, y, t < 13 ? 'bush' : t < 16 ? 'rock' : 'tree', t < 16 ? v : 0);
+      else if (edge) add(x, y, t < 12 ? 'tree' : 'pine', v);
+      else add(x, y, t < 7 ? 'tree' : t < 10 ? 'pine' : t < 17 ? 'bush' : t < 19 ? 'rock' : 'hay', v);
+    }
+  }
+  // Alles, hinter dem Leute und Flöße verschwinden können. Der Ausschnitt r wurde gerade neu gemalt.
+  setOccluders(list, r) {
+    this.items = list.filter(o => o.occ).map(o => ({ ...o.occ, X: o.occ.X + this.ex, Y: o.occ.Y + this.ey, fy: o.occ.fy + this.ey, w: o.occ.img.width, h: o.occ.img.height, bridge: o.bridge, k: o.k }));
+    for (const [id, c] of this.occ) if (c.X < r.x + r.w && c.X + c.w > r.x && c.Y < r.y + r.h && c.Y + c.h > r.y) this.occ.delete(id);
+    // Wo etwas über dem Wasser steht, sieht man keine Strömung
+    const { W, H } = this, m = this.cover = new Uint8Array(W * H);
+    for (const o of this.items) {
+      const tree = o.w === 64, x0 = Math.max(0, tree ? o.X + 21 : o.X), x1 = Math.min(W, tree ? o.X + 43 : o.X + o.w), y0 = Math.max(0, tree ? o.Y + 34 : o.Y), y1 = Math.min(H, tree ? o.Y + 60 : o.Y + o.h);
+      for (let y = y0; y < y1; y++) m.fill(1, y * W + x0, y * W + Math.max(x0, x1));
+    }
+  }
+  // Was vor (x, y) steht, noch einmal darüber malen: aus der fertigen Szene ausgeschnitten, damit Licht und Farben stimmen.
+  // (x0, y0, x1, y1) = Fläche der Figur, test = steht dieses Ding davor?
+  drawFront(ctx, x0, y0, x1, y1, test) {
+    for (const o of this.items || []) {
+      if (o.X >= x1 || o.X + o.w <= x0 || o.Y >= y1 || o.Y + o.h <= y0 || !test(o)) continue;
+      const id = `${o.X},${o.Y}`;
+      let c = this.occ.get(id);
+      if (!c || c.img !== o.img) {
+        const [cut, g] = cv(o.w, o.h);
+        g.drawImage(o.img, 0, 0);
+        g.globalCompositeOperation = 'source-in';
+        g.drawImage(this.scene, -o.X, -o.Y);
+        this.occ.set(id, c = { cut, img: o.img, X: o.X, Y: o.Y, w: o.w, h: o.h });
+      }
+      ctx.drawImage(c.cut, o.X, o.Y);
+    }
+  }
+  // Fußpunkt auf dem Bildschirm zu Feldkoordinaten (auch Zwischenwerte)
+  foot(x, y) { return [this.ex + this.gx(x) + 12, this.ey + this.gy(y) + 16]; }
 
   // Schatten aller Objekte in einer Schicht, damit sie sich nicht gegenseitig verdunkeln
   // (r = nur dieser Ausschnitt { x, y, w, h })
@@ -526,11 +645,14 @@ export class World {
 
   // Freie Fläche (Experimentell): Berge oben links, Wald, Fluss mit Brücke, Meer rechts
   outerFree(list, add, { X0, X1, Y0, Y1 }) {
+    const { rx, ry, shoreX, rr } = this.G, len = this.G.N * this.G.P;
+    const isMountain = (x, y) => (y < 150 && x < rx(y) - 8) || (y < 38 && x < OX + 44);
+    const inClearing = (x, y, m) => x >= OX - m && x < OX + len + m && y >= OY - m && y < OY + len + m;
     // Berge oben links (nur zwei bis drei klare Reihen am Rand, davor Wald)
     const mtn = (x, y) => isMountain(x, y) && (x < rx(y) - 26 ? y < 96 + 14 * Math.sin(x / 23) : y < 38);
     for (let y = 14 - Math.ceil((14 - Y0) / 17) * 17; y < 112; y += 17) {
       const row = Math.round((y - 14) / 17);
-      for (let x = Math.floor(X0 / 27) * 27 + (row & 1) * 13; x < OX + 40; x += 27) if (mtn(x, y) && Math.abs(x - rx(y)) > 22) add(x, y, 'peak', hash(x, y) % 3);
+      for (let x = Math.floor(X0 / 27) * 27 + (row & 1) * 13; x < OX + 40; x += 27) if (mtn(x, y) && Math.abs(x - rx(y)) > rr + 15) add(x, y, 'peak', hash(x, y) % 3);
     }
     // Wald, Wiese, Deko
     const G = LOOK.gap, sx = Math.floor(X0 / G) * G, sy = Math.floor(Y0 / G) * G;
@@ -538,14 +660,14 @@ export class World {
       const h = hash(gx, gy + 999);
       const x = gx + (h % 7) - 3, y = gy + ((h >>> 3) % 7) - 3;
       if (inClearing(x, y + 8, 4)) continue;
-      if (x > shoreX(y) - 9 || Math.abs(x - rx(y)) < 13) continue;
+      if (x > shoreX(y) - 9 || Math.abs(x - rx(y)) < rr + (this.hof ? 9 : 5.5)) continue;
       if (x < OX + 4 && x > rx(ry) - 30 && Math.abs(y - ry) < 11) continue;
       if (x <= rx(ry) - 30 && Math.abs(y - (ry + 3)) < 11) continue;
       if (mtn(x, y - 6)) continue;
       const r = (h >>> 7) % 100;
       const n = vnoise(x, y, 46);
       let type = null;
-      if (y > OY + N * C + 4) {
+      if (y > OY + len + 4) {
         if (r < 34) type = n < 0.4 ? 'pine' : 'tree'; else if (r < 42) type = 'bush'; else if (r < 45) type = 'hay';
       } else if (x < OX) {
         if (r < 88) type = n < 0.52 ? 'pine' : 'tree';
@@ -557,6 +679,7 @@ export class World {
     }
     // Brücke und ein Wanderer auf dem Pfad
     const bx = Math.round(rx(ry));
+    if (this.hof) { const b = bruecke('h', 18); list.push({ x: bx, y: ry + 6, bridge: true, occ: { img: b.img, X: bx - b.ax, Y: ry - b.ay, fy: ry + 6 }, draw: g => g.drawImage(b.img, bx - b.ax, ry - b.ay) }); return; }
     list.push({ x: bx, y: ry + 6, draw: g => g.drawImage(cached('bridge', () => sprite(30, 20, o => S.bridge(o, 15, 10))), bx - 15, ry - 10) });
     list.push({ y: ry + 2, draw: g => g.drawImage(villager(4), OX - 26, ry - 10) });
   }
@@ -565,9 +688,10 @@ export class World {
   rebuild() {
     if (!this.scene) return;
     // Nichts geändert? Dann bleibt das fertige Bild stehen.
-    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '') + '|' + !!this.day;
+    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '') + '|' + !!this.day + (this.hof ? '|' + JSON.stringify([this.docks, this.trails]) : '');
     if (sk === this.sceneKey) return;
     this.sceneKey = sk;
+    if (this.hof) this.water = course(this);
     this.dirty = true;
     const r = this.changedArea();
     if (!r) return;
@@ -581,15 +705,16 @@ export class World {
     g.save();
     g.translate(this.ex, this.ey);
 
-    const list = this.outerMid.slice();
+    const list = this.hof ? this.outerMid.filter(o => o.bridge || !this.nearCanal(o.x, o.y)) : this.outerMid.slice();
     const add = (x, y, type, v) => list.push(treeItem(x, y, type, v));
     const grid = this.grid;
+    if (this.hof) this.hofDeco(add);
 
     // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen).
     // Klassisch ist die Lichtung nur das Band der Zeilen 3 bis 9, der Rest gehört zur Landschaft.
     const [r0, r1] = this.T ? [3, 9] : this.big ? [TAL_MIN, TAL_MAX - 1] : [0, N - 1];
     const [c0, c1] = this.big ? [TAL_MIN, TAL_MAX - 1] : [this.T ? CLASSIC_X0 : 0, N - 1];
-    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+    if (!this.hof) for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
       const k = key(cx, cy);
       if (grid[k] || this.targetSet.has(k)) continue;
       if (this.big && !this.inArea(cx, cy)) continue;
@@ -605,10 +730,11 @@ export class World {
 
     // Felder des Fürstentums
     for (const [k, c] of Object.entries(grid)) {
-      if (c.type === 'road' || k === this.hide) continue;
+      if (c.type === 'road' || c.type === 'water' || k === this.hide) continue;
       const [cx, cy] = k.split(',').map(Number);
-      const x0 = OX + cx * C, y0 = OY + cy * C, img = this.artFor(c);
+      const x0 = this.gx(cx), y0 = this.gy(cy), img = this.artFor(c);
       list.push({
+        k, occ: { img, X: x0 - S.CELL_OX, Y: y0 - S.CELL_OY, fy: y0 + 12 },
         // Gebäude werfen einen Schatten (bei Landschaften steckt er schon im Bild, siehe build() in lands.js)
         shade: c.type === 'land' ? null : shadeFor(`c${this.artKey(c)}`, img, S.CELL_OY + C - 1, x0 - S.CELL_OX, y0 - S.CELL_OY),
         y: y0 + C, draw: ctx => {
@@ -623,11 +749,12 @@ export class World {
       const [cx, cy] = k.split(',').map(Number);
       const h = hash(cx * 31, cy * 17);
       if (h % 3 === 0 || this.day) continue; // im Fürstenhof laufen echte Einwohner herum
-      const x = OX + cx * C + 5 + (h % 12), y = OY + cy * C + 16 + ((h >>> 5) % 3);
+      const x = this.gx(cx) + 5 + (h % 12), y = this.gy(cy) + 16 + ((h >>> 5) % 3);
       list.push({ y, draw: ctx => ctx.drawImage(villager((h >>> 8) % 4), x - 6, y - 12) });
     }
 
     if (this.big && this.tal) this.addWild(list, add);
+    if (this.hof) waterItems(this, list);
 
     list.sort((a, b) => a.y - b.y);
     // Beim Teilbild alles weglassen, was sicher darüber oder darunter liegt
@@ -640,6 +767,7 @@ export class World {
     cut(this.frontLayer);
     this.drawLight(g);
     g.restore();
+    if (this.hof) this.setOccluders(list, r);
   }
 
   // Welcher Ausschnitt der Szene muss neu gemalt werden? Alles beim ersten Mal, sonst nur rund um die Felder,
@@ -648,6 +776,11 @@ export class World {
     const all = { x: 0, y: 0, w: this.W, h: this.H }, tag = `${this.tal?.key || ''}|${!!this.day}`;
     const now = new Map(Object.entries(this.grid).map(([k, c]) => [k, JSON.stringify(c)]));
     if (this.hide) now.set(this.hide, '-');
+    if (this.hof) {
+      const more = (k, v) => now.set(k, (now.get(k) || '') + v);
+      for (const [k, v] of this.groundSigs()) more(k, v);
+      for (const [k, v] of Object.entries(this.docks)) more(k, 'd' + v);
+    }
     for (const k of this.targetSet) now.set(k, (now.get(k) || '') + '*');
     const old = this.sceneSet;
     this.sceneSet = now; now.tag = tag;
@@ -655,8 +788,8 @@ export class World {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const k of new Set([...old.keys(), ...now.keys()])) {
       if (old.get(k) === now.get(k)) continue;
-      const p = this.cellPos(...k.split(',').map(Number));
-      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + C); y1 = Math.max(y1, p.y + C);
+      const p = this.hof ? this.reach(k, 0) : { ...this.cellPos(...k.split(',').map(Number)), w: C, h: C };
+      if (p) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); }
     }
     if (x1 < x0) return null;
     // Platz für hohe Dächer (oben), Schatten und Bäume (seitlich), Wege in die Nachbarfelder
@@ -791,7 +924,7 @@ export class World {
     return true;
   }
   // Bewegt sich gerade etwas, das flüssig aussehen muss? Sonst reichen halb so viele Bilder (spart Akku).
-  live(t) { return this.dirty || !!this.pop || !!this.tap || !!this.bad || this.parts.length > 0 || (this.targets.length > 0 && t - this.targetsAt < 420); }
+  live(t) { return this.dirty || !!this.pop || !!this.tap || !!this.bad || this.parts.length > 0 || (this.targets.length > 0 && t - this.targetsAt < 420) || !!this.plan; }
 
   // Startbild: Wolken und ihre Schatten ziehen langsam über das Tal, ab und zu funkelt eine Landschaft.
   drawAmbient(ctx, t) {
@@ -939,19 +1072,27 @@ export class World {
       const { x, y } = this.cellPos(...p.k.split(',').map(Number));
       ctx.drawImage(WK.pile(p.res, p.n), x - 2, y + C - 11);
     }
-    for (const f of [...(d.folk || [])].sort((a, b) => a.y - b.y || a.x - b.x)) {
-      const { x, y } = this.cellPos(f.x, f.y);
+    // Erst die Flöße (sie fahren unter den Brücken durch), dann die Leute, jeweils von hinten nach vorn
+    const rafts = (d.rafts || []).map(r => ({ ...r, ...raftAt(this, r) })).filter(r => r.x !== undefined).sort((a, b) => a.y - b.y);
+    for (const r of rafts) {
+      const X = r.x + this.ex, Y = r.y + this.ey - (!calm() && Math.sin(sec * 2.6 + X) > 0.75 ? 1 : 0), f = floss(r.g, r.laengs, r.n);
+      if (r.go) ctx.drawImage(welle(r.laengs, r.dir), X - 28, r.y + this.ey - 30);
+      ctx.drawImage(f.img, X - f.ax, Y - f.ay);
+      this.drawFront(ctx, X - 24, Y - 28, X + 24, Y + 9, o => o.bridge || o.fy > Y + 1);
+    }
+    const folk = (d.folk || []).map(f => { const [x, y] = this.foot(f.x, f.y); return { f, X: Math.round(x + (f.dx || 0)), Y: Math.round(y + (f.dy || 0)) }; }).sort((a, b) => a.Y - b.Y || a.X - b.X);
+    for (const { f, X, Y } of folk) {
       const step = Math.floor(sec * (f.mode === 'work' ? 2.2 : 5) + f.look * 0.37) % 2;
-      const X = Math.round(x + C / 2 + (f.dx || 0)), Y = Math.round(y + C - 3 + (f.dy || 0));
       shadow(ctx, X, Y - 1, 3);
-      if (f.wagen && f.mode === 'walk') ctx.drawImage(WK.wagon(f.look, step, f.left, f.res), X - 13, Y - 17);
-      else ctx.drawImage(WK.walker(f.look, step, f.left, f.res, f.mode, f.ritter, f.kind, f.master), X - 8, Y - 17);
+      if (f.wagen && f.mode === 'walk') ctx.drawImage(FG.wagon(f.look, step, f.left, f.res), X - FG.CART[0], Y - FG.CART[1]);
+      else ctx.drawImage(FG.walker(f.look, step, f.left, f.res, f.mode, f.ritter, f.kind, f.master), X - FG.FOOT[0], Y - FG.FOOT[1]);
+      this.drawFront(ctx, X - 7, Y - 17, X + 7, Y, o => !o.bridge && o.fy > Y && (!f.k || o.k !== f.k));
     }
   }
-  // Wege der Leute am angetippten Feld: wandernde Punkte von Feldmitte zu Feldmitte (Gold = Träger, Weiß = Arbeiter)
+  // Wege der Leute am angetippten Feld: wandernde Punkte auf dem Weg, den sie laufen (Gold = Träger, Weiß = Arbeiter)
   drawRoutes(ctx, sec) {
     for (const r of this.day.routes || []) {
-      const pts = r.path.map(([cx, cy]) => { const p = this.cellPos(cx, cy); return [p.x + C / 2, p.y + C / 2]; });
+      const pts = r.path.map(([x, y]) => { const p = this.foot(x, y); return [p[0], p[1] - 2]; });
       let off = (sec * 10) % 6;
       for (let i = 0; i + 1 < pts.length; i++) {
         const [ax, ay] = pts[i], [bx, by] = pts[i + 1], len = Math.hypot(bx - ax, by - ay);
@@ -1075,10 +1216,10 @@ export class World {
     ctx.fillRect(x - 3, y - 2, 6, 4); ctx.fillRect(x - 2, y - 3, 4, 6);
   }
 
-  // Goldene Ecken um ein Feld (g = Abstand nach außen)
-  corners(ctx, x, y, g, col) {
+  // Goldene Ecken um ein Feld (size = Kantenlänge, g = Abstand nach außen)
+  corners(ctx, x, y, size, g, col) {
     x -= g; y -= g;
-    const n = C + g * 2;
+    const n = size + g * 2;
     for (const [ax, ay] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
       const bx = ax ? x + n - 7 : x, by = ay ? y + n - 7 : y;
       ctx.fillStyle = tone('#20180f');
@@ -1149,7 +1290,9 @@ export class World {
     }
     if (this.ambient) this.drawAmbient(ctx, t);
     else if (this.season === 0 || this.season === 2 || this.season === 3) this.drawSeasonFx(ctx, t / 1000);
+    if (this.hof) drawFlow(ctx, this, t / 1000);
     if (this.day) this.drawDay(ctx, t / 1000);
+    if (this.plan) drawPlan(ctx, this, t);
 
     // Leuchtende Bauplätze: erscheinen als Welle von der Mitte aus und pulsieren dann sanft
     if (this.targets.length) {
@@ -1157,11 +1300,11 @@ export class World {
       this.targets.forEach(([cx, cy], i) => {
         const k = Math.max(0, Math.min(1, (t - this.targetsAt - this.targetWait[i]) / 190));
         if (!k) return;
-        const { x, y } = this.cellPos(cx, cy), on = gk === key(cx, cy), e = 1 - (1 - k) * (1 - k);
+        const { x, y, n } = this.box(cx, cy), on = gk === key(cx, cy), e = 1 - (1 - k) * (1 - k);
         ctx.fillStyle = `rgba(255,244,170,${(on ? 0.62 : 0.3 + 0.22 * a) * e})`;
-        ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
+        ctx.fillRect(x + 1, y + 1, n - 2, n - 2);
         // Goldene Ecken mit dunklem Rand, damit sie auf jeder Wiese auffallen
-        this.corners(ctx, x, y, on ? 1 : k < 1 ? -Math.round(5 * (1 - e)) : 0, on || a > 0.72 ? '#fff6c4' : '#ffd84a');
+        this.corners(ctx, x, y, n, on ? 1 : k < 1 ? -Math.round(5 * (1 - e)) : 0, on || a > 0.72 ? '#fff6c4' : '#ffd84a');
       });
     }
     // So sähe es hier aus (Finger oder gezogene Karte über dem Bauplatz)
@@ -1174,43 +1317,43 @@ export class World {
     // Angetipptes Feld (Info-Fenster): goldener Rahmen, dazugehörige Felder leuchten leicht
     if (this.focus) {
       for (const [cx, cy] of this.focus.rel || []) {
-        const { x, y } = this.cellPos(cx, cy);
+        const { x, y, n } = this.box(cx, cy);
         ctx.fillStyle = 'rgba(255,236,140,0.28)';
-        ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
+        ctx.fillRect(x + 1, y + 1, n - 2, n - 2);
       }
-      const { x, y } = this.cellPos(...this.focus.cell);
+      const { x, y, n } = this.box(...this.focus.cell);
       const a = 0.75 + 0.25 * Math.sin(t / 300);
       ctx.fillStyle = tone('#20180f');
-      ctx.fillRect(x - 1, y - 1, C + 2, 1); ctx.fillRect(x - 1, y + C, C + 2, 1); ctx.fillRect(x - 1, y, 1, C); ctx.fillRect(x + C, y, 1, C);
+      ctx.fillRect(x - 1, y - 1, n + 2, 1); ctx.fillRect(x - 1, y + n, n + 2, 1); ctx.fillRect(x - 1, y, 1, n); ctx.fillRect(x + n, y, 1, n);
       ctx.fillStyle = `rgba(255,216,74,${a})`;
-      ctx.fillRect(x, y, C, 1); ctx.fillRect(x, y + C - 1, C, 1); ctx.fillRect(x, y + 1, 1, C - 2); ctx.fillRect(x + C - 1, y + 1, 1, C - 2);
+      ctx.fillRect(x, y, n, 1); ctx.fillRect(x, y + n - 1, n, 1); ctx.fillRect(x, y + 1, 1, n - 2); ctx.fillRect(x + n - 1, y + 1, 1, n - 2);
     }
 
     if (this.pop) this.drawPop(ctx, t);
 
     // Finger auf einem Feld: heller Schein, beim Loslassen ein Ring nach außen
     if (this.tap) {
-      const { x, y } = this.cellPos(...this.tap.cell), k = this.tap.up ? (t - this.tap.up) / 240 : 0;
+      const { x, y, n: size } = this.box(...this.tap.cell), k = this.tap.up ? (t - this.tap.up) / 240 : 0;
       if (k >= 1) this.tap = null;
       else {
         const f = 1 - Math.max(0, k), g = Math.round(Math.max(0, k) * 6);
         ctx.fillStyle = `rgba(255,255,255,${0.26 * f})`;
-        ctx.fillRect(x + 1, y + 1, C - 2, C - 2);
+        ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
         ctx.fillStyle = `rgba(255,250,214,${0.85 * f})`;
-        const n = C + g * 2, X = x - g, Y = y - g;
+        const n = size + g * 2, X = x - g, Y = y - g;
         ctx.fillRect(X + 2, Y, n - 4, 1); ctx.fillRect(X + 2, Y + n - 1, n - 4, 1); ctx.fillRect(X, Y + 2, 1, n - 4); ctx.fillRect(X + n - 1, Y + 2, 1, n - 4);
         ctx.fillRect(X + 1, Y + 1, 1, 1); ctx.fillRect(X + n - 2, Y + 1, 1, 1); ctx.fillRect(X + 1, Y + n - 2, 1, 1); ctx.fillRect(X + n - 2, Y + n - 2, 1, 1);
       }
     }
     if (this.bad) {
-      const { x, y } = this.cellPos(...this.bad.cell), k = Math.max(0, (t - this.bad.t0) / 320);
+      const { x, y, n } = this.box(...this.bad.cell), k = Math.max(0, (t - this.bad.t0) / 320);
       if (k >= 1) this.bad = null;
       else {
         const dx = Math.round(Math.sin(k * 20) * 2.4 * (1 - k));
         ctx.fillStyle = `rgba(214,60,44,${0.42 * (1 - k)})`;
-        ctx.fillRect(x + 1 + dx, y + 1, C - 2, C - 2);
+        ctx.fillRect(x + 1 + dx, y + 1, n - 2, n - 2);
         ctx.fillStyle = `rgba(255,214,200,${0.8 * (1 - k)})`;
-        ctx.fillRect(x + dx, y, C, 1); ctx.fillRect(x + dx, y + C - 1, C, 1); ctx.fillRect(x + dx, y, 1, C); ctx.fillRect(x + C - 1 + dx, y, 1, C);
+        ctx.fillRect(x + dx, y, n, 1); ctx.fillRect(x + dx, y + n - 1, n, 1); ctx.fillRect(x + dx, y, 1, n); ctx.fillRect(x + n - 1 + dx, y, 1, n);
       }
     }
 

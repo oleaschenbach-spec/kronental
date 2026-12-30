@@ -65,11 +65,14 @@ export function sheep(ctx, x, y) {
   px(ctx, '#dcdee8', x - 4, y - 3, 7, 1); px(ctx, '#dcdee8', x + 1, y - 6, 2, 3);
   px(ctx, '#4a4a54', x + 3, y - 7, 3, 3); px(ctx, '#ffffff', x + 4, y - 6, 1, 1);
 }
+// Kleine Leute in den Bildern der Gebäude: runder Kopf mit zwei Augen (wie die Einwohner im Fürstenhof, siehe figuren.js)
 export function villager(ctx, x, y, shirt = '#3e64d0', hair = '#6a3e1e') {
-  px(ctx, '#3a2a1a', x - 1, y - 2, 1, 2); px(ctx, '#3a2a1a', x + 1, y - 2, 1, 2);
-  px(ctx, shirt, x - 2, y - 6, 5, 4); px(ctx, 'rgba(0,0,0,0.25)', x + 1, y - 6, 2, 4);
-  px(ctx, '#f2c49c', x - 1, y - 9, 3, 3);
-  px(ctx, hair, x - 1, y - 10, 3, 1); px(ctx, hair, x - 2, y - 9, 1, 2);
+  px(ctx, '#3a2418', x - 1, y - 2, 1, 2); px(ctx, '#3a2418', x + 1, y - 2, 1, 2);
+  px(ctx, shirt, x - 2, y - 5, 5, 3); px(ctx, 'rgba(0,0,0,0.22)', x - 2, y - 4, 1, 2); px(ctx, 'rgba(255,255,255,0.3)', x, y - 5, 3, 1);
+  px(ctx, shirt, x - 3, y - 4, 1, 1); px(ctx, shirt, x + 3, y - 4, 1, 1);
+  px(ctx, '#f8cfa8', x - 2, y - 9, 5, 4); px(ctx, '#dca27c', x - 2, y - 6, 5, 1); px(ctx, '#f8cfa8', x, y - 6, 3, 1);
+  px(ctx, '#2a1820', x, y - 7, 1, 1); px(ctx, '#2a1820', x + 2, y - 7, 1, 1); px(ctx, '#f09078', x - 1, y - 6, 1, 1);
+  px(ctx, hair, x - 2, y - 10, 5, 2); px(ctx, hair, x - 3, y - 9, 2, 3); px(ctx, 'rgba(255,255,255,0.25)', x, y - 10, 2, 1);
 }
 export function chicken(ctx, x, y) {
   px(ctx, '#ffffff', x - 2, y - 3, 4, 3); px(ctx, '#ffffff', x + 1, y - 5, 2, 2);

@@ -10,6 +10,7 @@ import { cloudWallArt, cloudWallPreview } from '../pixel/clouds.js';
 import * as HP from '../pixel/hof.js';
 import * as WK from '../pixel/werk.js';
 import * as LT from '../pixel/leute.js';
+import * as FL from '../pixel/fluss.js';
 import { World, C } from '../render/world.js';
 import { LOOK, PAL, mixHex, lookCache, withLook } from '../pixel/look.js';
 import { meadow, meadowColors } from '../pixel/nature.js';
@@ -17,7 +18,7 @@ import { createGame } from '../logic/game.js';
 
 // Landschaften sehen überall aus wie im Spiel (Entwurf 1)
 const LAND_RES = { wald: 'holz', huegel: 'lehm', weide: 'wolle', acker: 'getreide', gebirge: 'erz', gold: 'gold' };
-const artOf = (kind, v) => (LAND_RES[kind] ? landSprite(1, LAND_RES[kind]) : cellArt(kind, v));
+const artOf = (kind, v) => (kind === 'fluss' ? FL.flussBild() : kind === 'road' ? FL.wegBild() : LAND_RES[kind] ? landSprite(1, LAND_RES[kind]) : cellArt(kind, v));
 
 // Bild als Adresse für <img> und CSS. Jeder Look hat seinen eigenen Zwischenspeicher; origin merkt sich,
 // wie ein Bild entsteht, damit beim Wechsel des Looks alles auf dem Bildschirm neu gezeichnet werden kann.
@@ -61,7 +62,7 @@ export const cmapPreviewUrl = n => url('cprev' + n, () => {
   return w.scene;
 });
 
-const anyIcon = name => (LT.LEUTE_ICONS.has(name) ? LT.leuteIcon(name) : HP.HOF_ICONS.has(name) ? HP.icon(name) : WK.WERK_ICONS.has(name) ? WK.icon(name) : X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
+const anyIcon = name => (FL.FLUSS_ICONS.has(name) ? FL.icon(name) : LT.LEUTE_ICONS.has(name) ? LT.leuteIcon(name) : HP.HOF_ICONS.has(name) ? HP.icon(name) : WK.WERK_ICONS.has(name) ? WK.icon(name) : X.EXTRA_ICONS.has(name) ? X.icon(name) : S.icon(name));
 export const iconUrl = name => url('i' + name, () => anyIcon(name));
 // Kopf eines Einwohners mit dem Hut seines Berufs
 export const faceUrl = (look, kind, o = {}) => url(`kopf${look}${kind}${!!o.ritter}${!!o.master}`, () => LT.portrait(look, kind, o));

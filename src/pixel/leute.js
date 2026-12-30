@@ -1,52 +1,21 @@
-// Pixel-Grafiken für die Einwohner im Fürstenhof: Farben der Leute, Berufskleidung (Hüte und Schürzen), Porträts
+// Pixel-Grafiken für die Einwohner im Fürstenhof: Farben der Leute, Schürzen, Porträts
 // und die Symbole für Berufe, Fähigkeiten und Eigenschaften (9 × 9 Raster wie in waren.js).
 import { px, sprite } from './core.js';
 import { lookCache } from './look.js';
 
-export const CLOTH = [['#d8463a', '#a02e26'], ['#3e64d0', '#2a4498'], ['#4f9a3a', '#356c26'], ['#8a50c8', '#62369a'], ['#e0a020', '#a8740e'], ['#3aa8a0', '#267670'], ['#c8643a', '#944422'], ['#6a7a8a', '#4a5866']];
-export const SKIN = [['#f2c49c', '#d8a47a'], ['#e0aa7a', '#c08a5a'], ['#b87a4e', '#966040'], ['#f6d2b0', '#dcb08e']];
-export const HAIR = ['#6a3e1e', '#2a1a10', '#e0b050', '#a04a1e', '#8a8a8a', '#4a2a14'];
+// Kleidung (Farbe, Schatten, Licht), Haut (Farbe, Schatten), Haare (Farbe, Glanz)
+export const CLOTH = [['#e0503e', '#a8322a', '#f58a70'], ['#4a78dc', '#2e50a4', '#86aaf4'], ['#5aa844', '#3a7630', '#90d070'], ['#9a62d4', '#6a3ea2', '#c498f0'], ['#eaaa2c', '#b07814', '#ffd470'], ['#40b0a8', '#28807a', '#80dcd0'], ['#d8743e', '#9c4a24', '#f6aa78'], ['#7a8a9c', '#54627a', '#aebccc']];
+export const SKIN = [['#f8cfa8', '#dca27c'], ['#eab88c', '#c48c62'], ['#c08454', '#965e38'], ['#fbdcbc', '#e0b090']];
+export const HAIR = [['#7a4622', '#a8683a'], ['#3a2418', '#604030'], ['#e8b850', '#ffe08a'], ['#b8562a', '#e08048'], ['#a8a4a8', '#d8d4d8'], ['#54321c', '#80502e']];
 
 // Aussehen aus der Nummer: Die Vornamen wechseln sich ab (Anna, Karl, Grete, Jakob ...), gerade Nummern sind Frauen
 export function looks(look) {
   const v = n => Math.floor(look / n) % 997, woman = look % 2 === 0;
-  return { cloth: CLOTH[(look + (look >> 3)) % CLOTH.length], skin: SKIN[v(3) % SKIN.length], hair: HAIR[v(5) % HAIR.length], woman, long: woman && v(4) % 3 > 0, beard: !woman && v(6) % 2 === 0, dress: woman && v(2) % 3 > 0 };
+  return { cloth: CLOTH[(look + (look >> 3)) % CLOTH.length], skin: SKIN[v(3) % SKIN.length], hair: HAIR[v(5) % HAIR.length][0], hairL: HAIR[v(5) % HAIR.length][1], woman, long: woman && v(4) % 3 > 0, beard: !woman && v(6) % 2 === 0, dress: woman && v(2) % 3 > 0 };
 }
 
-// ---------- Hüte und Schürzen der kleinen Figuren (Kopf bei x − 1 bis x + 2, hy = oberste Zeile des Gesichts) ----------
-export function hat(o, kind, x, hy) {
-  switch (kind) {
-    case 'holz':     // grüne Mütze mit Feder
-      px(o, '#4f9a3a', x - 2, hy - 1, 5, 2); px(o, '#7ccf5a', x - 1, hy - 2, 3, 1); px(o, '#356c26', x - 2, hy, 6, 1); px(o, '#f4f0e0', x - 2, hy - 3, 1, 2); break;
-    case 'getreide': // Strohhut
-      px(o, '#f0d070', x - 3, hy, 8, 1); px(o, '#e0b850', x - 1, hy - 2, 4, 2); px(o, '#fff0b0', x - 1, hy - 2, 2, 1); px(o, '#a8501e', x - 1, hy - 1, 4, 1); break;
-    case 'lehm':     // breiter brauner Hut
-      px(o, '#8a5a32', x - 3, hy, 7, 1); px(o, '#a8703a', x - 1, hy - 2, 4, 2); px(o, '#c08a50', x - 1, hy - 2, 2, 1); break;
-    case 'wolle':    // Kapuze aus heller Wolle
-      px(o, '#f8f2e2', x - 2, hy - 1, 5, 2); px(o, '#ffffff', x - 1, hy - 2, 3, 1); px(o, '#e0d4bc', x - 2, hy + 1, 1, 3); px(o, '#c8b898', x - 2, hy + 3, 1, 1); break;
-    case 'erz':      // Helm mit Lampe
-      px(o, '#9aa0ae', x - 2, hy - 1, 5, 2); px(o, '#d8dce6', x - 1, hy - 2, 3, 1); px(o, '#6a6e7a', x - 2, hy, 6, 1); px(o, '#ffe680', x + 2, hy - 2, 2, 2); px(o, '#ffffff', x + 3, hy - 2, 1, 1); break;
-    case 'gold':     // blaues Kopftuch
-      px(o, '#3ea8f0', x - 1, hy - 1, 4, 2); px(o, '#b4e8ff', x - 1, hy - 1, 2, 1); px(o, '#1e6ab0', x - 3, hy, 2, 1); px(o, '#1e6ab0', x - 3, hy + 1, 1, 2); break;
-    case 'koch':     // hohe Kochmütze
-      px(o, '#ffffff', x - 1, hy - 4, 4, 5); px(o, '#ffffff', x - 2, hy - 4, 6, 2); px(o, '#d8dce8', x + 2, hy - 4, 1, 4); px(o, '#c4c8d8', x - 1, hy, 4, 1); break;
-    case 'schneider': // lila Barett mit Nadel
-      px(o, '#a060d8', x - 3, hy - 1, 7, 2); px(o, '#c890f4', x - 2, hy - 2, 4, 1); px(o, '#6e3aa4', x - 1, hy, 4, 1); px(o, '#f0f4ff', x + 3, hy - 3, 1, 3); break;
-    case 'schreiner': // flache Mütze, Bleistift am Ohr
-      px(o, '#c08548', x - 2, hy - 1, 5, 2); px(o, '#ecc488', x - 2, hy - 1, 3, 1); px(o, '#8a5a32', x + 2, hy, 2, 1); px(o, '#ffd84a', x - 2, hy + 1, 2, 1); break;
-    case 'schmied':  // rotes Kopftuch
-      px(o, '#b0342c', x - 1, hy - 1, 4, 2); px(o, '#e4604e', x - 1, hy - 1, 2, 1); px(o, '#7a1e18', x - 3, hy, 2, 1); px(o, '#7a1e18', x - 3, hy + 1, 1, 1); break;
-    case 'bau':      // gelber Helm
-      px(o, '#f4c22a', x - 2, hy - 1, 5, 2); px(o, '#ffe680', x - 1, hy - 2, 3, 1); px(o, '#c08a10', x - 2, hy, 6, 1); break;
-    default:         // Läufer: rote Kappe mit weißer Feder
-      px(o, '#e4523e', x - 2, hy - 1, 5, 2); px(o, '#ff8a78', x - 1, hy - 1, 2, 1); px(o, '#96281c', x + 2, hy, 2, 1); px(o, '#ffffff', x - 3, hy - 3, 1, 3);
-  }
-}
-const APRON = { koch: ['#ffffff', '#d0d4e0'], schmied: ['#7a4a24', '#5a3216'], schreiner: ['#ecc488', '#b88848'], bau: ['#d87848', '#a04c2e'], schneider: ['#e8d4f8', '#b89cd4'] };
-export function apron(o, kind, x, y, w, h) {
-  const a = APRON[kind];
-  if (a) { px(o, a[0], x, y, w, h); px(o, a[1], x, y + h - 1, w, 1); }
-}
+// Schürzen der Berufe (die kleinen Figuren mit ihren Hüten stehen in figuren.js)
+export const APRON = { koch: ['#ffffff', '#d0d4e0'], schmied: ['#7a4a24', '#5a3216'], schreiner: ['#ecc488', '#b88848'], bau: ['#d87848', '#a04c2e'], schneider: ['#e8d4f8', '#b89cd4'] };
 
 // ---------- Porträts (22 × 22 mit Umriss): Kopf und Schultern, mit dem Hut des Berufs ----------
 const cached = lookCache();

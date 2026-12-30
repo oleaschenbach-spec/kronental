@@ -19,6 +19,7 @@ import { MiniGame, GAMES, MG_W, MG_H, starUrl } from './minigame.js';
 import { lessonPages, lessonEnd } from './hofcoach.js';
 import { cartScene, stormPic } from '../pixel/hof.js';
 import { warenAction, recipeLine } from './hofwaren.js';
+import { startDig, stopDig, digTool, updateDig, digCard, digDown, digMove, digUp, digTap, digOk, digNo, waterPanel, dockLine } from './hofdig.js';
 import { leuteAction, skillHtml, skillsHtml, personHead, lvlHtml, grownPages, she } from './hofleute.js';
 
 const LAND_KIND = { holz: 'wald', lehm: 'huegel', wolle: 'weide', getreide: 'acker', erz: 'gebirge', gold: 'gold' };
@@ -43,7 +44,7 @@ const costHtml = (h, cost) => Object.entries(cost).map(([k, v]) =>
   `<span class="slot ${H.have(h, k) < v ? 'miss' : ''}">${ic(k === 'taler' ? 'taler' : k)}<b>${num(v)}</b></span>`).join('');
 const artFor = item => cardArtUrl(item.kind === 'land' ? LAND_KIND[item.res] : item.kind === 'building' ? item.card : item.kind, 40, item.work ? 46 : 28, 'a');
 const cellOf = (h, k) => h.grid[k];
-const placeName = (h, k) => { if (k === 'store') return 'Vorrat'; const c = cellOf(h, k); return !c ? '?' : c.type === 'land' ? LAND_NAME[c.res] : c.type === 'building' ? shopItem(c.id).name : c.type === 'city' ? 'Stadt' : 'Siedlung'; };
+const placeName = (h, k) => { if (k === 'store') return 'Vorrat'; const c = cellOf(h, k); return !c ? '?' : c.type === 'water' ? 'Fluss' : c.type === 'road' ? 'Straße' : c.type === 'land' ? LAND_NAME[c.res] : c.type === 'building' ? shopItem(c.id).name : c.type === 'city' ? 'Stadt' : 'Siedlung'; };
 const things = o => Object.entries(o).filter(([, n]) => n > 0).map(([g, n]) => `<span class="hofinl"><b>${num(n)}</b> ${ic(g)}</span>`).join(' ');
 // Kasten „Verbraucht / Macht / Lagert“ im Info-Fenster: inp und out sind { Ware: Menge am Tag }
 const flowHtml = (inp, out, store) => {
@@ -55,7 +56,7 @@ const flowHtml = (inp, out, store) => {
 const jobText = (h, f) => (!f.job ? 'Hat nichts zu tun' : f.job === 'carry' ? `${placeName(h, f.at)} → ${placeName(h, f.to)}`
   : f.job === 'both' && H.goodOf(cellOf(h, f.at)) !== 'taler' ? `${placeName(h, f.at)} → ${placeName(h, f.to)}` : placeName(h, f.at));
 const WHY = {
-  stapel: 'Der Stapel ist voll, die Körbe müssen weg', genug: 'Pause: Davon ist genug da', zutat: 'Wartet auf Zutaten', voll: 'Wartet: Beim Ziel ist alles voll', leer: 'Wartet: Es gibt gerade nichts zu tragen', ruht: 'Winterpause',
+  stapel: 'Der Stapel ist voll, die Körbe müssen weg', floss: 'Wartet auf das nächste Floß', genug: 'Pause: Davon ist genug da', zutat: 'Wartet auf Zutaten', voll: 'Wartet: Beim Ziel ist alles voll', leer: 'Wartet: Es gibt gerade nichts zu tragen', ruht: 'Winterpause',
 };
 const dayName = h => `${SEASON_NAME[H.seasonOf(h.day)]}, Tag ${H.dayInSeason(h.day)}`;
 
@@ -69,6 +70,7 @@ const ui = () => `
   </div>
   <div id="hofleft"><button id="hofevent" class="frame hidden" data-act="hofevent"></button><button id="hofgoal" class="frame hidden" data-act="hofking"></button></div>
   <div id="hofbtns"></div>
+  <div id="hofdig" class="hidden"></div>
   <div id="hofplace" class="frame hidden"></div>
   <div id="hofpanel" class="hidden"></div>
 `;
@@ -84,6 +86,7 @@ export class HofScreen {
     this.h = null;
     this.timer = null;
     this.placing = null;  // Kauf, der gerade hingestellt wird (Laden-Eintrag)
+    this.dig = null;      // Flussbau: { tool, from, list } (siehe hofdig.js)
     this.pick = null;     // Aufgabe, für die gerade ein Ort angetippt wird: { f, job, at }
     this.ptab = 'jobs';   // Reiter im Fenster „Leute“
     this.place = null;    // im Fenster „Leute“ nur die Leute an diesem Ort zeigen
@@ -134,12 +137,13 @@ export class HofScreen {
       app.screen = 'hof';
       app.world.ambient = false;
       this.h = h;
-      this.placing = null; this.pick = null; this.sel = null; this.open = null; this.ending = false; this.known = null;
+      this.placing = null; this.pick = null; this.dig = null; this.sel = null; this.open = null; this.ending = false; this.known = null;
       app.world.theme = 'free';
       app.world.setShift(0, 0);
       app.world.setSeason(H.seasonOf(h.day), true);
       app.world.setBig(false);
       app.world.setTal(null);
+      app.world.setHof(true);
       app.world.resize(app.w, app.h);
       app.sizeCanvas();
       hud.hideTitle();
@@ -168,10 +172,11 @@ export class HofScreen {
     clearInterval(this.timer);
     this.timer = null;
     this.h = null;
-    this.placing = null; this.pick = null; this.sel = null; this.open = null; this.ending = false;
-    this.hud.root.classList.remove('inhof');
+    this.placing = null; this.pick = null; this.dig = null; this.sel = null; this.open = null; this.ending = false;
+    this.hud.root.classList.remove('inhof', 'digging');
     document.getElementById('hofui')?.remove();
-    this.world.day = null;
+    this.world.day = null; this.world.plan = null;
+    this.world.setHof(false);
     this.world.setSeason(-1, true); // das Startbild malt die Welt gleich neu (app.placeWorld)
   }
   mount() {
@@ -190,16 +195,16 @@ export class HofScreen {
       + `<button class="rbtn" data-act="hofmenu" title="Menü">${img(roundButtonUrl('menue'))}</button>`;
     this.$('hofsleep').innerHTML = plankBtn('hofsleep', 50, 18, 'royal', `${ic('bett')}<span>Schlafen</span>`, 44);
   }
-  // Näher heranzoomen, damit das kleine Dorf gut zu sehen und anzutippen ist
-  focus() {
-    const app = this.app, s = app.s;
-    const cs = H.cells(this.h);
-    const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
-    const mx = (Math.min(...xs) + Math.max(...xs) + 1) / 2, my = (Math.min(...ys) + Math.max(...ys) + 1) / 2;
-    const p = this.world.cellPos(0, 0);
-    const wx = (p.x + mx * C) * s, wy = (p.y + my * C) * s;
-    const z = Math.min(2, Math.max(1, Math.min(app.w, app.h) / (C * 9)));
-    app.setZoom(z, app.w * s / 2 - wx * z, app.h * s / 2 - wy * z);
+  // Das Dorf in die Mitte holen. Solange es klein ist, etwas näher heran, damit alles gut zu sehen und anzutippen ist.
+  focus(glide) {
+    const app = this.app, s = app.s, cs = H.cells(this.h).filter(c => c[2].type !== 'water'), P = this.world.G.P;
+    const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]), x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
+    const p = this.world.cellPos(0, 0), pad = this.world.G.pad;
+    const wx = (p.x - pad + (x0 + x1) / 2 * P) * s, wy = (p.y - pad + (y0 + y1) / 2 * P) * s;
+    // Leiste oben und Knöpfe unten verdecken etwas: So viel Platz bleibt fürs Dorf
+    const z = app.clampZ(Math.min(1.5, Math.max(1, Math.min(app.w / ((x1 - x0 + 1) * P), (app.h - 90) / ((y1 - y0 + 1) * P)))));
+    app.cam[glide ? 'to' : 'stop'](z, app.w * s / 2 - wx * z, app.h * s / 2 - wy * z);
+    if (!glide) app.setZoom(z, app.w * s / 2 - wx * z, app.h * s / 2 - wy * z);
   }
   save(now) {
     if (!this.h) return;
@@ -316,6 +321,13 @@ export class HofScreen {
 
   // Spielstände aus der vorigen Fassung: was neu ist
   newsNote(n) {
+    const river = [
+      { title: 'Dein Tal hat mehr Platz', icon: 'leute', text: 'Zwischen deinen Gebäuden ist jetzt richtig Platz, und deine Leute sehen ganz neu aus. Wo eine Straße ist, laufen sie auch auf der Straße. Überall sonst treten sie sich kleine Wege.',
+        lines: ['Alles, was du gebaut hast, steht noch da, wo es war.'] },
+      { title: 'Bau dir einen Fluss', icon: 'floss', text: `Im Laden gibt es unter „Orte“ jetzt <b>Fluss graben</b>. Zieh mit dem Finger vom großen Fluss aus durch dein Tal. Jedes Feld kostet ${H.DIG} Taler, und am nächsten Morgen kommt das Wasser.`,
+        lines: ['Häuser und Felder am Wasser bekommen von selbst einen Steg. Flöße bringen ihre Waren dann mit der Strömung weiter, ganz ohne Träger.', 'Der beste Trick: Felder und Werkstätten weiter oben am Fluss, die Siedlung oder das Lager weiter unten.'] },
+    ];
+    if (n === 9) { this.hud.herald(river, () => this.refresh()); return; }
     const hof = [
       { title: 'Hofwaren', icon: 'kutsche', text: 'Aus deinen besten Waren entsteht jetzt noch etwas Besseres: Kutschen, Festtafeln, Ritterausrüstungen, Schatztruhen, Festbankett und Kronen.',
         lines: [`${this.h.rank >= 3 ? 'Im Laden gibt es dafür' : 'Ab dem Rang Herzog gibt es dafür im Laden'} vier neue Werkstätten: Wagnerei, Hofausstatter, Waffenkammer und Hofküche. Sie dürfen auch am Rand des Tals stehen.`, 'Vieles davon benutzt du selbst: Kutschen helfen deinen Trägern, Ritter vertreiben Räuber, und Schatztruhen schaffen Platz.'] },
@@ -330,8 +342,8 @@ export class HofScreen {
         lines: [wait ? `<b>${wait === 1 ? 'Eine Fähigkeit wartet' : `${wait} Fähigkeiten warten`} schon auf deine Wahl.</b> Du findest sie unter „Leute“, Reiter „Können“. Dort kannst du sie auch automatisch aussuchen lassen.` : 'Du findest alles unter „Leute“ im neuen Reiter „Können“.', 'Mit „Alle nach Können verteilen“ bekommt jeder die Arbeit, die am besten passt.'] },
     ];
     if (H.quiet(this.h)) leute.push(this.quietPage());
-    if (n === 8) { this.hud.herald(leute, () => this.refresh()); return; }
-    if (n === 7) { this.hud.herald([...hof, ...leute], () => this.refresh()); return; }
+    if (n === 8) { this.hud.herald([...leute, ...river], () => this.refresh()); return; }
+    if (n === 7) { this.hud.herald([...hof, ...leute, ...river], () => this.refresh()); return; }
     this.hud.herald([...(n === 6 ? [] : [
       { title: 'Post vom König!', icon: 'krone', text: 'Der König hat von deinem Tal gehört. Ab jetzt hat er <b>Aufträge</b> für dich. Schaffst du alle drei, steigst du im Rang auf und bekommst etwas Neues.',
         lines: ['Dazu schickt er immer wieder kleine Wünsche, die er doppelt bezahlt. Alles findest du unter dem neuen Knopf „König“.'] },
@@ -342,13 +354,13 @@ export class HofScreen {
         lines: ['Tippe eine Werkstatt an und dann auf „Einstellen“. Dort legst du fest, was zuerst gemacht wird und wie viel davon genügt.', `Ab Stufe ${ADD_FROM} bekommt jede Werkstatt einen Anbau. Bis du etwas änderst, macht jede genau das weiter, was sie bisher gemacht hat.`] },
       { title: 'Gute Ware, lange Ketten', icon: 'standuhr', text: 'Jede Ware hat jetzt eine <b>Güte</b>. Geübte Leute und gute Zutaten machen sie besser, und bessere Ware ist mehr wert.',
         lines: ['Im Fähigkeitenbaum warten Käserei, Glashütte und Uhrmacher. Weiden, Hügelland und Gebirge können dann auch Milch, Sand und Edelsteine liefern.', 'Der neue Knopf „Waren“ öffnet das Warenbuch. Es zeigt dir jede Kette und wo es gerade hakt.'] },
-      ...hof, ...leute,
+      ...hof, ...leute, ...river,
     ], () => this.refresh());
   }
 
   // ---------- Takt ----------
   paused() {
-    return document.hidden || this.ending || !!this.pick || this.app.busy || this.hud.modalOpen() || this.hud.heraldOpen();
+    return document.hidden || this.ending || !!this.pick || !!this.dig || this.app.busy || this.hud.modalOpen() || this.hud.heraldOpen();
   }
   loop() {
     const h = this.h;
@@ -424,7 +436,7 @@ export class HofScreen {
   // ---------- Träger-Lernpartie (Texte in hofcoach.js) ----------
   lesson() {
     const h = this.h;
-    if (h.lesson === 'done' || this.placing || this.pick || this.sel) return;
+    if (h.lesson === 'done' || this.placing || this.pick || this.dig || this.sel) return;
     if (h.lesson !== 'go') {
       const k = h.special && H.bestTeam(h);
       if (k) this.startLesson(k);
@@ -529,6 +541,7 @@ export class HofScreen {
     else lines.push(`<b>Hunger!</b> ${r.hungry === 1 ? 'Ein Einwohner hat' : `${r.hungry} Einwohner haben`} nicht genug bekommen und ${r.hungry === 1 ? 'arbeitet' : 'arbeiten'} heute nur mit ${FOOD_TEMPO.hunger} % Tempo. ${ate ? `Gegessen wurde: ${ate}` : 'Der Vorrat war leer.'}`);
     if (r.beer) lines.push(`Im Wirtshaus wurden ${r.beer} Bier ausgeschenkt. Die gute Laune spricht sich herum.`);
     if (r.wissen) lines.push(`Die Schreibstube hat ${r.wissen} Wissen aufgeschrieben (jetzt ${this.h.wissen}). Damit schaltest du im Fähigkeitenbaum frei.`);
+    if (r.dug) lines.push(`<b>Das Wasser ist da!</b> Dein Fluss ist jetzt ${r.dug === 1 ? 'ein Feld' : `${r.dug} Felder`} länger. Wer am Wasser liegt, hat einen Steg bekommen.`);
     if (r.tools) lines.push(`${r.tools === 1 ? 'Ein Einwohner hat' : `${r.tools} Einwohner haben`} neues Werkzeug bekommen.`);
     if (r.wagen) lines.push(`${r.wagen === 1 ? 'Ein Träger fährt' : `${r.wagen} Träger fahren`} ab heute mit einer Kutsche und ${r.wagen === 1 ? 'nimmt' : 'nehmen'} doppelt so viel mit.`);
     if (r.moved) lines.push(`<b>${r.moved === 1 ? 'Ein neuer Einwohner zieht' : `${r.moved} neue Einwohner ziehen`}</b> ins Tal.`);
@@ -572,15 +585,16 @@ export class HofScreen {
       grid[k] = { ...this.cellArt(c), ...(c.type === 'land' || (c.type === 'building' && H.isShop(c)) ? { stock } : {}) };
     }
     const targets = this.placing ? H.targets(h, this.placing) : this.pick ? this.pickTargets().map(H.unkey) : h.lesson === 'go' && !this.sel && h.grid[h.lessonAt] ? [H.unkey(h.lessonAt)] : [];
-    this.world.setGrid(grid, { targets });
+    this.world.setGrid(grid, { targets, docks: H.waterMap(h).side, trails: H.trailsOf(h) });
     this.updateBar();
     this.updateGoal();
+    updateDig(this);
     this.updatePlace();
     if (this.sel) this.showPanel(); else { this.$('hofpanel').classList.add('hidden'); this.panelOf = null; }
     this.app.queueSave?.();
   }
   // Ein Feld so, wie die Welt es zeichnet
-  cellArt(c) { return c.type === 'land' ? { type: 'land', res: c.res, ...(c.alt ? { alt: H.cropOf(c) } : {}) } : c.type === 'building' ? { type: 'building', id: c.id, lvl: c.lvl, ...(c.add ? { add: c.add } : {}) } : { type: c.type }; }
+  cellArt(c) { return c.type === 'water' ? { type: 'water', up: c.up, ...(c.neu ? { neu: 1 } : {}), ...(c.bridge ? { bridge: c.bridge } : {}) } : c.type === 'land' ? { type: 'land', res: c.res, ...(c.alt ? { alt: H.cropOf(c) } : {}) } : c.type === 'building' ? { type: 'building', id: c.id, lvl: c.lvl, ...(c.add ? { add: c.add } : {}) } : { type: c.type }; }
   // Vorschau unter dem Finger beim Platzieren
   ghostCell() {
     const it = this.placing;
@@ -615,14 +629,19 @@ export class HofScreen {
       const res = Object.keys(f.load)[0] || null, kind = H.workKind(h, f), master = H.isMaster(f, kind);
       if (w.at) {
         const [x, y] = H.unkey(w.at), i = (at[w.at] = (at[w.at] ?? -1) + 1);
-        if (i < 5) folk.push({ x, y, dx: [1, -7, 7, -3, 4][i], dy: i > 2 ? 2 : 0, look: f.id, left: i % 2 === 1, res, mode: f.s === 'work' && !f.why ? 'work' : 'stand', ritter: f.ritter, kind, master });
+        const [dx, dy] = (c0(h, w.at) === 'land' ? [[2, 5], [-10, 3], [11, 3], [-5, 8], [7, 8]] : [[-5, 7], [6, 8], [-13, 5], [14, 6], [1, 11]])[i] || [];
+        if (i < 5) folk.push({ k: w.at, x, y, dx, dy, look: f.id, left: i % 2 === 1, res, mode: f.s === 'work' && !f.why ? 'work' : 'stand', ritter: f.ritter, kind, master });
         continue;
       }
-      const path = H.pathOf(h, w.from, w.to).map(H.unkey), s = w.k * (path.length - 1), j = Math.min(path.length - 2, Math.floor(s));
-      if (j < 0) continue;
-      const [ax, ay] = path[j], [bx, by] = path[j + 1], q = s - j;
-      folk.push({ x: ax + (bx - ax) * q, y: ay + (by - ay) * q, dx: (f.id * 5) % 7 - 3, dy: (f.id * 3) % 4 - 1, look: f.id, left: bx < ax, res, mode: 'walk', ritter: f.ritter, kind, master, wagen: f.wagen && f.job === 'carry' });
+      const [x, y, dx] = H.along(H.pathOf(h, w.from, w.to), w.k);
+      // Jeder läuft ein kleines Stück versetzt, damit sich Leute auf demselben Weg nicht verdecken
+      folk.push({ x, y, dx: f.id * 5 % 5 - 2, dy: f.id * 3 % 4 - 1, look: f.id, left: dx < 0 || (!dx && f.id % 2 === 1), res, mode: 'walk', ritter: f.ritter, kind, master, wagen: f.wagen && f.job === 'carry' });
     }
+    // Flöße. Ist beim Ziel noch kein Platz, warten sie hintereinander am Steg.
+    const wait = {}, rafts = h.floss.map(r => {
+      const q = Math.min(1, r.t / H.raftTime(r)), last = r.way[r.way.length - 1], i = q < 1 ? 0 : (wait[last] = (wait[last] || 0) + 1) - 1;
+      return { way: r.way, q, back: i * 25, go: q < 1, g: r.g, n: Math.max(1, Math.min(3, Math.ceil(r.n / 3))) };
+    });
     const warn = probs.filter(p => busy || p.why !== 'zutat').map(p => p.k);
     // Wer wohnt wo? Die Häuser werden der Reihe nach gefüllt (die Neuen ziehen ins letzte Haus mit Platz)
     const houses = Object.entries(h.grid).map(([k, c]) => [k, (HOMES[c.type] || 0) + (c.type === 'building' && c.id === 'wirtshaus' ? PUB_BEDS * c.lvl : 0)])
@@ -642,8 +661,9 @@ export class HofScreen {
     for (const [id, t0] of Object.entries(this.arrive)) {
       const f = h.folk.find(x => x.id === +id), k = homeOf[id], q = (h.clock - t0) / 80;
       if (!f || !k || q >= 1 || q < 0) { delete this.arrive[id]; continue; }
-      const [hx, hy] = H.unkey(k), sx = hx - 7;
-      folk.push({ x: sx + (hx - sx) * q, y: hy + 0.2, dx: ((+id * 5) % 7) - 3, dy: 1, look: +id, left: false, res: 'tuch', mode: 'walk' });
+      // Von links über die Brücke, dann auf den Wegen bis zur Haustür
+      const way = H.pathOf(h, H.GATE, k), p = [[-2.2, way[0][1], 0], ...way.map(([x, y, w]) => [x, y, w + 1])], [x, y, dx] = H.along(p, q);
+      folk.push({ x, y, dx: (+id * 5) % 5 - 2, dy: (+id * 3) % 3 - 1, look: +id, left: dx < 0, res: 'tuch', mode: 'walk' });
     }
     this.homesNow = homes;
     // Schilder an den Häusern: im aufgeräumten Tal nur dort, wo noch Platz ist
@@ -656,10 +676,10 @@ export class HofScreen {
         const a = f.at === 'store' ? H.storeNear(h, f.to) : f.at, b = f.to === 'store' ? H.storeNear(h, a) : f.to;
         if (!a || !b || a === b) continue;
         const path = H.pathOf(h, a, b);
-        if (path.length > 1 && !routes.some(r => r.path.join() === path.join())) routes.push({ path: path.map(H.unkey), carry: f.job === 'carry' });
+        if (path.length > 1 && !routes.some(r => r.path.join() === path.join())) routes.push({ path, carry: f.job === 'carry' });
       }
     }
-    this.world.setDay({ hour, season, rings, rest, piles, folk, warn, homes: signs, routes, puffs: [...puffs] });
+    this.world.setDay({ hour, season, rings, rest, piles, folk, rafts, warn, homes: signs, routes, puffs: [...puffs] });
     const k = `${H.clockText(h)}|${h.day}|${H.canSleep(h)}`;
     if (k === this.clockKey) return;
     this.clockKey = k;
@@ -708,7 +728,7 @@ export class HofScreen {
     if (nb) { nb.classList.toggle('hidden', !wait); if (nb.textContent !== String(wait)) nb.textContent = wait; }
   }
   updateGoal() {
-    const h = this.h, g = H.currentGoal(h), el = this.$('hofgoal'), ev = this.$('hofevent'), e = h.event, busy = !!this.placing || !!this.pick;
+    const h = this.h, g = H.currentGoal(h), el = this.$('hofgoal'), ev = this.$('hofevent'), e = h.event, busy = !!this.placing || !!this.pick || !!this.dig;
     ev.classList.toggle('hidden', !e || busy);
     if (e) morph(ev, `${ic(EVENT_ICON[e.type])}<span>${EVENTS[e.type].name}</span>`);
     ev.classList.toggle('bad', !!e && !EVENTS[e.type].good);
@@ -724,7 +744,8 @@ export class HofScreen {
   }
   updatePlace() {
     const el = this.$('hofplace'), it = this.placing, p = this.pick;
-    el.classList.toggle('hidden', !it && !p);
+    el.classList.toggle('hidden', !it && !p && !this.dig);
+    if (this.dig) { morph(el, digCard(this)); return; }
     if (p) {
       const name = H.nameOf(p.f), g = p.at && p.at !== 'store' ? H.goodOf(cellOf(this.h, p.at)) : null;
       const ask = p.job === 'carry' ? (p.at ? `Wohin soll ${name} alles tragen?` : `Wo soll ${name} die Körbe abholen?`)
@@ -956,6 +977,7 @@ export class HofScreen {
     const h = this.h;
     if (!h || this.ending || this.hud.heraldOpen()) return;
     const k = H.key(x, y), c = h.grid[k];
+    if (this.dig) { digTap(this, x, y); return; }
     if (this.pick) { this.pickPlace(k); return; }
     if (this.placing) {
       const it = this.placing;
@@ -976,6 +998,13 @@ export class HofScreen {
     this.sel = [x, y];
     this.showPanel();
   }
+
+  // Finger im Baumodus für den Fluss (true = hier beginnt eine Linie, die Karte bleibt stehen)
+  digDown(c) { return digDown(this, c); }
+  digMove(c) { digMove(this, c); }
+  digUp() { digUp(this); }
+  costHtml(cost) { return costHtml(this.h, cost); }
+  num(n) { return num(n); }
 
   // Kleines Fenster neben dem angetippten Feld
   showPanel() {
@@ -1066,10 +1095,14 @@ export class HofScreen {
         <div class="pl small">Hier werden alle Körbe abgegeben (Vorrat). Landschaften und Gebäude stehen rundherum, auch schräg.</div>
         ${up ? `<div class="pl small upl">Zur Stadt ausbauen: ${HOMES.city} Wohnplätze</div><div class="pc">${costHtml(h, up)}</div>
         <button class="btn small blue" data-act="hofup" ${H.canPay(h, up) ? '' : 'disabled'}>${ic('stufe')}Zur Stadt</button>` : ''}`;
+    } else if (c.type === 'water') {
+      cls = 'blue';
+      [title, body] = waterPanel(this, k);
     } else {
       title = 'Straße';
       body = `<div class="pl small">Auf Straßen kommen Träger doppelt so schnell voran. Neue Siedlungen brauchen eine Straße daneben.</div>${gone}`;
     }
+    if (c.type !== 'water' && c.type !== 'road') { const dock = dockLine(this, k, b => placeName(h, b)); if (dock) body = gone && body.endsWith(gone) ? body.slice(0, -gone.length) + dock + gone : body + dock; }
     const html = `<div class="phead ${cls}">${title}<button data-act="hofunsel">×</button></div><div class="pbody">${body}</div>`;
     morph(el, html);
     const fresh = el.classList.contains('hidden') || this.panelOf !== H.key(x, y);
@@ -1329,6 +1362,7 @@ export class HofScreen {
         <p>${ic('leute')} <b>Einwohner:</b> Tippe eine Landschaft an und setze Einwohner mit „+“ darauf (bis zu 3). Von ${this.h ? H.startHour(this.h) : 8} bis 18 Uhr füllen sie Körbe und bringen sie zur nächsten Siedlung oder zum nächsten Lager. Beides zusammen ist dein Vorrat.</p>
         <p>${ic('haus')} <b>Aufgeräumtes Tal:</b> Ab ${QUIET_FROM} Einwohnern siehst du auf jedem Feld nur noch einen. Tippe auf einen Ort, dann erscheinen dort alle. Im Menü kannst du auch immer alle zeigen lassen.</p>
         <p>${ic('traeger')} <b>Aufgaben:</b> Mit dem Knopf „Leute“ gibst du jedem eine Aufgabe. „Arbeiten und Tragen“ geht immer. Ab der ersten Werkstatt gibt es auch „Nur Arbeiten“ und „Nur Tragen“: Ein Träger nimmt mehrere Körbe auf einmal mit. Das lohnt sich meistens, sobald 3 Leute an einem Ort arbeiten. Dann erscheint dort der Knopf „Träger einsetzen“. Auf Straßen geht es doppelt so schnell.${this.h?.special ? ' <button class="btn tiny" data-act="hoflesson">Noch einmal zeigen</button>' : ''}</p>
+        <p>${ic('floss')} <b>Fluss bauen:</b> Kaufe im Laden „Fluss graben“ und zieh mit dem Finger vom großen Fluss aus durch dein Tal (${H.DIG} Taler je Feld). Am nächsten Morgen kommt das Wasser. Was direkt daran liegt, bekommt einen Steg, und Flöße bringen die Waren von selbst mit der Strömung weiter: zur Werkstatt, die sie braucht, oder zur nächsten Siedlung. Über Straßen kommt von selbst eine Brücke, das kostet ${H.BRIDGE.taler} Taler und ${H.BRIDGE.holz} Holz.</p>
         <p>${ic('krone')} <b>Der König:</b> Er hat immer drei Aufträge für dich. Sind alle geschafft, steigst du im Rang auf und bekommst etwas Neues, zum Beispiel Helfer oder Gebäude. Dazwischen schickt er Wünsche und zahlt dafür doppelt.</p>
         <p>${ic('wolke')} <b>Ereignisse:</b> Ab dem 4. Tag passiert morgens manchmal etwas Besonderes. Ein Schild unten links erinnert dich daran. Tippe darauf, dann siehst du alles dazu.</p>
         <p>${ic('arbeiter')} <b>Werkstätten:</b> Sie machen aus Rohstoffen wertvollere Waren, zum Beispiel aus Holz Bretter und daraus Möbel. Wer hier „Arbeiten und Tragen“ hat, holt die Zutaten selbst aus dem Vorrat. Ein Warnzeichen zeigt, wo es hakt.</p>
@@ -1396,8 +1430,8 @@ export class HofScreen {
         if (h) { this.leave(); }
         this.enter(H.createHof(), true);
         break;
-      case 'hofmarket': if (!this.placing && !this.pick && !this.ending) this.marketModal(); break;
-      case 'hofpeople': if (!this.placing && !this.pick && !this.ending) { this.place = null; this.peopleModal(); } break;
+      case 'hofmarket': if (!this.placing && !this.pick && !this.dig && !this.ending) this.marketModal(); break;
+      case 'hofpeople': if (!this.placing && !this.pick && !this.dig && !this.ending) { this.place = null; this.peopleModal(); } break;
       case 'hofhere': this.place = d.k || H.key(...this.sel); this.ptab = 'jobs'; this.peopleModal(); break;
       case 'hofgoto': { const k = this.place; this.open = null; hud.closeModal(); this.last = performance.now(); if (h.grid[k]) this.sel = H.unkey(k); this.refresh(); break; }
       case 'hofgwork': {
@@ -1436,7 +1470,7 @@ export class HofScreen {
         hud.toast('Gerade lohnt sich nirgends ein weiterer Träger. Sobald es so weit ist, erkläre ich es dir.');
         break;
       }
-      case 'hofking': if (!this.placing && !this.pick && !this.ending && !hud.heraldOpen()) this.kingModal(); break;
+      case 'hofking': if (!this.placing && !this.pick && !this.dig && !this.ending && !hud.heraldOpen()) this.kingModal(); break;
       case 'hofgive': {
         const r = H.deliver(h, d.id);
         if (typeof r === 'string') { app.sfx.play('nope'); hud.toast(r); break; }
@@ -1555,6 +1589,7 @@ export class HofScreen {
       }
       case 'hofbuy': {
         const it = shopItem(d.id);
+        if (it.kind === 'fluss') { startDig(this); break; }
         if (!H.canPay(h, H.price(h, it))) { app.sfx.play('nope'); hud.toast('Dafür reicht es noch nicht.'); break; }
         if (!H.targets(h, it).length) {
           app.sfx.play('nope');
@@ -1570,6 +1605,11 @@ export class HofScreen {
         break;
       }
       case 'hofcancel': this.placing = null; this.pick = null; this.last = performance.now(); this.refresh(); break;
+      case 'hofdig': startDig(this); break;
+      case 'hofdigtool': digTool(this, d.t); break;
+      case 'hofdigok': digOk(this); break;
+      case 'hofdigno': digNo(this); break;
+      case 'hofdigend': stopDig(this); app.sfx.play('click'); this.refresh(); break;
       case 'hofunsel': this.sel = null; this.refresh(); break;
       case 'hofwork': {
         const err = H.setWorker(h, ...this.sel, +d.d);

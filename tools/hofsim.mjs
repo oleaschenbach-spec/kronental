@@ -166,7 +166,8 @@ function wegRules() {
   for (const x of [6, 7, 8]) g.grid[`${x},6`] = { type: 'road' };
   g.grid['7,5'] = { type: 'land', res: 'holz', out: {} }; g.grid['7,3'] = { type: 'road' }; g.rev++;
   const p = H.pathOf(g, '5,6', '9,6');
-  if (p.some(([, y]) => y !== 6)) fail('Neben der Straße gelaufen');
+  if (p.slice(1, -1).some(([, y]) => y !== 6)) fail('Neben der Straße gelaufen');
+  if (!(p[0][1] > 6 && p[0][1] < 6.5)) fail('Der Weg beginnt nicht an der Haustür');
   same(p[p.length - 1][2], 2, 'halbe Zeit auf der Straße');
   same(JSON.stringify(H.pathOf(g, '9,6', '5,6').map(q => q[0])), JSON.stringify(p.map(q => q[0]).reverse()), 'Rückweg');
   // Eine Straße mit Ecke: lieber außen herum auf der Straße als quer über die Wiese
@@ -179,8 +180,9 @@ function wegRules() {
     const ks = Object.keys(g.grid).filter(k => g.grid[k].type === 'land'); g.grid[ks[0]] = { type: 'settlement' }; g.rev++;
     for (const a of ks.slice(1, 8)) {
       const q = H.pathOf(g, a, ks[0]);
-      if (q.some(([x, y]) => ![a, ks[0]].includes(H.key(x, y)) && g.grid[H.key(x, y)] && g.grid[H.key(x, y)].type !== 'road')) fail(`mitten durch ein Haus: ${a} nach ${ks[0]}`);
-      for (let j = 1; j < q.length; j++) if (Math.max(Math.abs(q[j][0] - q[j - 1][0]), Math.abs(q[j][1] - q[j - 1][1])) !== 0.5) fail('Lücke im Weg');
+      if (q.slice(1, -1).some(([x, y]) => ![a, ks[0]].includes(H.key(x, y)) && g.grid[H.key(x, y)] && g.grid[H.key(x, y)].type !== 'road')) fail(`mitten durch ein Haus: ${a} nach ${ks[0]}`);
+      for (let j = 2; j < q.length - 1; j++) if (Math.max(Math.abs(q[j][0] - q[j - 1][0]), Math.abs(q[j][1] - q[j - 1][1])) !== 0.5) fail('Lücke im Weg');
+      if (q[1][1] < q[0][1] - 0.2 && q[1][0] === q[0][0]) fail('durch die Rückwand');
     }
   }
   if (!H.trailsOf(g).length) fail('keine Trampelpfade');

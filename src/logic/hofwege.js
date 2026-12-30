@@ -3,6 +3,7 @@
 // Lücken zwischen zwei Feldern (3.5, 5) und Kreuzungen zwischen vier Feldern (3.5, 5.5).
 // Straßen sind am billigsten, dann kommen Trampelpfade, dann die Wiese. Gibt es eine Straße, läuft also jeder auf der Straße.
 // Durch Häuser und Felder geht niemand hindurch, durchs Wasser nur, wenn es gar keine Brücke gibt.
+// Die Haustür ist unten: Kein Weg endet an der Rückwand, man läuft außen herum. Nur eine Straße darf von oben an einen Ort führen.
 const S = 32;                                        // Breite des Netzes (halbe Felder, mit Rand)
 const id = (x, y) => (y * 2 + 2) * S + x * 2 + 2;    // Punkt -> Nummer
 const px = n => (n % S - 2) / 2, py = n => (Math.floor(n / S) - 2) / 2;
@@ -14,6 +15,7 @@ export const isRoad = c => !!c && (c.type === 'road' || (c.type === 'water' && !
 const isTown = c => !!c && (c.type === 'settlement' || c.type === 'city');
 const isWet = c => !!c && c.type === 'water' && !c.neu;
 const solid = c => !!c && c.type !== 'road' && c.type !== 'water';
+const DOOR = 0.18, BACK = -0.26;                     // Türschwelle unterhalb der Feldmitte, Rückseite (dort verschwindet man hinter dem Haus)
 
 // net = { grid, size, gate: Zeile der Brücke, trail: Set der Trampelpfad-Stücke }
 const edge = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
@@ -29,6 +31,9 @@ function cost(net, x, y, dx, dy, from, to) {
   }
   const c = net.grid[k];
   if (solid(c) && k !== from && k !== to) return 0;
+  // Durch die Rückwand geht es nur auf einer Straße (siehe unten)
+  const back = solid(c) && (y % 1 === 0 ? dy < 0 : dy > 0);
+  if (back && (slant || !isTown(c))) return 0;
   // Schräg über die Ecke eines Felds nur von der Mitte aus (sonst liefe man durch die Hauswand)
   if (slant && (x % 1 === 0) !== (y % 1 === 0)) return 0;
   // Auf der Brücke nur längs, sonst steht man im Wasser
@@ -39,6 +44,7 @@ function cost(net, x, y, dx, dy, from, to) {
     const sx = dx ? Math.sign(mx - cx) : 0, sy = dy ? Math.sign(my - cy) : 0, n = net.grid[`${cx + sx},${cy + sy}`];
     if ((isRoad(c) || isTown(c)) && (isRoad(n) || isTown(n)) && (isRoad(c) || isRoad(n))) v = ROAD;
   }
+  if (back && v !== ROAD) return 0;
   if (v !== ROAD && net.trail.has(edge(id(x, y), id(x + dx / 2, y + dy / 2)))) v = Math.min(v, PATH);
   return slant ? v * 1.4 : v;
 }
@@ -104,6 +110,8 @@ export function route(h, a, b, opt) {
     }
     return [px(n), py(n), w];
   });
+  // Anfang und Ende liegen an der Haustür (oder hinter dem Haus)
+  for (const [i, n] of [[0, 1], [p.length - 1, p.length - 2]]) if (p[n] && solid(h.grid[`${p[i][0]},${p[i][1]}`])) p[i] = [p[i][0], p[i][1] + (p[n][1] < p[i][1] ? BACK : DOOR), p[i][2]];
   if (swap) p = p.map(([x, y, v]) => [x, y, w - v]).reverse();
   m.paths.set(key, p);
   return p;
@@ -114,7 +122,7 @@ export function trails(h, opt) {
   if (m.list) return m.list;
   const empty = new Set();
   m.list = [...m.trail].map(e => e.split('-').map(Number)).filter(([a, b]) => cost({ ...m, trail: empty }, px(a), py(a), (px(b) - px(a)) * 2, (py(b) - py(a)) * 2, `${Math.round(px(a))},${Math.round(py(a))}`, `${Math.round(px(b))},${Math.round(py(b))}`) !== ROAD)
-    .map(([a, b]) => [px(a), py(a), px(b), py(b)]);
+    .map(([a, b]) => [a, b].flatMap(n => [px(n), py(n) + (solid(h.grid[`${px(n)},${py(n)}`]) ? DOOR : 0)]));
   return m.list;
 }
 // Wo ist jemand nach dem Anteil q (0 bis 1) des Weges? Gibt [x, y, Richtung x, Richtung y] zurück

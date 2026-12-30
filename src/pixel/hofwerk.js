@@ -146,8 +146,8 @@ export const MEISTER_WINDOWS = {
 };
 
 // ---------- Kutsche der Träger (im Tal unterwegs, 26 × 18, Blick nach rechts, Fußpunkt bei (13, 17)) ----------
-// draw = zeichnet Kutscher (cl Kleidung, sk Haut, hair Haare), fill = Farbe der Ladung oder null
-export function drawWagon(o, step, [cl, clD], sk, hair, fill) {
+// fill = Farbe der Ladung oder null. Den Kutscher malt figuren.js dazu.
+export function drawWagon(o, step, fill) {
   const y = 16;
   // Pferd: Beine laufen im Wechsel
   for (const [i, lx] of [16, 18, 21, 23].entries()) { const f = (i + step) % 2; px(o, '#6e4422', lx + (f ? 0 : 1), y - 3, 1, f ? 3 : 2); }
@@ -157,7 +157,5 @@ export function drawWagon(o, step, [cl, clD], sk, hair, fill) {
   // Wagen mit Ladung
   if (fill) { px(o, fill, 1, y - 10, 8, 3); px(o, fill, 2, y - 11, 5, 1); px(o, 'rgba(255,255,255,0.4)', 2, y - 10, 3, 1); px(o, 'rgba(0,0,0,0.15)', 7, y - 9, 2, 2); }
   px(o, '#c08548', 0, y - 7, 13, 4); px(o, '#ecc488', 0, y - 7, 13, 1); px(o, '#8a5a32', 0, y - 4, 13, 1); px(o, '#d8463a', 1, y - 5, 11, 1);
-  // Kutscher vorn auf dem Bock
-  px(o, cl, 10, y - 11, 3, 4); px(o, clD, 12, y - 11, 1, 4); px(o, sk, 10, y - 14, 3, 3); px(o, hair, 10, y - 15, 3, 1); px(o, hair, 9, y - 14, 1, 2); px(o, sk, 13, y - 9, 1, 1); px(o, '#5a3a1a', 14, y - 9, 4, 1);
   wheel(o, 3, y - 2, 2); wheel(o, 10, y - 2, 2);
 }
