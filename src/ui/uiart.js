@@ -212,11 +212,14 @@ export { RIBBON_TAIL } from '../pixel/title.js';
 
 // Breite eines Textes in der Pixel-Schrift (für Stoffbänder, die genau passen sollen)
 let measureCtx = null;
-export function textWidth(text, size = 9, weight = 600) {
+export function textWidth(text, size = 9, weight = 600, font = LOOK.font) {
   measureCtx ||= cv(1, 1)[1];
-  measureCtx.font = `${weight} ${size}px "${LOOK.font}"`;
+  measureCtx.font = `${weight} ${size}px "${font}"`;
   return Math.ceil(measureCtx.measureText(text).width);
 }
+
+// Dasselbe für die Titelbänder (Zierschrift des Looks)
+export const titleWidth = (text, size = 9) => textWidth(text, size, 600, LOOK.tfont || LOOK.font);
 
 // Wolkendecke für den Wechsel zwischen den Fürstentümern (eine Hälfte; side = 1 links, -1 rechts; design 1–3)
 export const cloudWall = (w, h, side, design = 1) => cloudWallArt(w, h, side, design).toDataURL();

@@ -14,6 +14,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - Stil: helles Fantasy-Königreich **von oben**, kleine Pixel mit dunklem Umriss, **Holz-Oberfläche** mit goldenen Akzenten. Neue Grafiken müssen dazu passen. Gib dir bei Grafik richtig Mühe.
 - Das Spiel hat **drei Looks** (Sonnental, Bilderbuch, Abendgold; KONZEPT.md 12q). **Standard ist Abendgold** (vom Nutzer gewählt). Jede neue Grafik und jedes neue Fenster in allen drei Looks prüfen.
 - Alle Texte im Spiel auf Deutsch.
+- **Schrift muss groß und klar sein** (vom Nutzer so gewünscht). Fenster, Tafeln und Meldungen werden mit `zoom: var(--mz)` etwa ein Viertel größer gezeichnet (`fit()` in `app.js`). Neue Texte nie unter 7px, in den Fenstern nie unter 6px (nur sehr lange Namen auf den Warenkacheln sind kleiner). Fließtext in Abendgold ist Alegreya Sans, die Zierschrift (`--tfont`) steht nur auf den Titelbändern. Innere Scroll-Bereiche in Fenstern mit `var(--mh)` begrenzen.
 
 ## Aufbau des Codes
 - `src/logic/game.js`: alle Spielregeln, **ohne Grafik und ohne DOM** (soll später beim Online-Modus auf dem Gerät des Gastgebers laufen). Offene Auswahlen (`picks`) liegen im Spielstand, damit jeder Spieler in seinem eigenen Zug wählt.

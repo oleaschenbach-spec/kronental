@@ -5,6 +5,8 @@
 @font-face { font-family: 'Crownlet Klar'; font-weight: 400 700; size-adjust: 124%; ascent-override: 72%; descent-override: 20%; line-gap-override: 0%; src: url('@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Crownlet Rund'; font-weight: 400; size-adjust: 97%; src: url('@fontsource/fredoka/files/fredoka-latin-500-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Crownlet Rund'; font-weight: 600; size-adjust: 97%; src: url('@fontsource/fredoka/files/fredoka-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crownlet Lese'; font-weight: 400; size-adjust: 108%; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crownlet Lese'; font-weight: 600; size-adjust: 108%; src: url('@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Crownlet Edel'; font-weight: 400; size-adjust: 114%; src: url('@fontsource/grenze/files/grenze-latin-500-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Crownlet Edel'; font-weight: 600; size-adjust: 114%; src: url('@fontsource/grenze/files/grenze-latin-700-normal.woff2') format('woff2'); }
 html { font-synthesis: none; font-feature-settings: 'lnum'; -webkit-font-smoothing: antialiased; }

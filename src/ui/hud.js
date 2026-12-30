@@ -5,7 +5,7 @@ import { CARDS, COLOR_NAME, DECK, CASTLE_DECK } from '../data/cards.js';
 import {
   iconUrl, clockUrl, handUrl, roundButtonUrl, cardArtUrl, crestUrl, portraitUrl,
   buildIconUrl, cardBackUrl, sunUrl, moonUrl, logoArt, titleCrownUrl, ribbonUrl, plankUrl,
-  cornerUrl, woodUrl, sparkUrl, textWidth, RIBBON_TAIL,
+  cornerUrl, woodUrl, sparkUrl, textWidth, titleWidth, RIBBON_TAIL,
   cardFrameUrl, plaqueUrl, pennantUrl, feltUrl,
   cmapPreviewUrl, lookPreviewUrl, cloudPreviewUrl, dragonHeadUrl, pigeonUrl, url,
 } from './uiart.js';
@@ -25,7 +25,7 @@ export const ic = (name, cls = '') => img(iconUrl(name), cls);
 export const medal = name => img(roundButtonUrl(name), 'medal');
 // Rotes Stoffband als Überschrift eines Fensters (genau so breit wie der Text)
 export const head = (text, icon) => {
-  const w = textWidth(text, 9) + (icon ? 13 : 0) + 20;
+  const w = titleWidth(text, 9) + (icon ? 13 : 0) + 20;
   return `<div class="mhead"><div class="rib" style="width:${w + 2 * RIBBON_TAIL + 2}px;background-image:url(${ribbonUrl(w)})">${icon ? ic(icon) : ''}<span>${text}</span></div></div>`;
 };
 // Knopf als Holzbrett (kind: 'wood' oder 'royal' = blau mit Goldrand)
@@ -36,7 +36,7 @@ const costSlots = (cost, have) => Object.entries(cost).map(([r, n]) => slot(r, n
 
 // ---------- Karten ----------
 // Kartendesign „Wappen“: Kartenfarbe mit Goldrahmen, Bild im Medaillon, Werte auf Wimpeln
-export const CARD_W = 68, CARD_H = 96;
+export const CARD_W = 68, CARD_H = 108;
 // Bildversionen der Objekte auf den Karten (zum Vergleichen in der Kartenübersicht)
 const ART_VERSIONS = [1, 2, 3];
 const ART_NOTE = { 1: 'wie bisher', 2: 'andere Bauweise', 3: 'mit Leuten und Tieren' };
@@ -989,7 +989,8 @@ export class Hud {
     el.className = '';
     // Neben das Feld setzen, mit einer Feldbreite Abstand (so bleiben die Nachbarfelder sichtbar):
     // rechts, sonst links, notfalls direkt daneben; nie aus dem Bild
-    const pos = app.toScreen(app.world.cellPos(x, y)), cw = C * pos.z, W = el.offsetWidth, H = el.offsetHeight;
+    const pos = app.toScreen(app.world.cellPos(x, y)), cw = C * pos.z;
+    const { width, height } = el.getBoundingClientRect(), W = width / app.s, H = height / app.s;
     const fits = l => l >= 4 && l + W <= app.w - 4;
     const left = [pos.x + cw + 28, pos.x - 28 - W, pos.x + cw + 4, pos.x - 4 - W].find(fits) ?? Math.max(4, app.w - 4 - W);
     const top = Math.max(38, Math.min(app.h - H - 4, pos.y + cw / 2 - H / 2));
@@ -1014,7 +1015,7 @@ export class Hud {
     const t = this.$('title'), L = logoArt();
     this.root.classList.add('intitle');
     this.titleShown = true;
-    const sub = 'Ein Fürstentum im Tal', rw = textWidth(sub, 8) + 24, W = TITLE_MENU_W;
+    const sub = 'Ein Fürstentum im Tal', rw = titleWidth(sub, 8) + 24, W = TITLE_MENU_W;
     const mask = `-webkit-mask-image:url(${L.maskUrl});mask-image:url(${L.maskUrl})`;
     t.innerHTML = `
       <div class="tvig"></div><div class="tshade top"></div><div class="tshade bottom"></div><div class="tshade left"></div>
