@@ -458,36 +458,40 @@ export function setRecipe(h, x, y, i) {
 // ---------- Wege ----------
 // Wie weit ist es von einem Feld zu allen anderen? (Straßen und Orte zählen halb, durchs Wasser dauert es lange.)
 // Wird gemerkt, bis umgebaut wird. Das ist nur die Laufzeit: Wo die Leute im Bild entlanglaufen, steht in hofwege.js.
+// Gerechnet wird in halben Feldern mit Feldnummern (x + y * GRID), das geht auch in einem großen Tal schnell genug.
 const ways = new WeakMap();
-function waysFrom(h, k) {
+const NEXT = Array.from({ length: GRID * GRID }, (_, i) => N8.map(([dx, dy]) => [i % GRID + dx, Math.floor(i / GRID) + dy]).filter(([x, y]) => inside(x, y)).map(([x, y]) => x + y * GRID));
+const cellNo = k => { const [x, y] = unkey(k); return inside(x, y) ? x + y * GRID : -1; };
+function waysOf(h) {
   let m = ways.get(h);
-  if (!m || m.rev !== h.rev) { m = { rev: h.rev, from: {} }; ways.set(h, m); }
-  if (m.from[k]) return m.from[k];
-  const dist = { [k]: 0 }, open = [k], done = new Set();
-  while (open.length) {
-    let bi = 0;
-    for (let i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
-    const a = open.splice(bi, 1)[0];
-    if (done.has(a)) continue;
-    done.add(a);
-    const [x, y] = unkey(a);
-    for (const [dx, dy] of N8) {
-      if (!inside(x + dx, y + dy)) continue;
-      const b = key(x + dx, y + dy), c = h.grid[b];
-      const d = dist[a] + (isRoad(c) || isTown(c) ? 0.5 : isWater(c) && !c.neu ? WADE : 1);
-      if (dist[b] === undefined || d < dist[b]) { dist[b] = d; open.push(b); }
-    }
-  }
-  return (m.from[k] = { dist });
+  if (m && m.rev === h.rev && m.src === h.grid) return m;
+  m = { rev: h.rev, src: h.grid, from: {}, near: {}, cost: new Uint8Array(GRID * GRID).fill(2) };
+  for (const [k, c] of Object.entries(h.grid)) m.cost[cellNo(k)] = isRoad(c) || isTown(c) ? 1 : isWater(c) && !c.neu ? WADE * 2 : 2;
+  ways.set(h, m);
+  return m;
 }
+function waysFrom(h, k) {
+  const m = waysOf(h);
+  if (m.from[k]) return m.from[k];
+  const dist = new Uint16Array(GRID * GRID).fill(65535), s = cellNo(k), rounds = [[s]];
+  if (s >= 0) dist[s] = 0; else rounds.length = 0;
+  for (let d = 0; d < rounds.length; d++) for (const a of rounds[d] || []) {
+    if (dist[a] !== d) continue;
+    for (const b of NEXT[a]) { const n = d + m.cost[b]; if (n < dist[b]) { dist[b] = n; (rounds[n] ||= []).push(b); } }
+  }
+  return (m.from[k] = dist);
+}
+const far = (h, a, b) => { const n = cellNo(b), d = n < 0 ? 65535 : waysFrom(h, a)[n]; return d === 65535 ? 1 : d / 2; };
 // Wegstrecke von a nach b in Feldern. Mindestens 1, damit auch der Nachbar etwas Zeit kostet.
-const way = (h, a, b) => Math.max(1, Math.max(waysFrom(h, a).dist[b] ?? 1, waysFrom(h, b).dist[a] ?? 1));
+const way = (h, a, b) => Math.max(1, far(h, a, b), far(h, b, a));
 // Nächste Abgabestelle (Ort oder Lager) von einem Feld aus
 export function storeNear(h, k) {
   if (isStore(h, k) && k !== 'store') return k;
+  const { near } = waysOf(h);
+  if (near[k] !== undefined) return near[k];
   let best = null;
   for (const s of Object.keys(h.grid)) if (isStore(h, s) && (best === null || way(h, k, s) < way(h, k, best))) best = s;
-  return best;
+  return (near[k] = best);
 }
 export function distance(h, a, b) {
   if (a === 'store') return distance(h, b, 'store');

@@ -440,6 +440,33 @@ Ab **21 Einwohnern** (`QUIET_FROM`) zeigt das Spiel nur noch das Wichtigste. An 
 
 ---
 
+## 4g. Mehr Platz, neue Leute, Wege und Flussbau
+
+*Wunsch des Nutzers („zwischen den Gebäuden muss mehr Platz sein“, „man soll durch Flussbau auch automatisch transportieren können“, „die Leute sollen auf den Wegen laufen, wenn einer vorhanden ist“). Ausgesucht aus fünf Vorschaubildern: die kleinen knuffigen Leute. Gebaut im Dezember 2026.*
+
+**Platz:** Ein Feld im Fürstenhof ist jetzt 40 Pixel breit statt 24, die Häuser sind gleich groß geblieben. Dazwischen ist Wiese für Wege, Stege und Büsche. Das Tal ist dadurch größer als der Bildschirm, man verschiebt es mit einem Finger. Klassisch und Startbild behalten ihr Maß (`NORMAL` und `HOF` in `src/render/world.js`, umgeschaltet mit `setHof`).
+
+**Leute** (`src/pixel/figuren.js`): großer runder Kopf, kleiner Körper, Hut und Werkzeug je Beruf. Waren trägt man auf dem Kopf, Bretter und Stämme über der Schulter.
+
+**Wege** (`src/logic/hofwege.js`): Alle suchen sich den besten Weg. Straßen sind am günstigsten, danach kommen die Trampelpfade, dann die Wiese. Niemand läuft durch Häuser oder durchs Wasser, über den Fluss geht es nur auf Brücken. Los geht es an der Haustür. Die Trampelpfade entstehen von selbst zwischen jedem Ort und der nächsten Abgabestelle.
+
+**Fluss graben** (Laden, Reiter „Orte“, ab 100 verdienten Talern):
+
+| | |
+|---|---|
+| Graben | Mit dem Finger vom großen Fluss links (oder von einem gegrabenen Stück) aus ziehen. 10 Taler je Feld, das Wasser kommt am nächsten Morgen. Zurückziehen kürzt den Plan. Im Baumodus steht die Zeit. |
+| Steg | Bekommt jedes Haus und jedes Feld direkt am Wasser von selbst. |
+| Brücke | Kreuzt der Fluss eine Straße, entsteht sie von selbst. Sonst mit dem Knopf „Brücke“. 15 Taler und 5 Holz, zählt als Straße. |
+| Zuschütten | Vom Ende her. Die Hälfte der Taler kommt zurück, bei einem frischen Graben alles. |
+
+**Flöße** fahren von selbst, ohne Träger und immer mit der Strömung (weg vom großen Fluss). Sie nehmen bis zu 8 Körbe mit und bringen Waren zur Werkstatt, die sie braucht, sonst zum nächsten Ort oder Lager. Aus dem Vorrat bringen sie Zutaten zu Werkstätten weiter unten. Ein Teil bleibt dabei immer im Vorrat liegen, damit Flöße ihn nicht leer fahren. Der beste Aufbau ist also: Felder oben am Fluss, Werkstätten dahinter, Siedlung oder Lager unten. Zwei neue Ziele führen dorthin.
+
+Dateien: Regeln fürs Graben `src/logic/hoffluss.js`, Flöße in `src/logic/hof.js`, Bild `src/render/flusslauf.js` und `src/pixel/fluss.js`, Baumodus `src/ui/hofdig.js`.
+
+**Als Nächstes geplant** (Vorschaubild 5): Weiche (der Fluss teilt sich und man bestimmt, welche Ware wohin fährt), Wasserrad (Mühle und Sägewerk am Wasser sind schneller) und ein Hafen mit Schiff für den Verkauf. Die Entwürfe dafür liegen im Git-Commit `9d8240d` unter `tools/vorschau/`.
+
+---
+
 ## 5. Automatisieren
 
 Am Anfang macht man jeden Morgen alles selbst. Mit wachsendem Tal würde das mühsam, deshalb kommen **Verwalter**. Sie nehmen nur die immer gleichen Handgriffe ab, die großen Entscheidungen bleiben beim Spieler.

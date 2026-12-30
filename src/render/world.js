@@ -539,9 +539,10 @@ export class World {
   // Steht hier (Kartenkoordinaten) ein Baum einem gegrabenen Fluss im Weg?
   nearCanal(x, y) {
     if (x > OX + 14 && x < OX + this.G.N * this.G.P - 14) return false;
-    for (const [k, c] of Object.entries(this.grid)) {
-      if (c.type !== 'water') continue;
-      const [cx, cy] = k.split(',').map(Number), d = y - this.gy(cy) - 14;
+    // (nur der Fluss am linken und rechten Rand des Rasters zählt, einmal je Umbau herausgesucht)
+    if (this.endsOf !== this.grid) { this.endsOf = this.grid; this.ends = Object.keys(this.grid).filter(k => this.grid[k].type === 'water').map(k => k.split(',').map(Number)).filter(([cx]) => cx === 0 || cx === this.G.N - 1); }
+    for (const [cx, cy] of this.ends) {
+      const d = y - this.gy(cy) - 14;
       if (d > -14 && d < 27 && (cx === 0 ? x <= OX + 14 && x > this.G.rx(y) : cx === this.G.N - 1 && x > OX + 14)) return true;
     }
     return false;
