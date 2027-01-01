@@ -33,6 +33,7 @@ Ein gemütliches Aufbau-Kartenspiel für 2 Spieler (Hotseat an einem Gerät, Onl
 - `src/pixel/`: Pixel-Grafiken (`sprites.js`, Landschaften in `lands.js`, Bäume, Berge, Wiese und Wasser in `nature.js`).
 - Looks: `src/pixel/look.js` (Farben und Stimmung je Look), `src/ui/theme.js` (`applyLook`, umschalten), `src/looks.css` (Schrift und Formen je Look). Regeln dafür: immer mit `px()` zeichnen (rechnet Farben in den Look um), Farben der Oberfläche in `src/style.css` nur als Variablen (`var(--paper)` usw.), gemerkte Bilder nur über `lookCache()` oder `url()` aus `uiart.js`, nie beim Laden der Datei erzeugen (der Look steht dann noch nicht fest).
 - `public/`: App-Datei (`manifest.webmanifest`), Offline-Speicher (`sw.js`), App-Symbole (`icons/`).
+- `plan/PLAN.md`: Ausbauplan für den Fürstenhof in vier Paketen (neuer Forschungsbaum, 15 neue Waren, Roden, Feste, Hafen). Was gebaut ist, dort abhaken. Entwürfe der neuen Symbole in `plan/symbole.js`.
 - `tools/staende/`: zwei Fürstenhof-Spielstände zum Ausprobieren (frühes und spätes Tal, im Browser mit `H.loadable(...)` und `kronental.hof.enter(h, false)` laden).
 - `tools/sim.mjs`: Simulation mit zwei Bots. `tools/cardtest.mjs`: Kartentest Klassisch. `tools/icons.mjs`: erzeugt die App-Symbole aus der Pixel-Art.
 - Spielarten im Menü: Lernpartie, Klassisch (gegen Mensch, Computer oder online), Der Fürstenhof, Online. Die alten Spielarten „Experimentell“ und „Allein im Tal“ wurden entfernt (ihre Regeln stecken noch ungenutzt in `game.js`).

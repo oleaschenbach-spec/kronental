@@ -683,6 +683,22 @@ Grundlage: vier simulierte Spiele über je 3 Jahre (gleicher Computer-Spieler, v
 
 ---
 
+## 16. Zweite Durchsicht und Ausbauplan (Januar 2027)
+
+Grundlage: alle Regeln gelesen, vier simulierte Spiele über 3 Jahre und eins über 6 Jahre, dazu beide Spielstände aus `tools/staende/` und ein Durchgang durch die Fenster.
+
+| Beobachtung | Zahlen |
+|---|---|
+| Das späte Tal spielt sich selbst | 56 Tage nur schlafen, Berta und Konrad an: aus 21.600 werden 235.000 Taler |
+| Taler werden wertlos | Nach 3 Jahren 41.000 bis 90.000 übrig, nach 6 Jahren über eine Million. In den letzten 3 Jahren an 12 von 84 Tagen etwas gekauft |
+| Der Fluss ist zu stark | 3 Leute mit Brot am Tag: Fluss 36 Holz bei jedem Abstand, Träger mit Straße 18 bis 22 |
+| Zäher Anfang | 5 Einwohner bis Tag 11 bis 17, erster Rang nach 48 bis 63 Minuten |
+| Winter | Mit Konrad steht niemand herum (die Zahl aus Abschnitt 15 gilt nur ohne ihn). Ohne Wintervorrat verdient der Computer weniger als die Hälfte, der Winter zählt also |
+
+Der genaue Plan mit allen Zahlen steht in [plan/PLAN.md](plan/PLAN.md): Rund machen, Roden und Feste, Forschungsbaum mit 15 neuen Waren und zehn Weggabelungen, Hafen und Drache. **Noch nichts davon ist gebaut.**
+
+---
+
 ## Anhang: frühere Fassungen
 
 - **Fassung 1:** drei Entwürfe (Lebendiges Tal, Ahnenreihe, Fürstenhof als Klickspiel).
