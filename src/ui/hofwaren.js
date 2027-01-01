@@ -7,6 +7,7 @@ import {
 } from '../data/hof.js';
 import { ic, img, head, plankBtn } from './hud.js';
 import { starUrl } from './minigame.js';
+import { graphHtml, wareGraph, graphSet } from './hofgraph.js';
 
 const short = n => String(Math.round(n));
 // Güte als drei kleine Sterne
@@ -95,9 +96,11 @@ export function warenModal(s) {
   const st = s.lastWaren || 0;
   s.hud.openModal(`
     ${head('Warenbuch', 'waren')}
+    ${graphHtml(s)}
     ${hints.length ? `<div class="fsec">Hier hakt es gerade</div><div class="whints">${hints.join('')}</div>` : ''}
+    <div class="fsec">Alle Waren <small>Tippe eine an, dann siehst du ihren Graphen und ihre Kette.</small></div>
     <div class="wchains">${rows}</div>
-    <div class="phint">Tippe auf eine Ware, dann siehst du ihre ganze Kette. Grün und rot steht da, was gestern dazukam und verbraucht wurde. Punkt: <i class="wst ok">läuft</i> <i class="wst bad">es fehlt etwas</i> <i class="wst off">machst du nicht</i></div>
+    <div class="phint">Grün und rot steht da, was gestern dazukam und verbraucht wurde. Punkt: <i class="wst ok">läuft</i> <i class="wst bad">es fehlt etwas</i> <i class="wst off">machst du nicht</i></div>
     <div class="mbtns">${plankBtn('hofclose', 64, 22, 'royal', '<span>Fertig</span>', 73)}</div>`, 'hofl');
   if (st) document.getElementById('modal').scrollTop = st;
 }
@@ -193,6 +196,7 @@ export function wareModal(s, g = s.ware) {
       <span><small>Preis</small><b>${PRICE[g] ? `${String(H.sellPrice(h, g)).replace('.', ',')}${ic('taler', 'inl')}` : '-'}</b></span>
       ${raw ? '' : `<span><small>Güte</small><b>${h.made[g] ? `${gueteHtml(q)}${H.gueteName(q)}` : '-'}</b></span>`}</div>
     ${own}${hint}
+    ${wareGraph(s, g)}
     <div class="fsec">${raw ? 'Woher kommt es?' : 'So entsteht es'} <small>${raw ? '' : `${long ? 'Für 1 Stück gerechnet. Wo Punkte stehen, geht es weiter: Tippe die Zutat an.' : 'Von links nach rechts, für 1 Stück gerechnet. Tippe etwas an, um es anzusehen.'}`}</small></div>
     <div class="kette">${tree}</div>${raw ? '' : `<div class="phint total">Für 1 Stück brauchst du ${Object.entries(sum).map(([z, n]) => `${amount(n)} ${ic(z, 'inl')}`).join(' + ')}. Roh verkauft wäre das ${amount(Object.entries(sum).reduce((n, [z, m]) => n + m * H.sellPrice(h, z), 0))} ${ic('taler', 'inl')} wert.</div>`}${alt}
     <div class="fsec">Wozu ist es gut?</div>
@@ -207,6 +211,12 @@ export function warenAction(s, act, d) {
   switch (act) {
     case 'hofwaren': if (s.open !== 'waren') s.lastWaren = 0; if (!s.placing && !s.pick && !s.ending && !hud.heraldOpen()) { if (s.open === 'waren' && !s.ware) s.lastWaren = document.getElementById('modal').scrollTop; warenModal(s); } return true;
     case 'hofware': if (!ALL.includes(d.g)) return true; if (s.open === 'waren' && !s.ware) s.lastWaren = document.getElementById('modal').scrollTop; wareModal(s, d.g); return true;
+    case 'hofgraph': {
+      const m = document.getElementById('modal');
+      graphSet(s, d.f, d.v); sfx.play('click');
+      if (s.ware) { const t = m.scrollTop; wareModal(s); m.scrollTop = t; } else { s.lastWaren = m.scrollTop; warenModal(s); }
+      return true;
+    }
     case 'hofpin': H.setPin(h, d.g); s.save(); s.updateBar(); wareModal(s); return true;
     case 'hofwerk': werkModal(s, d.k || H.key(...s.sel)); return true;
     case 'hofshow': s.open = null; hud.closeModal(); s.last = performance.now(); s.sel = H.unkey(d.k); s.refresh(); return true;

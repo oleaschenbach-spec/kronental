@@ -712,8 +712,9 @@ html, body {
 #hofclock .plaque { position: relative; margin-top: -4px; width: 40px; text-align: center; padding: 2px 0; color: var(--on); font-weight: 600; text-shadow: var(--ts); font-size: 8px; }
 #hofclock .cal { position: relative; margin-top: 2px; width: 50px; text-align: center; padding: 2px 0; color: var(--on2); text-shadow: var(--ts); font-size: 7px; line-height: 1.2; }
 #hofsleep { margin-top: 3px; pointer-events: auto; }
-#hofsleep .pbtn { justify-content: center; gap: 2px; font-size: 7.5px; }
-#hofsleep .pbtn:active { transform: translateY(1px); }
+#hoffast { margin-top: 3px; pointer-events: auto; }
+#hofsleep .pbtn, #hoffast .pbtn { justify-content: center; gap: 2px; font-size: 7.5px; }
+#hofsleep .pbtn:active, #hoffast .pbtn:active { transform: translateY(1px); }
 #modal .oncart { display: flex; align-items: center; gap: 1px; min-width: 24px; font-size: 7.5px; }
 #modal .oncart.none { opacity: .35; }
 #modal .carttotal { display: flex; align-items: center; gap: 3px; justify-content: center; font-size: 8px; color: var(--ink); margin: 2px 0 4px; }
@@ -739,9 +740,18 @@ html, body {
 #ui #hofleft > #hofevent.bad { background: var(--red); box-shadow: inset 0 0 0 1px #e08a6a, 0 1px 0 var(--line); }
 #hofevent { display: flex; align-items: center; gap: 3px; padding: 3px 6px 3px 4px; color: var(--on); font-weight: 600; font-size: 7.5px; text-shadow: var(--ts); }
 #hofevent:active, #hofgoal:active { transform: translateY(1px); }
-#hofgoal { max-width: 150px; padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; color: var(--on); font-weight: 600; text-shadow: var(--ts); line-height: 1.25; font-size: 7.5px; }
+#hofgoal { max-width: 146px; padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; color: var(--on); font-weight: 600; text-shadow: var(--ts); line-height: 1.25; font-size: 7.5px; }
 #hofgoal .gl { font-size: 7px; color: var(--on2); font-weight: 400; }
 #hofgoal .rw { display: flex; align-items: center; gap: 2px; font-size: 7.5px; }
+#hofgoal .go { display: flex; align-items: flex-start; justify-content: space-between; gap: 5px; font-size: 7px; }
+#hofgoal .go + .go { border-top: 1px solid var(--wood-lo); padding-top: 2px; }
+/* Das oberste Ziel steht ganz da, die anderen in einer Zeile (alles steht im Fenster „König“) */
+#hofgoal .go > span:first-child { flex: 1; min-width: 0; }
+#hofgoal .go + .go > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modal .kgoals { display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--line); color: var(--ink); font-size: 7.5px; line-height: 1.25; }
+#modal .kgoals > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 4px; }
+#modal .kgoals > div + div { border-top: 1px solid var(--paper-lo); }
+#modal .kgoals b { display: flex; align-items: center; gap: 1px; }
 #hofplace { left: 50%; top: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 6px; color: var(--on); text-shadow: var(--ts); font-size: 7.5px; line-height: 1.3; }
 #hofplace .pt { display: flex; align-items: center; gap: 4px; }
 #hofplace img.part { border: 1px solid var(--line); width: 30px; height: auto; }
@@ -784,7 +794,8 @@ html, body {
 #hofpanel .pbt, #hofpanel .recs { display: flex; gap: 2px; flex-wrap: wrap; }
 #hofpanel .pbt .btn, #hofpanel .recs .btn { margin: 0; display: flex; align-items: center; gap: 1px; font-size: 7px; padding: 2px 3px; min-height: 13px; }
 #hofpanel .recs .btn { width: 100%; justify-content: center; }
-#hofpanel .btn.tiny.gone { align-self: flex-end; margin: 1px 0 0; display: flex; align-items: center; gap: 1px; font-size: 6px; padding: 1px 3px; opacity: .85; }
+#hofpanel .gones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; margin-top: 1px; }
+#hofpanel .btn.tiny.gone { margin: 0; display: flex; align-items: center; gap: 1px; font-size: 7px; padding: 1px 3px; min-height: 12px; opacity: .9; }
 #hofpanel .btn.tiny.gone img { width: 7px; height: 7px; }
 #hofpanel .upl { border-top: 1px solid var(--paper-lo); padding-top: 2px; margin-top: 1px; }
 #hofpanel .rec { font-size: 7.5px; }
@@ -1078,6 +1089,51 @@ html, body {
 #hofpanel .plan img, #hofpanel .addon img { width: 9px; height: 9px; }
 #hofpanel .plan img.dim { opacity: .35; }
 #hofpanel .phead + .pbody .btn.small { margin-top: 0; }
+/* Warenbuch: Graphen (src/ui/hofgraph.js). --g1 dazu, --g2 verbraucht, --g3 verkauft, --g4 Einwohner (Farben je Look in look.js) */
+#modal .hgraph { display: flex; flex-direction: column; gap: 3px; flex: none; margin-bottom: 4px; }
+#modal .hgraph .btn { margin: 0; min-height: 14px; }
+#modal .hgtabs, #modal .hggrp, #modal .hgdays { display: flex; align-items: center; gap: 2px; }
+#modal .hgdays { margin-left: auto; }
+#modal .hgraph .fsec { display: flex; align-items: center; margin: 0; }
+#modal .hgraph u { display: block; text-decoration: none; }
+#modal .hgraph .g1 { background: var(--g1); } #modal .hgraph .g2 { background: var(--g2); } #modal .hgraph .g3 { background: var(--g3); } #modal .hgraph .g4 { background: var(--g4); }
+#modal .hgbox { background: var(--paper2); border: 1px solid var(--line); box-shadow: inset 0 0 0 1px var(--paper-hi); padding: 4px 5px 3px; color: var(--ink); }
+#modal .hgleg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 7.5px; color: var(--ink2); margin-bottom: 6px; }
+#modal .hgleg > b { flex: 1; color: var(--ink); font-size: 8px; white-space: nowrap; }
+#modal .hgleg span { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+#modal .hgleg span b { color: var(--ink); font-size: 8.5px; }
+#modal .hgleg u { width: 6px; height: 6px; border: 1px solid var(--line); }
+#modal .hgplot { position: relative; padding-left: 24px; }
+#modal .hglines { position: absolute; left: 0; right: 0; top: 0; height: var(--tall); }
+#modal .hglines i { position: absolute; left: 24px; right: 0; height: 1px; background: var(--paper3); font-style: normal; }
+#modal .hglines i.null { background: var(--ink2); }
+#modal .hglines b { position: absolute; right: 100%; top: -3px; width: 22px; margin-right: 3px; text-align: right; font-size: 6.5px; line-height: 7px; font-weight: 400; color: var(--ink2); }
+#modal .hgcols { position: relative; display: flex; }
+#modal .hgcol { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+#modal .hgcol.on::before { content: ''; position: absolute; left: 1px; right: 1px; top: -2px; height: calc(var(--tall) + 13px); background: var(--sel); opacity: .55; }
+#modal .eng .hgcol.on::before { left: 0; right: 0; }
+#modal .hgcol.neu::after { content: ''; position: absolute; left: 0; top: 0; height: var(--tall); width: 1px; background: var(--paper-lo); }
+#modal .hgup, #modal .hgdown { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 100%; }
+#modal .hgup { justify-content: flex-end; }
+#modal .hgdown { padding-top: 1px; box-sizing: border-box; }
+#modal .hgcol u { width: 62%; max-width: 20px; box-sizing: border-box; border: 1px solid var(--line); }
+#modal .hgup u { border-bottom: 0; }
+#modal .eng .hgcol u { width: 78%; border-width: 0; }
+#modal .hgcol.now u { opacity: .55; }
+#modal .hgday { position: relative; display: flex; align-items: center; justify-content: center; gap: 1px; height: 11px; font-size: 7px; color: var(--ink2); white-space: nowrap; }
+#modal .eng .hgcol.now .hgday { align-self: flex-end; justify-content: flex-end; }
+#modal .hgday img { width: 9px; height: 9px; }
+#modal .hgcol.on .hgday { color: var(--ink); font-weight: 600; }
+#modal .hgmean { font-size: 7.5px; line-height: 1.3; color: var(--ink2); border-top: 1px solid var(--paper3); margin-top: 2px; padding-top: 3px; }
+#modal .hgmean b { color: var(--ink); }
+#modal .hgtop { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px; }
+#modal .hgtop button { display: flex; align-items: center; gap: 3px; text-align: left; background: var(--paper); border: 1px solid var(--line); box-shadow: inset 0 -1px 0 var(--paper-lo); padding: 2px 3px; color: var(--ink); }
+#modal .hgtop button > img { width: 14px; height: 14px; }
+#modal .hgt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 7px; }
+#modal .hgt > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#modal .hgr { display: flex; align-items: center; gap: 3px; }
+#modal .hgr em { flex: 1; display: flex; gap: 1px; height: 4px; }
+#modal .hgr small { width: 20px; text-align: right; font-size: 7px; line-height: 1; color: var(--ink); }
 /* Warenbuch */
 #modal .whints, #modal .wchains, #modal .wprows, #modal .wguete, #modal .wadds, #modal .kette, #modal .wfacts, #modal .wuses, #modal .whint { flex: none; }
 #modal .wchains + .phint { margin-top: 4px; line-height: 1.6; }

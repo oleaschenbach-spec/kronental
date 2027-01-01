@@ -81,7 +81,7 @@ Das Licht passt zur Jahreszeit (Winterabende sind früher dunkel, Sommerabende l
 
 ### Abends ausgewertet
 - **Essen:** Jeder Einwohner isst 1 Getreide (oder Brot) pro Tag. Was es gab, bestimmt das Tempo am nächsten Tag (Hunger 50 %, Getreide 70 %, Brot 100 %, Festessen 110 %, siehe Essensliste in Abschnitt 4b).
-- **Zuzug:** Gibt es Essen übrig und freie Wohnplätze, ziehen neue Einwohner zu (höchstens 1 je Siedlung pro Tag).
+- **Zuzug:** Gibt es Essen übrig und freie Wohnplätze, ziehen neue Einwohner zu. Wie viele von selbst kommen, hängt vom Rang ab (am Anfang nur jede zweite Nacht einer, siehe Abschnitt 4h), höchstens 1 je Siedlung.
 - **Lager:** Was nicht ins Lager passt, verdirbt über Nacht (Getreide zuerst, Holz und Erz halten).
 
 ### Jahreszeiten
@@ -235,7 +235,7 @@ Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlic
 - Jede Ausbaustufe verarbeitet noch einmal so viel je Korb.
 - **Wirtshaus:** braucht keinen Arbeiter, nur jemanden, der Bier bringt. Je Stufe 2 Wohnplätze, und je 3 Bier am Abend zieht 1 Einwohner mehr zu (höchstens 1 je Stufe), auch im Winter.
 - **Stadt:** Eine Siedlung wird mit 200 Talern, 12 Baustoffen und 20 Getreide zur Stadt (10 statt 5 Wohnplätze).
-- **Abreißen:** Landschaften, Gebäude und Straßen kann man abreißen und bekommt die Hälfte der Taler zurück. Orte und die letzte Landschaft bleiben stehen.
+- **Abreißen:** Landschaften, Gebäude und Straßen kann man abreißen und bekommt die Hälfte von allem zurück (Taler, Material, Ausbaustufen, Anbau), am Tag des Bauens alles. Alte Orte und die letzte Landschaft bleiben stehen. Versetzen steht in Abschnitt 4h.
 
 ### Arbeiter-Menü und Träger
 
@@ -333,7 +333,7 @@ Jede hergestellte Ware hat 0 bis 100 Punkte: Einfach, Gut (ab 25), Fein (ab 50),
 
 ### Warenbuch
 
-Der Knopf „Waren“ (oder ein Tipp auf die Leiste oben) zeigt alle Waren in sechs Gruppen, mit Vorrat, gestern dazugekommen und verbraucht, Güte und einem Punkt: läuft, es fehlt etwas, machst du nicht. Ganz oben stehen bis zu drei Stellen, an denen es gerade hakt.
+Der Knopf „Waren“ (oder ein Tipp auf die Leiste oben) zeigt alle Waren in sechs Gruppen, mit Vorrat, gestern dazugekommen und verbraucht, Güte und einem Punkt: läuft, es fehlt etwas, machst du nicht. Ganz oben stehen die Graphen (Abschnitt 4h), darunter bis zu drei Stellen, an denen es gerade hakt.
 Tippt man eine Ware an, sieht man ihre **ganze Kette** vom Rohstoff bis zum fertigen Stück, was 1 Stück insgesamt braucht, was das roh wert wäre, und den **Engpass** in einem Satz mit einem Knopf, der direkt dorthin führt. „Oben anzeigen“ heftet eine Ware an die Leiste. Dort stehen sonst nur noch die Rohstoffe und die wichtigsten Waren.
 
 **Ziele und Ränge dazu:** fünf neue Ziele (Zahnräder, Anbau, Glas, meisterhafte Ware, Standuhr), drei Aufträge als Erzherzog und der Rang Reichsfürst (Abschnitt 6b). Wie es danach weitergeht, steht in Abschnitt 4d.
@@ -399,7 +399,7 @@ Jedes gibt es nur einmal, sie sind unverkäuflich und brauchen etwa einen ganzen
 
 | | Stufe 5 (eine von zwei) | Stufe 10 (eine von zwei) |
 |---|---|---|
-| Felder | jeder achte Korb doppelt, oder ein Fund (Holz: Getreide, Lehm: Erz, Berg und Gold: Edelsteine), oder Arbeit im Winter (Acker und Weide, halbe Körbe) | 20 % schneller, oder alle am Ort 10 % schneller |
+| Felder | jeder achte Korb doppelt, oder ein Fund (Holz: Getreide, Lehm: Erz und Gold: Edelsteine bei jedem zweiten Korb, Berg: Edelsteine bei jedem vierten), oder Arbeit im Winter (Acker und Weide, halbe Körbe) | 20 % schneller, oder alle am Ort 10 % schneller |
 | Werkstätten | jeder sechste Korb ohne Zutaten, oder 15 Punkte Güte | jeder sechste Korb doppelt, oder alle am Ort 10 % schneller |
 | Läufer | 2 Körbe mehr, oder ein Viertel schneller laufen | 3 Körbe mehr, oder ein Drittel schneller laufen |
 
@@ -454,16 +454,40 @@ Ab **21 Einwohnern** (`QUIET_FROM`) zeigt das Spiel nur noch das Wichtigste. An 
 
 | | |
 |---|---|
-| Graben | Mit dem Finger vom großen Fluss links (oder von einem gegrabenen Stück) aus ziehen. 10 Taler je Feld, das Wasser kommt am nächsten Morgen. Zurückziehen kürzt den Plan. Im Baumodus steht die Zeit. |
+| Graben | Mit dem Finger vom großen Fluss links (oder von einem gegrabenen Stück) aus ziehen. Das erste Feld kostet 10 Taler, jedes weitere 1 Taler mehr, das Wasser kommt am nächsten Morgen. Zurückziehen kürzt den Plan. Im Baumodus steht die Zeit. |
 | Steg | Bekommt jedes Haus und jedes Feld direkt am Wasser von selbst. |
 | Brücke | Kreuzt der Fluss eine Straße, entsteht sie von selbst. Sonst mit dem Knopf „Brücke“. 15 Taler und 5 Holz, zählt als Straße. |
 | Zuschütten | Vom Ende her. Die Hälfte der Taler kommt zurück, bei einem frischen Graben alles. |
 
-**Flöße** fahren von selbst, ohne Träger und immer mit der Strömung (weg vom großen Fluss). Sie nehmen bis zu 8 Körbe mit und bringen Waren zur Werkstatt, die sie braucht, sonst zum nächsten Ort oder Lager. Aus dem Vorrat bringen sie Zutaten zu Werkstätten weiter unten. Ein Teil bleibt dabei immer im Vorrat liegen, damit Flöße ihn nicht leer fahren. Der beste Aufbau ist also: Felder oben am Fluss, Werkstätten dahinter, Siedlung oder Lager unten. Zwei neue Ziele führen dorthin.
+**Flöße** fahren von selbst, ohne Träger und immer mit der Strömung (weg vom großen Fluss). Sie nehmen bis zu 8 Körbe mit und bringen Waren zur Werkstatt, die sie braucht, sonst zum nächsten Ort oder Lager. Aus dem Vorrat bringen sie Zutaten zu Werkstätten weiter unten. Ein Teil bleibt dabei immer im Vorrat liegen, damit Flöße ihn nicht leer fahren. Der beste Aufbau ist also: Felder oben am Fluss, Werkstätten dahinter, Siedlung oder Lager unten. Zwei neue Ziele führen dorthin. Einen Korb am Steg zu verladen dauert 15 Minuten.
+
+**Im Winter ist der Fluss zugefroren** (`H.frozen(h)`): keine Flöße, dafür gehen alle einfach übers Eis. Was beim Zufrieren noch unterwegs ist, kommt in den Vorrat.
 
 Dateien: Regeln fürs Graben `src/logic/hoffluss.js`, Flöße in `src/logic/hof.js`, Bild `src/render/flusslauf.js` und `src/pixel/fluss.js`, Baumodus `src/ui/hofdig.js`.
 
 **Als Nächstes geplant** (Vorschaubild 5): Weiche (der Fluss teilt sich und man bestimmt, welche Ware wohin fährt), Wasserrad (Mühle und Sägewerk am Wasser sind schneller) und ein Hafen mit Schiff für den Verkauf. Die Entwürfe dafür liegen im Git-Commit `9d8240d` unter `tools/vorschau/`.
+
+---
+
+## 4h. Ruhigerer Anfang, Umbauen, Ziele und Graphen
+
+*Wunsch des Nutzers („am Anfang nicht zu schnell“, „schöne Graphen mit Statistiken“), gebaut im Januar 2027 als Paket 1 aus [plan/PLAN.md](plan/PLAN.md). Spielstand Fassung 10.*
+
+**Zuzug** (`MOVE_MAX` in `src/data/hof.js`): So viele ziehen höchstens von selbst in einer Nacht zu, nie mehr als Siedlungen da sind. Wirtshaus, Königsstatue, Rathaus, Kathedrale und Thronsaal kommen dazu.
+
+| Rang | Freiherr | Graf | Markgraf | Herzog | Großherzog | Erzherzog | Reichsfürst | König |
+|---|---|---|---|---|---|---|---|---|
+| je Nacht | 0,5 | 0,75 | 1 | 2 | 2 | 3 | 3 | 4 |
+
+Die Simulation (drei Spiele): an Tag 35 leben 19 bis 24 statt 33 bis 42 Leute im Tal, an Tag 42 dann 36 bis 39 statt 47 bis 52. Die Ränge kommen etwa an denselben Tagen wie vorher, weil die Aufträge dafür weniger Einwohner verlangen.
+
+**Umbauen:** „Versetzen“ gibt es für Landschaften, Gebäude, Orte und Meisterwerke. Es kostet ein Viertel vom Kaufpreis (mindestens 10 Taler), Stufe, Anbau, Vorräte und Leute ziehen mit, gearbeitet wird dort erst am nächsten Morgen (`c.umzug`). Was heute erst gebaut wurde (`c.heute` = so viel bezahlt), gibt es bis zum Abend ganz zurück und zieht umsonst um.
+
+**Ziele:** Die nächsten drei offenen stehen gleichzeitig da (`h.doneGoals`), die Reihenfolge ist egal. Die ganzen Texte stehen im Fenster „König“.
+
+**Schneller:** Unter der Uhr läuft der Tag auf Knopfdruck dreimal so schnell. Das hört von selbst auf: am Feierabend, beim Aufstieg und im kleinen Tal, wenn irgendwo etwas Neues hakt.
+
+**Graphen** (`src/ui/hofgraph.js`, Zahlen aus `H.history` und `H.dayGoods`): Jede Nacht schreibt `note()` den Tag in `h.hist`, höchstens 28 Tage. Balken nach oben ist hergestellt, nach unten verbraucht und verkauft. „Verbraucht“ zählt Werkstätten, Essen, Werkzeug, Bauen und Lieferungen an den König. Man wählt 7, 14 oder 28 Tage, eine Warengruppe oder Taler und Einwohner. Ein Tipp auf einen Tag zeigt die Zahlen und die sechs Waren, bei denen am meisten los war. Jede Ware hat in ihrem Fenster denselben Graphen. Die Farben (`g1` bis `g4` in `look.js`) sind auf Rot-Grün-Schwäche geprüft.
 
 ---
 
@@ -516,9 +540,9 @@ Die Tabellen in den Abschnitten 5, 6 und 7 sind die große Idee. Das hier ist de
 
 | Rang | Aufträge | Dafür gibt es (beim Erreichen des Rangs) |
 |---|---|---|
-| Freiherr | 10 Einwohner, 4 Gebäude, 15 Bretter | Anfang |
-| Graf | 25 Einwohner, 2 Wünsche, 40 Brot und 20 Geschirr | 150 Taler, **Marktfrau Berta** (belädt abends den Karren), Marktplatz und Badhaus |
-| Markgraf | 1 Stadt, 45 Einwohner, 20 Kleider und 20 Möbel | 500 Taler, **Vogt Konrad** (verteilt jeden Morgen die Freien, im Winter weg von ruhenden Feldern), 4. Tat am Tag, Rathaus |
+| Freiherr | 8 Einwohner, 4 Gebäude, 15 Bretter | Anfang |
+| Graf | 18 Einwohner, 2 Wünsche, 40 Brot und 20 Geschirr | 150 Taler, **Marktfrau Berta** (belädt abends den Karren), Marktplatz und Badhaus |
+| Markgraf | 1 Stadt, 35 Einwohner, 20 Kleider und 20 Möbel | 500 Taler, **Vogt Konrad** (verteilt jeden Morgen die Freien, im Winter weg von ruhenden Feldern), 4. Tat am Tag, Rathaus |
 | Herzog | Königsstatue, 7 Wünsche, 30 Eisenwerkzeug und 20 Schmuck | 1500 Taler, **Handkarren** (Träger nehmen 6 statt 4 Körbe) |
 | Großherzog | drei Bauabschnitte der **Kathedrale** (200 Ziegel, 200 Baustoffe, 60 Schmuck, 20 Fenster, 30.000 Taler) | 4000 Taler |
 | Erzherzog | 20 Standuhren, 12 Diademe und 25 Prachtkleider, Festmahl (80 Feines Geschirr, 80 Kuchen, 60 Fassbier) | die Kathedrale zum Aufstellen |
@@ -695,7 +719,7 @@ Grundlage: alle Regeln gelesen, vier simulierte Spiele über 3 Jahre und eins ü
 | Zäher Anfang | 5 Einwohner bis Tag 11 bis 17, erster Rang nach 48 bis 63 Minuten |
 | Winter | Mit Konrad steht niemand herum (die Zahl aus Abschnitt 15 gilt nur ohne ihn). Ohne Wintervorrat verdient der Computer weniger als die Hälfte, der Winter zählt also |
 
-Der genaue Plan mit allen Zahlen steht in [plan/PLAN.md](plan/PLAN.md): Rund machen, Roden und Feste, Forschungsbaum mit 15 neuen Waren und zehn Weggabelungen, Hafen und Drache. **Noch nichts davon ist gebaut.**
+Der genaue Plan mit allen Zahlen steht in [plan/PLAN.md](plan/PLAN.md): Rund machen, Roden und Feste, Forschungsbaum mit 15 neuen Waren und zehn Weggabelungen, Hafen und Drache. **Paket 1 ist gebaut** (Abschnitt 4h), mit einem ruhigeren statt schnelleren Anfang.
 
 ---
 

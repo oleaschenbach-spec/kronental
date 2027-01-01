@@ -1,14 +1,15 @@
 // Fürstenhof: der Flussbau. Regeln fürs Graben, Zuschütten und für Brücken, dazu welcher Ort an welchem Wasser liegt.
 // (Was die Flöße laden und wohin sie fahren, steht in hof.js.)
 //
-// Ein Stück Fluss ist ein Feld im Raster: { type: 'water', up, neu, bridge, road }
+// Ein Stück Fluss ist ein Feld im Raster: { type: 'water', up, neu, bridge, road, t }
 //   up     = woher das Wasser kommt: das Feld davor ('x,y') oder 'fluss' (der große Fluss links vom Tal)
 //   neu    = heute erst gegraben, das Wasser kommt morgen früh
 //   bridge = 'h' oder 'v': hier führt eine Brücke darüber (Weg läuft waagrecht oder senkrecht), sie zählt als Straße
 //   road   = hier war vorher schon eine Straße, sie kommt beim Zuschütten zurück
+//   t      = so viele Taler hat das Graben gekostet (jedes Feld kostet etwas mehr als das vorige)
 // Das Wasser fließt immer vom großen Fluss weg. Jedes Stück hat genau einen Zufluss, es darf sich aber verzweigen.
 import { isRoad } from './hofwege.js';
-import { DIG, BRIDGE } from '../data/hof.js';
+import { DIG, DIG_MORE, BRIDGE } from '../data/hof.js';
 
 export const SOURCE = 'fluss';
 export const BRIDGE_ROW = 6;   // in dieser Zeile führt links die Brücke ins Tal, dort kann kein Fluss abzweigen
@@ -101,20 +102,23 @@ export function digBlock(h, size, k, from, plan = {}) {
 }
 // Aus einem Zug mit dem Finger wird ein Plan: list = [k, ...] ab from. Gibt { cells: { k: { up, bridge } }, list } zurück (nur, was geht)
 export function digPlan(h, size, from, list) {
-  const cells = {}, ok = [];
+  const cells = {}, ok = [], had = digCount(h);
   let up = from;
   for (const k of list) {
     if (digBlock(h, size, k, up, cells)) break;
     const [x, y] = unkey(k), road = h.grid[k]?.type === 'road', d = up === SOURCE ? [1, 0] : [x - unkey(up)[0], y - unkey(up)[1]];
-    cells[k] = { type: 'water', up, ...(road ? { bridge: d[0] ? 'v' : 'h', road: true } : {}) };
+    cells[k] = { type: 'water', up, t: DIG + DIG_MORE * (had + ok.length), ...(road ? { bridge: d[0] ? 'v' : 'h', road: true } : {}) };
     ok.push(k); up = k;
   }
   return { cells, list: ok };
 }
+// So viele Felder Fluss gibt es schon, und so viel kostet das nächste
+export const digCount = h => Object.values(h.grid).filter(isWater).length;
+export const digNext = h => DIG + DIG_MORE * digCount(h);
 export function digCost(plan) {
   const cost = { taler: 0 };
   for (const c of Object.values(plan.cells)) {
-    cost.taler += DIG;
+    cost.taler += c.t;
     if (c.bridge) for (const [g, n] of Object.entries(BRIDGE)) cost[g] = (cost[g] || 0) + n;
   }
   return cost;
@@ -136,7 +140,7 @@ export function digStarts(h, size) {
 // ---------- Zuschütten ----------
 // Nur vom Ende her, sonst säße das Stück dahinter auf dem Trockenen
 export const isEnd = (h, k) => isWater(h.grid[k]) && !waterMap(h).down[k].length;
-export const fillGain = c => (c.neu ? DIG : Math.floor(DIG / 2));
+export const fillGain = c => (c.neu ? c.t ?? DIG : Math.floor((c.t ?? DIG) / 2));
 
 // ---------- Brücken ----------
 // Eine Brücke passt nur, wo das Wasser gerade durchfließt

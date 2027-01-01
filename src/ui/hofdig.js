@@ -54,12 +54,12 @@ export function updateDig(s) {
 // Die Tafel oben: was man tun soll, und wenn etwas geplant ist, der Preis
 export function digCard(s) {
   const { tool } = s.dig, h = s.h, p = plan(s), row = (icon, title, text, more = '') => `<div class="pt">${ic(icon)}<span><b>${title}</b><br>${text}</span></div>${more}`;
-  if (tool === 'zuschuetten') return row('zuschuetten', 'Fluss zuschütten', H.fillSpots(h).length ? 'Tippe auf ein leuchtendes Ende. Die Hälfte der Taler kommt zurück.' : 'Hier ist noch kein Fluss.');
+  if (tool === 'zuschuetten') return row('zuschuetten', 'Fluss zuschütten', H.fillSpots(h).length ? 'Tippe auf ein leuchtendes Ende. Die Hälfte der Taler kommt zurück, bei einem frischen Graben alles.' : 'Hier ist noch kein Fluss.');
   if (tool === 'bruecke') return row('bruecke', 'Brücke bauen', H.bridgeSpots(h).length ? 'Tippe auf ein leuchtendes Stück Fluss. Eine Brücke zählt als Straße.' : 'Gerade passt nirgends eine Brücke. Der Fluss muss dafür ein Stück geradeaus laufen.', `<div class="pc">${s.costHtml(H.BRIDGE)}</div>`);
-  if (!p.list.length) return row('graben', 'Fluss graben', 'Zieh mit dem Finger vom Fluss aus. Häuser am Wasser bekommen von selbst einen Steg.');
+  if (!p.list.length) return row('graben', 'Fluss graben', 'Zieh mit dem Finger vom Fluss aus. Häuser am Wasser bekommen von selbst einen Steg.', `<div class="pc">${s.costHtml({ taler: H.digNext(h) })}</div>`);
   const cost = H.digCost(p), n = p.list.length, b = Object.values(p.cells).filter(c => c.bridge).length, d = Object.keys(s.world.plan?.docks || {}).length, end = H.digEndsWell(p);
   const parts = [n === 1 ? '1 Feld' : `${n} Felder`, d ? (d === 1 ? '1 Steg' : `${d} Stege`) : '', b ? (b === 1 ? '1 Brücke' : `${b} Brücken`) : ''].filter(Boolean).join(', ');
-  return row('graben', parts, end ? 'Morgen früh kommt das Wasser.' : 'Unter der Brücke muss es noch weitergehen.', `<div class="pc">${s.costHtml(cost)}</div>
+  return row('graben', parts, end ? (H.frozen(h) ? 'Morgen früh kommt das Wasser. Flöße fahren erst im Frühling.' : 'Morgen früh kommt das Wasser.') : 'Unter der Brücke muss es noch weitergehen.', `<div class="pc">${s.costHtml(cost)}</div>
     <button class="btn small blue" data-act="hofdigok" ${end && H.canPay(h, cost) ? '' : 'disabled'}>${ic('graben')}Graben</button><button class="btn small" data-act="hofdigno">Zurück</button>`);
 }
 
@@ -157,8 +157,9 @@ export function digNo(s) { Object.assign(s.dig, { from: null, list: [] }); s.app
 // Tafel für ein Stück Fluss
 export function waterPanel(s, k) {
   const h = s.h, c = h.grid[k], next = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => { const [x, y] = H.unkey(k); return H.dockInfo(h, H.key(x + a, y + b)); });
-  const title = c.bridge ? 'Brücke' : c.neu ? 'Graben' : 'Fluss';
+  const title = c.bridge ? 'Brücke' : c.neu ? 'Graben' : H.frozen(h) ? 'Zugefrorener Fluss' : 'Fluss';
   const text = c.neu ? 'Hier fehlt noch das Wasser. Es kommt morgen früh.'
+    : H.frozen(h) ? 'Zugefroren! Bis zum Frühling fahren keine Flöße. Dafür kann man einfach übers Eis laufen.'
     : `${c.bridge ? 'Die Brücke zählt als Straße, und die Flöße fahren darunter durch. ' : ''}Flöße fahren von selbst, immer mit der Strömung. Alles, was direkt am Wasser steht, bekommt einen Steg.${next || c.bridge ? '' : ' Hier ist noch Platz für ein Haus oder ein Feld.'}`;
   return [title, `<div class="pl small">${text}</div>${h.geflossen && !c.neu ? `<div class="pl">Schon mit dem Floß gefahren: <b>${s.num(h.geflossen)}</b></div>` : ''}<button class="btn small blue" data-act="hofdig">${ic('graben')}Fluss bauen</button>`];
 }
@@ -167,6 +168,7 @@ export function dockLine(s, k, name) {
   const d = H.dockInfo(s.h, k), c = s.h.grid[k];
   // (Markt, Denkmal und so weiter brauchen nichts und schicken nichts)
   if (!d || (!d.store && !H.goodOf(c) && !Object.keys(H.binOf(s.h, k)).length)) return '';
+  if (H.frozen(s.h)) return `<div class="pl small dock">${ic('schnee', 'inl')} Der Fluss ist zugefroren. Flöße fahren erst im Frühling wieder.</div>`;
   const list = l => [...new Set(l.map(name))].slice(0, 2).join(' und '), to = list(d.to), from = list(d.from);
   const text = [to && `Flöße fahren von hier zu: <b>${to}</b>.`, from && `Hier kommen Flöße an von: <b>${from}</b>.`].filter(Boolean).join(' ')
     || (d.store ? 'Weiter oben am Fluss liegt noch nichts, was hierher etwas schicken kann.' : 'Weiter unten am Fluss fehlt noch ein Ort, ein Lager oder eine passende Werkstatt.');

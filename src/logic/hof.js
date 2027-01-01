@@ -10,9 +10,11 @@
 //   { type: 'land', res, out, alt }         Landschaft. out = { Ware: Menge }, der Stapel vor dem Feld. alt = liefert ihre zweite Ware (LAND_ALT)
 //   { type: 'settlement' | 'city' }         Siedlung (5 Wohnplätze) oder Stadt (10). Hier wird auch abgegeben (Vorrat).
 //   { type: 'road' }                        Straße (Wege sind hier halb so lang)
-//   { type: 'water', up, neu, bridge, road }  ein Stück gegrabener Fluss (siehe hoffluss.js)
+//   { type: 'water', up, neu, bridge, road, t }  ein Stück gegrabener Fluss (siehe hoffluss.js)
 //   { type: 'building', id, lvl, in, out, make, plan, add }  Gebäude, Ausbaustufe 1 bis 5. Werkstätten: in = Zutaten, out = Stapel,
 //                                           make = Rezept, das gerade läuft, plan = Produktionsliste [{ i, on, max }], add = Anbau (ADDONS)
+// An jedem Feld können noch stehen: heute = { Ware: Menge }, heute gebaut und so viel bezahlt (bis zum Abend gibt es alles zurück), umzug = heute versetzt
+// h.hist = { n, made, used, sold, taler, spent, folk } die letzten Tage für die Kurven im Warenbuch (Listen, der letzte Eintrag ist gestern)
 // h.floss = [{ g, n, a, b, way, t }] die Flöße: Ware, Menge, Start, Ziel, Wasserfelder dazwischen, Minuten seit dem Ablegen
 // h.q = { Ware: 0 bis 100 } die Güte der Waren im Tal, h.schatz = so viele Schatztruhen stehen im Vorrat
 //
@@ -36,14 +38,14 @@ import {
   SAT, SAT_DROP, SAT_MIN, SAT_BACK, TREND, SEASON_PRICE, EVENT_FROM, CHEER_DAYS, CHEER_TEMPO, ILL_TEMPO, MUD,
   isTech, techCost, techBefore, WISSEN, KINDS, TRADE, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, SKILLS, TRAITS,
   LAND_ALT, MADE_IN, LIMITS, ADD_FROM, ADDONS, ADD_COST, ADD_TIME, ADD_USE, ADD_GUETE, GUETE_LEVEL, GUETE_IN, GUETE_PRICE, GUETE_DAYS, GUETE_NAME, ZUNFT_GUETE, FOOD_NEED, PINS, PINS_QUIET, QUIET_FROM, QUIET_WALK,
-  DIG, BRIDGE, WADE, RAFT, RAFT_MIN, RAFT_GAP, RAFT_KEEP, RAFT_REST,
+  DIG, BRIDGE, WADE, RAFT, RAFT_MIN, RAFT_GAP, RAFT_KEEP, RAFT_REST, RAFT_LOAD, MOVE_MAX, MOVE_COST, MOVE_MIN, GOALS_OPEN, HIST_DAYS,
   MEISTER, KEEP_USED, WAGEN, SCHATZ_CAP, SCHATZ_MAX, BAND_POP, LOOT, CLOCK_MIN, WISH_PAY_KUTSCHE, KING_TEMPO, CRAFTS,
 } from '../data/hof.js';
 import { isRoad, route, trails, along, GATE } from './hofwege.js';
-import { SOURCE, BRIDGE_ROW, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digBlock, digPlan, digCost, digEndsWell, digStarts, isEnd, fillGain, bridgeBlock, bridgeDir } from './hoffluss.js';
+import { SOURCE, BRIDGE_ROW, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digBlock, digPlan, digCost, digCount, digNext, digEndsWell, digStarts, isEnd, fillGain, bridgeBlock, bridgeDir } from './hoffluss.js';
 
 export const GRID = 14;
-export const HOF_VERSION = 9;
+export const HOF_VERSION = 10;
 export const key = (x, y) => `${x},${y}`;
 export const unkey = k => k.split(',').map(Number);
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -68,6 +70,7 @@ const fresh4 = () => ({
   wissen: 0,                     // Wissen aus der Schreibstube
   autoSkill: false,              // Fähigkeiten sucht sich jeder selbst aus
 });
+const newHist = () => ({ n: 0, made: {}, used: {}, sold: {}, taler: [], spent: [], folk: [] });
 const newDay = () => ({ got: zero(), baskets: 0, made: {}, used: {} });
 const count = (h, part, g, n) => { const t = (h.today[part] ||= {}); t[g] = (t[g] || 0) + n; };
 const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
@@ -99,6 +102,7 @@ export function createHof() {
     made: zero(),        // insgesamt geerntet und hergestellt
     today: newDay(),
     last: null,          // gestern: { made, used } für das Warenbuch
+    hist: newHist(),     // die letzten Tage für die Kurven im Warenbuch
     q: {},               // Güte der Waren: { Ware: 0 bis 100 }
     pins: null,          // Waren in der Leiste oben (null = wie vorgeschlagen)
     floss: [],           // Flöße, die gerade unterwegs sind
@@ -108,7 +112,7 @@ export function createHof() {
     winterHunger: false, fedWinters: 0,
     bought: {},          // wie oft jede Sache aus dem Laden gekauft wurde
     grid,
-    goal: 0,             // Nummer des aktuellen Ziels (GOALS)
+    doneGoals: [],       // geschaffte Ziele (GOALS), die nächsten drei stehen im Bild
     ...fresh4(),
   };
   for (let i = 0; i < 3; i++) addFolk(h);
@@ -122,15 +126,13 @@ export function loadable(h) {
   if (h.v === HOF_VERSION) return Array.isArray(h.folk) ? h : null;
   let n = null;
   // Fassung 3 (Werkstätten und Träger): es kommen nur Felder dazu
-  if (h.v === 8) return Array.isArray(h.folk) ? toV9(h) : null;
-  if (h.v === 7) return Array.isArray(h.folk) ? toV9(toV8(h)) : null;
-  if (h.v === 6) return Array.isArray(h.folk) ? toV9(toV8(toV7(h))) : null;
-  if (h.v === 5) return Array.isArray(h.folk) ? toV9(toV8(toV7(toV6(h)))) : null;
+  const STEPS = { 5: toV6, 6: toV7, 7: toV8, 8: toV9, 9: toV10 }, up = o => { while (STEPS[o.v]) o = STEPS[o.v](o); return o; };
+  if (STEPS[h.v]) return Array.isArray(h.folk) ? up(h) : null;
   if (h.v === 4) n = Array.isArray(h.folk) ? h : null;
   else if (h.v === 3) n = Array.isArray(h.folk) ? { ...fresh4(), ...h, nextWish: h.day + 2, news: 4 } : null;
   else if (h.v === 1) n = fromV2(fromV1(h));
   else if (h.v === 2) n = fromV2(h);
-  return n && toV9(toV8(toV7(toV6(toV5(n)))));
+  return n && up(toV5(n));
 }
 // Fassung 4 -> 5: Fähigkeitenbaum und Talente. Was schon im Laden war, bleibt freigeschaltet.
 function toV5(h) {
@@ -191,11 +193,26 @@ function toV8(h) {
 }
 // Fassung 8 -> 9: mehr Platz im Tal, neue Leute, Flussbau. Gebautes bleibt, wo es ist. Es kommen nur Felder und zwei Ziele dazu.
 function toV9(h) {
-  h.v = HOF_VERSION;
+  h.v = 9;
   h.floss ||= []; h.geflossen ||= 0;
   h.doneGoals = [...new Set([...(h.doneGoals || []), ...GOALS.filter(g => (g.since || 0) < 9).slice(0, h.goal || 0).map(g => g.id)])];
-  h.goal = 0; skipGoals(h);
+  h.goal = 0;
   if (h.day > 1 && !h.news && !h.migrated) h.news = 9;
+  return h;
+}
+// Fassung 9 -> 10: Kurven im Warenbuch, drei Ziele auf einmal, Versetzen, der Fluss friert im Winter zu. Gebautes bleibt, wie es ist.
+function toV10(h) {
+  h.v = HOF_VERSION;
+  const had = h.doneGoals || [], open = GOALS.filter(g => !had.includes(g.id));
+  // Bisher gab es eine Nummer (h.goal): Alles davor ist geschafft
+  const at = GOALS[h.goal || 0];
+  h.doneGoals = [...new Set([...had, ...(at ? open.filter(g => GOALS.indexOf(g) < GOALS.indexOf(at)) : open).map(g => g.id)])];
+  delete h.goal;
+  h.hist ||= newHist();
+  if (h.last && !h.hist.n) note(h, h.last, null, null);
+  h.hist.t0 = h.taler; h.hist.e0 = h.earned;
+  h.rev = (h.rev || 0) + 1;
+  if (h.day > 1 && !h.news && !h.migrated) h.news = 10;
   return h;
 }
 // Fassung 1 (Echtzeit): Gebautes bleibt stehen, Zahlen werden kleiner, die Zeit beginnt am ersten Frühlingsmorgen
@@ -232,7 +249,7 @@ function fromV2(h) {
   n.special = Object.values(n.grid).some(isShop);
   // Was schon geschafft war, wird bei den neuen Zielen übersprungen
   n.doneGoals = GOALS_V2.slice(0, h.goal || 0);
-  skipGoals(n);
+  n.goal = 0;
   n.migrated = true;
   return n;
 }
@@ -241,6 +258,8 @@ export const validHof = h => !!loadable(h);
 // ---------- Kalender ----------
 export const seasonOf = day => Math.floor((day - 1) / SEASON_DAYS) % 4;
 export const dayInSeason = day => ((day - 1) % SEASON_DAYS) + 1;
+// Im Winter ist der gegrabene Fluss zugefroren: keine Flöße, dafür kann man einfach darüberlaufen
+export const frozen = h => seasonOf(h.day) === 3;
 export const yearOf = day => Math.floor((day - 1) / (4 * SEASON_DAYS)) + 1;
 // Uhrzeit als Stunde (6 bis 26) und als Text „14:20“
 export const hourOf = h => DAY_START + h.clock / 60;
@@ -466,7 +485,7 @@ function waysOf(h) {
   let m = ways.get(h);
   if (m && m.rev === h.rev && m.src === h.grid) return m;
   m = { rev: h.rev, src: h.grid, from: {}, near: {}, cost: new Uint8Array(GRID * GRID).fill(2) };
-  for (const [k, c] of Object.entries(h.grid)) m.cost[cellNo(k)] = isRoad(c) || isTown(c) ? 1 : isWater(c) && !c.neu ? WADE * 2 : 2;
+  for (const [k, c] of Object.entries(h.grid)) m.cost[cellNo(k)] = isRoad(c) || isTown(c) ? 1 : isWater(c) && !c.neu && !frozen(h) ? WADE * 2 : 2;
   ways.set(h, m);
   return m;
 }
@@ -498,7 +517,7 @@ export function distance(h, a, b) {
   return way(h, a, b === 'store' ? storeNear(h, a) : b);
 }
 // Der Weg von a nach b fürs Bild: [[x, y, w]] in Feldern (a = GATE: von der Brücke links), dazu die Trampelpfade und der Punkt nach einem Anteil des Weges
-const wayOpt = h => ({ size: GRID, gate: BRIDGE_ROW, storeNear: k => storeNear(h, k) });
+const wayOpt = h => ({ size: GRID, gate: BRIDGE_ROW, ice: frozen(h), storeNear: k => storeNear(h, k) });
 export const pathOf = (h, a, b) => route(h, a, b, wayOpt(h));
 export const trailsOf = h => trails(h, wayOpt(h));
 
@@ -694,8 +713,8 @@ export function estimate(h, f) {
   const c = h.grid[f.at], g = goodOf(c);
   let cycle = basketMin(c);
   if (f.job === 'both') {
-    if (g !== 'taler' && !byRaft(h, f, g)) cycle += 2 * walkMin(h, f) * distance(h, f.at, f.to);
-    if (isShop(c) && !upFrom(h, f.at).some(k => isStore(h, k))) cycle += 2 * walkMin(h, f) * distance(h, f.at, 'store') / carry(h);
+    if (g !== 'taler') cycle += byRaft(h, f, g) ? RAFT_LOAD : 2 * walkMin(h, f) * distance(h, f.at, f.to);
+    if (isShop(c) && (frozen(h) || !upFrom(h, f.at).some(k => isStore(h, k)))) cycle += 2 * walkMin(h, f) * distance(h, f.at, 'store') / carry(h);
   }
   return { n: Math.floor(min / cycle * (basketSize(h, f.at) || basket(h, ...unkey(f.at), x.winter)) * (1 + x.more / 100)), g };
 }
@@ -843,7 +862,8 @@ function act(h, f, t, out) {
     f.s = 'work';
     return t;
   }
-  // Arbeiten
+  // Arbeiten (am Tag nach dem Versetzen wird erst eingerichtet)
+  if (c.umzug) { f.why = 'umzug'; return 0; }
   const x = fxOf(h, f);
   if (c.type === 'land' && !x.winter && resting(h, ...unkey(f.at))) { f.why = 'ruht'; return 0; }
   if (isShop(c) && !f.batch) {
@@ -877,7 +897,7 @@ function act(h, f, t, out) {
   lucky(f, 'more', more);
   if (!r) h.today.baskets++;
   // Fund am Wegrand: kommt gleich in den Vorrat
-  if (!r && x.find) {
+  if (!r && x.find && lucky(f, 'find', x.find[2])) {
     const [z, m] = x.find, k = store(h, z, m), [a, b] = unkey(f.at);
     if (k) { h.made[z] += k; count(h, 'made', z, k); out.push({ x: a, y: b, res: z, n: k }); }
   }
@@ -891,7 +911,8 @@ function act(h, f, t, out) {
   h.made[g] += n;
   if (r) mixGuete(h, g, n, gueteParts(h, c, r, skillPoints(f, kindAt(c))).all);
   if (r?.one) endWork(h, c, r);
-  if (f.job === 'work' || raft) { c.out[g] = (c.out[g] || 0) + n; return t; }
+  // (Auf das Floß laden dauert ein bisschen: So lange ist der nächste Korb noch „unter null“)
+  if (f.job === 'work' || raft) { c.out[g] = (c.out[g] || 0) + n; if (raft) f.p = -RAFT_LOAD / basketMin(c, r); return t; }
   // Den eigenen Korb wegbringen. Liegt noch etwas auf dem Stapel, nimmt er bis zu einem Korb davon mit.
   f.load = { [g]: n };
   const k = Math.min(c.out[g] || 0, n);
@@ -913,12 +934,13 @@ function endWork(h, c, r) {
 const onWay = (h, b, g) => h.floss.reduce((n, r) => n + (r.g === g && (b === 'store' ? isStore(h, r.b) : r.b === b) ? r.n : 0), 0);
 const busyAt = (h, k) => h.grid[k].id === 'wirtshaus' || workersAt(h, k).length > 0;
 // Liegt weiter unten am Fluss ein Ort oder Lager? Dann kommt von hier alles von selbst in den Vorrat.
-export const toStore = (h, k) => downFrom(h, k).some(b => isStore(h, b));
+export const toStore = (h, k) => !frozen(h) && downFrom(h, k).some(b => isStore(h, b));
 // Nimmt das Floß diesem Einwohner das Tragen ab? Ohne Ort weiter unten nur, solange dort eine Werkstatt die Ware gerade brauchen kann.
 // (Soll er in eine bestimmte Werkstatt liefern, muss genau die am Fluss liegen.)
-const byRaft = (h, f, g) => (f.to === 'store' ? toStore(h, f.at) || !!raftGoal(h, f.at, g) : !!floatWay(h, f.at, f.to));
+const byRaft = (h, f, g) => (f.to === 'store' ? toStore(h, f.at) || !!raftGoal(h, f.at, g) : !frozen(h) && !!floatWay(h, f.at, f.to));
 // Ziel für ein Floß ab k: { b, room } oder null, wenn gerade nirgends Platz ist
 function raftGoal(h, k, g) {
+  if (frozen(h)) return null;
   const down = downFrom(h, k), shop = [];
   for (const b of down) {
     if (isStore(h, b) || !busyAt(h, b)) continue;
@@ -966,7 +988,7 @@ function drift(h, min, out, load = true) {
     for (const r of h.floss) { r.t += min; if (r.t >= raftTime(r)) r.n = unload(h, r, out); }
     h.floss = h.floss.filter(r => r.n > 0);
   }
-  if (!load || !m.wet.length) return;
+  if (!load || !m.wet.length || frozen(h)) return;
   const free = k => !h.floss.some(r => r.a === k && r.t < RAFT_GAP);
   for (const k of Object.keys(m.dock)) {
     const c = h.grid[k];
@@ -1269,7 +1291,10 @@ export function endDay(h) {
   // Im Winter zieht nur jemand zu, wenn ein Wirtshaus Bier ausschenkt.
   r.space = homes(h) - h.folk.length;
   const spare = season === 0 || h.res.getreide + h.res.brot >= 2;
-  const come = (season === 3 ? 0 : towns(h) + (proud(h) ? 1 : 0) + level(h, 'rathaus')) + pubs + (level(h, 'kathedrale') ? DOM_MOVE : 0) + (level(h, 'thron') ? 1 : 0);
+  // Je höher dein Rang, desto mehr Leute hören von deinem Tal. Am Anfang kommt nur jede zweite Nacht jemand.
+  const max = MOVE_MAX[h.rank], own = Math.min(towns(h), Math.floor((h.day + 1) * max) - Math.floor(h.day * max));
+  const come = (season === 3 ? 0 : own + (proud(h) ? 1 : 0) + level(h, 'rathaus')) + pubs + (level(h, 'kathedrale') ? DOM_MOVE : 0) + (level(h, 'thron') ? 1 : 0);
+  r.slow = own < Math.min(1, towns(h));
   r.moved = r.fed && spare ? Math.max(0, Math.min(r.space, come)) : 0;
   for (let i = 0; i < r.moved; i++) addFolk(h);
   // Werkzeug: altes nutzt sich ab, neues wird nach der Reihenfolge verteilt
@@ -1290,15 +1315,27 @@ export function endDay(h) {
   const dug = Object.values(h.grid).filter(c => c.neu);
   for (const c of dug) delete c.neu;
   if (dug.length) { h.rev++; r.dug = dug.length; }
+  // Was heute gebaut oder versetzt wurde, gehört ab jetzt fest dazu
+  for (const c of Object.values(h.grid)) { delete c.heute; delete c.umzug; }
   // Neuer Morgen
   h.day++;
   h.clock = 0;
   h.deeds = deedsPerDay(h);
   h.last = { made: h.today.made || {}, used: h.today.used || {} };
+  note(h, { ...h.last, sold: r.cart }, ...dayMoney(h));
+  h.hist.t0 = h.taler; h.hist.e0 = h.earned;
   h.today = newDay();
   r.newSeason = seasonOf(h.day) !== season ? seasonOf(h.day) : null;
   if (season === 3 && r.newSeason !== null && !h.winterHunger) { h.fedWinters++; r.fedWinter = true; }
   if (r.newSeason === 3) h.winterHunger = false;
+  // Zugefroren oder wieder aufgetaut: Die gemerkten Wege stimmen dann nicht mehr
+  if (r.newSeason !== null && (r.newSeason === 3 || season === 3)) {
+    if (digCount(h)) r.ice = r.newSeason === 3 ? 'zu' : 'auf';
+    // Was noch auf dem Wasser war, kommt in den Vorrat
+    for (const f of h.floss) h.res[f.g] = Math.min(cap(h), h.res[f.g] + f.n);
+    h.floss = [];
+    h.rev++;
+  }
   if (r.newSeason !== null || !h.trend.length) rollTrend(h);
   if (h.cheer) h.cheer--;
   kingMorning(h, r);
@@ -1306,6 +1343,38 @@ export function endDay(h) {
   r.event = h.event;
   if (h.konrad && h.rank >= 2) r.konrad = konradMorning(h);
   return r;
+}
+
+// ---------- Aufzeichnungen für das Warenbuch ----------
+// Einen Tag an alle Listen anhängen. Gemerkt werden nur Waren, von denen es in der Zeit überhaupt etwas gab.
+function note(h, day, taler, spent) {
+  const s = h.hist;
+  s.n = Math.min(HIST_DAYS, s.n + 1);
+  const push = (l, v) => { l.push(v); while (l.length > HIST_DAYS) l.shift(); };
+  for (const part of ['made', 'used', 'sold']) for (const g of ALL) {
+    const n = Math.max(0, Math.round(day[part]?.[g] || 0));
+    if (!n && !s[part][g]) continue;
+    push((s[part][g] ||= []), n);
+    if (!s[part][g].some(Boolean)) delete s[part][g];
+  }
+  push(s.taler, taler); push(s.spent, spent); push(s.folk, h.folk.length);
+}
+// Heute eingenommen und ausgegeben
+const dayMoney = h => { const got = Math.max(0, h.earned - (h.hist.e0 ?? 0)); return [got, Math.max(0, (h.hist.t0 ?? 20) + got - h.taler)]; };
+// Die letzten Tage als Zahlen, heute ganz rechts: [{ day, now, made, used, sold }] oder für what = 'taler' { taler, spent } und 'folk' { folk }.
+// goods = eine Ware, eine Liste von Waren oder nichts (alle zusammen)
+export function history(h, days, goods = null) {
+  const s = h.hist, l = goods ? [].concat(goods) : ALL, [got, spent] = dayMoney(h), out = [];
+  const at = (a, back) => a?.[a.length - back] ?? 0, all = (t, back) => l.reduce((n, g) => n + at(t[g], back), 0), now = t => l.reduce((n, g) => n + Math.max(0, t?.[g] || 0), 0);
+  for (let i = Math.min(days - 1, s.n); i > 0; i--) out.push({ day: h.day - i, made: all(s.made, i), used: all(s.used, i), sold: all(s.sold, i), taler: at(s.taler, i), spent: at(s.spent, i), folk: at(s.folk, i) });
+  out.push({ day: h.day, now: true, made: now(h.today.made), used: now(h.today.used), sold: 0, taler: got, spent, folk: h.folk.length });
+  return out;
+}
+
+// Die Waren eines Tages, was am meisten bewegt wurde zuerst (back = vor so vielen Tagen, 0 = heute)
+export function dayGoods(h, back) {
+  const from = part => g => (back ? h.hist[part][g]?.[h.hist[part][g].length - back] || 0 : Math.max(0, h.today[part]?.[g] || 0)), [made, used, sold] = ['made', 'used', 'sold'].map(from);
+  return ALL.map(g => ({ g, made: made(g), used: used(g), sold: back ? sold(g) : 0 })).filter(o => o.made + o.used + o.sold > 0).sort((a, b) => b.made + b.used + b.sold - a.made - a.used - a.sold);
 }
 
 // ---------- Ritter und Schatztruhen ----------
@@ -1360,7 +1429,7 @@ export function deliver(h, id) {
     const k = Math.min(n, Math.floor(have(h, g)));
     if (k <= 0) continue;
     got[g] = k; given[g] = (given[g] || 0) + k;
-    if (g === 'taler') h.taler -= k; else h.res[g] -= k;
+    if (g === 'taler') h.taler -= k; else { h.res[g] -= k; count(h, 'used', g, k); }
   }
   if (!sum(got)) return 'Davon ist gerade nichts im Vorrat.';
   const done = !Object.keys(missingOf(o.give, given)).length;
@@ -1428,7 +1497,7 @@ function rollEvent(h) {
     [4, 'ernte', () => lands.length && { res: pickOne(h, lands) }],
     [3, 'baumeister', () => deals.length && { item: pickOne(h, deals).id }],
     [4, 'haendler', () => ({ offers: rollOffers(h) })],
-    [free >= 1 && s !== 3 ? 3 : 0, 'familie', () => ({ n: Math.min(free, 1 + Math.floor(rand(h) * 3)) })],
+    [free >= 1 && s !== 3 ? 3 : 0, 'familie', () => ({ n: Math.min(free, 1 + Math.floor(rand(h) * Math.min(3, 1 + h.rank))) })],
     [treat && pop >= 8 && !h.cheer ? 3 : 0, 'fest', () => ({ res: treat, n: Math.ceil(pop / 2) })],
     [s === 0 || s === 2 ? 4 : 1, 'sturm', () => ({})],
     [pop >= 8 && !level(h, 'badhaus') ? (s === 3 ? 5 : 2) : 0, 'krank', () => ({ n: Math.ceil(pop / 5) })],
@@ -1473,7 +1542,7 @@ export function answerEvent(h, i = 0) {
   if (e.done) return 'Das ist schon erledigt.';
   if (e.type === 'fest') {
     if (h.res[e.res] < e.n) return 'Dafür reicht der Vorrat nicht.';
-    h.res[e.res] -= e.n; h.cheer = CHEER_DAYS; e.done = true;
+    h.res[e.res] -= e.n; count(h, 'used', e.res, e.n); h.cheer = CHEER_DAYS; e.done = true;
     return null;
   }
   if (e.type === 'raeuber') {
@@ -1611,7 +1680,7 @@ export function price(h, item) {
 export const have = (h, k) => (k === 'taler' ? h.taler : h.res[k] || 0);
 export const canPay = (h, cost) => Object.entries(cost).every(([k, v]) => have(h, k) >= v);
 function pay(h, cost) {
-  for (const [k, v] of Object.entries(cost)) { if (k === 'taler') h.taler -= v; else h.res[k] -= v; }
+  for (const [k, v] of Object.entries(cost)) { if (k === 'taler') h.taler -= v; else { h.res[k] -= v; count(h, 'used', k, v); } }
 }
 
 // Wo darf etwas hin?
@@ -1646,43 +1715,90 @@ export function buy(h, id, x, y) {
   h.grid[key(x, y)] = item.kind === 'land' ? { type: 'land', res: item.res, out: {} }
     : item.kind === 'building' ? newBuilding(item.card)
     : { type: item.kind };
+  h.grid[key(x, y)].heute = cost;
   h.rev++;
   if (isShop(h.grid[key(x, y)])) h.special = true;
   return null;
 }
 
-// ---------- Abreißen ----------
-// Landschaften, Gebäude und Straßen kann man wieder wegnehmen (damit man sich nicht zubaut). Die Hälfte der Taler gibt es zurück.
-// Eine Straße nur, wenn danach noch jede Siedlung eine Straße hat.
+// ---------- Abreißen, zurücknehmen und versetzen ----------
+// Der Eintrag im Laden, zu dem ein Feld gehört
+export const itemOf = c => SHOP.find(s => (c.type === 'land' ? s.kind === 'land' && s.res === c.res : c.type === 'building' ? s.card === c.id : s.kind === (c.type === 'city' ? 'settlement' : c.type)));
+const plus = (a, b) => { const o = { ...a }; for (const [g, n] of Object.entries(b)) o[g] = (o[g] || 0) + n; return o; };
+// Was in einem Feld steckt: Kaufpreis, alle Ausbaustufen und der Anbau
+function worth(c) {
+  const item = itemOf(c);
+  let cost = { ...item.cost };
+  for (let l = 1; c.type === 'building' && l < c.lvl; l++) cost = plus(cost, stepCost(item, l));
+  return c.add ? plus(cost, ADD_COST) : cost;
+}
+// Was gibt es beim Abreißen zurück? { Ware: Menge } oder null, wenn es nicht geht. Die Hälfte von allem, oder alles, wenn es heute erst gebaut wurde.
+// Eine Straße geht nur weg, wenn danach noch jede Siedlung eine Straße hat.
 export function removeGain(h, x, y) {
   const c = h.grid[key(x, y)];
-  if (!c || isTown(c) || isWater(c) || c.id === 'kathedrale') return null;
+  if (!c || (isTown(c) && !(c.heute && c.type === 'settlement')) || isWater(c) || c.id === 'kathedrale') return null;
   // Die letzte Landschaft bleibt stehen, sonst gäbe es nichts mehr zu verdienen
   if (c.type === 'land' && Object.values(h.grid).filter(o => o.type === 'land').length < 2) return null;
   if (c.type === 'road' && N4.some(([a, b]) => isTown(h.grid[key(x + a, y + b)])
     && !N4.some(([p, q]) => (p + a || q + b) && isRoad(h.grid[key(x + a + p, y + b + q)])))) return null;
-  const item = SHOP.find(s => (c.type === 'land' ? s.kind === 'land' && s.res === c.res : c.type === 'building' ? s.card === c.id : s.kind === 'road'));
-  return Math.floor((item?.cost.taler || 0) / 2);
+  if (itemOf(c).work) return {};
+  return c.heute ? { ...c.heute } : Object.fromEntries(Object.entries(worth(c)).map(([g, n]) => [g, Math.floor(n / 2)]).filter(e => e[1] > 0));
 }
 export function remove(h, x, y) {
   const gain = removeGain(h, x, y), k = key(x, y), c = h.grid[k];
-  if (gain === null) return 'Das kann man nicht abreißen.';
+  if (!gain) return 'Das kann man nicht abreißen.';
   // Im Wirtshaus wohnen Leute: Sie brauchen erst einen anderen Platz
   if (c.id === 'wirtshaus' && homes(h) - PUB_BEDS * c.lvl < h.folk.length) return 'Im Wirtshaus wohnen noch Leute. Baue erst andere Wohnplätze.';
   // Wer hier zu tun hatte, ist wieder frei. Was hier liegt, kommt in den Vorrat.
   for (const f of h.folk) if (f.at === k || f.to === k) setJob(h, f, null);
   for (const part of [c.in, c.out]) for (const [g, n] of Object.entries(part || {})) h.res[g] = Math.min(cap(h), h.res[g] + n);
-  const item = SHOP.find(s => (c.type === 'land' ? s.kind === 'land' && s.res === c.res : c.type === 'building' ? s.card === c.id : s.kind === 'road'));
-  if (item && h.bought[item.id] > 0) h.bought[item.id]--;
+  const item = itemOf(c);
+  if (h.bought[item.id] > 0) h.bought[item.id]--;
   // Ein Meisterwerk kommt zurück in den Vorrat und kann woanders wieder aufgestellt werden
-  if (item?.work) h.res[item.id]++;
+  if (item.work) h.res[item.id]++;
   delete h.grid[k];
-  h.taler += gain;
+  for (const [g, n] of Object.entries(gain)) { if (g === 'taler') h.taler += n; else { h.res[g] += n; if (c.heute) count(h, 'used', g, -n); } }
   h.rev++;
-  // Wer gerade dort vorbeikam oder abgeben wollte (Lager), fängt seinen Weg neu an
-  for (const f of h.folk) if (f.job && (f.here === k || f.go?.to === k)) setJob(h, f, f.job, f.at, f.to);
+  rewalk(h, k);
   // Ohne Lager passt weniger hinein
   for (const g of ALL) h.res[g] = Math.min(h.res[g], cap(h));
+  return null;
+}
+// Wer gerade bei k vorbeikam oder abgeben wollte (Ort, Lager), fängt seinen Weg neu an
+function rewalk(h, k) { for (const f of h.folk) if (f.job && (f.here === k || f.go?.to === k)) setJob(h, f, f.job, f.at, f.to); }
+
+// Versetzen: Haus, Feld oder Siedlung an einen anderen Platz. Stufe, Anbau, Vorräte und Leute ziehen mit, gearbeitet wird dort erst am nächsten Morgen.
+// Preis in Talern (was heute erst gebaut wurde, zieht umsonst um) oder null, wenn es nicht geht (Straßen und Fluss)
+export function moveCost(h, k) {
+  const c = h.grid[k];
+  if (!c || c.type === 'road' || isWater(c)) return null;
+  return c.heute || itemOf(c).work ? 0 : Math.max(MOVE_MIN, Math.round(((itemOf(c).cost.taler || 0) + (c.type === 'city' ? CITY_COST.taler : 0)) * MOVE_COST / 5) * 5);
+}
+export function moveTargets(h, k) {
+  const c = h.grid[k];
+  if (moveCost(h, k) === null) return [];
+  // So tun, als wäre der alte Platz schon leer (dorthin zurück geht es aber nicht)
+  const { [k]: _, ...grid } = h.grid, item = itemOf(c);
+  return targets({ ...h, grid }, item).filter(([x, y]) => key(x, y) !== k);
+}
+export function moveTo(h, k, to) {
+  const cost = moveCost(h, k), c = h.grid[k];
+  if (cost === null) return 'Das kann man nicht versetzen.';
+  if (!moveTargets(h, k).some(([x, y]) => key(x, y) === to)) return 'Dort geht das nicht.';
+  if (h.taler < cost) return 'Dafür reicht es noch nicht.';
+  h.taler -= cost;
+  // Alle, die hier zu tun haben, lassen kurz los und bekommen am neuen Platz dieselbe Aufgabe
+  const swap = p => (p === k ? to : p), crew = h.folk.filter(f => f.job && (f.at === k || f.to === k)).map(f => [f, f.job, swap(f.at), swap(f.to)]);
+  for (const [f] of crew) setJob(h, f, null);
+  delete h.grid[k];
+  h.grid[to] = c;
+  if (!c.heute && (c.type === 'land' || isShop(c))) c.umzug = true;
+  h.rev++;
+  for (const [f, job, at, b] of crew) setJob(h, f, job, at, b);
+  for (const f of h.folk) if (f.back) f.back = { ...f.back, at: swap(f.back.at), to: swap(f.back.to) };
+  if (h.lessonAt === k) h.lessonAt = to;
+  rewalk(h, k);
+  raftsCheck(h);
   return null;
 }
 
@@ -1753,9 +1869,12 @@ export function upgradeCost(h, x, y) {
   if (c?.type === 'settlement') return { ...CITY_COST };
   if (!c || c.type !== 'building' || c.lvl >= LEVEL_MAX) return null;
   const item = shopItem(c.id);
-  if (item.max && !item.grow) return null;
-  const cost = Object.fromEntries(Object.entries(item.cost).map(([k, v]) => [k, v * 2 ** (k === 'taler' ? c.lvl : Math.min(2, c.lvl))]));
-  for (const [g, n] of Object.entries(LEVEL_STUFF[c.lvl + 1] || {})) cost[g] = Math.max(cost[g] || 0, n);
+  return item.max && !item.grow ? null : stepCost(item, c.lvl);
+}
+// Preis für den Schritt von Stufe lvl auf die nächste
+function stepCost(item, lvl) {
+  const cost = Object.fromEntries(Object.entries(item.cost).map(([k, v]) => [k, v * 2 ** (k === 'taler' ? lvl : Math.min(2, lvl))]));
+  for (const [g, n] of Object.entries(LEVEL_STUFF[lvl + 1] || {})) cost[g] = Math.max(cost[g] || 0, n);
   return cost;
 }
 export function upgrade(h, x, y) {
@@ -1764,6 +1883,7 @@ export function upgrade(h, x, y) {
   if (!canPay(h, cost)) return 'Dafür reicht es noch nicht.';
   pay(h, cost);
   const c = h.grid[key(x, y)];
+  if (c.heute) c.heute = plus(c.heute, cost);
   if (c.type === 'settlement') { c.type = 'city'; h.rev++; } else c.lvl++;
   return null;
 }
@@ -1835,16 +1955,16 @@ export const pinned = (h, g) => pinsOf(h).includes(g);
 export function setPin(h, g) { const l = [...pinsOf(h)]; h.pins = l.includes(g) ? l.filter(x => x !== g) : [...l, g]; }
 
 // ---------- Ziele ----------
-function skipGoals(h) { while (GOALS[h.goal] && h.doneGoals?.includes(GOALS[h.goal].id)) h.goal++; }
-export const currentGoal = h => GOALS[h.goal] || null;
-// Ist das aktuelle Ziel geschafft, gibt es die Belohnung und das nächste kommt. Gibt das geschaffte Ziel zurück.
+// Die nächsten drei, die noch nicht geschafft sind, stehen gleichzeitig da. So hängt niemand lange an einem fest.
+export const openGoals = h => GOALS.filter(g => !h.doneGoals.includes(g.id)).slice(0, GOALS_OPEN);
+export const currentGoal = h => openGoals(h)[0] || null;
+// Ist eins davon geschafft, gibt es die Belohnung, und das nächste rückt nach. Gibt das geschaffte Ziel zurück.
 export function checkGoal(h) {
-  const g = currentGoal(h);
-  if (!g || !g.test(h)) return null;
+  const g = openGoals(h).find(g => g.test(h));
+  if (!g) return null;
   h.taler += g.reward; h.earned += g.reward;
-  h.goal++;
-  skipGoals(h);
+  h.doneGoals.push(g.id);
   return g;
 }
 
-export { SHOP, RANKS, SOURCE, BRIDGE_ROW, BRIDGE, DIG, GATE, along, isRoad, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digCost, digEndsWell, isEnd };
+export { SHOP, RANKS, SOURCE, BRIDGE_ROW, BRIDGE, DIG, digCount, digNext, GATE, along, isRoad, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digCost, digEndsWell, isEnd };

@@ -72,10 +72,18 @@ export function waterSigs(grid) {
 }
 
 // ---------- Malen ----------
+// Farbe vom Eis an einer Stelle (v = Abstand zum Ufer, im Wasser unter 0)
+function eis(x, y, v, WA, SN) {
+  const n = vnoise(x + 7, y * 1.3, 17), r = vnoise(x * 1.2 + 90, y + 31, 13);
+  if (v > -3.4 && vnoise(x, y, 7) > 0.42) return SN[0];
+  if (n > 0.66) return n > 0.7 ? SN[0] : SN[1];                // Schneewehen
+  if (Math.abs(r - 0.5) < 0.016) return WA[3];                 // Risse
+  return n < 0.3 ? WA[4] : hash(x >> 2, y) % 17 === 0 ? WA[2] : WA[0];
+}
 // Wasser, Ufer und frische Gräben in den Ausschnitt malen (img = Pixel ab x0, y0). kind: 2 = Wasser, 3 = Ufer, 4 = Graben
 export function paintWater(w, d, x0, y0, x1, y1, sp) {
   const { W, H, ex, ey, kind } = w, P = bankPal(sp), WA = P.WA, SA = P.SA;
-  const PSH = hexRgb(sp.grass[2]), ERD = hexRgb(mixHex(PAL.sand[2], PAL.trunkD, 0.35)), ERDD = hexRgb(mixHex(PAL.trunkD, PAL.sand[2], 0.25)), TIEF = hexRgb(mixHex(PAL.water[4], '#1c2c58', 0.35));
+  const SN = [hexRgb(sp.grass[1]), hexRgb(sp.grass[2])], PSH = hexRgb(sp.grass[2]), ERD = hexRgb(mixHex(PAL.sand[2], PAL.trunkD, 0.35)), ERDD = hexRgb(mixHex(PAL.trunkD, PAL.sand[2], 0.25)), TIEF = hexRgb(mixHex(PAL.water[4], '#1c2c58', 0.35));
   // Etwas mehr als der Ausschnitt, weil das Ufer von den Nachbarn abhängt
   const X0 = Math.max(0, x0 - 1), Y0 = Math.max(0, y0 - 6), X1 = Math.min(W, x1 + 1), Y1 = Math.min(H, y1 + 3), bw = X1 - X0, bh = Y1 - Y0;
   const f = new Float32Array(bw * bh).fill(99), g = new Float32Array(bw * bh).fill(99);
@@ -111,6 +119,8 @@ export function paintWater(w, d, x0, y0, x1, y1, sp) {
       if (u < 2) put(ERD); else if (u === 2) put(ERDD); else if (u < 5) put(TIEF);
       else if (N(X, Y + 1) !== 1 || (N(X, Y + 2) !== 1 && hash(x >> 2, y) % 3)) put(WA[1]);
       else if (v > -2.4 && hash(x >> 2, y >> 1) % 5) put(WA[1]);
+      // Im Winter liegt Eis darauf: verwehter Schnee am Rand, feine Risse und helle Stellen
+      else if (sp.snow) put(eis(x, y, v, WA, SN));
       else put(v < -6 && vnoise(x, y * 1.6, 22) > 0.52 ? WA[4] : waterTone(x, y, WA));
       continue;
     }
@@ -151,6 +161,7 @@ export function waterItems(w, list) {
 // ---------- Bewegung ----------
 // Kleine Lichtstriche, die mit der Strömung treiben (nicht über Brücken, Stegen und Bäumen, siehe setOccluders)
 export function drawFlow(ctx, w, sec) {
+  if (w.season === 3) return;   // zugefroren
   const { W, H, ex, ey, kind } = w, still = calm(), cover = w.cover;
   for (const l of w.water.list) {
     if (l.neu || !l.tab.length) continue;

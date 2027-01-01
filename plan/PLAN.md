@@ -1,12 +1,12 @@
 # Ausbauplan für den Fürstenhof
 
-**Stand:** Januar 2027. Noch nichts davon ist gebaut.
+**Stand:** Januar 2027. **Paket 1 ist gebaut.** Die Pakete 2 bis 4 sind noch offen.
 
 Der Plan hat vier Pakete. Jedes Paket macht das Spiel für sich allein schon besser, man kann also nach jedem aufhören oder umplanen.
 
 | Paket | Name | Was es löst |
 |---|---|---|
-| 1 | Rund machen | Zäher Anfang, zu starker Fluss, kein Umbauen |
+| 1 | Rund machen (gebaut) | Zu starker Fluss, kein Umbauen, zu viele neue Leute auf einmal |
 | 2 | Wofür spare ich? | Zu viel Geld, zu wenig zu tun |
 | 3 | Echte Wahl | Forschung ohne Entscheidung, Ereignisse ohne Folgen |
 | 4 | Nach dem König | Kein Spielziel mehr am Ende |
@@ -20,30 +20,26 @@ Der Plan hat vier Pakete. Jedes Paket macht das Spiel für sich allein schon bes
 
 ## Paket 1: Rund machen
 
-### 1.1 Schneller Anfang (geprüft)
+**Alles aus diesem Paket ist gebaut.** So steht es im Spiel, die Beschreibung mit allen Zahlen steht in [INCREMENTAL.md](../INCREMENTAL.md), Abschnitt 4h.
 
-| | Jetzt | Neu |
+### 1.1 Ruhigerer Anfang (gebaut, anders als zuerst geplant)
+
+Geplant war ein schnellerer Anfang. Beim Spielen fühlte es sich aber so an, als kämen zu schnell zu viele Leute. Deshalb ist es jetzt umgekehrt:
+
+- Start wie bisher: 3 Einwohner und 20 Taler, gleiche Preise und Belohnungen.
+- **Zuzug hängt vom Rang ab:** als Freiherr nur jede zweite Nacht einer, als Graf in drei von vier Nächten, als Markgraf jede Nacht einer, danach bis zu 2, 3 und 4. Wirtshaus, Statue und Rathaus kommen dazu.
+- **Aufträge brauchen weniger Leute:** Graf ab 8 (vorher 10), Markgraf ab 18 (vorher 25), Herzog ab 35 (vorher 45).
+
+| Einwohner im Probelauf (drei Spiele) | Vorher | Jetzt |
 |---|---|---|
-| Start | 3 Einwohner, 20 Taler | 4 Einwohner, 30 Taler |
-| Erste neue Siedlung | 60 Taler, 15 Holz, 15 Lehm, 5 Wolle, 10 Getreide | 40 Taler, 10 Holz, 10 Lehm, 10 Getreide |
-| Jede weitere Siedlung | kostet den vollen Preis mehr | kostet den halben Preis mehr |
-| Aufträge für den Rang Graf | 10 Einwohner, 4 Gebäude, 15 Bretter | 8 Einwohner, 3 Gebäude, 10 Bretter |
-| Auftrag für den Rang Markgraf | 25 Einwohner | 20 Einwohner |
-| Zuzug im Winter | nur mit Wirtshaus | 1 Einwohner je Nacht für je 3 Siedlungen, wenn das Essen für alle reicht |
-| Belohnung für die ersten 16 Ziele | 5 bis 40 Taler | 10 bis 60 Taler |
+| Tag 14 | 5 bis 10 | 5 bis 7 |
+| Tag 28 | 10 | 8 bis 10 |
+| Tag 35 | 33 bis 42 | 19 bis 24 |
+| Tag 42 | 47 bis 52 | 36 bis 39 |
+| Rang Graf | Tag 16 bis 20 | Tag 16 bis 22 |
+| Rang Herzog | Tag 38 bis 40 | Tag 42 bis 43 |
 
-**Was das im Probelauf gebracht hat (vier Spiele):**
-
-| | Jetzt | Neu |
-|---|---|---|
-| Rang Graf | Tag 16 bis 21 (48 bis 63 Minuten) | Tag 10 bis 12 (30 bis 36 Minuten) |
-| 10 Einwohner | etwa Tag 18 bis 21 | etwa Tag 10 |
-| Einwohner an Tag 21 | 10 | 20 |
-| Tage ohne Kauf in den ersten zwei Wochen | 20 von 56 | 13 von 56 |
-
-**Noch offen:** Zwischen Graf (Tag 10) und Markgraf (Tag 29) liegt eine lange Strecke. Ein Teil davon liegt am Computer, der im Herbst und Winter kein Brot abgibt. Beim Bauen wird geprüft, ob 25 statt 40 Brot für den König besser passen.
-
-**Dazu ein Knopf „Vorspulen“** neben der Uhr. Der Tag läuft dann dreimal so schnell, wird aber ganz gespielt. Er hält von selbst an, wenn etwas passiert (Ereignis, Warnung, Feierabend).
+**Dazu der Knopf „Schneller“** unter der Uhr. Der Tag läuft dann dreimal so schnell, wird aber ganz gespielt. Er hält von selbst an (Feierabend, Aufstieg, im kleinen Tal auch bei neuen Warnungen).
 
 ### 1.2 Fluss, Straßen und Träger (Zufrieren und Verladen geprüft, Preis gerechnet)
 
@@ -91,7 +87,11 @@ Mit wenig Ausbau daneben lohnt sich der Fund, mit viel Ausbau der doppelte Korb.
 
 - Der Text im Laden sagt jetzt auch, dass Landschaften am gegrabenen Fluss liegen dürfen.
 
-### 1.7 Alte Täler
+### 1.7 Graphen im Warenbuch (neu dazu, gebaut)
+
+Oben im Warenbuch steht für jeden Tag, wie viel hergestellt, verbraucht und verkauft wurde, dazu Taler und Einwohner. Zu sehen sind 7, 14 oder 28 Tage.
+
+### 1.8 Alte Täler
 
 Alles bleibt stehen. Preise und Regeln gelten ab dann neu. Der Herold erklärt beim ersten Öffnen, dass der Fluss im Winter zufriert.
 
