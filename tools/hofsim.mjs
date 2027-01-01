@@ -35,7 +35,7 @@ function check() {
   for (const r of h.floss) if (!(r.n > 0) || !Number.isInteger(r.n) || !r.way?.length || !(r.t >= 0)) fail(`Floß ${JSON.stringify(r)}`);
   for (const f of h.folk) {
     if (f.job && f.job !== 'carry' && !h.grid[f.at]) fail(`${H.nameOf(f)} arbeitet im Nichts`);
-    if (!(f.p >= 0 && f.p <= 1)) fail(`Korb ${f.p}`);
+    if (!(f.p >= -1 && f.p <= 1)) fail(`Korb ${f.p}`);
     for (const [g, n] of Object.entries(f.load)) if (!(n > 0) || !Number.isInteger(n)) fail(`${H.nameOf(f)} trägt ${n} ${g}`);
   }
   for (const [x, y, c] of all()) {
@@ -195,7 +195,7 @@ function flussRules() {
   let g = frisch(); g.taler = 200; g.res.holz = 10;
   // Anfang nur am großen Fluss, nicht unter der Brücke, nicht durch Häuser
   if (!H.dig(g, F, ['3,3']) || !H.dig(g, F, ['0,6']) || !H.dig(g, F, ['0,5', '1,5', '2,5', '3,5', '4,5'])) fail('Fluss an der falschen Stelle');
-  same(H.dig(g, F, ['0,7', '1,7', '2,7', '3,7', '4,7', '5,7']), null, 'Graben'); same(g.taler, 200 - 6 * D, 'Preis fürs Graben');
+  same(H.dig(g, F, ['0,7', '1,7', '2,7', '3,7', '4,7', '5,7']), null, 'Graben'); same(g.taler, 200 - 6 * D - 15, 'Preis fürs Graben'); same(H.digNext(g), D + 6, 'das nächste Feld kostet mehr');
   if (H.waterMap(g).wet.length || H.atWater(g, '5,6')) fail('Wasser schon vor dem Morgen');
   H.endDay(g); same(H.atWater(g, '5,6'), true, 'Steg an der Siedlung'); same(H.canPlace(g, SHOP[0], 5, 7), false, 'Bauen im Fluss');
   // Mit der Strömung geht es, dagegen nicht
@@ -210,7 +210,7 @@ function flussRules() {
   while (g.clock < 900) H.tick(g, 5);
   H.endDay(g); same(g.res.holz + (g.grid['3,6'].out.holz || 0), w0 + g.made.holz - m0, 'nichts geht verloren'); if (!g.geflossen) fail('nichts geflossen');
   // Zuschütten nur vom Ende her, die Hälfte kommt zurück
-  if (!H.fillIn(g, '3,7')) fail('in der Mitte zugeschüttet'); const t0 = g.taler; same(H.fillIn(g, '5,7'), null, 'Zuschütten'); same(g.taler, t0 + D / 2, 'halber Preis zurück');
+  if (!H.fillIn(g, '3,7')) fail('in der Mitte zugeschüttet'); const t0 = g.taler; same(H.fillIn(g, '5,7'), null, 'Zuschütten'); same(g.taler, t0 + Math.floor((D + 5) / 2), 'halber Preis zurück');
   // Rohstoff fährt direkt in die Werkstatt weiter unten, das Fertige weiter zum Ort. Eine Siedlung oben schickt Zutaten hinunter.
   g = frisch(); g.special = true; g.taler = 500; g.grid = { '1,6': { type: 'settlement' }, '3,8': { type: 'land', res: 'holz', out: {} }, '4,6': { type: 'building', id: 'saegewerk', lvl: 1, in: {}, out: {}, make: 0 }, '6,8': { type: 'building', id: 'lager', lvl: 1 } }; g.rev++;
   for (const f of g.folk) H.setJob(g, f, null);
@@ -275,7 +275,7 @@ function folkRules() {
   const about = (x, y, what) => { if (Math.abs(x / y - 1) > 0.05) fail(`${what}: ${x} statt etwa ${y}`); };
   const n0 = run('holz', [null, null], null).n;
   about(run('holz', [0, null], null).n, n0 * 1.125, 'jeder achte Korb doppelt'); about(run('holz', [null, null], 'glueck').n, n0 * 1.1, 'Glückspilz');
-  same(run('holz', [1, null], null).g.made.getreide, n0 * 2, 'Beeren'); if (!run('erz', [1, null], null, 1, g => { g.grid[W].res = 'erz'; }).g.made.edel) fail('keine Edelsteine gefunden');
+  same(run('holz', [1, null], null).g.made.getreide, Math.floor(n0 / H.basket(neu(), 4, 5) / 2), 'Beeren'); if (!run('erz', [1, null], null, 1, g => { g.grid[W].res = 'erz'; }).g.made.edel) fail('keine Edelsteine gefunden');
   same(run('getreide', [0, null], null, 22).n, 0, 'Acker im Winter'); if (!run('getreide', [1, null], null, 22).n) fail('Winterkorn ohne Wirkung');
   const m0 = run('schreiner', [null, null], null), m1 = run('schreiner', [0, null], null), m2 = run('schreiner', [1, null], null), m3 = run('schreiner', [null, 0], null);
   same(m1.n, m0.n, 'gleich viele Bretter'); about(m1.used, m0.used * 5 / 6, 'Sparsame Säge'); same(m2.q - m0.q, 15, 'Glatter Hobel'); about(m3.n, m0.n * 7 / 6, 'Serienbau'); same(m3.used, m0.used, 'Serienbau braucht nicht mehr');
@@ -553,10 +553,74 @@ function mess() {
     }
     // Ab und zu etwas abreißen
     if (i % 10 === 9) { const k = pick(Object.keys(h.grid)); if (H.removeGain(h, ...H.unkey(k)) !== null) { const e = H.remove(h, ...H.unkey(k)); if (e && !e.startsWith('Im Wirtshaus')) fail(e); check(); } }
+    // Ab und zu etwas versetzen (Ware und Leute bleiben dabei alle erhalten)
+    if (i % 7 === 3) {
+      const k = pick(Object.keys(h.grid)), to = H.moveCost(h, k) === null ? null : pick(H.moveTargets(h, k));
+      if (to) {
+        const jobs = h.folk.filter(f => f.job).length, was = ALL.map(g => total(g)); h.taler += 2000;
+        const e = H.moveTo(h, k, H.key(...to)); if (e) fail(`Versetzen: ${e}`);
+        if (h.folk.filter(f => f.job).length !== jobs) fail('Versetzen: Aufgabe verloren');
+        ALL.forEach((g, j) => { if (total(g) < was[j] && h.res[g] < H.cap(h)) fail(`Versetzen: ${g} verschwunden`); });
+        check();
+      }
+    }
     if (!H.loadable(JSON.parse(JSON.stringify(h)))) fail('Spielstand nicht ladbar');
   }
 }
 mess();
+
+// Umbauen, Eis, Ziele, Zuzug und die Aufzeichnungen fürs Warenbuch
+function umbauRules() {
+  const reich = (o = {}) => Object.assign(neu(), { taler: 5000, earned: 1e6, tech: { saegewerk: true }, ...o }), voll = g => { for (const k of ALL) g.res[k] = Math.min(H.cap(g), 60); return g; };
+  // Versetzen: Stufe, Vorräte und Leute ziehen mit, gearbeitet wird erst am nächsten Morgen
+  let g = voll(reich()), k = '4,7', to;
+  g.grid[k] = { type: 'building', id: 'saegewerk', lvl: 2, in: { holz: 40 }, out: {} }; g.bought.saegewerk = 1; g.rev++;
+  H.setJob(g, g.folk[0], 'both', k, 'store');
+  const c = g.grid[k], cost = H.moveCost(g, k), t0 = g.taler;
+  same(cost, 10, 'Preis fürs Versetzen');
+  to = H.key(...H.moveTargets(g, k)[0]);
+  if (H.moveTargets(g, k).some(([x, y]) => H.key(x, y) === k)) fail('Versetzen auf den alten Platz');
+  same(H.moveTo(g, k, to), null, 'Versetzen'); same(g.taler, t0 - cost, 'Versetzen kostet');
+  if (g.grid[k] || g.grid[to] !== c || c.lvl !== 2 || c.in.holz !== 40) fail('Beim Versetzen ging etwas verloren');
+  same(g.folk[0].at, to, 'Arbeiter zieht mit'); same(g.folk[0].job, 'both', 'Aufgabe bleibt');
+  day(g); same(g.made.bretter, 0, 'am Umzugstag wird nicht gearbeitet'); same(g.folk[0].why, 'umzug', 'Grund');
+  H.endDay(g); day(g); if (!g.made.bretter) fail('nach dem Umzug arbeitet niemand');
+  same(typeof H.moveTo(g, to, '0,0'), 'string', 'Versetzen ins Nichts');
+  // Heute gebaut: alles zurück, auch nach dem Ausbauen. Ab morgen die Hälfte von allem.
+  g = voll(reich()); const before = JSON.stringify([g.taler, g.res]), [x, y] = H.targets(g, SHOP.find(i => i.id === 'saegewerk'))[0];
+  same(H.buy(g, 'saegewerk', x, y), null, 'Kaufen'); same(H.upgrade(g, x, y), null, 'Ausbauen'); same(H.moveCost(g, H.key(x, y)), 0, 'Umzug am ersten Tag umsonst');
+  const paid = H.removeGain(g, x, y);
+  same(H.remove(g, x, y), null, 'Zurücknehmen'); same(JSON.stringify([g.taler, g.res]), before, 'alles zurück');
+  H.buy(g, 'saegewerk', x, y); H.upgrade(g, x, y); H.endDay(g);
+  const half = H.removeGain(g, x, y);
+  for (const [r, n] of Object.entries(paid)) same(half[r] || 0, Math.floor(n / 2), `Hälfte zurück: ${r}`);
+  // Auch eine Siedlung von heute geht wieder weg, eine alte nicht
+  g = voll(reich()); H.buy(g, 'road', ...H.targets(g, SHOP.find(i => i.id === 'road'))[0]); const r2 = H.targets(g, SHOP.find(i => i.id === 'road')); for (const q of r2) if (!H.targets(g, SHOP.find(i => i.id === 'settlement')).length) H.buy(g, 'road', ...q);
+  const st = H.targets(g, SHOP.find(i => i.id === 'settlement'))[0], tal = g.taler;
+  if (st) { same(H.buy(g, 'settlement', ...st), null, 'Siedlung'); same(H.remove(g, ...st), null, 'Siedlung zurück'); same(g.taler, tal, 'Siedlung: Taler zurück'); H.buy(g, 'settlement', ...st); H.endDay(g); same(H.removeGain(g, ...st), null, 'alte Siedlung bleibt'); if (H.moveCost(g, H.key(...st)) === null) fail('Siedlung lässt sich nicht versetzen'); }
+  // Winter: Der Fluss ist zu, was unterwegs war, kommt an, und man geht übers Eis
+  g = reich(); H.dig(g, H.SOURCE, ['0,7', '1,7', '2,7', '3,7', '4,7', '5,7', '6,7']); H.endDay(g); g.day = 21; g.clock = WORK_TO; g.rev++;
+  const warm = H.distance(g, '5,8', 'store');
+  g.floss = [{ g: 'holz', n: 5, a: '4,6', b: '6,6', way: ['4,7', '5,7'], t: 1 }]; const h0 = g.res.holz, r = H.endDay(g);
+  same(r.newSeason, 3, 'Winter'); same(r.ice, 'zu', 'Eis'); same(g.floss.length, 0, 'Flöße im Winter'); same(g.res.holz, h0 + 5, 'Ladung gerettet');
+  if (!(H.distance(g, '5,8', 'store') < warm)) fail('übers Eis ist es nicht kürzer');
+  day(g); same(g.floss.length, 0, 'Floß auf dem Eis');
+  g.day = 28; g.res.getreide = 200; same(H.endDay(g).ice, 'auf', 'Tauwetter');
+  // Zuzug am Anfang: höchstens jede zweite Nacht einer
+  g = reich({ taler: 0 }); g.grid['9,9'] = { type: 'settlement' }; g.rev++; let most = 0;
+  for (let i = 0; i < 10; i++) { g.res.getreide = 200; g.event = null; const n = H.endDay(g).moved; if (!g.event) most = Math.max(most, n); }
+  if (g.folk.length > 3 + 5 + 2) fail(`zu viele Leute am Anfang: ${g.folk.length}`);
+  // Drei Ziele auf einmal, in beliebiger Reihenfolge
+  g = neu(); same(H.openGoals(g).length, 3, 'drei Ziele'); g.loaded = 9; same(H.checkGoal(g)?.id, 'cart', 'drittes Ziel zuerst'); same(H.openGoals(g)[0].id, 'help', 'erstes Ziel bleibt'); same(H.checkGoal(g), null, 'nichts doppelt');
+  // Aufzeichnungen: gestern steht an vorletzter Stelle, höchstens ein Jahr, und der Spielstand bleibt klein
+  g = neu(); H.setJob(g, g.folk[0], 'both', '4,5', 'store'); let sum = 0;
+  for (let i = 0; i < 40; i++) { g.res.getreide = 100; day(g); const m = Object.values(g.today.made).reduce((a, b) => a + b, 0); H.load(g, 'holz', 3); H.endDay(g); const l = H.history(g, 7); same(l[l.length - 1].now, true, 'heute ganz rechts'); if (l[l.length - 2].made !== m) fail(`Graph: ${l[l.length - 2].made} statt ${m}`); sum += l[l.length - 2].sold; }
+  if (!sum) fail('Graph: nichts verkauft'); same(H.history(g, 99).length, 29, 'höchstens 28 Tage'); if (JSON.stringify(g.hist).length > 3000) fail('Aufzeichnungen zu groß');
+  // Alter Spielstand: Ziele kommen mit, und es gibt Neuigkeiten
+  const v9 = JSON.parse(JSON.stringify(neu())); v9.v = 9; v9.goal = 5; v9.day = 4; v9.doneGoals = ['tool']; delete v9.hist; v9.last = { made: { holz: 7 }, used: {} };
+  const n10 = H.loadable(v9); same(n10.v, 10, 'Fassung'); same(n10.news, 10, 'Neuigkeiten 10'); if (!n10.doneGoals.includes('help') || !n10.doneGoals.includes('tool') || 'goal' in n10) fail('Ziele nach Fassung 10'); same(H.history(n10, 7)[0].made, 7, 'gestern im Graphen');
+}
+umbauRules();
 
 // ---------- Ein ganzes Spiel ----------
 h = neu();
@@ -583,7 +647,7 @@ const CANAL = process.env.FLUSS === '0' ? [] : ['0,7', '1,7', '2,7', '3,7', '4,7
 const canalAt = (x, y) => CANAL.includes(H.key(x, y));
 function digCanal() {
   if (!CANAL.length || !(h.bought.road >= 1)) return false;
-  if (!h.grid[CANAL[0]]) { if (h.taler < CANAL.length * H.DIG) return false; const e = H.dig(h, H.SOURCE, CANAL); if (e) fail(`Fluss: ${e}`); return true; }
+  if (!h.grid[CANAL[0]]) { if (!H.canPay(h, H.digCost(H.planDig(h, H.SOURCE, CANAL)))) return false; const e = H.dig(h, H.SOURCE, CANAL); if (e) fail(`Fluss: ${e}`); return true; }
   // Führt der Bauplan die Straße hier hinüber, kommt eine Brücke hin
   if (h.grid['2,8']?.type === 'road' && !h.grid['2,7'].bridge && H.canPay(h, H.BRIDGE)) { const e = H.buildBridge(h, '2,7'); if (e) fail(`Brücke: ${e}`); return true; }
   return false;

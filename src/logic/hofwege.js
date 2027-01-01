@@ -17,7 +17,7 @@ const isWet = c => !!c && c.type === 'water' && !c.neu;
 const solid = c => !!c && c.type !== 'road' && c.type !== 'water';
 const DOOR = 0.18, BACK = -0.26;                     // Türschwelle unterhalb der Feldmitte, Rückseite (dort verschwindet man hinter dem Haus)
 
-// net = { grid, size, gate: Zeile der Brücke, trail: Set der Trampelpfad-Stücke }
+// net = { grid, size, gate: Zeile der Brücke, trail: Set der Trampelpfad-Stücke, ice: der Fluss ist zugefroren (dann geht man einfach darüber) }
 const edge = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 function cost(net, x, y, dx, dy, from, to) {
   // Zu welchem Feld gehört dieses halbe Stück? (Zwischen zwei Feldern zu keinem)
@@ -26,7 +26,7 @@ function cost(net, x, y, dx, dy, from, to) {
     // In der Lücke entlang. Fließt hier ein Fluss von einem Feld ins andere, geht es nur durchs Wasser.
     const ex = dx ? (x % 1 === 0 ? x : x + dx / 2) : x, ey = dy ? (y % 1 === 0 ? y : y + dy / 2) : y;
     const a = dx ? `${ex},${ey - 0.5}` : `${ex - 0.5},${ey}`, b = dx ? `${ex},${ey + 0.5}` : `${ex + 0.5},${ey}`, A = net.grid[a], B = net.grid[b];
-    if ((isWet(A) && A.up === b) || (isWet(B) && (B.up === a || (B.up === 'fluss' && ex < 0)))) return WADE;
+    if (net.ice) { /* übers Eis */ } else if ((isWet(A) && A.up === b) || (isWet(B) && (B.up === a || (B.up === 'fluss' && ex < 0)))) return WADE;
     return net.trail.has(edge(id(x, y), id(x + dx / 2, y + dy / 2))) ? PATH : GRASS;
   }
   const c = net.grid[k];
@@ -37,7 +37,7 @@ function cost(net, x, y, dx, dy, from, to) {
   // Schräg über die Ecke eines Felds nur von der Mitte aus (sonst liefe man durch die Hauswand)
   if (slant && (x % 1 === 0) !== (y % 1 === 0)) return 0;
   // Auf der Brücke nur längs, sonst steht man im Wasser
-  if (isWet(c) && (!c.bridge || (c.bridge === 'v' ? dx : dy))) return slant ? WADE * 1.4 : WADE;
+  if (!net.ice && isWet(c) && (!c.bridge || (c.bridge === 'v' ? dx : dy))) return slant ? WADE * 1.4 : WADE;
   let v = GRASS;
   if (!slant && c) {
     // Eine Straße führt nur zu Nachbarn, die auch Straße oder Ort sind
@@ -75,10 +75,10 @@ const nodes = (prev, a, b) => { const out = [b]; while (out[0] !== a && prev.has
 
 const memo = new WeakMap();
 // Das Wegenetz zum Spielstand (gemerkt bis zum nächsten Umbau). storeNear(k) = nächste Abgabestelle
-function netOf(h, size, gate, storeNear) {
+function netOf(h, { size, gate, storeNear, ice }) {
   let m = memo.get(h);
-  if (m && m.rev === h.rev && m.src === h.grid) return m;
-  m = { rev: h.rev, src: h.grid, grid: h.grid, size, gate, trail: new Set(), paths: new Map() };
+  if (m && m.rev === h.rev && m.src === h.grid && m.ice === ice) return m;
+  m = { ice, rev: h.rev, src: h.grid, grid: h.grid, size, gate, trail: new Set(), paths: new Map() };
   memo.set(h, m);
   // Trampelpfade: von jedem Ort zur nächsten Abgabestelle, die nahen zuerst. Die weiteren laufen dann mit auf den Pfaden.
   const places = Object.keys(h.grid).filter(k => solid(h.grid[k]) && !isTown(h.grid[k])).map(k => {
@@ -96,7 +96,7 @@ function netOf(h, size, gate, storeNear) {
 // Der Weg von Feld a nach Feld b als Liste von Punkten [x, y, w]. w = Laufzeit bis hierher (Straßen zählen halb),
 // damit alle auf der Straße sichtbar schneller sind. Hin und zurück ist es derselbe Weg.
 export function route(h, a, b, opt) {
-  const m = netOf(h, opt.size, opt.gate, opt.storeNear), key = `${a}|${b}`;
+  const m = netOf(h, opt), key = `${a}|${b}`;
   let p = m.paths.get(key);
   if (p) return p;
   const swap = a !== GATE && (b === GATE || a > b), [s, t] = swap ? [b, a] : [a, b];
@@ -118,7 +118,7 @@ export function route(h, a, b, opt) {
 }
 // Trampelpfade fürs Bild: [[x1, y1, x2, y2]] (ohne die Stücke, die schon Straße sind)
 export function trails(h, opt) {
-  const m = netOf(h, opt.size, opt.gate, opt.storeNear);
+  const m = netOf(h, opt);
   if (m.list) return m.list;
   const empty = new Set();
   m.list = [...m.trail].map(e => e.split('-').map(Number)).filter(([a, b]) => cost({ ...m, trail: empty }, px(a), py(a), (px(b) - px(a)) * 2, (py(b) - py(a)) * 2, `${Math.round(px(a))},${Math.round(py(a))}`, `${Math.round(px(b))},${Math.round(py(b))}`) !== ROAD)

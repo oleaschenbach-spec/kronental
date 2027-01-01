@@ -127,6 +127,9 @@ export const SCHATZ_MAX = 10;     // so viele kann man aufstellen
 export const BAND_POP = 12;       // Räuberbande: einer je so viele Einwohner (mindestens 2)
 export const LOOT = 40;           // Beute je Räuber, wenn genug Ritter da sind
 export const CLOCK_MIN = 60;      // Turmuhr: so viele Minuten früher beginnt die Arbeit
+// Zuzug: Mehr als so viele ziehen in einer Nacht nicht von selbst zu (je Rang). 0.5 heißt: nur jede zweite Nacht.
+// Königsstatue, Rathaus, Wirtshaus und so weiter kommen noch dazu.
+export const MOVE_MAX = [0.5, 0.75, 1, 2, 2, 3, 3, 4];
 export const WISH_PAY_KUTSCHE = 3; // Königskutsche: so viel Mal den normalen Preis zahlt der König (sonst WISH_PAY)
 export const KING_TEMPO = 10;     // Rang König: Tempo für alle
 // Wirtshaus: trinkt jeden Abend so viel Bier je Stufe. Dafür zieht je Stufe 1 Einwohner mehr zu (auch im Winter).
@@ -140,10 +143,12 @@ export const STACK = 6;         // so viele Körbe passen vor ein Feld oder eine
 export const BIN = 8;           // Zutaten für so viele Körbe passen in eine Werkstatt
 
 // ---------- Flussbau und Flöße (Regeln in src/logic/hoffluss.js) ----------
-export const DIG = 10;                       // Taler für ein Feld Fluss
+export const DIG = 10;                       // Taler für das erste Feld Fluss
+export const DIG_MORE = 1;                   // jedes weitere Feld kostet so viel mehr
 export const BRIDGE = { taler: 15, holz: 5 }; // eine Brücke über den Fluss
 export const WADE = 4;          // durch den Fluss waten (ohne Brücke) dauert so lange wie so viele Felder
 export const RAFT = 8;          // so viele Körbe passen auf ein Floß
+export const RAFT_LOAD = 15;    // so viele Minuten braucht ein Arbeiter am Steg, um einen Korb zu verladen
 export const RAFT_MIN = 9;      // so viele Minuten treibt es für ein Feld
 export const RAFT_KEEP = 0.25;  // liegt weniger als dieser Teil im Vorrat, fährt jedes zweite Floß dorthin statt in eine Werkstatt
 export const RAFT_REST = 0.2;    // dieser Teil bleibt im Vorrat liegen, wenn Flöße Zutaten zu den Werkstätten bringen
@@ -210,7 +215,7 @@ export const SEASON_TEXT = [
 // need: freigeschaltet ab so vielen insgesamt verdienten Talern.
 const land = (res, taler, need = 0) => ({
   id: `land_${res}`, tab: 'land', kind: 'land', res, name: LAND_NAME[res], cost: { taler }, add: 0.5, need,
-  text: `Bringt ${RES_NAME[res]}. Muss neben einer Siedlung liegen.`,
+  text: `Bringt ${RES_NAME[res]}. Muss neben einer Siedlung liegen oder am gegrabenen Fluss.`,
 });
 // Werkstatt: { Zutaten } werden zu einer Ware
 // Name passend zur Menge: „1 Brett“, aber „2 Bretter“
@@ -238,9 +243,9 @@ export const SHOP = [
   { id: 'road', tab: 'orte', kind: 'road', name: 'Straße', cost: { taler: 15, holz: 5, lehm: 5 }, add: 0.25, need: 100,
     text: 'Verbindet dein Fürstentum. Neue Siedlungen brauchen eine Straße.' },
   { id: 'fluss', tab: 'orte', kind: 'fluss', name: 'Fluss graben', cost: { taler: DIG }, add: 0, need: 100,
-    text: 'Zieh mit dem Finger einen Fluss durch dein Tal. Häuser am Wasser schicken ihre Waren von selbst mit dem Floß los, ganz ohne Träger.' },
+    text: 'Zieh mit dem Finger einen Fluss durch dein Tal. Häuser am Wasser schicken ihre Waren von selbst mit dem Floß los. Jedes Feld kostet etwas mehr als das vorige, und im Winter friert der Fluss zu.' },
   { id: 'settlement', tab: 'orte', kind: 'settlement', name: 'Siedlung', cost: { taler: 60, holz: 15, lehm: 15, wolle: 5, getreide: 10 }, add: 1, need: 100,
-    text: '5 Wohnplätze und viel Platz für Landschaften und Gebäude. Jede Nacht zieht 1 Einwohner ein, wenn genug Essen da ist. Muss an einer Straße liegen.' },
+    text: '5 Wohnplätze und viel Platz für Landschaften und Gebäude. Muss an einer Straße liegen. Wie viele Leute zuziehen, hängt von deinem Rang ab.' },
   boost('saegewerk', 'holz', 30, { holz: 10 }, 30),
   boost('muehle', 'getreide', 30, { holz: 10, getreide: 10 }, 30),
   boost('ziegelei', 'lehm', 50, { holz: 10, lehm: 10 }, 100),
@@ -354,17 +359,17 @@ const HAND = 'Arbeitet 20 % schneller.';
 const TEAM = 'Alle am selben Ort arbeiten 10 % schneller.';
 // Je Beruf zwei Mal eine Wahl aus zwei Fähigkeiten: [Stufe 5, Stufe 10]
 export const SKILLS = {
-  holz: [[sk('Breite Axt', KORB, { more: 100 / 8 }), sk('Beerenkorb', 'Bringt mit jedem Korb noch 2 Getreide aus dem Wald mit.', { find: ['getreide', 2] })],
+  holz: [[sk('Breite Axt', KORB, { more: 100 / 8 }), sk('Beerenkorb', 'Bringt mit jedem zweiten Korb noch 1 Getreide aus dem Wald mit.', { find: ['getreide', 1, 50] })],
     [sk('Meisterhand', HAND, { tempo: 20 }), sk('Gutes Vorbild', TEAM, { team: 10 })]],
   getreide: [[sk('Volle Ähren', KORB, { more: 100 / 8 }), sk('Winterkorn', 'Arbeitet auch im Winter auf dem Acker. Die Körbe sind dann halb voll.', { winter: 0.5 })],
     [sk('Meisterhand', HAND, { tempo: 20 }), sk('Großer Hof', TEAM, { team: 10 })]],
-  lehm: [[sk('Tiefe Grube', KORB, { more: 100 / 8 }), sk('Erzader', 'Findet bei jedem Korb noch 1 Erz.', { find: ['erz', 1] })],
+  lehm: [[sk('Tiefe Grube', KORB, { more: 100 / 8 }), sk('Erzader', 'Findet bei jedem zweiten Korb noch 1 Erz.', { find: ['erz', 1, 50] })],
     [sk('Meisterhand', HAND, { tempo: 20 }), sk('Gute Handgriffe', TEAM, { team: 10 })]],
   wolle: [[sk('Scharfe Schere', KORB, { more: 100 / 8 }), sk('Winterstall', 'Arbeitet auch im Winter auf der Weide. Die Körbe sind dann halb voll.', { winter: 0.5 })],
     [sk('Meisterhand', HAND, { tempo: 20 }), sk('Ruhige Herde', TEAM, { team: 10 })]],
-  erz: [[sk('Starker Arm', KORB, { more: 100 / 8 }), sk('Edelsteinauge', 'Findet bei jedem Korb noch 1 Edelstein.', { find: ['edel', 1] })],
+  erz: [[sk('Starker Arm', KORB, { more: 100 / 8 }), sk('Edelsteinauge', 'Findet bei jedem vierten Korb noch 1 Edelstein.', { find: ['edel', 1, 25] })],
     [sk('Meisterhand', HAND, { tempo: 20 }), sk('Klare Zeichen', TEAM, { team: 10 })]],
-  gold: [[sk('Feines Sieb', KORB, { more: 100 / 8 }), sk('Glitzerblick', 'Findet bei jedem Korb noch 1 Edelstein.', { find: ['edel', 1] })],
+  gold: [[sk('Feines Sieb', KORB, { more: 100 / 8 }), sk('Glitzerblick', 'Findet bei jedem zweiten Korb noch 1 Edelstein.', { find: ['edel', 1, 50] })],
     [sk('Meisterhand', HAND, { tempo: 20 }), sk('Goldenes Beispiel', TEAM, { team: 10 })]],
   koch: [[sk('Resteküche', SPAR, { free: 100 / 6 }), sk('Feine Zunge', FEIN, { guete: 15 })],
     [sk('Große Töpfe', DOPPELT, { more: 100 / 6 }), sk('Klare Ansagen', TEAM, { team: 10 })]],
@@ -410,20 +415,20 @@ export const LEVEL_STUFF = { 4: { baustoff: 6 }, 5: { baustoff: 12, fenster: 3 }
 const built = (h, test) => Object.values(h.grid).filter(test).length;
 export const RANKS = [
   { name: 'Freiherr', orders: [
-    { id: 'leute10', icon: 'leute', text: '10 Einwohner leben in deinem Tal.', need: 10, get: h => h.folk.length },
+    { id: 'leute10', icon: 'leute', text: '8 Einwohner leben in deinem Tal.', need: 8, get: h => h.folk.length },
     { id: 'haus3', icon: 'laden', text: 'In deinem Tal stehen 4 Gebäude.', need: 4, get: h => built(h, c => c.type === 'building') },
     { id: 'bretter', icon: 'bretter', text: 'Der König baut eine Brücke. Liefere ihm Bretter.', give: { bretter: 15 } },
   ] },
   { name: 'Graf', taler: 150, gift: ['berta', 'Marktfrau Berta', 'Sie belädt den Marktkarren jeden Abend für dich. Du schaltest sie im Fenster „Markt“ ein.'],
     more: 'Im Laden gibt es jetzt Marktplatz und Badhaus.', orders: [
-      { id: 'leute20', icon: 'leute', text: '25 Einwohner leben in deinem Tal.', need: 25, get: h => h.folk.length },
+      { id: 'leute20', icon: 'leute', text: '18 Einwohner leben in deinem Tal.', need: 18, get: h => h.folk.length },
       { id: 'wunsch2', icon: 'krone', text: 'Erfülle 2 Wünsche des Königs.', need: 2, get: h => h.wishes },
       { id: 'mahl', icon: 'brot', text: 'Der König gibt ein Festmahl. Liefere Brot und Geschirr.', give: { brot: 40, geschirr: 20 } },
     ] },
   { name: 'Markgraf', taler: 500, gift: ['konrad', 'Vogt Konrad', 'Er gibt jeden Morgen allen freien Leuten eine Arbeit. Im Winter holt er sie von den ruhenden Feldern und schickt sie im Frühling zurück. Du schaltest ihn im Fenster „Leute“ ein.'],
     more: 'Du kannst jetzt 4-mal am Tag mithelfen, und im Laden gibt es das Rathaus.', orders: [
       { id: 'stadt1', icon: 'haus', text: 'Aus einer Siedlung ist eine Stadt geworden.', need: 1, get: h => built(h, c => c.type === 'city') },
-      { id: 'leute45', icon: 'leute', text: '45 Einwohner leben in deinem Tal.', need: 45, get: h => h.folk.length },
+      { id: 'leute45', icon: 'leute', text: '35 Einwohner leben in deinem Tal.', need: 35, get: h => h.folk.length },
       { id: 'hofstaat', icon: 'kleider', text: 'Der Hofstaat braucht neue Kleider und Möbel.', give: { kleider: 20, moebel: 20 } },
     ] },
   { name: 'Herzog', taler: 1500, gift: ['handkarren', 'Handkarren', 'Deine Träger nehmen jetzt 6 Körbe auf einmal mit statt 4.'], orders: [
@@ -482,7 +487,11 @@ export const CHEER_TEMPO = 10;
 export const ILL_TEMPO = 30;     // Kranke: so viel Tempo weniger
 export const MUD = 1.5;          // Sturm: Wege dauern so viel Mal länger
 
-// Ziele für die ersten Tage (der Herold gibt eine kleine Belohnung in Talern)
+export const MOVE_COST = 0.25;    // Versetzen kostet so viel vom Kaufpreis (nur Taler) ...
+export const MOVE_MIN = 10;       // ... aber mindestens so viel
+export const HIST_DAYS = 28;      // so viele Tage merkt sich das Warenbuch für die Kurven (ein Jahr)
+// Ziele für die ersten Tage (der Herold gibt eine kleine Belohnung in Talern). So viele stehen gleichzeitig da:
+export const GOALS_OPEN = 3;
 export const GOALS = [
   { id: 'help', text: 'Tippe auf den Wald und hilf mit („Mithelfen“).', test: h => h.helped >= 1, reward: 5 },
   { id: 'worker', text: 'Setze einen Einwohner auf den Wald (Wald antippen, dann „+“).', test: h => h.folk.some(f => f.at && h.grid[f.at]?.res === 'holz'), reward: 5 },
@@ -495,7 +504,7 @@ export const GOALS = [
   { id: 'road', text: 'Baue eine Straße an deine Siedlung.', test: h => (h.bought.road || 0) >= 1, reward: 15 },
   { id: 'river', since: 9, text: 'Grabe einen Fluss ins Tal (Laden, dann „Orte“). Am nächsten Morgen kommt das Wasser.', test: h => Object.values(h.grid).some(c => c.type === 'water' && !c.neu), reward: 40 },
   { id: 'town', text: 'Gründe eine zweite Siedlung an der Straße.', test: h => (h.bought.settlement || 0) >= 1, reward: 30 },
-  { id: 'people', text: 'Dein Tal wächst: Erreiche 10 Einwohner.', test: h => h.folk.length >= 10, reward: 30 },
+  { id: 'people', text: 'Dein Tal wächst: Erreiche 8 Einwohner.', test: h => h.folk.length >= 8, reward: 30 },
   { id: 'bread', text: 'Besseres Essen: Baue Getreidemühle und Bäckerei und backe das erste Brot.', test: h => h.made.brot >= 1, reward: 40 },
   { id: 'carry', text: 'Gib jemandem die Aufgabe „Nur Tragen“ (Knopf Leute) und lass 20 Stück tragen.', test: h => h.carried >= 20, reward: 30 },
   { id: 'raft', since: 9, text: 'Lass 50 Stück mit dem Floß fahren. Dafür müssen zwei Orte am selben Fluss liegen.', test: h => (h.geflossen || 0) >= 50, reward: 40 },

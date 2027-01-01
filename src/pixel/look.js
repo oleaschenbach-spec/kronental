@@ -48,6 +48,7 @@ const L1 = {
   },
   css: {
     line: '#4e2e1c', wood: '#bd824b', 'wood-hi': '#e2ae74', 'wood-lo': '#955f35', wood2: '#a06a3c',
+    g1: '#2f7a34', g2: '#7b55c0', g3: '#e0a030', g4: '#3f6fb0',   // Graphen im Warenbuch (auf Rot-Grün-Schwäche geprüft)
     paper: '#fdf0d2', 'paper-hi': '#fffaea', 'paper-lo': '#e6cc9c', paper2: '#fffaee', paper3: '#f2dcb0',
     on: '#fffaec', on2: '#ffeec4', onhl: '#fff3a0', onc: '#ffffff', onpri: '#ffffff', ink: '#472a18', ink2: '#6e4a2e', bad: '#b83426', good: '#357a2c', ongold: '#5c3808',
     ts: '0 1px 0 #5e3820', tso: '0 1px 0 #4e2e1c, 1px 0 0 #4e2e1c, -1px 0 0 #4e2e1c, 0 -1px 0 #4e2e1c', tsc: '0 1px 0 rgba(50,24,12,.55)',
@@ -97,6 +98,7 @@ const L2 = {
   },
   css: {
     line: '#b98c78', wood: '#fdf0da', 'wood-hi': '#ffffff', 'wood-lo': '#ecd2b0', wood2: '#f6dfc0',
+    g1: '#3f8a58', g2: '#8a66c0', g3: '#e6a84a', g4: '#5a84c4',
     paper: '#fffaf0', 'paper-hi': '#ffffff', 'paper-lo': '#f0dcc2', paper2: '#ffffff', paper3: '#faead0',
     on: '#6c4450', on2: '#96707a', onhl: '#d0607a', onc: '#ffffff', onpri: '#ffffff', ink: '#6c4450', ink2: '#85606a', bad: '#d0505a', good: '#4c9468', ongold: '#8a5438',
     ts: 'none', tso: '0 0 1px #fffaf0, 0 1px 0 #fffaf0, 1px 0 0 #fffaf0, -1px 0 0 #fffaf0, 0 -1px 0 #fffaf0', tsc: '0 1px 0 rgba(110,60,80,.45)',
@@ -147,6 +149,7 @@ const L3 = {
   },
   css: {
     line: '#2a1628', wood: '#523440', 'wood-hi': '#c8964a', 'wood-lo': '#3a2230', wood2: '#6e4a4c',
+    g1: '#3c7430', g2: '#885aa6', g3: '#dc9c30', g4: '#4a70a4',
     paper: '#fbe9c8', 'paper-hi': '#fff8e4', 'paper-lo': '#dcbc8c', paper2: '#fff4dc', paper3: '#eed4a4',
     on: '#ffedc4', on2: '#e4c290', onhl: '#ffdc7c', onc: '#fff4d8', onpri: '#48261e', ink: '#40222e', ink2: '#6e4a3c', bad: '#aa2e34', good: '#4c7030', ongold: '#48261e',
     ts: '0 1px 0 rgba(20,8,24,.7)', tso: '0 1px 0 #281436, 1px 0 0 #281436, -1px 0 0 #281436, 0 -1px 0 #281436', tsc: '0 1px 0 rgba(30,10,24,.6)',
