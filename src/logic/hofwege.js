@@ -4,7 +4,7 @@
 // Straßen sind am billigsten, dann kommen Trampelpfade, dann die Wiese. Gibt es eine Straße, läuft also jeder auf der Straße.
 // Durch Häuser und Felder geht niemand hindurch, durchs Wasser nur, wenn es gar keine Brücke gibt.
 // Die Haustür ist unten: Kein Weg endet an der Rückwand, man läuft außen herum. Nur eine Straße darf von oben an einen Ort führen.
-const S = 32;                                        // Breite des Netzes (halbe Felder, mit Rand)
+const S = 64;                                        // Breite des Netzes (halbe Felder, mit Rand)
 const id = (x, y) => (y * 2 + 2) * S + x * 2 + 2;    // Punkt -> Nummer
 const px = n => (n % S - 2) / 2, py = n => (Math.floor(n / S) - 2) / 2;
 const STEP = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -17,7 +17,8 @@ const isWet = c => !!c && c.type === 'water' && !c.neu;
 const solid = c => !!c && c.type !== 'road' && c.type !== 'water';
 const DOOR = 0.18, BACK = -0.26;                     // Türschwelle unterhalb der Feldmitte, Rückseite (dort verschwindet man hinter dem Haus)
 
-// net = { grid, size, gate: Zeile der Brücke, trail: Set der Trampelpfad-Stücke, ice: der Fluss ist zugefroren (dann geht man einfach darüber) }
+// net = { grid, size, gate: Zeile der Brücke, trail: Set der Trampelpfad-Stücke, ice: der Fluss ist zugefroren (dann geht man einfach darüber),
+// open(x, y): gehört das Feld zum Tal? (sonst steht dort noch Wald) }
 const edge = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 function cost(net, x, y, dx, dy, from, to) {
   // Zu welchem Feld gehört dieses halbe Stück? (Zwischen zwei Feldern zu keinem)
@@ -26,10 +27,12 @@ function cost(net, x, y, dx, dy, from, to) {
     // In der Lücke entlang. Fließt hier ein Fluss von einem Feld ins andere, geht es nur durchs Wasser.
     const ex = dx ? (x % 1 === 0 ? x : x + dx / 2) : x, ey = dy ? (y % 1 === 0 ? y : y + dy / 2) : y;
     const a = dx ? `${ex},${ey - 0.5}` : `${ex - 0.5},${ey}`, b = dx ? `${ex},${ey + 0.5}` : `${ex + 0.5},${ey}`, A = net.grid[a], B = net.grid[b];
+    if (!(dx ? net.open(ex, ey - 0.5) || net.open(ex, ey + 0.5) : net.open(ex - 0.5, ey) || net.open(ex + 0.5, ey))) return 0;
     if (net.ice) { /* übers Eis */ } else if ((isWet(A) && A.up === b) || (isWet(B) && (B.up === a || (B.up === 'fluss' && ex < 0)))) return WADE;
     return net.trail.has(edge(id(x, y), id(x + dx / 2, y + dy / 2))) ? PATH : GRASS;
   }
   const c = net.grid[k];
+  if (!net.open(cx, cy)) return 0;
   if (solid(c) && k !== from && k !== to) return 0;
   // Durch die Rückwand geht es nur auf einer Straße (siehe unten)
   const back = solid(c) && (y % 1 === 0 ? dy < 0 : dy > 0);
@@ -75,13 +78,13 @@ const nodes = (prev, a, b) => { const out = [b]; while (out[0] !== a && prev.has
 
 const memo = new WeakMap();
 // Das Wegenetz zum Spielstand (gemerkt bis zum nächsten Umbau). storeNear(k) = nächste Abgabestelle
-function netOf(h, { size, gate, storeNear, ice }) {
+function netOf(h, { size, gate, storeNear, ice, open }) {
   let m = memo.get(h);
   if (m && m.rev === h.rev && m.src === h.grid && m.ice === ice) return m;
-  m = { ice, rev: h.rev, src: h.grid, grid: h.grid, size, gate, trail: new Set(), paths: new Map() };
+  m = { ice, open, rev: h.rev, src: h.grid, grid: h.grid, size, gate, trail: new Set(), paths: new Map() };
   memo.set(h, m);
   // Trampelpfade: von jedem Ort zur nächsten Abgabestelle, die nahen zuerst. Die weiteren laufen dann mit auf den Pfaden.
-  const places = Object.keys(h.grid).filter(k => solid(h.grid[k]) && !isTown(h.grid[k])).map(k => {
+  const places = Object.keys(h.grid).filter(k => solid(h.grid[k]) && !isTown(h.grid[k]) && h.grid[k].type !== 'find' && h.grid[k].type !== 'deko').map(k => {
     let to = storeNear(k);
     if (to === k) to = null;
     const [x, y] = k.split(',').map(Number), [a, b] = to ? to.split(',').map(Number) : [x, y];

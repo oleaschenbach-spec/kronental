@@ -210,6 +210,14 @@ export class Sound {
       case 'nope': this.tone(midi(64), t, 0.18, { type: 'triangle', vol: 0.14 }); this.tone(midi(60), t + 0.14, 0.3, { type: 'triangle', vol: 0.14 }); break;
       case 'undo': this.noise(t, 0.22, { f0: 4000, f1: 1200, q: 0.8, vol: 0.14, a: 0.05 }); this.knock(t + 0.2, 300, 0.12); break;
       case 'find': [72, 79, 84, 88].forEach((n, k) => this.bell(midi(n), t + k * 0.07, 0.08, 0.9)); break;
+      // Fest: eine kurze Tanzmelodie mit Laute, Trommel und Glöckchen
+      case 'feier': {
+        // Die Musik macht so lange Platz
+        if (this.musicOn) { const m = this.mus.gain; m.cancelScheduledValues(t); m.setValueAtTime(m.value, t); m.linearRampToValueAtTime(0.04, t + 0.3); m.setValueAtTime(0.04, t + 5.6); m.linearRampToValueAtTime(0.32, t + 7.5); }
+        const q = 0.17, mel = [79, 76, 79, 84, 83, 79, 76, 74, 76, 79, 76, 72, 74, 79, 78, 79, 79, 76, 79, 84, 86, 84, 83, 79, 81, 83, 84, 83, 81, 79, 84, 84];
+        mel.forEach((n, k) => { this.pluck(midi(n), t + k * q, 0.35, 0.1); if (k % 4 === 0) this.pluck(midi([48, 52, 53, 55, 48, 52, 53, 48][k / 4]), t + k * q, 0.6, 0.11); if (k % 2 === 0) this.knock(t + k * q, k % 4 ? 260 : 150, 0.09); if (k % 8 === 7) this.bell(midi(n + 12), t + k * q, 0.04, 0.8); });
+        break;
+      }
       case 'medal': [79, 83, 86, 91, 95].forEach((n, k) => this.bell(midi(n), t + k * 0.06, 0.08, 1.2)); break;
       case 'win':
         [[60, 0.2], [64, 0.2], [67, 0.2], [72, 0.4], [67, 0.2], [72, 0.9]].reduce((tt, [n, d]) => { this.brass(midi(n), tt, d + 0.05, 0.15); this.brass(midi(n - 12), tt, d + 0.05, 0.08); return tt + d; }, t);

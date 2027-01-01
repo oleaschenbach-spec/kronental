@@ -710,7 +710,11 @@ html, body {
 #hofclock .hand { transform-origin: 22px 22px; transition: transform .25s linear; }
 #hofclock.dark .face img:first-child { filter: brightness(.55) saturate(.7) hue-rotate(20deg); }
 #hofclock .plaque { position: relative; margin-top: -4px; width: 40px; text-align: center; padding: 2px 0; color: var(--on); font-weight: 600; text-shadow: var(--ts); font-size: 8px; }
-#hofclock .cal { position: relative; margin-top: 2px; width: 50px; text-align: center; padding: 2px 0; color: var(--on2); text-shadow: var(--ts); font-size: 7px; line-height: 1.2; }
+#hofclock .cal { position: relative; margin-top: 2px; width: 50px; text-align: center; padding: 2px 0; color: var(--on2); text-shadow: var(--ts); font-size: 7.5px; line-height: 1.25; }
+#ui #hofclock > #hofcal { display: block; pointer-events: auto; background: var(--wood); border: 1px solid var(--line); font-weight: 600; }
+#hofcal img { display: inline-block; vertical-align: -2px; margin-right: 1px; }
+#ui #hofclock > #hofcal.fest { box-shadow: inset 0 0 0 1px var(--gold), 0 1px 0 var(--line); color: var(--onhl); }
+#hofcal:active { transform: translateY(1px); }
 #hofsleep { margin-top: 3px; pointer-events: auto; }
 #hoffast { margin-top: 3px; pointer-events: auto; }
 #hofsleep .pbtn, #hoffast .pbtn { justify-content: center; gap: 2px; font-size: 7.5px; }
@@ -736,10 +740,10 @@ html, body {
 #ui #hofleft > button { position: relative; pointer-events: auto; text-align: left; background: var(--wood); border: 1px solid var(--line); color: var(--on); font-size: 7.5px; font-weight: 600; }
 #hofleft .hofinl { display: inline-flex; align-items: center; gap: 1px; }
 #ui #hofleft > #hofgoal { padding: 4px 6px; }
-#ui #hofleft > #hofevent { padding: 3px 6px 3px 4px; }
+#ui #hofleft > #hofevent, #ui #hofleft > #hoffestsign { padding: 3px 6px 3px 4px; }
 #ui #hofleft > #hofevent.bad { background: var(--red); box-shadow: inset 0 0 0 1px #e08a6a, 0 1px 0 var(--line); }
-#hofevent { display: flex; align-items: center; gap: 3px; padding: 3px 6px 3px 4px; color: var(--on); font-weight: 600; font-size: 7.5px; text-shadow: var(--ts); }
-#hofevent:active, #hofgoal:active { transform: translateY(1px); }
+#hofevent, #hoffestsign { display: flex; align-items: center; gap: 3px; padding: 3px 6px 3px 4px; color: var(--on); font-weight: 600; font-size: 7.5px; text-shadow: var(--ts); }
+#hofevent:active, #hoffestsign:active, #hofgoal:active { transform: translateY(1px); }
 #hofgoal { max-width: 146px; padding: 4px 6px; display: flex; flex-direction: column; gap: 2px; color: var(--on); font-weight: 600; text-shadow: var(--ts); line-height: 1.25; font-size: 7.5px; }
 #hofgoal .gl { font-size: 7px; color: var(--on2); font-weight: 400; }
 #hofgoal .rw { display: flex; align-items: center; gap: 2px; font-size: 7.5px; }
@@ -879,7 +883,7 @@ html, body {
 #modal .korder .pc { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 7px; color: var(--ink2); }
 #modal .korder .btn { margin: 0; flex: none; }
 #modal .korder .ok { display: flex; align-items: center; gap: 2px; color: var(--good); }
-#modal .kbar { position: relative; width: 120px; height: 10px; background: var(--dark); border: 1px solid var(--line); overflow: hidden; }
+#modal .kbar { position: relative; flex: none; width: 120px; height: 10px; background: var(--dark); border: 1px solid var(--line); overflow: hidden; }
 #modal .kbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--green); box-shadow: inset 0 1px 0 #7ccf5a; }
 #modal .kbar b { position: absolute; inset: 0; text-align: center; font-size: 7px; line-height: 8px; color: var(--onc); text-shadow: var(--tsc); }
 #modal .evart { display: flex; justify-content: center; align-items: center; width: 148px; height: 80px; margin: 1px auto 5px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 0 0 1px var(--gold-lo); }
@@ -893,6 +897,60 @@ html, body {
 #modal .crow .cn small.hot { color: var(--good); font-weight: 600; }
 #modal .crow .cn small.low { color: var(--bad); }
 /* Fürstenhof: Minispiel zum Mithelfen (src/ui/minigame.js) */
+/* Fürstenhof: Wald roden (Karte links, Waldstück rechts) */
+#modal .landwin { display: flex; gap: 8px; align-items: flex-start; }
+#modal .lmap { position: relative; flex: none; width: 150px; height: 150px; border: 1px solid var(--line); box-shadow: 0 0 0 1px var(--gold-lo), var(--drop); }
+#modal .lmap > img { display: block; width: 150px; height: 150px; image-rendering: pixelated; }
+#modal .lmarea { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0; background: none; border: 0; }
+#modal .lmarea span { display: inline-flex; align-items: center; background: rgba(var(--deep),.62); color: var(--onc); text-shadow: var(--tsc); font-size: 6.5px; font-weight: 600; padding: 1px 2px; }
+#modal .lmarea.on { box-shadow: inset 0 0 0 1px var(--gold), inset 0 0 0 2px var(--line); }
+#modal .lmarea.ok { opacity: .8; }
+#modal .lminfo { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+#modal .lmname { display: flex; align-items: center; gap: 3px; color: var(--on); text-shadow: var(--ts); font-size: 7px; align-self: stretch; }
+#modal .lmname b { font-size: 9px; }
+#modal .lmname small { margin-left: auto; font-size: 7px; color: var(--on2); }
+#modal .lmtext { font-size: 7.5px; line-height: 1.3; color: var(--on); text-shadow: var(--ts); }
+#modal .lmtext.small { font-size: 7px; color: var(--on2); }
+#modal .lmtext.center { text-align: center; margin: 3px 0; }
+#modal .lmcosts { display: flex; flex-direction: column; gap: 2px; }
+#modal .lmcost { display: flex; align-items: center; gap: 4px; }
+#modal .lmcost small { font-size: 7px; color: var(--on2); text-shadow: var(--ts); }
+#modal .lminfo .fnote { align-self: stretch; }
+#modal .lmpic { flex: none; width: 40px; border: 1px solid var(--line); }
+#modal .lminfo .btn { margin: 0; }
+/* Fürstenhof: Kalender und Feste */
+#modal .cdays { display: flex; gap: 3px; margin: 2px 0 4px; }
+#modal .cday { flex: 1; display: flex; align-items: center; justify-content: center; gap: 2px; height: 20px; background: var(--paper); border: 1px solid var(--line); color: var(--ink); font-size: 8px; }
+#modal .cday.past { opacity: .5; }
+#modal .cday.now { background: var(--sel); box-shadow: inset 0 0 0 1px var(--gold); }
+#modal .cday.fest b { color: var(--ink2); }
+#modal .festrow { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+#modal .festpic { flex: none; width: 130px; height: 64px; image-rendering: pixelated; border: 1px solid var(--line); box-shadow: 0 0 0 1px var(--gold-lo); }
+#modal .fprize { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; font-size: 7px; line-height: 1.2; color: var(--on); text-shadow: var(--ts); }
+#modal .fprize > div { display: flex; align-items: center; gap: 4px; }
+#modal .mgstars.mini { gap: 0; flex: none; }
+#modal .mgstars.mini img.st { width: 9px; height: 9px; animation: none; }
+#modal .festtop { position: relative; width: 272px; height: 104px; margin: 1px auto 4px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 0 0 1px var(--gold-lo), var(--drop); }
+#modal .festbig { display: block; width: 272px; height: 133px; margin-top: -20px; image-rendering: pixelated; }
+#modal .festtop.low { height: 82px; }
+#modal .festtop.low .festbig { margin-top: -32px; }
+#modal .festtop .mgstars { position: absolute; left: 4px; top: 4px; gap: 2px; }
+#modal .festtop .mgstars img.st { width: 18px; height: 18px; }
+#hoffestsign .fsst { display: inline-flex; margin-left: 1px; }
+#hoffestsign .fsst img { width: 9px; height: 9px; }
+#modal .gifts { display: flex; gap: 4px; }
+#modal .gift { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--paper); border: 1px solid var(--line); padding: 4px 3px; color: var(--ink); text-align: center; }
+#modal .gift.on { background: var(--sel); box-shadow: inset 0 0 0 1px var(--gold); }
+#modal .gift:disabled { opacity: .5; }
+#modal .gift:active { transform: translateY(1px); }
+#modal .gift b { font-size: 7.5px; }
+#modal .gift small { font-size: 7px; line-height: 1.15; color: var(--ink2); }
+#modal .gpic { width: 30px; height: auto; border: 1px solid var(--line); flex: none; }
+#modal .gi { display: flex; align-items: center; justify-content: center; height: 30px; }
+#modal .gi img { width: 22px; height: 22px; image-rendering: pixelated; }
+#modal .festgot { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; }
+#modal .festgot > div { display: flex; align-items: center; gap: 5px; background: var(--okbg); border: 1px solid var(--line); padding: 3px 5px; color: var(--ink); font-size: 7.5px; line-height: 1.25; }
+#modal .mgnote { text-align: center; font-size: 7px; color: var(--on2); text-shadow: var(--ts); margin: 1px 0; }
 #modal.hofg { width: 290px; }
 #modal .mgwrap { position: relative; width: 272px; height: 153px; margin: 0 auto; border: 1px solid var(--line); box-shadow: 0 0 0 1px var(--gold-lo), var(--drop); touch-action: none; }
 #modal .mgwrap canvas { width: 272px; height: 153px; display: block; image-rendering: pixelated; touch-action: none; cursor: pointer; }

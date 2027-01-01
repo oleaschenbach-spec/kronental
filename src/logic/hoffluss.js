@@ -9,7 +9,7 @@
 //   t      = so viele Taler hat das Graben gekostet (jedes Feld kostet etwas mehr als das vorige)
 // Das Wasser fließt immer vom großen Fluss weg. Jedes Stück hat genau einen Zufluss, es darf sich aber verzweigen.
 import { isRoad } from './hofwege.js';
-import { DIG, DIG_MORE, BRIDGE } from '../data/hof.js';
+import { DIG, DIG_MORE, BRIDGE, GRID } from '../data/hof.js';
 
 export const SOURCE = 'fluss';
 export const BRIDGE_ROW = 6;   // in dieser Zeile führt links die Brücke ins Tal, dort kann kein Fluss abzweigen
@@ -17,7 +17,7 @@ const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const key = (x, y) => `${x},${y}`;
 const unkey = k => k.split(',').map(Number);
 export const isWater = c => !!c && c.type === 'water';
-const isPlace = c => !!c && !isWater(c) && c.type !== 'road';
+const isPlace = c => !!c && !isWater(c) && !['road', 'find', 'deko'].includes(c.type);
 
 // ---------- Karte des Wassers (gemerkt bis zum nächsten Umbau) ----------
 const memo = new WeakMap();
@@ -73,10 +73,10 @@ export function upFrom(h, k) {
 // ---------- Graben ----------
 // Richtung, in die das Wasser in Feld k hineinfließt
 const flow = (h, k, plan = {}) => { const c = plan[k] || h.grid[k]; if (!c) return null; if (c.up === SOURCE) return [1, 0]; const [x, y] = unkey(k), [a, b] = unkey(c.up); return [x - a, y - b]; };
-// Darf auf Feld k gegraben werden, wenn das Wasser von from kommt? plan = schon geplante Felder { k: { up } }. Gibt null oder den Grund zurück.
-export function digBlock(h, size, k, from, plan = {}) {
+// Darf auf Feld k gegraben werden, wenn das Wasser von from kommt? plan = schon geplante Felder { k: { up } }, open(x, y) = gehört das Feld schon zum Tal? Gibt null oder den Grund zurück.
+export function digBlock(h, open, k, from, plan = {}) {
   const [x, y] = unkey(k), c = h.grid[k];
-  if (x < 0 || y < 0 || x >= size || y >= size) return 'Hier ist das Tal zu Ende.';
+  if (!open(x, y)) return x < 0 || y < 0 || x >= GRID || y >= GRID ? 'Hier ist das Tal zu Ende.' : 'Hier steht noch dichter Wald. Der muss erst gerodet werden.';
   if (plan[k] || isWater(c)) return 'Hier ist schon Wasser.';
   let d;
   if (from === SOURCE) {
@@ -97,15 +97,15 @@ export function digBlock(h, size, k, from, plan = {}) {
   // Über eine Straße geht es nur quer: davor und dahinter darf keine Straße liegen, und dahinter muss es weitergehen können
   const [dx, dy] = d, ahead = key(x + dx, y + dy), o = h.grid[ahead];
   if (from !== SOURCE && (isRoad(h.grid[from]) || plan[from]?.bridge)) return 'Der Fluss kann nicht auf der Straße entlanglaufen.';
-  if (x + dx >= size || y + dy < 0 || y + dy >= size || x + dx < 0 || o || plan[ahead]) return 'Über die Straße geht es nur, wenn dahinter Platz ist.';
+  if (!open(x + dx, y + dy) || o || plan[ahead]) return 'Über die Straße geht es nur, wenn dahinter Platz ist.';
   return null;
 }
 // Aus einem Zug mit dem Finger wird ein Plan: list = [k, ...] ab from. Gibt { cells: { k: { up, bridge } }, list } zurück (nur, was geht)
-export function digPlan(h, size, from, list) {
+export function digPlan(h, open, from, list) {
   const cells = {}, ok = [], had = digCount(h);
   let up = from;
   for (const k of list) {
-    if (digBlock(h, size, k, up, cells)) break;
+    if (digBlock(h, open, k, up, cells)) break;
     const [x, y] = unkey(k), road = h.grid[k]?.type === 'road', d = up === SOURCE ? [1, 0] : [x - unkey(up)[0], y - unkey(up)[1]];
     cells[k] = { type: 'water', up, t: DIG + DIG_MORE * (had + ok.length), ...(road ? { bridge: d[0] ? 'v' : 'h', road: true } : {}) };
     ok.push(k); up = k;
@@ -126,13 +126,13 @@ export function digCost(plan) {
 // Der Plan darf nicht unter einer Brücke enden
 export const digEndsWell = plan => plan.list.length > 0 && !plan.cells[plan.list[plan.list.length - 1]].bridge;
 // Wo kann es losgehen oder weitergehen? [{ k, from }]
-export function digStarts(h, size) {
+export function digStarts(h, open, size) {
   const out = [];
-  for (let y = 0; y < size; y++) if (!digBlock(h, size, key(0, y), SOURCE)) out.push({ k: key(0, y), from: SOURCE });
+  for (let y = 0; y < size; y++) if (!digBlock(h, open, key(0, y), SOURCE)) out.push({ k: key(0, y), from: SOURCE });
   const seen = new Set(out.map(o => o.k));
   for (const [k, c] of Object.entries(h.grid)) if (isWater(c)) for (const [a, b] of N4) {
     const [x, y] = unkey(k), n = key(x + a, y + b);
-    if (!seen.has(n) && !digBlock(h, size, n, k)) { seen.add(n); out.push({ k: n, from: k }); }
+    if (!seen.has(n) && !digBlock(h, open, n, k)) { seen.add(n); out.push({ k: n, from: k }); }
   }
   return out;
 }
