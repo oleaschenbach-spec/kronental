@@ -49,7 +49,7 @@ export function skillHtml(s) {
 // ---------- Berufe im Personen-Fenster ----------
 export function personHead(s, f, job) {
   const h = s.h, kind = H.workKind(h, f), t = TRAITS[f.trait];
-  return `<div class="phead">${face(h, f, kind, 'xl')}<span><b>${kind ? `${kindName(f, kind)}, ${H.isMaster(f, kind) ? `${masterName(f)} auf ` : ''}Stufe ${H.levelIn(f, kind)}` : 'Hat gerade nichts zu tun'}</b>${job ? `<small>${job}</small>` : ''}
+  return `<div class="phead">${face(h, f, kind, 'xl')}<span><b>${kind ? `${kindName(f, kind)}, ${H.isMaster(f, kind) ? `${masterName(f)} auf ` : ''}Stufe ${H.levelIn(f, kind)}` : f.rode ? 'Fällt gerade Bäume' : 'Hat gerade nichts zu tun'}</b>${job ? `<small>${job}</small>` : ''}
     ${t ? `<span class="trait">${ic(`tr_${f.trait}`)}<span><b>${traitName(f)}</b> ${t.text}</span></span>` : ''}</span></div>`;
 }
 export function skillsHtml(s, f) {

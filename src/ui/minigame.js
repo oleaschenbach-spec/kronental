@@ -4,6 +4,7 @@
 import { cv, px, hash, sprite } from '../pixel/core.js';
 import { LOOK, mixHex, tone } from '../pixel/look.js';
 import { PAL, pine, treeRound, bush } from '../pixel/sprites.js';
+import { festTent } from '../pixel/funde.js';
 import { url } from './uiart.js';
 
 export const MG_W = 128, MG_H = 72;
@@ -21,6 +22,8 @@ export const GAMES = {
   milch: { like: 'wolle', name: 'Kühe melken', text: 'Tippe auf die Kühe mit vollem Euter, die über die Weide laufen.', stars: [3, 6, 9], unit: 'Kühe' },
   sand: { like: 'gold', name: 'Sand sieben', text: 'Fische die hellen Sandklumpen aus dem Bach. Die grauen Kiesel lässt du schwimmen.', stars: [2, 5, 8], unit: 'Sand' },
   edel: { like: 'erz', name: 'Edelsteine schlagen', text: 'Tippe auf den Felsen, in dem ein Edelstein funkelt. Daneben schlagen kostet Kraft.', stars: [3, 7, 10], unit: 'Steine' },
+  // Turnierspiel beim Sommerfest: Die Lanze folgt dem Finger
+  ring: { name: 'Ringstechen', text: 'Dein Pferd läuft von selbst. Zieh mit dem Finger hoch und runter und triff mit der Lanze möglichst viele Ringe.', stars: [4, 7, 9], unit: 'Ringe' },
 };
 export const starsFor = (res, score) => GAMES[res].stars.filter(s => score >= s).length;
 
@@ -82,12 +85,14 @@ export class MiniGame {
     this.setup();
     this.onDown = e => this.down(e);
     canvas.addEventListener('pointerdown', this.onDown);
+    this.onDrag = e => { if (this.res === 'ring') { const r = this.c.getBoundingClientRect(); this.aim = (e.clientY - r.top) / r.height * MG_H; } };
+    canvas.addEventListener('pointermove', this.onDrag);
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
     this.updateUi();
   }
-  stop() { this.dead = true; this.c.removeEventListener('pointerdown', this.onDown); }
+  stop() { this.dead = true; this.c.removeEventListener('pointerdown', this.onDown); this.c.removeEventListener('pointermove', this.onDrag); }
 
   down(e) {
     e.preventDefault();
@@ -242,6 +247,15 @@ export class MiniGame {
         for (let x = 6; x < MG_W; x += 40) bush(g, x + hash(x, 7) % 11, 11, PAL.leaf, 2);
         break;
       }
+      case 'ring': {
+        // Turnierplatz am Abend: Zelte, Zuschauer und ein Zaun
+        for (let y = 0; y < 30; y++) px(g, y < 10 ? '#5a5aa4' : y < 20 ? '#a06a9a' : '#f0a878', 0, y, MG_W, 1);
+        g.drawImage(sprite(MG_W, 34, o => { for (const [x, a] of [[14, '#e4523e'], [42, '#f0b83a'], [86, '#5a8ade'], [114, '#4f9a3a']]) festTent(o, x, 32, a); }), 0, -1);
+        for (let i = 0; i < 24; i++) { const hh = hash(i, 41), x = 2 + i * 5.4 + hh % 2, y = 32 + hh % 2; px(g, ['#d8463a', '#3e64d0', '#4f9a3a', '#e0a020', '#8a50c8'][hh % 5], x, y, 3, 4); px(g, '#f2c49c', x, y - 2, 3, 2); px(g, ['#6a3e1e', '#2a1a10', '#e0b050'][(hh >>> 4) % 3], x, y - 3, 3, 1); }
+        ground(g, 0, 38, MG_W, MG_H - 38, [PAL.sand[1], PAL.sand[2], PAL.sand[0]], 43);
+        g.drawImage(sprite(MG_W, 12, o => { for (let x = 2; x < MG_W; x += 12) px(o, PAL.wood[1], x, 1, 2, 9); px(o, PAL.wood[0], 0, 3, MG_W, 2); px(o, PAL.wood[0], 0, 7, MG_W, 1); }), 0, 34);
+        break;
+      }
       default: break;
     }
     return c;
@@ -274,6 +288,9 @@ export class MiniGame {
       case 'gold':
         this.timed = true; this.items = []; this.next = 0.2;
         break;
+      case 'ring':
+        this.timed = true; this.rings = []; this.next = 0.1; this.aim = 30; this.lance = 30; this.run = 0;
+        break;
       default: break;
     }
   }
@@ -281,7 +298,10 @@ export class MiniGame {
     // Vor dem Start: der Zeiger beim Holzhacken bewegt sich schon langsam
     if (this.res === 'holz' && this.state === 'ready') this.movePointer(dt * 0.5);
     if (this.res === 'gold') this.flow = (this.flow || 0) + dt;
+    if (this.res === 'ring') this.moveLance(dt);
   }
+  // ---- Ringstechen: Die Lanze folgt dem Finger, aber nicht beliebig schnell ----
+  moveLance(dt) { const to = Math.max(9, Math.min(56, this.aim)), d = to - this.lance; this.lance += Math.sign(d) * Math.min(Math.abs(d), 95 * dt); }
 
   // ---- Holz ----
   movePointer(dt) {
@@ -387,6 +407,24 @@ export class MiniGame {
         this.items = this.items.filter(it => it.x < 134 && !it.got);
         break;
       }
+      case 'ring': {
+        const sp = 62 + this.t * 5;
+        this.moveLance(dt); this.run += dt * (sp / 62);
+        this.next -= dt;
+        // Der nächste Ring hängt höher oder tiefer, aber immer erreichbar. Zum Schluss kommt keiner mehr.
+        if (this.next <= 0 && this.t < TIME - 1.4) { const was = this.hang ?? 30; let y = was; while (Math.abs(y - was) < 8) y = rnd(11, 54); this.hang = y; this.rings.push({ x: 134, y, ph: rnd(0, 6) }); this.next = Math.max(0.68, 0.95 - this.t * 0.03); }
+        for (const r of this.rings) {
+          const was = r.x;
+          r.x -= sp * dt;
+          if (r.hit || was < TIP || r.x > TIP) continue;
+          if (Math.abs(r.y - this.lance) <= 5.5) {
+            r.hit = true; this.score++;
+            this.burst(TIP, r.y, ['#ffd84a', '#fff6b0', '#ffffff'], 9, 40); this.pop(TIP + 8, r.y - 8, '+1', '#ffe27a'); this.sfx('coin');
+          } else { r.miss = true; this.sfx('click'); }
+        }
+        this.rings = this.rings.filter(r => r.x > -10 && !r.hit);
+        break;
+      }
       default: break;
     }
   }
@@ -463,6 +501,7 @@ export class MiniGame {
         else { this.burst(it.x, it.y, ['#a0d8ff', '#ffffff'], 6, 25); this.pop(it.x, it.y - 6, 'Kiesel', '#c8d8e0'); this.sfx('click'); }
         break;
       }
+      case 'ring': this.aim = y; break;
       default: break;
     }
   }
@@ -550,12 +589,42 @@ export class MiniGame {
         }
         break;
       }
+      case 'ring': {
+        // Boden zieht vorbei
+        for (let i = 0; i < 16; i++) { const hh = hash(i, 97), x = Math.round(((hh % 150) - this.run * 62) % 150 + 150) % 150 - 10; px(g, i % 3 ? PAL.sand[2] : PAL.sand[0], x, 46 + (hh >>> 8) % 24, 4 + hh % 4, 1); }
+        for (const r of this.rings) {
+          const x = Math.round(r.x), y = Math.round(r.y);
+          px(g, '#6a4a2a', x, 0, 1, y - 5);
+          for (let j = -4; j <= 4; j++) for (let i = -3; i <= 3; i++) { const d = Math.hypot(i / 3, j / 4); if (d <= 1.12 && d > 0.55) px(g, d > 0.98 ? '#20180f' : r.miss ? '#a89878' : i < 0 ? '#fff0a8' : '#f4c22a', x + i, y + j, 1, 1); }
+        }
+        // Pferd und Reiter, die Lanze zeigt auf die Höhe des Fingers
+        const up = Math.sin(this.run * 15) > 0 ? 1 : 0, art = this.riders ||= [0, 1].map(k => sprite(40, 40, o => drawRider(o, 16, 38, k)));
+        px(g, 'rgba(32,24,15,0.28)', 8, 66, 30, 3);
+        g.drawImage(art[up], 4, 28 - up);
+        const hx = 27, hy = 50 - up, n = TIP - hx;
+        for (let i = 0; i <= n; i++) { const y = Math.round(hy + (this.lance - hy) * i / n); px(g, '#20180f', hx + i, y - 1, 1, 4); }
+        for (let i = 0; i <= n; i++) { const y = Math.round(hy + (this.lance - hy) * i / n); px(g, i > n - 4 ? '#e6eaf2' : i % 6 < 3 ? '#e4523e' : '#fff4d6', hx + i, y, 1, 2); }
+        break;
+      }
       default: break;
     }
   }
 }
 
 // ---------- Figuren für die Spiele ----------
+const TIP = 52; // hier ist die Spitze der Lanze
+// Großer Reiter fürs Ringstechen, (x, y) = Mitte am Boden, k = Schritt
+function drawRider(o, x, y, k) {
+  const H = '#9a6838', D = '#6e4422', M = '#3a2414';
+  for (const [lx, a] of [[-9, k], [-5, 1 - k], [5, k], [9, 1 - k]]) { px(o, D, x + lx + (a ? 1 : -1), y - 8, 2, 7); px(o, '#2a1a10', x + lx + (a ? 2 : -1), y - 2, 2, 1); }
+  px(o, H, x - 11, y - 16, 22, 9); px(o, D, x - 11, y - 9, 22, 2); px(o, '#c08a50', x - 9, y - 16, 14, 1);
+  px(o, H, x + 8, y - 23, 6, 9); px(o, H, x + 11, y - 26, 8, 6); px(o, D, x + 17, y - 23, 2, 3); px(o, '#20180f', x + 14, y - 24, 1, 1); px(o, H, x + 12, y - 28, 2, 2);
+  px(o, M, x + 6, y - 25, 3, 10); px(o, M, x + 9, y - 27, 3, 3); px(o, M, x - 13, y - 15, 2, 9);
+  px(o, '#3e64d0', x - 10, y - 15, 16, 6); px(o, '#ffd84a', x - 10, y - 10, 16, 1); px(o, '#ffd84a', x - 4, y - 14, 3, 3);
+  px(o, '#c8ccd6', x - 4, y - 26, 8, 11); px(o, '#3e64d0', x - 2, y - 25, 4, 10); px(o, '#ffffff', x + 2, y - 26, 1, 8); px(o, '#9aa0ae', x - 1, y - 16, 3, 8);
+  px(o, '#c8ccd6', x - 3, y - 33, 7, 7); px(o, '#20180f', x, y - 31, 5, 1); px(o, '#9aa0ae', x - 3, y - 28, 7, 1); px(o, '#e4523e', x - 4, y - 36, 5, 3); px(o, '#ff9a86', x - 2, y - 36, 2, 1);
+  px(o, '#c8ccd6', x + 3, y - 23, 6, 3); px(o, '#9aa0ae', x + 7, y - 23, 3, 3);
+}
 function drawLog(g, x, y) {
   px(g, '#20180f', x - 1, y, 14, 19);
   px(g, PAL.wood[1], x, y + 2, 12, 16); px(g, '#94603a', x, y + 2, 3, 16); px(g, PAL.wood[2], x + 9, y + 2, 3, 16);

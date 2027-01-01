@@ -17,7 +17,9 @@ import * as FG from '../pixel/figuren.js';
 import { levelSprite, LEVEL_OWN, GREAT } from '../pixel/stufen.js';
 import { altArt } from '../pixel/waren.js';
 import { calm } from '../ui/feel.js';
-import { GRID as HOF_N } from '../logic/hof.js';
+import { GRID as HOF_N, AREAS } from '../data/hof.js';
+import { areaAt, clearOrder } from '../logic/hofland.js';
+import * as FU from '../pixel/funde.js';
 import { floss, bruecke, welle } from '../pixel/fluss.js';
 import { RIVER, course, waterSigs, paintWater, waterItems, drawFlow, raftAt, drawPlan } from './flusslauf.js';
 
@@ -43,7 +45,7 @@ const DAYLIGHT = [
 const WINDOWS = {
   settlement: [[2, 10, 3, 2], [13, 17, 3, 2]], city: [[12, 4, 1, 2], [2, 8, 1, 3], [22, 8, 1, 3]],
   saegewerk: [[3, 12, 3, 2]], weberei: [[3, 12, 3, 2]], ziegelei: [[3, 11, 3, 2]], giesserei: [[3, 11, 3, 2]], schmiede: [[3, 11, 3, 2]],
-  muehle: [[12, 12, 1, 1]], lager: [[6, 18, 1, 1]], ...WK.WERK_WINDOWS,
+  muehle: [[12, 12, 1, 1]], lager: [[6, 18, 1, 1]], ...WK.WERK_WINDOWS, ...FU.FUND_WINDOWS,
 };
 // Kleiner Kreis für den Fortschritt eines Korbs: [dx, dy, Anteil im Uhrzeigersinn ab oben, Rand?]
 const RING = (() => {
@@ -64,6 +66,8 @@ const TOWNY = new Set(['settlement', 'city']);
 export function kindOf(c) {
   if (c.type === 'land') return LAND_KIND[c.res];
   if (c.type === 'building') return c.id;
+  if (c.type === 'find') return `f_${c.id}${c.fix ? 'ok' : ''}`;
+  if (c.type === 'deko') return `d_${c.id}`;
   return c.type;
 }
 
@@ -126,7 +130,7 @@ const seasonal = (k, make) => (SEASON < 0 || SEASON === 1 ? cached(k, make) : ca
 // Wachsendes Tal: so groß ist die Welt (Kartenkoordinaten), damit alle drei Ringe hineinpassen
 export const BIG_W = 1008, BIG_H = 1008;
 // v: Bildversion des Objekts (1–3); ohne Angabe die in den Einstellungen gewählte
-export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (GREAT.has(kind) ? levelSprite(kind) : XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
+export const cellArt = (kind, v = S.artVersion(kind)) => cached(`cell${kind}_${v}`, () => (FU.FUND_KINDS.has(kind) ? FU.cellSprite(kind) : GREAT.has(kind) ? levelSprite(kind) : XA.EXTRA_KINDS.has(kind) ? XA.cellSprite(kind) : WK.WERK_KINDS.has(kind) ? WK.cellSprite(kind) : S.cellSprite(kind, v)));
 
 // Fürstenhof: Weide, Hügelland oder Gebirge mit ihrer zweiten Ernte (Milch, Sand, Edelsteine)
 export const altLand = (res, good) => cached(`land${res}_${good}`, () => {
@@ -141,7 +145,8 @@ function treeSprite(type, v) {
   // Berge ohne Linie am Fuß, sie gehen in den Felsboden über
   const fin = c => { if (type === 'peak') c.getContext('2d').clearRect(0, 58, 64, 6); return c; };
   return seasonal(`t${type}${v}`, () => fin(sprite(64, 64, g => {
-    if (type === 'pine') S.pine(g, 32, 58, 16 + v * 3);
+    if (type === 'stump' || type === 'log') g.drawImage((type === 'log' ? FU.logSprite : FU.stumpSprite)(v), 0, 0);
+    else if (type === 'pine') S.pine(g, 32, 58, 16 + v * 3);
     else if (type === 'autumn') S.treeRound(g, 32, 58, 5 + v, PAL.leafAutumn);
     else if (type === 'blossom') S.treeRound(g, 32, 58, 5 + (v >> 1), PAL.blossom);
     else if (type === 'treeB') S.treeRound(g, 32, 58, 5 + v, PAL.leafB);
@@ -170,6 +175,26 @@ const treeItem = (x, y, kind, v) => {
   const type = mixTree(x, y, kind), X = Math.round(x) - 32, Y = Math.round(y) - 58, img = treeSprite(type, v);
   return { x, y, occ: { img, X, Y, fy: y }, draw: g => g.drawImage(img, X, Y), shade: shadeFor(`t${type}${v}`, img, 58, X, Y) };
 };
+
+// ---------- Fürstenhof: die Waldstücke ringsum ----------
+// Jedes Stück hat seine eigene Mischung: [Tannen, Büsche, Felsen] in Prozent, der Rest sind Laubbäume
+const WILD = { no: [18, 14, 2], o: [6, 8, 3], sw: [74, 5, 3], s: [40, 18, 8], so: [62, 4, 6] };
+// Bäume eines Waldstücks, nach Feldern sortiert: Map(Feld → [[x, y, Art, Größe]]), je Look einmal berechnet
+const wilds = lookCache();
+const wildTrees = id => wilds(`wild${id}`, () => {
+  const a = AREAS.find(a => a.id === id), P = HOF.P, G = LOOK.gap, out = new Map(), [pine, bush, rock] = WILD[id];
+  for (let gy = a.y0 * P; gy < (a.y1 + 1) * P; gy += G) for (let gx = a.x0 * P; gx < (a.x1 + 1) * P; gx += G) {
+    const h = hash(gx + 77, gy + 1555), x = gx + 5 + (h % 7) - 3, y = gy + 6 + ((h >>> 3) % 7) - 3, cx = Math.floor(x / P), cy = Math.floor(y / P);
+    if (cx < a.x0 || cx > a.x1 || cy < a.y0 || cy > a.y1) continue;
+    const r = (h >>> 7) % 100 + (vnoise(x, y, 46) - 0.5) * 50, t = r < pine ? 'pine' : r < pine + bush ? 'bush' : r < pine + bush + rock ? 'rock' : 'tree', k = key(cx, cy);
+    if (!out.has(k)) out.set(k, []);
+    out.get(k).push([OX + x, OY + y, t, t === 'bush' || t === 'rock' ? (h >>> 12) % 2 : (h >>> 12) % 3, y - cy * P]);
+  }
+  return out;
+});
+// So weit ist das Roden je Feld: 0 = Wald, 1 bis 3 = ein Teil ist gefällt, 4 = alles gefällt (part = 0 bis 1 für das ganze Stück)
+const FELL = 4;
+const felled = (id, part) => { const o = clearOrder(id), p = part * o.length; return new Map(o.map(([x, y], i) => [key(x, y), Math.max(0, Math.min(FELL, Math.floor((p - i) * FELL + 1e-6)))])); };
 
 const SHIRTS = [['#d8463a', '#6a3e1e'], ['#3e64d0', '#e0b050'], ['#4f9a3a', '#2a1a10'], ['#8a50c8', '#6a3e1e'], ['#e0a020', '#2a1a10']];
 const villager = i => cached('v' + i, () => sprite(12, 14, o => S.villager(o, 6, 12, SHIRTS[i][0], SHIRTS[i][1])));
@@ -200,6 +225,7 @@ export class World {
     this.tal = null;     // wachsendes Tal: { blocks, cleared } des angezeigten Spielers
     this.G = NORMAL;     // Maße der Karte
     this.plan = null;    // Fürstenhof: geplanter Fluss (siehe drawPlan in flusslauf.js)
+    this.land = { done: AREAS.map(a => a.id), now: null, wood: new Map() }; // Fürstenhof: welche Waldstücke schon gerodet sind (siehe setLand)
     this.occ = new Map(); // Fürstenhof: ausgeschnittene Bilder, hinter denen Leute verschwinden
   }
   // Feld -> linke obere Ecke des Bilds (24 × 24) auf der Karte, ohne ex und ey
@@ -279,6 +305,45 @@ export class World {
     this.buildBase();
     this.buildOuter();
     this.rebuild();
+  }
+
+  // Fürstenhof: gerodete Waldstücke und wie weit das nächste ist (now = { id, part } oder null). Danach setGrid aufrufen.
+  setLand(done, now) {
+    const sig = done.join() + (now ? `|${now.id}${Math.floor(now.part * clearOrder(now.id).length * FELL)}` : '');
+    if (sig === this.landSig) return false;
+    this.landSig = sig;
+    // wood: Feld → wie viel gefällt ist (nur Felder, auf denen noch Wald steht oder gerade gerodet wird)
+    const wood = new Map();
+    for (const a of AREAS) if (!done.includes(a.id)) { if (now?.id === a.id) for (const [k, n] of felled(a.id, now.part)) wood.set(k, n); else for (const [x, y] of clearOrder(a.id)) wood.set(key(x, y), 0); }
+    this.land = { done, now, wood };
+    // Felder, hinter deren Bäumen jemand stehen kann: neben offenem Land oder neben gefällten Bäumen
+    const wild = k => this.land.wood.get(k) === 0;
+    this.woodEdge = new Set([...wood.keys()].filter(k => { const [x, y] = k.split(',').map(Number); return !wild(k) || [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => x + a >= 0 && y + b >= 0 && x + a < HOF_N && y + b < HOF_N && !wild(key(x + a, y + b))); }));
+    return true;
+  }
+  // Die Bäume der Waldstücke. r = Ausschnitt, der neu gemalt wird (außerhalb zählen nur Bäume, hinter denen jemand stehen kann)
+  woodItems(list, r) {
+    const { wood } = this.land, { P } = this.G, mx = 46, x0 = r.x - this.ex - mx, x1 = r.x + r.w - this.ex + mx, y0 = r.y - this.ey - 8, y1 = r.y + r.h - this.ey + 70;
+    for (const a of AREAS) {
+      if (this.land.done.includes(a.id)) continue;
+      for (const [k, trees] of wildTrees(a.id)) {
+        const n = wood.get(k), edge = this.woodEdge.has(k), [cx, cy] = k.split(',').map(Number), X = OX + cx * P, Y = OY + cy * P, seen = X + P > x0 && X < x1 && Y + P > y0 && Y < y1;
+        if (!seen && !edge) continue;
+        // Ist das Feld darüber offen, bleibt ein Streifen frei, damit die Kronen nichts verdecken
+        const gap = cy > 0 && !wood.has(key(cx, cy - 1)) ? 13 : 0;
+        trees.forEach(([x, y, type, v, dy], i) => {
+          if (dy < gap) return;
+          if (i * FELL < n * trees.length) { // schon gefällt: Stümpfe und Stämme
+            const h = hash(Math.round(x) + 9, Math.round(y)) % 10;
+            if (h < 7) list.push(treeItem(x, y, h < 2 ? 'log' : 'stump', h % 2));
+            return;
+          }
+          const t = treeItem(x, y, type, v);
+          if (!edge) t.occ = null;
+          list.push(t);
+        });
+      }
+    }
   }
 
   // Nur im Fürstenhof: docks = { Ort: Richtung zum Steg }, trails = Trampelpfade [[x1, y1, x2, y2]] in Feldern
@@ -549,13 +614,15 @@ export class World {
   }
   // Büsche, Bäume und Steine auf der freien Wiese (nicht auf Wegen, am Wasser und an Häusern)
   hofDeco(add) {
-    const { P, N } = this.G, { W, H, ex, ey, kind, grid } = this, step = 20, len = N * P;
+    const { P, N } = this.G, { W, H, ex, ey, kind, grid } = this, { wood } = this.land, step = 20, len = N * P;
     const grass = (x, y) => { const X = Math.round(x) + ex, Y = Math.round(y) + ey; return X >= 0 && Y >= 0 && X < W && Y < H && kind[Y * W + X] === 0; };
     for (let gy = 0; gy < len; gy += step) for (let gx = 0; gx < len; gx += step) {
-      const h = hash(gx * 7 + 3, gy * 13 + 5), edge = gx < P || gy < P || gx >= len - P || gy >= len - P;
+      const h = hash(gx * 7 + 3, gy * 13 + 5), c0 = Math.floor(gx / P), r0 = Math.floor(gy / P);
+      if (wood.has(key(c0, r0))) continue;
+      const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => c0 + a < 0 || r0 + b < 0 || c0 + a >= N || r0 + b >= N || wood.has(key(c0 + a, r0 + b)));
       if (h % 100 >= (edge ? 40 : 21)) continue;
       const x = OX + gx + 4 + (h >>> 7) % 13, y = OY + gy + 6 + (h >>> 11) % 13, cx = Math.floor((x - OX) / P), cy = Math.floor((y - OY) / P), k = key(cx, cy);
-      if (this.targetSet.has(k)) continue;
+      if (this.targetSet.has(k) || wood.has(k)) continue;
       const c = grid[k], under = grid[key(cx, cy + 1)], built = o => o && o.type !== 'road' && o.type !== 'water';
       if (built(c) && x > this.gx(cx) - 6 && x < this.gx(cx) + 30 && y > this.gy(cy) - 2) continue;
       if (built(under) && y > this.gy(cy + 1) - 6) continue;
@@ -689,7 +756,7 @@ export class World {
   rebuild() {
     if (!this.scene) return;
     // Nichts geändert? Dann bleibt das fertige Bild stehen.
-    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '') + '|' + !!this.day + (this.hof ? '|' + JSON.stringify([this.docks, this.trails]) : '');
+    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '') + '|' + !!this.day + (this.hof ? '|' + this.landSig + JSON.stringify([this.docks, this.trails]) : '');
     if (sk === this.sceneKey) return;
     this.sceneKey = sk;
     if (this.hof) this.water = course(this);
@@ -709,7 +776,7 @@ export class World {
     const list = this.hof ? this.outerMid.filter(o => o.bridge || !this.nearCanal(o.x, o.y)) : this.outerMid.slice();
     const add = (x, y, type, v) => list.push(treeItem(x, y, type, v));
     const grid = this.grid;
-    if (this.hof) this.hofDeco(add);
+    if (this.hof) { this.hofDeco(add); this.woodItems(list, r); }
 
     // Deko in leeren Feldern der Lichtung (nicht auf leuchtenden Bauplätzen).
     // Klassisch ist die Lichtung nur das Band der Zeilen 3 bis 9, der Rest gehört zur Landschaft.
@@ -760,7 +827,7 @@ export class World {
     list.sort((a, b) => a.y - b.y);
     // Beim Teilbild alles weglassen, was sicher darüber oder darunter liegt
     const top = r.y - this.ey - 4, low = r.y + r.h - this.ey + 70;
-    const near = r.h < this.H ? list.filter(o => o.y > top && o.y < low) : list;
+    const near = r.h < this.H || r.w < this.W ? list.filter(o => o.y > top && o.y < low && (o.x === undefined || (o.x > r.x - this.ex - 60 && o.x < r.x + r.w - this.ex + 60))) : list;
     this.drawShades(g, near, r);
     for (const d of near) d.draw(g);
     if (this.big && this.tal) this.drawFog(g);
@@ -781,6 +848,7 @@ export class World {
       const more = (k, v) => now.set(k, (now.get(k) || '') + v);
       for (const [k, v] of this.groundSigs()) more(k, v);
       for (const [k, v] of Object.entries(this.docks)) more(k, 'd' + v);
+      for (const [k, n] of this.land.wood) more(k, 'w' + n);
     }
     for (const k of this.targetSet) now.set(k, (now.get(k) || '') + '*');
     const old = this.sceneSet;
@@ -1207,7 +1275,32 @@ export class World {
         ctx.fillRect(ox + dx, oy + dy, 1, 1);
       }
     }
+    if (d.fest) this.drawFest(ctx, sec, d.fest);
     this.drawRoutes(ctx, sec); this.drawHomes(ctx); this.drawWarn(ctx, sec);
+  }
+  // Fest am Abend: Lichterketten zwischen vier Masten rund um eine Siedlung, bei drei Sternen auch ein Feuerwerk.
+  // fest = { k: Feld, stars }
+  drawFest(ctx, sec, fest) {
+    const [cx, cy] = fest.k.split(',').map(Number), { x, y } = this.cellPos(cx, cy), L = x - 30, R = x + C + 30, T = y - 14, B = y + C + 26, still = calm();
+    const COL = ['#ffe27a', '#ff9a7a', '#9ae0ff', '#c8ff9a'];
+    const line = (x0, y0, x1, y1, sag) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= n; i++) {
+        const k = i / n, X = Math.round(x0 + (x1 - x0) * k), Y = Math.round(y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * sag);
+        ctx.fillStyle = 'rgba(40,24,20,0.7)'; ctx.fillRect(X, Y, 1, 1);
+        if (i % 8 !== 4) continue;
+        const j = Math.floor(i / 8), on = still || Math.sin(sec * 2.2 + j * 1.9 + x0) > -0.6;
+        if (on) this.halo(ctx, X, Y + 2, 0.55);
+        ctx.fillStyle = on ? COL[j % 4] : '#a08060'; ctx.fillRect(X, Y + 1, 2, 2);
+      }
+    };
+    line(L, T, R, T, 7); line(L, T, L, B - 16, 0); line(R, T, R, B - 16, 0); line(L, B - 16, R, B - 16, 7);
+    for (const [px0, py0] of [[L, T], [R, T], [L, B - 16], [R, B - 16]]) { px(ctx, '#20180f', px0 - 1, py0 - 2, 3, 19); px(ctx, '#9a6838', px0, py0 - 1, 1, 17); this.halo(ctx, px0, py0 - 2, 0.9); px(ctx, '#ffe27a', px0 - 1, py0 - 3, 3, 2); }
+    // Feuerwerk über den Dächern
+    if (fest.stars < 3 || still || sec - (this.boomAt || 0) < 1.3) return;
+    this.boomAt = sec;
+    const h = hash(Math.floor(sec * 10), 71), bx = x + 12 + (h % 150) - 75, by = y - 26 - (h >>> 9) % 44, [a, b] = [['#ffe27a', '#ffffff'], ['#ff8a7a', '#ffd0a0'], ['#8ad8ff', '#ffffff'], ['#b8ff8a', '#ffffa0'], ['#f0a0ff', '#ffe0ff']][(h >>> 15) % 5];
+    for (let i = 0; i < 22; i++) { const w = (i / 22) * Math.PI * 2, v = i % 2 ? 1.5 : 0.9; this.parts.push({ x: bx, y: by, vx: Math.cos(w) * v, vy: Math.sin(w) * v, g: 0.018, drag: 0.965, life: 42 + (i % 5) * 5, col: i % 3 ? a : b }); }
   }
   // Weiches, gestuftes Licht um einen Punkt (Pixel-Stil)
   halo(ctx, x, y, a) {

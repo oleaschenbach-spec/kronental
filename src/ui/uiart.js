@@ -11,6 +11,8 @@ import * as HP from '../pixel/hof.js';
 import * as WK from '../pixel/werk.js';
 import * as LT from '../pixel/leute.js';
 import * as FL from '../pixel/fluss.js';
+import * as FU from '../pixel/funde.js';
+import * as FG from '../pixel/figuren.js';
 import { World, C } from '../render/world.js';
 import { LOOK, PAL, mixHex, lookCache, withLook } from '../pixel/look.js';
 import { meadow, meadowColors } from '../pixel/nature.js';
@@ -98,6 +100,9 @@ export function handUrl() {
     return c;
   });
 }
+
+// Der Festplatz am Abend (s = Jahreszeit)
+export const festUrl = s => url('festbild' + s, () => FU.festScene(s, (look, step, left) => FG.walker(look, step, left, null, 'walk')));
 
 export function roundButtonUrl(ic) {
   return url('rb' + ic, () => sprite(20, 20, g => {

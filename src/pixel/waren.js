@@ -14,6 +14,12 @@ const GOLD = { g: '#c08a10', G: '#f4c22a', Y: '#ffe680' };
 
 // 9 × 9 Raster je Symbol
 const ICONS = {
+  // Beil mit Holzstiel (Wald roden)
+  beil: [['.....h...', '.wSSSHs..', 'wWSSSHs..', 'wWSSSHs..', '.wSSSHs..', '.....H...', '.....H...', '.....H...', '.....d...'], { h: '#ecc488', H: '#b8783e', d: '#7a4a26', w: '#ffffff', W: '#e4eaf2', S: '#aab4c4', s: '#7a8494' }],
+  // Fest: ein bunter Lampion
+  feier: [['....k....', '..GGGGG..', '.RoRRRoR.', 'RRoRWRoRR', 'RYoYYYoYR', 'RRoRRRoRR', '.RoRRRoR.', '..GGGGG..', '...Y.Y...'], { k: '#6e4422', G: '#d8a020', R: '#e4523e', o: '#b83828', Y: '#ffd84a', W: '#ffb0a0' }],
+  // Kalenderblatt mit rotem Rand und einem goldenen Tag
+  kalender: [['.s.....s.', 'RsRRRRRsR', 'RRRRRRRRR', 'wwwwwwwww', 'wgwgwgwgw', 'wwwwwYYww', 'wgwgwYYgw', 'wwwwwwwww', 'ddddddddd'], { s: '#c8ccd6', R: '#d8463a', w: '#fff8e8', g: '#a89878', Y: '#f4a82a', d: '#c8b088' }],
   // Holzeimer voll Milch
   milch: [['..sssss..', '.s.....s.', 'sWWWWWWWs', 'dWWWWWwwd', 'bBLBBBBBd', 'bBLBBBBBd', '.SSSSSSs.', '.bBLBBBd.', '..bBBBd..'], { ...WOOD, W: '#ffffff', w: '#dfe6ee' }],
   // Sandhaufen mit Schaufel
