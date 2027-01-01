@@ -233,6 +233,14 @@ const boost = (card, res, taler, extra, need) => ({
   text: `Jede Landschaft mit ${RES_NAME[res]} direkt daneben (auch schräg) bekommt +1 in jeden Korb, je Stufe +1 mehr. Mit Arbeitern ist es auch eine Werkstatt: ${menge(RECIPES[card][0])}.${RECIPES[card].filter(r => r.lvl).map(r => ` Ab Stufe ${r.lvl}: ${RES_NAME[r.out]}.`).join('')}`,
 });
 
+// Festschmuck: gibt es nur auf den Festen (3 Sterne), aufstellen kostet nichts
+export const DEKO_TEMPO = 5;     // wer direkt daneben arbeitet, ist so viel schneller (mehrere Stücke zählen nicht doppelt)
+export const DEKO = {
+  maibaum: { name: 'Maibaum', text: 'Mit bunten Bändern, mitten im Dorf.', fest: 0 },
+  fahnen: { name: 'Fahnenmast', text: 'Die Fahnen vom Turnier wehen das ganze Jahr.', fest: 1 },
+  brunnen: { name: 'Dorfbrunnen', text: 'Hier trifft sich das ganze Dorf.', fest: 2 },
+  laternen: { name: 'Laternenbaum', text: 'Abends leuchtet er über den ganzen Platz.', fest: 3 },
+};
 export const SHOP = [
   land('holz', 15),
   land('getreide', 15),
@@ -246,6 +254,9 @@ export const SHOP = [
     text: 'Zieh mit dem Finger einen Fluss durch dein Tal. Häuser am Wasser schicken ihre Waren von selbst mit dem Floß los. Jedes Feld kostet etwas mehr als das vorige, und im Winter friert der Fluss zu.' },
   { id: 'settlement', tab: 'orte', kind: 'settlement', name: 'Siedlung', cost: { taler: 60, holz: 15, lehm: 15, wolle: 5, getreide: 10 }, add: 1, need: 100,
     text: '5 Wohnplätze und viel Platz für Landschaften und Gebäude. Muss an einer Straße liegen. Wie viele Leute zuziehen, hängt von deinem Rang ab.' },
+  { id: 'roden', tab: 'orte', kind: 'roden', name: 'Wald roden', cost: {}, rank: 2,
+    text: 'Rund um dein Tal liegen fünf Waldstücke. Jedes bringt viele neue Felder, und irgendwo darin gibt es etwas zu entdecken.' },
+  ...Object.entries(DEKO).map(([id, d]) => ({ id, tab: 'orte', kind: 'deko', name: d.name, cost: {}, text: `${d.text} Wer direkt daneben arbeitet, ist ${DEKO_TEMPO} % schneller.`, fest: d.fest })),
   boost('saegewerk', 'holz', 30, { holz: 10 }, 30),
   boost('muehle', 'getreide', 30, { holz: 10, getreide: 10 }, 30),
   boost('ziegelei', 'lehm', 50, { holz: 10, lehm: 10 }, 100),
@@ -300,7 +311,7 @@ export const shopItem = id => SHOP.find(s => s.id === id);
 // Das geht mit Talern oder mit Wissen (aus der Schreibstube). Jeder Ast ist eine Kette: erst das Vorige, dann das Nächste.
 export const TECH_FREE = new Set(['land_holz', 'land_getreide', 'road', 'fluss', 'settlement']);
 export const TECH_BRANCHES = [['land', 'Land', 'korb'], ['bau', 'Bauen', 'stufe'], ['werk', 'Handwerk', 'arbeiter']];
-export const isTech = it => !TECH_FREE.has(it.id) && !it.rank && it.id !== 'kathedrale';
+export const isTech = it => !TECH_FREE.has(it.id) && !it.rank && it.kind !== 'deko' && it.id !== 'kathedrale';
 export const techCost = it => ({ taler: Math.max(10, Math.round(it.cost.taler * 0.6 / 5) * 5), wissen: Math.max(2, Math.ceil(it.cost.taler / 20)) });
 // Kette je Ast, sortiert nach need (und Reihenfolge im Laden)
 export const TECH_TREE = TECH_BRANCHES.map(([tab]) => SHOP.filter(it => it.tab === tab || (tab === 'bau' && it.tab === 'orte')).filter(isTech)
@@ -487,6 +498,62 @@ export const CHEER_TEMPO = 10;
 export const ILL_TEMPO = 30;     // Kranke: so viel Tempo weniger
 export const MUD = 1.5;          // Sturm: Wege dauern so viel Mal länger
 
+
+// ---------- Das Land: Waldstücke roden (Regeln in logic/hofland.js) ----------
+export const GRID = 20, OPEN = 14;   // Felder je Seite im ganzen Raster, und wie viele davon am Anfang offen sind
+// Die fünf Stücke (Felder von x0, y0 bis x1, y1). after = geht erst, wenn eins davon gerodet ist
+export const AREAS = [
+  { id: 'no', name: 'Hasenwald', x0: 14, y0: 0, x1: 19, y1: 6 },
+  { id: 'o', name: 'Eichenwald', x0: 14, y0: 7, x1: 19, y1: 13 },
+  { id: 'sw', name: 'Tannenwald', x0: 0, y0: 14, x1: 6, y1: 19 },
+  { id: 's', name: 'Mooswald', x0: 7, y0: 14, x1: 13, y1: 19 },
+  { id: 'so', name: 'Finsterwald', x0: 14, y0: 14, x1: 19, y1: 19, after: ['o', 's'] },
+];
+// Preis, Leute und Tage für das erste, zweite ... Stück (die Reihenfolge ist egal)
+export const CLEAR = [
+  { cost: { taler: 3000, eisenw: 10, bretter: 40 }, folk: 4, days: 3 },
+  { cost: { taler: 8000, eisenw: 15, bretter: 80 }, folk: 5, days: 4 },
+  { cost: { taler: 20000, eisenw: 20, baustoff: 40 }, folk: 6, days: 5 },
+  { cost: { taler: 45000, eisenw: 30, baustoff: 80 }, folk: 8, days: 6 },
+  { cost: { taler: 90000, eisenw: 40, baustoff: 120 }, folk: 10, days: 7 },
+];
+export const CLEAR_RANK = 2;      // ab diesem Rang (Markgraf)
+export const CLEAR_WOOD = 1;      // so viel Holz bringt jedes gerodete Feld
+// Was man beim Roden findet (in jedem Stück etwas anderes, zufällig verteilt)
+export const MINE_PLUS = 2;       // Mine und Eiche: so viel mehr in jedem Korb direkt daneben
+export const FIND_WISSEN = 50;    // Kloster: Wissen auf einmal ...
+export const KLOSTER_WISSEN = 2;  // ... und jede Nacht
+export const TOWER_COST = { ziegel: 40 };
+export const FINDS = {
+  quelle: { name: 'Heiße Quelle', text: 'Das warme Wasser spricht sich herum: Jede Nacht zieht ein Einwohner mehr zu, sogar im Winter.' },
+  mine: { name: 'Alte Mine', res: 'erz', text: `Stell ein Gebirge direkt daneben: Jeder Korb bringt dort ${MINE_PLUS} Erz mehr.` },
+  eiche: { name: 'Uralte Eiche', res: 'holz', text: `Stell einen Wald direkt daneben: Jeder Korb bringt dort ${MINE_PLUS} Holz mehr.` },
+  kloster: { name: 'Verlassenes Kloster', text: `In der Bibliothek lag noch vieles: ${FIND_WISSEN} Wissen auf einmal, und jede Nacht kommen ${KLOSTER_WISSEN} dazu.` },
+  turm: { name: 'Alter Wachturm', text: `Nur noch eine Ruine. Mit ${TOWER_COST.ziegel} Ziegeln steht er wieder, dann stehlen Räuber nur noch halb so viel.` },
+};
+
+// ---------- Feste (Regeln in logic/hoffest.js) ----------
+// Am Abend des siebten Tags jeder Jahreszeit. Jede Aufgabe ist ein Stern.
+//   give = abgeben, chain = [Ware, Menge je Einwohner] (die erste, die das Tal gerade herstellen kann)   stock = nur im Vorrat haben
+//   sell = Waren für so viele Taler je Einwohner auf dem Marktkarren   guete = so viele Waren mit der Güte „Gut“   game = Turnierspiel
+export const FEST_FROM = 8;       // ab diesem Tag wird gefeiert (das erste Sommerturnier)
+export const FEST_GUETE = 25;
+export const FEST_GAMES = 3;      // Versuche beim Turnierspiel
+export const FESTE = [
+  { name: 'Frühlingsmarkt', deko: 'maibaum', text: 'Alle bringen ihre besten Waren auf den Dorfplatz, und mittendrin steht dein Marktkarren.',
+    tasks: [{ kind: 'sell', per: 10 }, { kind: 'guete', n: 3 }, { kind: 'give', chain: [['kuchen', 0.5], ['brot', 0.5], ['getreide', 1]] }] },
+  { name: 'Sommerturnier', deko: 'fahnen', text: 'Bunte Zelte, schnelle Pferde und ein Ringstechen, bei dem du selbst mitreitest.',
+    tasks: [{ kind: 'give', chain: [['bier', 0.5], ['brot', 0.5], ['getreide', 1]] }, { kind: 'give', chain: [['eisenw', 0.1], ['holzw', 0.1], ['bretter', 0.5], ['holz', 1]] }, { kind: 'game' }] },
+  { name: 'Erntefest', deko: 'brunnen', text: 'Die Ernte ist eingebracht. Jetzt wird gegessen, getanzt und der Winter kann kommen.',
+    tasks: [{ kind: 'stock', g: 'getreide', per: 3 }, { kind: 'give', chain: [['brot', 0.5], ['mehl', 1], ['wolle', 1]] }, { kind: 'give', chain: [['kuchen', 0.25], ['kaese', 0.5], ['geschirr', 0.25], ['lehm', 1]] }] },
+  { name: 'Wintermarkt', deko: 'laternen', text: 'Warme Lichter im Schnee, und an jeder Ecke riecht es nach etwas Gutem.',
+    tasks: [{ kind: 'give', chain: [['glas', 0.25], ['geschirr', 0.25], ['holz', 1]] }, { kind: 'give', chain: [['kleider', 0.1], ['tuch', 0.25], ['wolle', 1]] }, { kind: 'give', chain: [['kuchen', 0.5], ['brot', 0.5], ['bretter', 0.5]] }] },
+];
+export const FEST_WISSEN = 10;    // zwei Sterne
+export const FEST_GIFT_WISSEN = 15;
+export const FEST_FOLK = [1, 1, 2, 3];   // drei Sterne: so viele neue Einwohner kann man sich wünschen (je Rang, ab Herzog 3)
+export const SCHWUNG = 25;        // drei Sterne beim Mithelfen: so viel schneller arbeiten alle auf diesem Feld bis zum Abend
+
 export const MOVE_COST = 0.25;    // Versetzen kostet so viel vom Kaufpreis (nur Taler) ...
 export const MOVE_MIN = 10;       // ... aber mindestens so viel
 export const HIST_DAYS = 28;      // so viele Tage merkt sich das Warenbuch für die Kurven (ein Jahr)
@@ -510,10 +577,12 @@ export const GOALS = [
   { id: 'raft', since: 9, text: 'Lass 50 Stück mit dem Floß fahren. Dafür müssen zwei Orte am selben Fluss liegen.', test: h => (h.geflossen || 0) >= 50, reward: 40 },
   { id: 'level', text: 'Baue ein Gebäude auf Stufe 3 aus (Gebäude antippen).', test: h => Object.values(h.grid).some(c => c.type === 'building' && c.lvl >= 3), reward: 40 },
   { id: 'skill', since: 8, text: 'Wer Stufe 5 in seinem Beruf erreicht, lernt eine Fähigkeit. Suche die erste aus (Knopf Leute, dann „Können“).', test: h => h.folk.some(f => Object.values(f.skill || {}).some(s => s.some(i => i !== null))), reward: 50 },
+  { id: 'feast', since: 11, text: 'Feiere ein Fest mit mindestens zwei Sternen. Was du dafür brauchst, steht im Kalender (oben rechts).', test: h => (h.feste?.best || 0) >= 2, reward: 60 },
   { id: 'tool', text: 'Stelle das erste Werkzeug her (Tischlerei oder Schmiede).', test: h => h.made.holzw + h.made.eisenw >= 1, reward: 50 },
   { id: 'city', text: 'Baue eine Siedlung zur Stadt aus (Baustoffe vom Bauhof, dann Siedlung antippen).', test: h => Object.values(h.grid).some(c => c.type === 'city'), reward: 100 },
   { id: 'winter', text: 'Bringe dein Tal ohne Hunger durch einen Winter.', test: h => h.fedWinters >= 1, reward: 60 },
   { id: 'iron', text: 'Schmiede Eisenwerkzeug (Eisengießerei, Köhlerei und Schmiede).', test: h => h.made.eisenw >= 1, reward: 100 },
+  { id: 'clear', since: 11, text: 'Rode dein erstes Waldstück (ab dem Rang Markgraf im Laden unter „Orte“).', test: h => (h.rode?.done.length || 0) >= 1, reward: 400 },
   { id: 'statue', text: 'Errichte die Königsstatue.', test: h => (h.bought.denkmal || 0) >= 1, reward: 200 },
   { id: 'guru', since: 8, text: 'Bilde deinen ersten Meister aus (Stufe 10 in einem Beruf). Wer neben ihm arbeitet, lernt doppelt so schnell.', test: h => h.folk.some(f => Object.values(f.xp || {}).some(x => x >= XP_LEVELS[MASTER - 1])), reward: 300 },
   { id: 'gears', text: 'Baue die Schmiede auf Stufe 2 aus und stelle Zahnräder her.', test: h => h.made.raedchen >= 1, reward: 150 },
