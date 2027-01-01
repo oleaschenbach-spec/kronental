@@ -586,7 +586,7 @@ export class HofScreen {
     if (r.wissen) lines.push(`Die Schreibstube hat ${r.wissen} Wissen aufgeschrieben (jetzt ${this.h.wissen}). Damit schaltest du im Fähigkeitenbaum frei.`);
     if (r.kloster) lines.push(`Im alten Kloster habt ihr ${r.kloster} Wissen gefunden.`);
     if (r.fest) lines.push(festLine(r.fest));
-    if (h.rode.now) lines.push(`Im ${areaName(h.rode.now.id)} sind ${Math.round(H.clearPart(h) * 100)} % der Bäume gefällt.`);
+    if (h.rode.now && H.clearPart(h) >= 0.01) lines.push(`Im ${areaName(h.rode.now.id)} sind ${Math.round(H.clearPart(h) * 100)} % der Bäume gefällt.`);
     if (r.dug) lines.push(`<b>Das Wasser ist da!</b> Dein Fluss ist jetzt ${r.dug === 1 ? 'ein Feld' : `${r.dug} Felder`} länger. Wer am Wasser liegt, hat einen Steg bekommen.`);
     if (r.tools) lines.push(`${r.tools === 1 ? 'Ein Einwohner hat' : `${r.tools} Einwohner haben`} neues Werkzeug bekommen.`);
     if (r.wagen) lines.push(`${r.wagen === 1 ? 'Ein Träger fährt' : `${r.wagen} Träger fahren`} ab heute mit einer Kutsche und ${r.wagen === 1 ? 'nimmt' : 'nehmen'} doppelt so viel mit.`);
@@ -735,7 +735,7 @@ export class HofScreen {
         if (path.length > 1 && !routes.some(r => r.path.join() === path.join())) routes.push({ path, carry: f.job === 'carry' });
       }
     }
-    this.world.setDay({ hour, season, rings, rest, piles, folk, rafts, warn, homes: signs, routes, puffs: [...puffs], fest });
+    this.world.setDay({ hour, season, rings, rest, piles, folk, rafts, warn, homes: fest ? signs.filter(p => p.k !== fest.k) : signs, routes, puffs: [...puffs], fest });
     const k = `${H.clockText(h)}|${h.day}|${H.canSleep(h)}|${this.fast}`;
     if (k === this.clockKey) return;
     this.clockKey = k;

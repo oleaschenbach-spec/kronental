@@ -18,7 +18,7 @@ import { levelSprite, LEVEL_OWN, GREAT } from '../pixel/stufen.js';
 import { altArt } from '../pixel/waren.js';
 import { calm } from '../ui/feel.js';
 import { GRID as HOF_N, AREAS } from '../data/hof.js';
-import { areaAt, clearOrder } from '../logic/hofland.js';
+import { clearOrder } from '../logic/hofland.js';
 import * as FU from '../pixel/funde.js';
 import { floss, bruecke, welle } from '../pixel/fluss.js';
 import { RIVER, course, waterSigs, paintWater, waterItems, drawFlow, raftAt, drawPlan } from './flusslauf.js';

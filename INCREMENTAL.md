@@ -491,6 +491,64 @@ Die Simulation (drei Spiele): an Tag 35 leben 19 bis 24 statt 33 bis 42 Leute im
 
 ---
 
+## 4i. Roden, Kalender und Feste, Schwung (Januar 2027)
+
+Paket 2 aus dem [Ausbauplan](plan/PLAN.md): etwas, worauf man spart, und jede Woche ein kleines Ziel.
+
+### Roden
+
+Das Tal hat jetzt 20 × 20 Felder. Am Anfang ist davon die Lichtung offen (14 × 14). Drumherum liegen fünf Waldstücke: Hasenwald, Eichenwald, Tannenwald, Mooswald (je 42 Felder) und der Finsterwald in der Ecke (36 Felder, erst wenn daneben gerodet ist). Ab dem Rang Markgraf kann man sie roden, die Reihenfolge ist frei. Der Preis hängt nur davon ab, das wievielte Stück es ist:
+
+| Stück | Taler | Dazu | Leute und Dauer |
+|---|---|---|---|
+| 1. | 3.000 | 10 Eisenwerkzeug, 40 Bretter | 4 Leute, 3 Tage |
+| 2. | 8.000 | 15 Eisenwerkzeug, 80 Bretter | 5 Leute, 4 Tage |
+| 3. | 20.000 | 20 Eisenwerkzeug, 40 Baustoffe | 6 Leute, 5 Tage |
+| 4. | 45.000 | 30 Eisenwerkzeug, 80 Baustoffe | 8 Leute, 6 Tage |
+| 5. | 90.000 | 40 Eisenwerkzeug, 120 Baustoffe | 10 Leute, 7 Tage |
+
+- **Bedienung:** auf den Wald tippen oder im Laden unter „Orte“ auf „Wald roden“. Das Fenster zeigt eine kleine Karte, den Preis und wer mitgeht.
+- **Beiseite legen:** Waren kann man vorher schon in Teilen zurücklegen. Sonst würde jede Nacht das Eisenwerkzeug verteilt.
+- **Wer geht mit:** erst Leute ohne Arbeit, dann Leute von ruhenden Feldern, dann die mit der kleinsten Stufe. Danach geht jeder von selbst zurück. Nebenbei lernen sie Holzfällen.
+- Im Bild fallen die Bäume Stück für Stück, es bleiben Stümpfe und Stämme liegen. Jedes Feld bringt 1 Holz.
+
+**Funde:** In jedem Stück steckt einer, welcher wo liegt, ist in jedem Tal anders. Sie lassen sich nicht versetzen.
+
+| Fund | Wirkung |
+|---|---|
+| Heiße Quelle | Jede Nacht zieht 1 Einwohner mehr zu, auch im Winter |
+| Alte Mine | Ein Gebirge direkt daneben (auch schräg): 2 Erz mehr je Korb |
+| Uralte Eiche | Ein Wald direkt daneben: 2 Holz mehr je Korb |
+| Verlassenes Kloster | 50 Wissen sofort, jede Nacht 2 dazu |
+| Alter Wachturm | Mit 40 Ziegeln repariert stehlen Räuber nur halb so viel |
+
+### Kalender und vier Feste
+
+Am Abend des 7. Tags jeder Jahreszeit feiert das Dorf, das erste Mal im ersten Sommer (Tag 14). Die drei Aufgaben stehen am ersten Morgen der Jahreszeit fest (der Herold sagt sie an), die Mengen richten sich nach den Einwohnern von diesem Morgen. Ein Tipp auf den Kalender unter der Uhr zeigt alles. Abgeben kann man die ganze Woche, auch in Teilen.
+
+| Fest | Aufgaben (je Einwohner) |
+|---|---|
+| Frühlingsmarkt | Waren für 10 Taler auf dem Marktkarren, drei Waren in der Güte „Gut“, ein halber Kuchen |
+| Sommerturnier | ein halbes Bier, ein Zehntel Eisenwerkzeug, drei Sterne beim Ringstechen (3 Versuche) |
+| Erntefest | 3 Getreide im Vorrat, ein halbes Brot, ein Viertel Kuchen |
+| Wintermarkt | ein Viertel Glas, ein Zehntel Kleid, ein halber Kuchen |
+
+Kann das Tal eine Ware noch nicht herstellen, wird etwas Einfacheres verlangt (Brot, Wolle, Holz oder Getreide).
+
+- **1 Stern:** 3 Tage lang arbeiten alle 10 % schneller. **2 Sterne:** dazu 10 Wissen. **3 Sterne:** dazu ein Geschenk nach Wahl, nämlich neue Einwohner (1 bis 3 je nach Rang, nur mit freien Wohnplätzen), 15 Wissen oder Festschmuck.
+- **Ohne Stern** fällt das Fest aus, sonst passiert nichts. Geht man ohne zu feiern schlafen, feiert das Dorf allein.
+- **Festschmuck:** Maibaum, Fahnenmast, Dorfbrunnen und Laternenbaum gibt es nur so. Aufstellen und Versetzen kosten nichts. Wer direkt daneben arbeitet, ist 5 % schneller (mehrere Stücke zählen nicht doppelt).
+- **Am Abend:** Das Festfenster geht um 18 Uhr von selbst auf. Beim Feiern springt die Uhr auf 20 Uhr, im Dorf hängen Lichterketten, die Leute tanzen, und bei drei Sternen gibt es ein Feuerwerk.
+- Marktkarren und Marktfrau Berta lassen liegen, was fürs Fest noch fehlt.
+
+### Schwung beim Mithelfen
+
+Drei Sterne im Minispiel bringen Schwung: Auf diesem Feld arbeiten alle bis zum Abend 25 % schneller. So lohnt sich das Mithelfen auch im großen Tal.
+
+**Geprüft mit der Simulation** (drei verschiedene Zufälle, je 4 Jahre): Alle bestanden. Der Anfang ist gleich ruhig geblieben (10 Einwohner am Tag 28). Das erste Stück ist um Tag 48 bis 53 gerodet, vier bis fünf Stücke bis zum Ende des vierten Jahres. Die meisten Feste im ersten Jahr klappen mit drei Sternen, später sind es eher zwei.
+
+**Im Code:** Regeln `src/logic/hofland.js` und `src/logic/hoffest.js`, Fenster `src/ui/hofland.js` und `src/ui/hoffest.js`, Bilder `src/pixel/funde.js`, der Wald in `src/render/world.js` (`setLand`, `woodItems`), Lichterketten in `drawFest`, Ringstechen in `src/ui/minigame.js`.
+
 ## 5. Automatisieren
 
 Am Anfang macht man jeden Morgen alles selbst. Mit wachsendem Tal würde das mühsam, deshalb kommen **Verwalter**. Sie nehmen nur die immer gleichen Handgriffe ab, die großen Entscheidungen bleiben beim Spieler.
@@ -719,7 +777,7 @@ Grundlage: alle Regeln gelesen, vier simulierte Spiele über 3 Jahre und eins ü
 | Zäher Anfang | 5 Einwohner bis Tag 11 bis 17, erster Rang nach 48 bis 63 Minuten |
 | Winter | Mit Konrad steht niemand herum (die Zahl aus Abschnitt 15 gilt nur ohne ihn). Ohne Wintervorrat verdient der Computer weniger als die Hälfte, der Winter zählt also |
 
-Der genaue Plan mit allen Zahlen steht in [plan/PLAN.md](plan/PLAN.md): Rund machen, Roden und Feste, Forschungsbaum mit 15 neuen Waren und zehn Weggabelungen, Hafen und Drache. **Paket 1 ist gebaut** (Abschnitt 4h), mit einem ruhigeren statt schnelleren Anfang.
+Der genaue Plan mit allen Zahlen steht in [plan/PLAN.md](plan/PLAN.md): Rund machen, Roden und Feste, Forschungsbaum mit 15 neuen Waren und zehn Weggabelungen, Hafen und Drache. **Paket 1 ist gebaut** (Abschnitt 4h), mit einem ruhigeren statt schnelleren Anfang. **Paket 2 ist gebaut** (Abschnitt 4i).
 
 ---
 

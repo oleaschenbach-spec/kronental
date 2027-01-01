@@ -1,13 +1,13 @@
 # Ausbauplan für den Fürstenhof
 
-**Stand:** Januar 2027. **Paket 1 ist gebaut.** Die Pakete 2 bis 4 sind noch offen.
+**Stand:** Januar 2027. **Die Pakete 1 und 2 sind gebaut.** Die Pakete 3 und 4 sind noch offen.
 
 Der Plan hat vier Pakete. Jedes Paket macht das Spiel für sich allein schon besser, man kann also nach jedem aufhören oder umplanen.
 
 | Paket | Name | Was es löst |
 |---|---|---|
 | 1 | Rund machen (gebaut) | Zu starker Fluss, kein Umbauen, zu viele neue Leute auf einmal |
-| 2 | Wofür spare ich? | Zu viel Geld, zu wenig zu tun |
+| 2 | Wofür spare ich? (gebaut) | Zu viel Geld, zu wenig zu tun |
 | 3 | Echte Wahl | Forschung ohne Entscheidung, Ereignisse ohne Folgen |
 | 4 | Nach dem König | Kein Spielziel mehr am Ende |
 
@@ -98,6 +98,15 @@ Alles bleibt stehen. Preise und Regeln gelten ab dann neu. Der Herold erklärt b
 ---
 
 ## Paket 2: Wofür spare ich?
+
+**Alles aus diesem Paket ist gebaut** und in drei Probeläufen über je vier Jahre geprüft. Die Beschreibung steht in [INCREMENTAL.md](../INCREMENTAL.md), Abschnitt 4i. Anders als unten geplant:
+
+- Waren fürs Roden kann man vorher in Teilen **beiseite legen**, sonst würde jede Nacht das Eisenwerkzeug verteilt.
+- Der Finsterwald in der Ecke kommt erst dran, wenn daneben gerodet ist. Jedes gerodete Feld bringt 1 Holz.
+- Bei drei Sternen gibt es **je nach Rang 1 bis 3 neue Einwohner** statt immer 3, damit der Anfang ruhig bleibt.
+- Festschmuck macht 5 % schneller, wenn man direkt daneben arbeitet.
+- Kerzen, Lebkuchen, Met und Filzstiefel gibt es erst mit Paket 3. Bis dahin verlangen die Feste Glas, Kuchen und Kleider.
+- Im Probelauf ist das erste Waldstück um Tag 48 bis 53 gerodet, vier bis fünf Stücke nach vier Jahren.
 
 ### 2.1 Roden: Das Tal wächst
 
@@ -281,7 +290,7 @@ Das ist noch grob (Einschätzung) und wird genauer geplant, wenn die ersten drei
 
 1. Paket 1 komplett, dann spielst du es an.
 2. Paket 3, erster Teil: der neue Baum, die Weggabelungen und die ersten Waren (Honig, Kerzen, Flachs, Leinen, Papier).
-3. Paket 2: Roden, Kalender und Feste. Die Feste brauchen Kerzen und Lebkuchen, deshalb erst jetzt.
+3. Paket 2: Roden, Kalender und Feste (schon gebaut, vor Paket 3). Kerzen und Lebkuchen kommen mit Paket 3 in die Festaufgaben.
 4. Paket 3, zweiter Teil: die restlichen Waren und die Ereignisse.
 5. Paket 4.
 
