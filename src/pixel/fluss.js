@@ -11,9 +11,9 @@ const bild = (k, w, h, ax, ay, draw, umriss) => cached(k, () => ({ img: sprite(w
 // Welche Form hat welche Ware? Alles andere fährt in Kisten mit einem Band in der Farbe der Ware.
 const FORM = {
   holz: 'stamm', kohle: 'stamm', bretter: 'bretter', holzw: 'kiste', getreide: 'sack', mehl: 'sack', sand: 'sack', lehm: 'sack',
-  erz: 'stein', gold: 'stein', edel: 'stein', eisen: 'barren', ziegel: 'ziegel', baustoff: 'ziegel',
+  erz: 'stein', gold: 'stein', edel: 'stein', eisen: 'barren', feinstahl: 'barren', ziegel: 'ziegel', baustoff: 'ziegel',
   wolle: 'ballen', tuch: 'ballen', teppich: 'ballen', kleider: 'ballen', pracht: 'ballen',
-  milch: 'fass', bier: 'fass', fassbier: 'fass', fass: 'fass', brot: 'brot', kuchen: 'brot', kaese: 'brot', moebel: 'moebel', standuhr: 'moebel', truhe: 'moebel',
+  milch: 'fass', bier: 'fass', fassbier: 'fass', fass: 'fass', oel: 'fass', met: 'fass', honig: 'fass', brot: 'brot', kuchen: 'brot', kaese: 'brot', moebel: 'moebel', standuhr: 'moebel', truhe: 'moebel',
 };
 // (x, y) = Mitte unten, etwa 14 breit und 9 hoch. n = 1 bis 3: wie viel daliegt
 export function ladung(o, was, x, y, n = 3) {
@@ -69,6 +69,20 @@ export function ladung(o, was, x, y, n = 3) {
       teile([[-7, 0], [0, 0], [-4, -5]], (a, b) => { px(o, '#9c6236', a, b - 5, 7, 6); px(o, '#dca468', a + 1, b - 4, 5, 4); px(o, '#f0c488', a + 1, b - 5, 5, 1); px(o, f, a, b - 3, 7, 2); px(o, hell, a + 1, b - 3, 4, 1); });
   }
 }
+// Ein einzelnes kleines Stück Ladung für den Kahn, 6 breit. (x, y) = links unten
+function stueck(o, was, x, y) {
+  const f = FILL[was] || '#c08548', hell = mixHex(f, '#ffffff', 0.45), dunkel = mixHex(f, '#2a1a14', 0.4), q = (c, a, b, w, h) => px(o, c, x + a, y - b, w, h);
+  switch (FORM[was] || 'kiste') {
+    case 'stamm': case 'bretter': { const [a, b, c] = was === 'kohle' ? ['#241c26', '#4a4454', '#6a6478'] : was === 'holz' ? ['#7c4828', '#f0c488', '#fff0c8'] : ['#a06a3e', '#dca468', '#f6d8a8']; for (const [i, j] of [[0, 2], [3, 2], [1, 4]]) { q(a, i, j, 3, 2); q(b, i + 1, j, 2, 1); q(c, i + 2, j, 1, 1); } break; }
+    case 'sack': q(dunkel, 0, 4, 6, 4); q(f, 0, 4, 5, 3); q(f, 1, 5, 4, 1); q(hell, 1, 4, 2, 2); q('#8a5a34', 2, 6, 2, 1); break;
+    case 'stein': q(dunkel, 0, 2, 6, 2); q(f, 0, 3, 5, 2); q(f, 1, 4, 3, 1); q(hell, 1, 4, 2, 1); q(hell, 4, 3, 1, 1); break;
+    case 'barren': case 'ziegel': for (const [i, j] of [[0, 2], [3, 2], [1, 4]]) { q(dunkel, i, j, 3, 2); q(f, i, j, 2, 2); q(hell, i, j, 2, 1); } break;
+    case 'ballen': q(dunkel, 0, 4, 6, 4); q(f, 0, 5, 5, 4); q(hell, 0, 5, 4, 1); q('#f4e4bc', 2, 5, 1, 5); break;
+    case 'fass': q('#8a5434', 1, 5, 4, 5); q('#c08548', 1, 5, 2, 5); q('#e8b878', 2, 5, 1, 5); q('#5a5a6a', 1, 4, 4, 1); q('#5a5a6a', 1, 1, 4, 1); q(f, 1, 6, 4, 1); break;
+    case 'brot': { const [a, b] = was === 'kaese' ? ['#e8a820', '#ffe27a'] : was === 'kuchen' ? ['#d87a8a', '#ffe0e8'] : ['#c87c30', '#fcd08a']; q('#9c6236', 0, 2, 6, 2); q(a, 0, 4, 6, 2); q(b, 1, 4, 3, 1); break; }
+    default: q('#9c6236', 0, 5, 6, 5); q('#dca468', 1, 4, 4, 3); q('#f0c488', 0, 5, 5, 1); q(f, 0, 3, 6, 2); q(hell, 1, 3, 3, 1);
+  }
+}
 // Nur die Ladung (liegt auf dem Steg)
 export const last = (was, n) => bild(`last${was}${n}`, 22, 18, 11, 15, o => ladung(o, was, 11, 14, n));
 
@@ -92,6 +106,29 @@ export const floss = (was, laengs = false, n = 3) => cached(`floss${was}${laengs
   if (was) g.drawImage(sprite(34, 40, o => ladung(o, was, laengs ? 16 : 17, laengs ? 28 : 27, n)), 0, 0);
   return { img: c, ax: 17, ay: 31 };
 });
+// ---------- Kahn ----------
+// Kleines Boot für den Bach: Es passen höchstens zwei Körbe hinein, und genau die liegen darin
+export const kahn = (was, laengs = false, n = 2) => cached(`kahn${was}${laengs}${n}`, () => {
+  const [c, g] = cv(26, 28);
+  g.drawImage(sprite(26, 28, o => {
+    if (!laengs) {
+      px(o, '#7c4828', 4, 19, 18, 1); px(o, '#a86a3a', 4, 17, 18, 2); px(o, '#d49c62', 3, 16, 20, 1); px(o, '#6c3e26', 5, 20, 16, 1);
+      px(o, '#d49c62', 3, 15, 1, 2); px(o, '#d49c62', 22, 15, 1, 2);
+    } else {
+      px(o, '#8a5434', 9, 9, 8, 12); px(o, '#6c3e26', 10, 10, 6, 9); px(o, '#d49c62', 9, 10, 1, 10); px(o, '#a86a3a', 16, 10, 1, 10);
+      px(o, '#d49c62', 10, 8, 6, 1); px(o, '#a86a3a', 10, 20, 6, 2); px(o, '#7c4828', 11, 22, 4, 1);
+    }
+  }), 0, 0);
+  if (was) for (let i = 0; i < n; i++) g.drawImage(sprite(26, 28, o => (laengs ? stueck(o, was, 10, n === 1 ? 17 : 14 + i * 5) : stueck(o, was, n === 1 ? 10 : 6 + i * 7, 17))), 0, 0);
+  return { img: c, ax: 13, ay: 19 };
+});
+// Bugwelle und Spur hinter dem Kahn, (20, 20) liegt auf dem Fußpunkt
+export const kahnwelle = (laengs, dir) => cached(`kwelle${laengs}${dir}`, () => {
+  const [c, g] = cv(40, 40), w = (a, x, y, l, h = 1) => { g.fillStyle = `rgba(255,240,206,${a})`; g.fillRect(x, y, l, h); };
+  if (dir < 0) { if (laengs) { g.translate(0, 40); g.scale(1, -1); } else { g.translate(40, 0); g.scale(-1, 1); } }
+  if (!laengs) { w(0.9, 30, 18, 1, 3); w(0.6, 6, 19, 5); w(0.5, 3, 17, 5); w(0.6, 12, 21, 12); } else { w(0.9, 18, 23, 4); w(0.6, 17, 4, 1, 6); w(0.5, 22, 2, 1, 6); }
+  return c;
+});
 // Bugwelle und Spur hinter dem Floß, (28, 30) liegt auf dem Fußpunkt. dir = 1: nach rechts oder unten, -1: nach links oder oben
 export const welle = (laengs, dir) => cached(`welle${laengs}${dir}`, () => {
   const [c, g] = cv(56, 56), w = (a, x, y, l, h = 1) => { g.fillStyle = `rgba(255,240,206,${a})`; g.fillRect(x, y, l, h); };
@@ -110,7 +147,7 @@ const kran = (o, x, y, links) => { // Ladekran: Pfosten bei x, Fuß bei y, der A
   px(o, '#f4e4bc', q(9, 1), y - 15, 1, 5); px(o, '#aab0be', q(9, 1), y - 10, 1, 1); px(o, '#aab0be', q(d > 0 ? 8 : 9, 2), y - 9, 2, 1);
 };
 // seite: wo das Wasser liegt, vom Haus aus gesehen ('u' unten, 'o' oben, 'r' rechts, 'l' links). Fußpunkt: Mitte des Stegs.
-export const steg = seite => cached(`steg${seite}`, () => {
+export const steg = (seite, mitKran = true) => cached(`steg${seite}${mitKran ? '' : 'o'}`, () => {
   const H = PAL.wood, [c, g] = cv(44, 48), quer = seite === 'r' || seite === 'l', x0 = quer ? 14 : 13, y0 = 25, b = quer ? 15 : 16, h = quer ? 12 : 11;
   g.drawImage(sprite(44, 48, o => {
     const pf = quer ? [[seite === 'r' ? x0 + b - 2 : x0, y0 + h]] : [[x0, y0 + h], [x0 + b - 2, y0 + h]];
@@ -119,12 +156,47 @@ export const steg = seite => cached(`steg${seite}`, () => {
     else for (let i = 0; i < b; i += 2) { px(o, (i / 2) % 2 ? '#c88c54' : '#dca468', x0 + i, y0, 2, h - 1); px(o, '#a06a3e', x0 + i, y0, 1, h - 1); if (hash(i, 9) % 2) px(o, '#f0c488', x0 + i + 1, y0 + 2 + hash(i, 4) % 6, 1, 2); }
     px(o, '#74452a', x0, y0 + h - 1, b, 1); px(o, H[2], x0, y0 + h, b, 1);
   }), 0, 0);
-  g.drawImage(sprite(44, 48, o => kran(o, seite === 'l' ? x0 - 1 : x0 + b - 1, y0 + 7, seite === 'l')), 0, 0);
+  if (mitKran) g.drawImage(sprite(44, 48, o => kran(o, seite === 'l' ? x0 - 1 : x0 + b - 1, y0 + 7, seite === 'l')), 0, 0);
   return { img: c, ax: x0 + (b >> 1), ay: y0 + 6 };
 });
 
+// Kleiner Steg am Bach: ein paar Bretter und ein Pfosten. seite wie bei steg, Fußpunkt: Mitte
+export const kleinsteg = seite => bild(`ksteg${seite}`, 20, 18, 10, 10, o => {
+  const H = PAL.wood, quer = seite === 'r' || seite === 'l', b = quer ? 7 : 8, h = quer ? 6 : 5, x0 = 10 - (b >> 1), y0 = 10 - (h >> 1);
+  if (quer) for (let i = 0; i < h - 1; i += 2) { px(o, (i / 2) % 2 ? '#c88c54' : '#dca468', x0, y0 + i, b, 2); px(o, '#a06a3e', x0, y0 + i + 1, b, 1); }
+  else for (let i = 0; i < b; i += 2) { px(o, (i / 2) % 2 ? '#c88c54' : '#dca468', x0 + i, y0, 2, h - 1); px(o, '#a06a3e', x0 + i, y0, 1, h - 1); }
+  px(o, '#74452a', x0, y0 + h - 1, b, 1);
+  const pf = seite === 'l' ? x0 : x0 + b - 2; px(o, H[2], pf, y0 - 4, 2, h + 3); px(o, H[0], pf, y0 - 4, 1, h + 2); px(o, '#f4e4bc', pf, y0 - 2, 2, 1);
+});
+// Steg über den Bach. 'v' = man läuft von oben nach unten darüber, 'h' = von links nach rechts. breit = eine Straße führt darüber
+export const brett = (dir, breit) => bild(`brett${dir}${breit ? 1 : 0}`, 24, 24, 12, 12, o => {
+  const H = PAL.wood, q = breit ? 10 : 5, a = 12 - (q >> 1);
+  if (dir === 'v') {
+    for (let i = 0; i < 14; i += 2) { px(o, i % 4 ? '#c88c54' : '#dca468', a, 5 + i, q, 2); px(o, '#a06a3e', a, 6 + i, q, 1); }
+    if (breit) for (const x of [a - 1, a + q]) { px(o, H[1], x, 4, 1, 15); px(o, H[0], x, 4, 1, 1); px(o, H[2], x, 11, 1, 2); px(o, H[2], x, 18, 1, 2); }
+  } else {
+    for (let i = 0; i < 14; i += 2) { px(o, i % 4 ? '#c88c54' : '#dca468', 5 + i, a, 2, q); px(o, '#a06a3e', 6 + i, a, 1, q); }
+    px(o, '#74452a', 5, a + q - 1, 14, 1);
+    if (breit) for (const y of [a - 2, a + q - 1]) { px(o, H[1], 4, y, 16, 1); px(o, H[0], 4, y - 1, 16, 1); for (const x of [4, 11, 18]) px(o, H[2], x, y - 1, 2, 3); }
+  }
+});
+
 // ---------- Wasserrad ----------
-// Rad an Mühle, Sägewerk und Papiermühle, 6 Bilder für eine Achteldrehung. Fußpunkt: Mitte unten. eis = im Winter steht es still
+// Bock aus Balken, auf dem das Rad sitzt. Fußpunkt wie beim Rad.
+export const radbock = () => bild('radbock', 34, 32, 17, 27, o => {
+  const H = PAL.wood;
+  for (const [x, d] of [[3, 1], [29, -1]]) { px(o, H[2], x, 12, 2, 17); px(o, H[0], x, 12, 1, 16); for (let i = 0; i < 6; i++) px(o, H[1], x + d * (i + 1), 24 - i, 1, 2); }
+  px(o, H[1], 2, 15, 30, 2); px(o, H[0], 2, 15, 30, 1);
+  px(o, '#8e96a8', 1, 28, 6, 2); px(o, '#c4cad8', 1, 27, 5, 1); px(o, '#8e96a8', 27, 28, 6, 2); px(o, '#c4cad8', 27, 27, 5, 1);
+});
+// Zahnrad an der Werkstatt, vier Bilder für einen Zahn
+export const zahnrad = b => bild('zrad' + b, 15, 15, 7, 7, o => {
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+    const r = Math.hypot(x, y), a = ((Math.atan2(y, x) / (Math.PI / 4) - b / 4) % 1 + 1) % 1;
+    if (r <= 3.6 || (r <= 5.3 && Math.abs(a - 0.5) > 0.24)) px(o, r < 1.2 ? '#5c3820' : r > 3.6 ? '#d09a30' : x + y < 0 ? '#ffd860' : '#e0ac38', 7 + x, 7 + y, 1, 1);
+  }
+});
+// Das Rad selbst, 6 Bilder für eine Achteldrehung. Fußpunkt: Mitte unten. eis = im Winter steht es still
 export const wasserrad = (b, eis = false) => bild(`wrad${b}${eis ? 'e' : ''}`, 30, 32, 15, 27, o => {
   const H = PAL.wood, cx = 15, cy = 16, d0 = b / 6 * Math.PI / 4;
   px(o, H[2], cx - 1, cy, 3, 12); px(o, H[1], cx - 1, cy, 1, 12);                          // Bock hinter dem Rad
@@ -166,8 +238,8 @@ export const erdhaufen = v => bild('erde' + v, 24, 16, 11, 14, o => {
 export const schilf = v => bild('schilf' + v, 20, 16, 10, 14, g => {
   for (let i = 0; i < 5 + v * 3; i++) { const x = 6 + i + (i % 2) - v, h = 4 + hash(i, v + 2) % 6; px(g, PAL.leaf[1], x, 14 - h, 1, h); px(g, PAL.leaf[2], x, 14 - h, 1, h - 2); if (i % 3 === 1) px(g, '#9a5e34', x, 12 - h, 1, 3); else px(g, PAL.leafB[3], x, 14 - h, 1, 1); }
 }, null);
-// Kleine Zeichen für Knöpfe und Tafeln (11 × 11 wie alle anderen): Schaufel, Erdhügel, Brücke, Floß, Fluss
-export const FLUSS_ICONS = new Set(['graben', 'zuschuetten', 'bruecke', 'floss', 'fluss']);
+// Kleine Zeichen für Knöpfe und Tafeln (11 × 11 wie alle anderen): Schaufel, Erdhügel, Brücke, Floß, Fluss, Bach, Kahn
+export const FLUSS_ICONS = new Set(['graben', 'zuschuetten', 'bruecke', 'floss', 'fluss', 'bach', 'kahn']);
 export const icon = name => sprite(11, 11, g => {
   const W = PAL.water, w = (y, a) => { px(g, W[1], 1, y, 9, 3); for (const x of a) px(g, W[3], x, y + 1, 2, 1); };
   if (name === 'graben') {
@@ -179,6 +251,14 @@ export const icon = name => sprite(11, 11, g => {
   } else if (name === 'bruecke') {
     w(6, [1, 7]);
     for (let i = 0; i < 9; i++) { const y = [5, 4, 3, 3, 3, 3, 3, 4, 5][i]; px(g, '#c08548', 1 + i, y, 1, 2); px(g, '#f0c488', 1 + i, y - (i % 2 ? 1 : 2), 1, i % 2 ? 1 : 2); }
+  } else if (name === 'bach') {
+    // schmales Wasser zwischen zwei kleinen Häusern
+    for (const [i, x] of [4, 4, 5, 5, 5, 4, 4, 5, 5].entries()) { px(g, W[1], x, 1 + i, 3, 1); px(g, i % 3 ? W[0] : W[3], x + 1, 1 + i, 1, 1); }
+    for (const [x, y] of [[1, 2], [8, 5]]) { px(g, '#d85a40', x, y, 3, 2); px(g, '#ff9a78', x, y, 2, 1); px(g, '#f4e4bc', x, y + 2, 3, 2); px(g, '#7c4828', x + 1, y + 3, 1, 1); }
+  } else if (name === 'kahn') {
+    w(8, [1, 7]);
+    px(g, '#d49c62', 1, 6, 9, 1); px(g, '#a86a3a', 2, 7, 7, 1); px(g, '#7c4828', 3, 8, 5, 1);
+    px(g, '#dca468', 2, 3, 3, 3); px(g, '#fff0c8', 2, 3, 2, 1); px(g, '#e0b070', 6, 3, 3, 3); px(g, '#fff0c8', 6, 3, 2, 1);
   } else if (name === 'floss') {
     w(7, [1, 7]);
     px(g, '#a86a3a', 1, 6, 9, 2); px(g, '#e0b070', 1, 6, 9, 1); px(g, '#5c3820', 3, 1, 1, 5); px(g, '#e8443a', 4, 1, 3, 1); px(g, '#e8443a', 4, 2, 2, 1); px(g, '#dca468', 6, 4, 3, 2); px(g, '#fff0c8', 6, 4, 3, 1);
@@ -192,6 +272,21 @@ export const flussBild = () => cached('flussbild', () => sprite(36, 26, o => {
   px(o, PAL.sand[1], 1, 4, 34, 18); px(o, '#8a5434', 1, 5, 34, 2); px(o, W[4], 1, 7, 34, 2); px(o, W[1], 1, 9, 34, 11); px(o, W[2], 1, 19, 34, 1);
   for (const [x, y, l] of [[3, 11, 4], [26, 10, 5], [29, 16, 4], [2, 17, 5]]) px(o, W[3], x, y, l, 1);
   const f = floss('holz').img; o.drawImage(f, 0, 0, 34, 40, 2, -13, 34, 40);
+}));
+// Bild für den Laden: ein schmaler Bach mit einem Kahn, oben und unten je ein Dach
+export const bachBild = () => cached('bachbild', () => sprite(36, 26, o => {
+  const W = PAL.water, L = PAL.leaf;
+  px(o, L[1], 1, 1, 34, 24); for (let i = 0; i < 9; i++) px(o, L[i % 2 ? 0 : 2], 2 + hash(i, 3) % 31, 2 + hash(i, 8) % 21, 2, 1);
+  px(o, PAL.sand[1], 1, 10, 34, 9); px(o, '#8a5434', 1, 11, 34, 1); px(o, W[4], 1, 12, 34, 1); px(o, W[1], 1, 13, 34, 5);
+  for (const [x, y, l] of [[3, 14, 4], [28, 13, 4], [25, 16, 3]]) px(o, W[3], x, y, l, 1);
+  for (const [x, y] of [[4, 1], [22, 1]]) { px(o, '#f4e4bc', x + 1, y + 5, 8, 4); px(o, '#7c4828', x + 4, y + 6, 2, 3); px(o, '#b04838', x, y + 2, 10, 4); px(o, '#e87858', x + 1, y + 1, 8, 2); }
+  const f = kahn('holz').img; o.drawImage(f, 0, 0, 26, 28, 5, -2, 26, 28);
+}));
+// Bild für den Laden: das Wasserrad im Fluss
+export const radBild = () => cached('radbild', () => sprite(36, 30, o => {
+  const W = PAL.water;
+  px(o, '#8a5434', 1, 19, 34, 2); px(o, W[4], 1, 21, 34, 1); px(o, W[1], 1, 22, 34, 7); for (const [x, y, l] of [[3, 24, 4], [27, 23, 5], [25, 27, 4], [5, 27, 3]]) px(o, W[3], x, y, l, 1);
+  const b = radbock(), f = wasserrad(1); o.drawImage(b.img, 18 - b.ax, 25 - b.ay); o.drawImage(f.img, 18 - f.ax, 25 - f.ay);
 }));
 // Bild für den Laden: ein Stück Straße mit Laterne
 export const wegBild = () => cached('wegbild', () => sprite(38, 26, o => {

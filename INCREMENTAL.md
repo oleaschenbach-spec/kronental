@@ -448,24 +448,46 @@ Ab **21 Einwohnern** (`QUIET_FROM`) zeigt das Spiel nur noch das Wichtigste. An 
 
 **Leute** (`src/pixel/figuren.js`): großer runder Kopf, kleiner Körper, Hut und Werkzeug je Beruf. Waren trägt man auf dem Kopf, Bretter und Stämme über der Schulter.
 
-**Wege** (`src/logic/hofwege.js`): Alle suchen sich den besten Weg. Straßen sind am günstigsten, danach kommen die Trampelpfade, dann die Wiese. Niemand läuft durch Häuser oder durchs Wasser, über den Fluss geht es nur auf Brücken. Los geht es an der Haustür. Die Trampelpfade entstehen von selbst zwischen jedem Ort und der nächsten Abgabestelle.
+**Wege** (`src/logic/hofwege.js`): Alle suchen sich den besten Weg. Straßen sind am günstigsten, danach kommen die Trampelpfade, dann die Wiese. Niemand läuft durch Häuser. Über einen Bach führt von selbst ein kleiner Steg, über den großen Fluss eine Brücke (ohne Brücke watet man langsam hindurch). Los geht es an der Haustür. Die Trampelpfade entstehen von selbst zwischen jedem Ort und der nächsten Abgabestelle.
 
-**Fluss graben** (Laden, Reiter „Orte“, ab 100 verdienten Talern):
+### Zwei Arten Wasser (Januar 2027)
 
-| | |
-|---|---|
-| Graben | Mit dem Finger vom großen Fluss links (oder von einem gegrabenen Stück) aus ziehen. Das erste Feld kostet 10 Taler, jedes weitere 1 Taler mehr, das Wasser kommt am nächsten Morgen. Zurückziehen kürzt den Plan. Im Baumodus steht die Zeit. |
-| Steg | Bekommt jedes Haus und jedes Feld direkt am Wasser von selbst. |
-| Brücke | Kreuzt der Fluss eine Straße, entsteht sie von selbst. Sonst mit dem Knopf „Brücke“. 15 Taler und 5 Holz, zählt als Straße. |
-| Zuschütten | Vom Ende her. Die Hälfte der Taler kommt zurück, bei einem frischen Graben alles. |
+*Wunsch des Nutzers: „Der Fluss soll kein ganzes Feld einnehmen, mach noch einen kleinen, der zwischen den Gebäuden durch kann und nur maximal 2 Dinge pro Floß transportiert. Der große kann dann mehr für später, an dem großen kann man auch noch ein Wasserrad anschließen, damit kann man dann fortgeschrittene Gebäude antreiben.“*
 
-**Flöße** fahren von selbst, ohne Träger und immer mit der Strömung (weg vom großen Fluss). Sie nehmen bis zu 8 Körbe mit und bringen Waren zur Werkstatt, die sie braucht, sonst zum nächsten Ort oder Lager. Aus dem Vorrat bringen sie Zutaten zu Werkstätten weiter unten. Ein Teil bleibt dabei immer im Vorrat liegen, damit Flöße ihn nicht leer fahren. Der beste Aufbau ist also: Felder oben am Fluss, Werkstätten dahinter, Siedlung oder Lager unten. Zwei neue Ziele führen dorthin. Einen Korb am Steg zu verladen dauert 15 Minuten.
+| | Bach | Großer Fluss |
+|---|---|---|
+| Ab wann | ab 100 verdienten Talern | Forschungsbaum „Dorf und Hof“, Rang Graf, 20 Wissen |
+| Platz | läuft in der Lücke zwischen den Feldern, braucht kein Feld | braucht ganze Felder |
+| Preis | erstes Stück 5 Taler, jedes weitere einen halben mehr | erstes Feld 10 Taler, jedes weitere 1 mehr |
+| Boote | Kähne mit 2 Körben, frühestens alle 40 Minuten einer | Flöße mit 8 Körben (mit „Große Flöße“ 12), alle 28 Minuten |
+| Drüber gehen | Stege entstehen von selbst und kosten nichts | Brücke für 15 Taler und 5 Holz, an Straßen von selbst |
+| Bauen am Ufer | nur neben einer Siedlung | auch ohne Siedlung |
+| Wasserrad | nein | ja |
 
-**Im Winter ist der Fluss zugefroren** (`H.frozen(h)`): keine Flöße, dafür gehen alle einfach übers Eis. Was beim Zufrieren noch unterwegs ist, kommt in den Vorrat.
+**Graben** (Laden, Reiter „Orte“): Mit dem Finger vom Strom links (oder von einem gegrabenen Stück) aus ziehen, das Wasser kommt am nächsten Morgen. Zurückziehen kürzt den Plan. Im Baumodus steht die Zeit. Jedes Haus und jedes Feld direkt am Wasser bekommt von selbst einen Steg. Zugeschüttet wird vom Ende her: Die Hälfte der Taler kommt zurück, bei einem frischen Graben alles. Bach und großer Fluss können sich nicht kreuzen.
 
-Dateien: Regeln fürs Graben `src/logic/hoffluss.js`, Flöße in `src/logic/hof.js`, Bild `src/render/flusslauf.js` und `src/pixel/fluss.js`, Baumodus `src/ui/hofdig.js`.
+**Kähne und Flöße** fahren von selbst, ohne Träger und immer mit der Strömung (weg vom Strom). Sie bringen Waren zur Werkstatt, die sie braucht, sonst zum nächsten Ort oder Lager. Aus dem Vorrat bringen sie Zutaten zu Werkstätten weiter unten. Ein Teil bleibt dabei immer im Vorrat liegen, damit sie ihn nicht leer fahren. Der beste Aufbau ist also: Felder oben am Wasser, Werkstätten dahinter, Siedlung oder Lager unten. Liegen zwei Orte an beidem, nimmt die Ware den großen Fluss. Einen Korb am Steg zu verladen dauert 15 Minuten.
 
-**Als Nächstes geplant** (Vorschaubild 5): Weiche (der Fluss teilt sich und man bestimmt, welche Ware wohin fährt), Wasserrad (Mühle und Sägewerk am Wasser sind schneller) und ein Hafen mit Schiff für den Verkauf. Die Entwürfe dafür liegen im Git-Commit `9d8240d` unter `tools/vorschau/`.
+**Im Spielstand:** Der Bach steht in `h.bach`, nicht im Raster. Der Schlüssel `b3,4` meint die Ecke rechts unten am Feld `3,4`. Großer Fluss sind weiter Felder vom Typ `water` in `h.grid`, ein Wasserrad ist dort `rad: true`.
+
+### Wasserrad, Stahl und Seife
+
+Das **Wasserrad** (Forschung ab Markgraf, 30 Wissen, dann 300 Taler, 20 Bretter und 5 Eisen) steht auf einem Feld vom großen Fluss und treibt alle passenden Werkstätten in den acht Feldern rundherum an. Man sieht ein Seil zu jeder davon und ein Zahnrad an der Wand.
+
+- **25 % schneller:** Getreidemühle, Sägewerk, Papiermühle, Eisengießerei, Schmiede, Weberei (`MILLS`).
+- **Laufen nur mit Rad** (`DRIVEN`), im Winter von Hand und halb so schnell:
+  - **Hammerwerk** (Herzog, 50 Wissen): 2 Eisen und 1 Holzkohle ergeben 2 Stahl. Ab Stufe 2 wird aus 1 Stahl und 1 Bretter ein Stahlwerkzeug, das beste Werkzeug (40 % Tempo).
+  - **Ölmühle** (Herzog, 45 Wissen): 3 Flachs ergeben 2 Leinöl. Ab Stufe 2 werden aus 2 Leinöl und 1 Holzkohle 3 Seifen. Das Badhaus braucht jede Nacht 1 Seife für je 5 Einwohner, dann bringt jede Stufe am nächsten Tag 2 % mehr Tempo für alle.
+
+**Alte Täler** (Fassung 13 des Spielstands): Gegrabene Flüsse bleiben und zählen als großer Fluss, er ist dann schon erforscht. Mühlen, die schon ein Rad hatten, bekommen eins geschenkt.
+
+**Geprüft mit der Simulation** (drei Zufälle, je 4 Jahre): Alle bestanden. Der Anfang ist gleich schnell wie vorher, das erste Wasserrad steht an Tag 56 bis 69, der erste Stahl kommt an Tag 87 bis 94.
+
+**Im Winter ist jedes Wasser zugefroren** (`H.frozen(h)`): keine Boote, Wasserräder stehen still, dafür gehen alle einfach übers Eis. Was beim Zufrieren noch unterwegs ist, kommt in den Vorrat.
+
+Dateien: Regeln fürs Graben `src/logic/hoffluss.js`, Boote und Räder in `src/logic/hof.js`, Bild `src/render/flusslauf.js` und `src/pixel/fluss.js`, Baumodus `src/ui/hofdig.js`.
+
+**Noch offen** (Vorschaubild 5): Weiche (der Fluss teilt sich und man bestimmt, welche Ware wohin fährt) und ein Hafen mit Schiff für den Verkauf. Die Entwürfe dafür liegen im Git-Commit `9d8240d` unter `tools/vorschau/`.
 
 ---
 
@@ -559,8 +581,8 @@ Im Laden steht nur, was man schon kaufen darf: Dinge aus dem Forschungsbaum erst
 
 ### Der Baum
 
-- **49 Forschungen in sechs Ästen** (Feld und Küche, Wald und Holz, Wolle und Papier, Lehm und Glas, Berg und Gold, Dorf und Hof) und fünf Reihen. Die Reihen gehen mit dem Rang auf: Anfang, Freiherr, Graf, Markgraf, Herzog.
-- **Was es schon gab, kostet Taler**, alles Neue kostet Wissen (zusammen 760).
+- **53 Forschungen in sechs Ästen** (Feld und Küche, Wald und Holz, Wolle und Papier, Lehm und Glas, Berg und Gold, Dorf und Hof) und fünf Reihen. Die Reihen gehen mit dem Rang auf: Anfang, Freiherr, Graf, Markgraf, Herzog.
+- **Was es schon gab, kostet Taler**, alles Neue kostet Wissen (zusammen 905).
 - **Zehn Weggabelungen:** Man bekommt eins von beiden. Umentscheiden geht, kostet noch einmal gleich viel Wissen und braucht einen zweiten Tipp zur Sicherheit.
 - **Chronik:** ab dem Rang Herzog, wenn die Weggabelung „Winter“ entschieden ist. Kapitel kosten 100, 120, 140 Wissen und so weiter. Jedes bringt für immer 10 Platz im Vorrat, 2 % bessere Preise oder 1 Wohnplatz in jeder Stadt.
 - **Wissen:** jedes Ziel 2, jeder Rang 15, Schreibstube 2 je Stufe und Nacht, mit Papier 4, je Brille 1 dazu (hält für immer), ein Buch in der Nacht 10, dazu Feste und das Kloster.
@@ -581,7 +603,7 @@ Vieles benutzt das Dorf selbst, der Computer verteilt es jede Nacht:
 | Met | zählt im Wirtshaus wie 2 Bier |
 | Lauten | 3 Stück beim Fest: 2 Tage länger gute Laune |
 
-- **Wasserrad:** Mühle, Sägewerk und Papiermühle am gegrabenen Fluss sind 25 % schneller, im Winter steht es still.
+- **Wasserrad:** steht jetzt als eigenes Bauwerk am großen Fluss, siehe Abschnitt 4g.
 - **Feste:** Kerzen, Lebkuchen und Filzstiefel gehören zum Wintermarkt, Pasteten zum Frühlingsmarkt und Met zum Erntefest. Wer sie noch nicht erforscht hat, bekommt die alten Aufgaben.
 - **Mithelfen:** eigene Minispiele für Honig, Flachs und Fisch.
 

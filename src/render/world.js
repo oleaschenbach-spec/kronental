@@ -20,7 +20,7 @@ import { calm } from '../ui/feel.js';
 import { GRID as HOF_N, AREAS } from '../data/hof.js';
 import { clearOrder } from '../logic/hofland.js';
 import * as FU from '../pixel/funde.js';
-import { floss, bruecke, welle } from '../pixel/fluss.js';
+import { floss, kahn, kahnwelle, bruecke, welle } from '../pixel/fluss.js';
 import { RIVER, course, waterSigs, paintWater, waterItems, drawFlow, raftAt, drawPlan, drawWheels } from './flusslauf.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
@@ -237,7 +237,7 @@ export class World {
   get wide() { return this.big || this.G === HOF; }
   get hof() { return this.G === HOF; }
   // Fürstenhof an/aus: danach resize() aufrufen
-  setHof(on) { const G = on ? HOF : NORMAL; if (G !== this.G) this.stale = true; this.G = G; this.plan = null; this.trails = []; this.docks = {}; this.occ.clear(); }
+  setHof(on) { const G = on ? HOF : NORMAL; if (G !== this.G) this.stale = true; this.G = G; this.plan = null; this.trails = []; this.docks = {}; this.stege = {}; this.bach = {}; this.planks = []; this.antrieb = {}; this.occ.clear(); }
 
   // Jahreszeit setzen; ändert sich etwas, wird alles neu gezeichnet
   // (later: Es folgt gleich ein resize, dann hier nicht schon einmal malen)
@@ -346,11 +346,12 @@ export class World {
     }
   }
 
-  // Nur im Fürstenhof: docks = { Ort: Richtung zum Steg }, trails = Trampelpfade [[x1, y1, x2, y2]] in Feldern
-  setGrid(grid, { targets = [], hide = null, docks = {}, trails = [] } = {}) {
+  // Nur im Fürstenhof: docks = { Ort: Richtung zum Steg am Fluss }, stege = dasselbe am Bach, trails = Trampelpfade [[x1, y1, x2, y2]] in Feldern,
+  // bach = { 'b3,4': { up, neu } }, planks = Stege über den Bach [[x, y, Richtung, Straße]], antrieb = { Feld mit Wasserrad: [Werkstätten] }
+  setGrid(grid, { targets = [], hide = null, docks = {}, trails = [], stege = {}, bach = {}, planks = [], antrieb = {} } = {}) {
     if (this.big && !this.tal) this.tal = { blocks: [], cleared: new Set(), key: '' };
     this.grid = grid;
-    this.docks = docks; this.trails = trails;
+    this.docks = docks; this.trails = trails; this.stege = stege; this.bach = bach; this.planks = planks; this.antrieb = antrieb;
     // Neue Bauplätze: Sie tauchen als kleine Welle auf (siehe frame)
     const tk = targets.map(([x, y]) => key(x, y)).join(';');
     if (tk !== this.targetKey) {
@@ -375,8 +376,8 @@ export class World {
     const xlo = this.T ? CLASSIC_X0 : lo; // klassisch eine Spalte mehr links
     return cx >= xlo && cy >= lo && cx < hi && cy < hi ? [cx, cy] : null;
   }
-  // Wie cellAt, aber auch außerhalb des Rasters (der große Fluss liegt links davon)
-  rawCell(lx, ly) { const P = this.G.P; return [Math.floor((lx - this.ex - OX) / P), Math.floor((ly - this.ey - OY) / P)]; }
+  // Die genaue Stelle in Feldern (mit Kommastellen), auch außerhalb des Rasters (der Strom liegt links davon)
+  rawCell(lx, ly) { const P = this.G.P; return [(lx - this.ex - OX) / P, (ly - this.ey - OY) / P]; }
   cellPos(cx, cy) { return { x: this.ex + this.gx(cx), y: this.ey + this.gy(cy) }; }
 
   // ---------- Grundgelände (nur einmal je Bildschirmgröße): Gras, Fluss, Meer ----------
@@ -457,7 +458,7 @@ export class World {
     const now = new Map(Object.entries(this.grid).map(([k, c]) => [k, this.isPath(k, c) ? c.type[0] : '#']));
     if (!this.hof) return now;
     const more = (k, v) => now.set(k, (now.get(k) || '') + v);
-    for (const [k, v] of Object.entries(waterSigs(this.grid))) more(k, v);
+    for (const [k, v] of Object.entries(waterSigs(this.grid, this.bach))) more(k, v);
     for (const p of this.trails) more(key(Math.round((p[0] + p[2]) / 2), Math.round((p[1] + p[3]) / 2)), 't' + p.join());
     return now;
   }
@@ -605,7 +606,11 @@ export class World {
   nearCanal(x, y) {
     if (x > OX + 14 && x < OX + this.G.N * this.G.P - 14) return false;
     // (nur der Fluss am linken und rechten Rand des Rasters zählt, einmal je Umbau herausgesucht)
-    if (this.endsOf !== this.grid) { this.endsOf = this.grid; this.ends = Object.keys(this.grid).filter(k => this.grid[k].type === 'water').map(k => k.split(',').map(Number)).filter(([cx]) => cx === 0 || cx === this.G.N - 1); }
+    if (this.endsOf !== this.grid) {
+      this.endsOf = this.grid;
+      this.ends = Object.keys(this.grid).filter(k => this.grid[k].type === 'water').map(k => k.split(',').map(Number)).filter(([cx]) => cx === 0 || cx === this.G.N - 1);
+      for (const [k, c] of Object.entries(this.bach)) { const [cx, cy] = k.slice(1).split(',').map(Number); if (c.up === 'fluss') this.ends.push([0, cy + 0.4]); else if (cx === this.G.N - 2 && c.up === `b${cx - 1},${cy}`) this.ends.push([cx + 1, cy + 0.4]); }
+    }
     for (const [cx, cy] of this.ends) {
       const d = y - this.gy(cy) - 14;
       if (d > -14 && d < 27 && (cx === 0 ? x <= OX + 14 && x > this.G.rx(y) : cx === this.G.N - 1 && x > OX + 14)) return true;
@@ -756,7 +761,7 @@ export class World {
   rebuild() {
     if (!this.scene) return;
     // Nichts geändert? Dann bleibt das fertige Bild stehen.
-    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '') + '|' + !!this.day + (this.hof ? '|' + this.landSig + JSON.stringify([this.docks, this.trails]) : '');
+    const sk = JSON.stringify(this.grid) + '|' + [...this.targetSet].join(';') + '|' + this.hide + '|' + (this.tal?.key || '') + '|' + !!this.day + (this.hof ? '|' + this.landSig + JSON.stringify([this.docks, this.trails, this.stege, this.bach, this.planks, this.antrieb]) : '');
     if (sk === this.sceneKey) return;
     this.sceneKey = sk;
     if (this.hof) this.water = course(this);
@@ -848,6 +853,9 @@ export class World {
       const more = (k, v) => now.set(k, (now.get(k) || '') + v);
       for (const [k, v] of this.groundSigs()) more(k, v);
       for (const [k, v] of Object.entries(this.docks)) more(k, 'd' + v);
+      for (const [k, v] of Object.entries(this.stege)) more(k, 's' + v);
+      for (const [x, y, d, road] of this.planks) more(key(Math.floor(x), Math.floor(y)), 'p' + x + y + d + road);
+      for (const [k, v] of Object.entries(this.antrieb)) more(k, 'a' + v);
       for (const [k, n] of this.land.wood) more(k, 'w' + n);
     }
     for (const k of this.targetSet) now.set(k, (now.get(k) || '') + '*');
@@ -1146,7 +1154,13 @@ export class World {
     // Erst die Flöße (sie fahren unter den Brücken durch), dann die Leute, jeweils von hinten nach vorn
     const rafts = (d.rafts || []).map(r => ({ ...r, ...raftAt(this, r) })).filter(r => r.x !== undefined).sort((a, b) => a.y - b.y);
     for (const r of rafts) {
-      const X = r.x + this.ex, Y = r.y + this.ey - (!calm() && Math.sin(sec * 2.6 + X) > 0.75 ? 1 : 0), f = floss(r.g, r.laengs, r.n);
+      const X = r.x + this.ex, Y = r.y + this.ey - (!calm() && Math.sin(sec * 2.6 + X) > 0.75 ? 1 : 0), f = r.klein ? kahn(r.g, r.laengs, r.n) : floss(r.g, r.laengs, r.n);
+      if (r.klein) {
+        if (r.go) ctx.drawImage(kahnwelle(r.laengs, r.dir), X - 20, r.y + this.ey - 20);
+        ctx.drawImage(f.img, X - f.ax, Y - f.ay);
+        this.drawFront(ctx, X - 14, Y - 20, X + 14, Y + 10, o => o.bridge || o.fy > Y + 3);
+        continue;
+      }
       if (r.go) ctx.drawImage(welle(r.laengs, r.dir), X - 28, r.y + this.ey - 30);
       ctx.drawImage(f.img, X - f.ax, Y - f.ay);
       this.drawFront(ctx, X - 24, Y - 28, X + 24, Y + 9, o => o.bridge || o.fy > Y + 1);

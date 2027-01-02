@@ -15,6 +15,8 @@ export const PRICE = {
   glas: 9, fenster: 34, standuhr: 96,
   // Paket 3: drei neue Rohstoffe und was man daraus macht
   honig: 2, flachs: 2, fisch: 2, kerzen: 5, laterne: 42, lebkuchen: 9, met: 5, raeucher: 4, pastete: 15, leinen: 6, stiefel: 16, papier: 6, buecher: 42, laute: 36, brille: 26,
+  // Mit Wasserkraft: Hammerwerk und Ölmühle
+  feinstahl: 14, stahlw: 32, oel: 5, seife: 8,
   kutsche: 160, tafel: 115, ritter: 210, schatz: 175, bankett: 26, kronen: 185, turmuhr: 310, hofkutsche: 490, thron: 690,
 };
 
@@ -35,8 +37,8 @@ export const RAW = [...RES, ...ALT];
 
 // ---------- Waren (entstehen in den Werkstätten) ----------
 export const GOODS = ['mehl', 'brot', 'kaese', 'kuchen', 'lebkuchen', 'raeucher', 'pastete', 'bier', 'fassbier', 'met', 'tuch', 'kleider', 'stiefel', 'teppich', 'pracht', 'leinen', 'papier', 'buecher',
-  'bretter', 'holzw', 'moebel', 'laute', 'fass', 'truhe', 'kohle', 'kerzen', 'laterne',
-  'ziegel', 'baustoff', 'geschirr', 'fein', 'glas', 'brille', 'fenster', 'eisen', 'eisenw', 'raedchen', 'ruestung', 'schmuck', 'diadem', 'standuhr',
+  'bretter', 'holzw', 'moebel', 'laute', 'fass', 'truhe', 'kohle', 'kerzen', 'laterne', 'oel', 'seife',
+  'ziegel', 'baustoff', 'geschirr', 'fein', 'glas', 'brille', 'fenster', 'eisen', 'eisenw', 'feinstahl', 'stahlw', 'raedchen', 'ruestung', 'schmuck', 'diadem', 'standuhr',
   'kutsche', 'tafel', 'ritter', 'schatz', 'bankett', 'kronen', 'turmuhr', 'hofkutsche', 'thron'];
 // Meisterwerke: Es gibt jedes nur einmal. Man verkauft sie nicht, sondern stellt sie im Tal auf (Laden, Reiter „Gebäude“).
 export const MEISTER = ['turmuhr', 'hofkutsche', 'thron'];
@@ -49,6 +51,7 @@ Object.assign(RES_NAME, {
   kutsche: 'Kutschen', tafel: 'Festtafeln', ritter: 'Ritterausrüstung', schatz: 'Schatztruhen', bankett: 'Festbankett', kronen: 'Kronen', turmuhr: 'Turmuhr', hofkutsche: 'Königskutsche', thron: 'Thronsaal',
   honig: 'Honig', flachs: 'Flachs', fisch: 'Fisch', kerzen: 'Kerzen', laterne: 'Laternen', lebkuchen: 'Lebkuchen', met: 'Met', raeucher: 'Räucherfisch', pastete: 'Pasteten',
   leinen: 'Leinen', stiefel: 'Filzstiefel', papier: 'Papier', buecher: 'Bücher', laute: 'Lauten', brille: 'Brillen',
+  feinstahl: 'Stahl', stahlw: 'Stahlwerkzeug', oel: 'Leinöl', seife: 'Seife',
 });
 // „Alles aufladen“ am Marktkarren nimmt nur Rohstoffe und diese fertigen Waren (kein Essen, kein Werkzeug, nichts zum Weiterverarbeiten)
 export const LUXURY = ['kuchen', 'fassbier', 'kleider', 'teppich', 'pracht', 'moebel', 'truhe', 'geschirr', 'fein', 'ruestung', 'schmuck', 'diadem', 'standuhr', 'kutsche', 'tafel', 'ritter', 'schatz', 'kronen', 'lebkuchen', 'pastete', 'laterne', 'buecher', 'laute', 'brille'];
@@ -59,10 +62,10 @@ export const CHAINS = [
   ['essen', 'Essen und Trinken', ['getreide', 'mehl', 'brot', 'bier', 'fassbier', 'milch', 'kaese', 'kuchen', 'fisch', 'raeucher', 'pastete']],
   ['honig', 'Honig und Kerzen', ['honig', 'kerzen', 'laterne', 'lebkuchen', 'met']],
   ['stoff', 'Wolle und Stoff', ['wolle', 'tuch', 'kleider', 'stiefel', 'teppich', 'pracht']],
-  ['papier', 'Flachs und Papier', ['flachs', 'leinen', 'papier', 'buecher']],
+  ['papier', 'Flachs, Papier und Öl', ['flachs', 'leinen', 'papier', 'buecher', 'oel', 'seife']],
   ['holz', 'Holz', ['holz', 'bretter', 'holzw', 'moebel', 'fass', 'truhe', 'kohle', 'laute']],
   ['lehm', 'Lehm und Glas', ['lehm', 'ziegel', 'baustoff', 'geschirr', 'fein', 'sand', 'glas', 'fenster', 'brille']],
-  ['metall', 'Metall', ['erz', 'eisen', 'eisenw', 'raedchen', 'ruestung']],
+  ['metall', 'Metall', ['erz', 'eisen', 'eisenw', 'feinstahl', 'stahlw', 'raedchen', 'ruestung']],
   ['gold', 'Gold und Edles', ['gold', 'edel', 'schmuck', 'diadem', 'standuhr']],
   ['hof', 'Hofwaren', ['kutsche', 'tafel', 'ritter', 'schatz', 'bankett', 'kronen']],
   ['meister', 'Meisterwerke', MEISTER],
@@ -113,6 +116,9 @@ export const RECIPES = {
     { in: { tafel: 1, teppich: 1, kronen: 1 }, out: 'thron', n: 1, lvl: 3, rank: 5, time: 6, bin: 1, one: true }],
   waffenkammer: [{ in: { ruestung: 1, eisenw: 1, kleider: 1 }, out: 'ritter', n: 1, time: 2, bin: 3 }],
   hofkueche: [{ in: { kuchen: 2, fassbier: 2, kaese: 2 }, out: 'bankett', n: 4, max: 100 }],
+  // Laufen nur mit einem Wasserrad daneben (siehe DRIVEN)
+  hammerwerk: [{ in: { eisen: 2, kohle: 1 }, out: 'feinstahl', n: 2 }, { in: { feinstahl: 1, bretter: 1 }, out: 'stahlw', n: 1, lvl: 2, max: 25 }],
+  oelmuehle: [{ in: { flachs: 3 }, out: 'oel', n: 2 }, { in: { oel: 2, kohle: 1 }, out: 'seife', n: 3, lvl: 2, max: 50 }],
 };
 // Wo entsteht eine Ware? { Ware: [Werkstatt, Nummer des Rezepts] }
 export const MADE_IN = Object.fromEntries(Object.entries(RECIPES).flatMap(([id, l]) => l.map((r, i) => [r.out, [id, i]])));
@@ -153,9 +159,14 @@ export const PAPER_WISSEN = 2;    // Schreibstube mit Papier (1 je Stufe und Nac
 export const GLASSES_WISSEN = 1;  // Schreibstube mit Brillen (1 je Stufe, halten für immer): so viel Wissen mehr je Stufe
 export const LAUTEN = 3;          // so viele Lauten braucht die Musik auf einem Fest ...
 export const LAUTEN_DAYS = 2;     // ... dann hält die gute Laune so viele Tage länger
-// Wasserrad: Diese Werkstätten arbeiten am gegrabenen Fluss schneller (außer im Winter, da ist er zugefroren)
-export const WHEEL = 25;
-export const MILLS = new Set(['muehle', 'saegewerk', 'papiermuehle']);
+// Wasserrad: steht am großen Fluss und treibt alle passenden Werkstätten an, die direkt daneben stehen (auch schräg).
+export const WHEEL = 25;          // so viel Prozent schneller arbeiten diese Werkstätten damit (außer im Winter, da ist der Fluss zugefroren)
+export const MILLS = new Set(['muehle', 'saegewerk', 'papiermuehle', 'giesserei', 'schmiede', 'weberei']);
+export const DRIVEN = new Set(['hammerwerk', 'oelmuehle']);   // diese hier laufen ohne Wasserrad gar nicht ...
+export const BY_HAND = 0.5;       // ... und im Winter wird von Hand gedreht, dann sind sie nur halb so schnell
+export const WHEEL_COST = { taler: 300, bretter: 20, eisen: 5 };
+// Seife: Das Badhaus braucht jede Nacht ein Stück für so viele Einwohner. Dann bringt jede Stufe am nächsten Tag so viel Prozent Tempo mehr.
+export const SEIFE_FOR = 5, SEIFE_TEMPO = 2;
 
 // Zuzug: Mehr als so viele ziehen in einer Nacht nicht von selbst zu (je Rang). 0.5 heißt: nur jede zweite Nacht.
 // Königsstatue, Rathaus, Wirtshaus und so weiter kommen noch dazu.
@@ -173,11 +184,17 @@ export const STACK = 6;         // so viele Körbe passen vor ein Feld oder eine
 export const BIN = 8;           // Zutaten für so viele Körbe passen in eine Werkstatt
 
 // ---------- Flussbau und Flöße (Regeln in src/logic/hoffluss.js) ----------
+// Der Bach fließt in den Lücken zwischen den Feldern und nimmt keinen Platz weg. Dafür passt auf einen Kahn nur wenig.
+export const BACH = 5;                       // Taler für das erste Stück Bach
+export const BACH_MORE = 0.5;                // jedes weitere Stück kostet so viel mehr (abgerundet)
+export const BACH_RAFT = 2;                  // so viele Körbe passen auf einen Kahn
+export const BACH_GAP = 40;                  // so viele Minuten nach einem Kahn legt am selben Steg frühestens der nächste ab
+// Der große Fluss braucht ganze Felder, trägt aber richtige Flöße
 export const DIG = 10;                       // Taler für das erste Feld Fluss
 export const DIG_MORE = 1;                   // jedes weitere Feld kostet so viel mehr
 export const BRIDGE = { taler: 15, holz: 5 }; // eine Brücke über den Fluss
 export const WADE = 4;          // durch den Fluss waten (ohne Brücke) dauert so lange wie so viele Felder
-export const RAFT = 8;          // so viele Körbe passen auf ein Floß
+export const RAFT = 8;          // so viele Körbe passen auf ein Floß (nur auf dem großen Fluss)
 export const RAFT_LOAD = 15;    // so viele Minuten braucht ein Arbeiter am Steg, um einen Korb zu verladen
 export const RAFT_MIN = 9;      // so viele Minuten treibt es für ein Feld
 export const RAFT_KEEP = 0.25;  // liegt weniger als dieser Teil im Vorrat, fährt jedes zweite Floß dorthin statt in eine Werkstatt
@@ -190,8 +207,8 @@ export const FOODS = ['bankett', 'mahl', 'fest', 'brot', 'raeucher', 'getreide']
 export const FOOD_NEED = { bankett: { bankett: 1 }, mahl: { brot: 1, kaese: 1, bier: 1 }, fest: { brot: 1, bier: 1 }, brot: { brot: 1 }, raeucher: { raeucher: 1 } };
 export const FOOD_NAME = { bankett: 'Festbankett', mahl: 'Königsmahl', fest: 'Festessen', brot: 'Brot', raeucher: 'Räucherfisch', getreide: 'Getreide', hunger: 'Hunger' };
 export const FOOD_TEMPO = { bankett: 140, mahl: 125, fest: 110, brot: 100, raeucher: 90, getreide: 70, hunger: 50 };
-export const TOOLS = ['eisenw', 'holzw'];
-export const TOOL_TEMPO = { eisenw: 25, holzw: 10 };
+export const TOOLS = ['stahlw', 'eisenw', 'holzw'];
+export const TOOL_TEMPO = { stahlw: 40, eisenw: 25, holzw: 10 };
 export const TOOL_DAYS = 7;     // so viele Tage hält ein Werkzeug
 export const STATUE_TEMPO = 5;  // Königsstatue: alle sind stolz
 
@@ -245,7 +262,7 @@ export const SEASON_TEXT = [
 // need: freigeschaltet ab so vielen insgesamt verdienten Talern.
 const land = (res, taler, need = 0) => ({
   id: `land_${res}`, tab: 'land', kind: 'land', res, name: LAND_NAME[res], cost: { taler }, add: 0.5, need,
-  text: `Bringt ${RES_NAME[res]}. Muss neben einer Siedlung liegen oder am gegrabenen Fluss.`,
+  text: `Bringt ${RES_NAME[res]}. Muss neben einer Siedlung liegen.`,
 });
 // Werkstatt: { Zutaten } werden zu einer Ware
 // Name passend zur Menge: „1 Brett“, aber „2 Bretter“
@@ -281,10 +298,14 @@ export const SHOP = [
   land('gold', 120, 700),
   { id: 'road', tab: 'orte', kind: 'road', name: 'Straße', cost: { taler: 15, holz: 5, lehm: 5 }, add: 0.25, need: 100,
     text: 'Verbindet dein Fürstentum. Neue Siedlungen brauchen eine Straße.' },
-  { id: 'fluss', tab: 'orte', kind: 'fluss', name: 'Fluss graben', cost: { taler: DIG }, add: 0, need: 100,
-    text: 'Zieh mit dem Finger einen Fluss durch dein Tal. Häuser am Wasser schicken ihre Waren von selbst mit dem Floß los. Jedes Feld kostet etwas mehr als das vorige, und im Winter friert der Fluss zu.' },
+  { id: 'bach', tab: 'orte', kind: 'bach', name: 'Bach graben', cost: { taler: BACH }, add: 0, need: 100,
+    text: `Läuft zwischen den Häusern hindurch und braucht kein eigenes Feld. Kähne bringen die Waren von selbst weiter, höchstens ${BACH_RAFT} Körbe auf einmal.` },
   { id: 'settlement', tab: 'orte', kind: 'settlement', name: 'Siedlung', cost: { taler: 60, holz: 15, lehm: 15, wolle: 5, getreide: 10 }, add: 1, need: 100,
     text: '5 Wohnplätze und viel Platz für Landschaften und Gebäude. Muss an einer Straße liegen. Wie viele Leute zuziehen, hängt von deinem Rang ab.' },
+  { id: 'fluss', tab: 'orte', kind: 'fluss', name: 'Großer Fluss', cost: { taler: DIG }, add: 0, need: 0,
+    text: `Braucht ganze Felder, trägt aber richtige Flöße mit ${RAFT} Körben. An seinem Ufer darfst du auch ohne Siedlung bauen, und hier passt ein Wasserrad hin.` },
+  { id: 'wasserrad', tab: 'orte', kind: 'rad', name: 'Wasserrad', cost: { ...WHEEL_COST }, add: 0, need: 0,
+    text: `Kommt an den großen Fluss. Mühle, Sägewerk, Weberei, Eisengießerei, Schmiede und Papiermühle direkt daneben arbeiten ${WHEEL} % schneller. Hammerwerk und Ölmühle laufen nur damit.` },
   { id: 'roden', tab: 'orte', kind: 'roden', name: 'Wald roden', cost: {}, rank: 2,
     text: 'Rund um dein Tal liegen fünf Waldstücke. Jedes bringt viele neue Felder, und irgendwo darin gibt es etwas zu entdecken.' },
   ...Object.entries(DEKO).map(([id, d]) => ({ id, tab: 'orte', kind: 'deko', name: d.name, cost: {}, text: `${d.text} Wer direkt daneben arbeitet, ist ${DEKO_TEMPO} % schneller.`, fest: d.fest })),
@@ -332,6 +353,9 @@ export const SHOP = [
   werk('kerzenzieherei', 'Kerzenzieherei', 120, { holz: 15, lehm: 5 }, 0, 'Mit Kerzen arbeiten deine Werkstätten abends bis 20 Uhr. Honig kommt aus dem Wald (am Feld umstellen).'),
   werk('raeucherei', 'Räucherei', 140, { bretter: 10, ziegel: 10 }, 0, `Räucherfisch ist gutes Essen für den Winter: ${FOOD_TEMPO.raeucher} % Tempo, und einer je Einwohner reicht. Fisch kommt aus dem Goldfluss (am Feld umstellen).`),
   werk('papiermuehle', 'Papiermühle', 250, { bretter: 15, ziegel: 10 }, 0, 'Mit Papier schreibt deine Schreibstube doppelt so viel Wissen auf.'),
+  // Mit Wasserkraft: Der Platz muss direkt neben einem Wasserrad liegen
+  { ...werk('hammerwerk', 'Hammerwerk', 900, { ziegel: 20, eisen: 10, baustoff: 5 }, 0, `Braucht ein Wasserrad direkt daneben. Stahlwerkzeug ist das beste Werkzeug: ${TOOL_TEMPO.stahlw} % mehr Tempo.`), wheel: true },
+  { ...werk('oelmuehle', 'Ölmühle', 700, { bretter: 20, ziegel: 15, baustoff: 5 }, 0, 'Braucht ein Wasserrad direkt daneben. Aus dem Öl wird Seife, damit bringt dein Badhaus viel mehr Tempo.'), wheel: true },
   // Hofwerkstätten: ab dem Rang Herzog
   werk('wagnerei', 'Wagnerei', 1500, { baustoff: 10, eisen: 10 }, 0, 'Mit einer Kutsche nimmt ein Träger doppelt so viel mit.', 3),
   werk('hofkueche', 'Hofküche', 1500, { baustoff: 8, ziegel: 15, geschirr: 20 }, 0, `Festbankett ist das beste Essen: ${FOOD_TEMPO.bankett} % Tempo.`, 3),
@@ -345,13 +369,13 @@ export const shopItem = id => SHOP.find(s => s.id === id);
 //   Ein Eintrag aus dem Laden kostet Taler, alles Neue (Waren, neue Werkstätten, Weggabelungen) kostet Wissen.
 //   pre = das muss vorher freigeschaltet sein   plus = das auch   x = Spalte im Ast   wissen = Preis (sonst Taler, siehe techCost)
 export const ROWS = [['Anfang', 0], ['Freiherr', 0], ['Graf', 1], ['Markgraf', 2], ['Herzog', 3]];
-export const BRANCHES = [['kueche', 'Feld und Küche', 'mehl', 3], ['holz', 'Wald und Holz', 'bretter', 2], ['wolle', 'Wolle und Papier', 'tuch', 2], ['lehm', 'Lehm und Glas', 'ziegel', 2], ['berg', 'Berg und Gold', 'eisen', 3], ['dorf', 'Dorf und Hof', 'krone', 2]];
+export const BRANCHES = [['kueche', 'Feld und Küche', 'mehl', 3], ['holz', 'Wald und Holz', 'bretter', 2], ['wolle', 'Wolle und Papier', 'tuch', 2], ['lehm', 'Lehm und Glas', 'ziegel', 2], ['berg', 'Berg und Gold', 'eisen', 3], ['dorf', 'Dorf und Hof', 'krone', 3]];
 const nd = (id, ast, row, x, pre, wissen = 0, plus = []) => ({ id, ast, row, x, pre, wissen, plus, rank: ROWS[row][1] });
 export const NODES = [
   nd('muehle', 'kueche', 0, 1, null), nd('baeckerei', 'kueche', 1, 0, 'muehle'), nd('brauhaus', 'kueche', 1, 2, 'muehle'),
   nd('kaeserei', 'kueche', 2, 0, 'baeckerei', 0, ['land_wolle']), nd('feld', 'kueche', 2, 1, 'muehle', 25), nd('wirtshaus', 'kueche', 2, 2, 'brauhaus'),
   nd('raeucherei', 'kueche', 3, 0, 'kaeserei', 25, ['land_gold']), nd('lebkuchen', 'kueche', 3, 1, 'feld', 30, ['baeckerei', 'kerzenzieherei']), nd('met', 'kueche', 3, 2, 'wirtshaus', 25, ['kerzenzieherei']),
-  nd('pastete', 'kueche', 4, 0, 'raeucherei', 45), nd('back', 'kueche', 4, 1, 'lebkuchen', 55),
+  nd('pastete', 'kueche', 4, 0, 'raeucherei', 45), nd('back', 'kueche', 4, 1, 'lebkuchen', 55), nd('oelmuehle', 'kueche', 4, 2, 'met', 45, ['leinen', 'wasserrad']),
   nd('saegewerk', 'holz', 0, 0, null), nd('tischlerei', 'holz', 1, 0, 'saegewerk'), nd('koehlerei', 'holz', 1, 1, 'saegewerk'),
   nd('forst', 'holz', 2, 0, 'tischlerei', 35), nd('kerzenzieherei', 'holz', 2, 1, 'koehlerei', 20),
   nd('laterne', 'holz', 3, 1, 'kerzenzieherei', 40, ['glashuette', 'giesserei']), nd('laute', 'holz', 4, 0, 'forst', 45, ['leinen', 'giesserei']),
@@ -362,16 +386,17 @@ export const NODES = [
   nd('ofen', 'lehm', 3, 0, 'bauhof', 45), nd('brille', 'lehm', 3, 1, 'glashuette', 35, ['giesserei']),
   nd('land_erz', 'berg', 1, 0, null), nd('giesserei', 'berg', 2, 0, 'land_erz'), nd('land_gold', 'berg', 2, 1, 'land_erz'),
   nd('schmiede', 'berg', 3, 0, 'giesserei', 0, ['koehlerei']), nd('goldschmiede', 'berg', 3, 1, 'land_gold', 0, ['koehlerei']), nd('muenze', 'berg', 3, 2, 'land_gold'),
-  nd('uhrmacher', 'berg', 4, 0, 'schmiede', 0, ['glashuette']), nd('stahl', 'berg', 4, 1, 'schmiede', 55),
+  nd('uhrmacher', 'berg', 4, 0, 'schmiede', 0, ['glashuette']), nd('stahl', 'berg', 4, 1, 'schmiede', 55), nd('hammerwerk', 'berg', 4, 2, 'schmiede', 50, ['wasserrad']),
   nd('lager', 'dorf', 0, 0, null), nd('weg', 'dorf', 1, 0, 'lager', 20), nd('schreibstube', 'dorf', 1, 1, 'lager'),
   nd('handel', 'dorf', 2, 0, 'weg', 30), nd('zuzug', 'dorf', 2, 1, 'schreibstube', 35), nd('denkmal', 'dorf', 3, 0, 'handel'), nd('winter', 'dorf', 3, 1, 'zuzug', 35),
   nd('chronik', 'dorf', 4, 1, 'winter', 100),
+  nd('fluss', 'dorf', 2, 2, 'lager', 20), nd('wasserrad', 'dorf', 3, 2, 'fluss', 30, ['saegewerk', 'giesserei']),
 ];
 export const nodeOf = id => NODES.find(n => n.id === id) || null;
 // Die zehn Weggabelungen: Man bekommt nur eins von beiden. Später umentscheiden kostet noch einmal so viel Wissen.
 const fo = (name, icon, text) => ({ name, icon, text });
 export const FORKS = {
-  weg: [fo('Pflasterwege', 'pflaster', 'Auf Straßen und durch Orte braucht man nur noch ein Drittel der Zeit statt der Hälfte.'), fo('Große Flöße', 'floss', 'Auf ein Floß passen 12 statt 8 Körbe, und das Verladen dauert nur 8 statt 15 Minuten.')],
+  weg: [fo('Pflasterwege', 'pflaster', 'Auf Straßen und durch Orte braucht man nur noch ein Drittel der Zeit statt der Hälfte.'), fo('Große Flöße', 'floss', 'Auf dem großen Fluss passen 12 statt 8 Körbe auf ein Floß. Das Verladen dauert überall nur 8 statt 15 Minuten, auch am Bach.')],
   feld: [fo('Fruchtwechsel', 'pflug', 'Liegt neben einem Acker eine andere Landschaft (auch schräg), ist in jedem Korb 1 mehr.'), fo('Wintersaat', 'schnee', 'Deine Äcker ruhen im Winter nicht mehr. Die Körbe sind dann halb voll.')],
   handel: [fo('Stammkunden', 'leute', 'Gefallene Preise erholen sich doppelt so schnell.'), fo('Fernhandel', 'karren', 'In jeder Jahreszeit sind 5 statt 3 Waren gefragt. Die bringen anderthalbmal so viel.')],
   zuzug: [fo('Schule', 'buch', 'Neue Einwohner beginnen in dem, was ihnen liegt, schon auf Stufe 4 statt 2.'), fo('Gästehaus', 'haus', 'Jede Nacht zieht 1 Einwohner mehr zu, außer im Winter.')],
@@ -405,7 +430,7 @@ export const WISSEN = 2;  // Wissen je Stufe der Schreibstube und Nacht
 // ---------- Berufe, Stufen, Fähigkeiten und Eigenschaften der Einwohner ----------
 // Jede Arbeit gehört zu einem Beruf. Für die Felder ist es der Rohstoff, für die Werkstätten steht er in TRADE.
 export const TRADE = {
-  kerzenzieherei: 'koch', raeucherei: 'koch', papiermuehle: 'schneider',
+  kerzenzieherei: 'koch', raeucherei: 'koch', papiermuehle: 'schneider', hammerwerk: 'schmied', oelmuehle: 'koch',
   muehle: 'koch', baeckerei: 'koch', kaeserei: 'koch', brauhaus: 'koch', hofkueche: 'koch',
   weberei: 'schneider', schneiderei: 'schneider',
   saegewerk: 'schreiner', tischlerei: 'schreiner', koehlerei: 'schreiner', wagnerei: 'schreiner', ausstatter: 'schreiner',
@@ -665,12 +690,12 @@ export const GOALS = [
   { id: 'store', text: 'Baue ein Befestigtes Lager für mehr Platz.', test: h => (h.bought.lager || 0) >= 1, reward: 15 },
   { id: 'planks', text: 'Setze jemanden ins Sägewerk (antippen, dann „+“) und mache die ersten Bretter.', test: h => h.made.bretter >= 1, reward: 20 },
   { id: 'road', text: 'Baue eine Straße an deine Siedlung.', test: h => (h.bought.road || 0) >= 1, reward: 15 },
-  { id: 'river', since: 9, text: 'Grabe einen Fluss ins Tal (Laden, dann „Orte“). Am nächsten Morgen kommt das Wasser.', test: h => Object.values(h.grid).some(c => c.type === 'water' && !c.neu), reward: 40 },
+  { id: 'river', since: 9, text: 'Grabe einen Bach ins Tal (Laden, dann „Orte“). Am nächsten Morgen kommt das Wasser.', test: h => [...Object.values(h.bach || {}), ...Object.values(h.grid).filter(c => c.type === 'water')].some(c => !c.neu), reward: 40 },
   { id: 'town', text: 'Gründe eine zweite Siedlung an der Straße.', test: h => (h.bought.settlement || 0) >= 1, reward: 30 },
   { id: 'people', text: 'Dein Tal wächst: Erreiche 8 Einwohner.', test: h => h.folk.length >= 8, reward: 30 },
   { id: 'bread', text: 'Besseres Essen: Baue Getreidemühle und Bäckerei und backe das erste Brot.', test: h => h.made.brot >= 1, reward: 40 },
   { id: 'carry', text: 'Gib jemandem die Aufgabe „Nur Tragen“ (Knopf Leute) und lass 20 Stück tragen.', test: h => h.carried >= 20, reward: 30 },
-  { id: 'raft', since: 9, text: 'Lass 50 Stück mit dem Floß fahren. Dafür müssen zwei Orte am selben Fluss liegen.', test: h => (h.geflossen || 0) >= 50, reward: 40 },
+  { id: 'raft', since: 9, text: 'Lass 50 Stück auf dem Wasser fahren. Dafür müssen zwei Orte am selben Bach liegen.', test: h => (h.geflossen || 0) >= 50, reward: 40 },
   { id: 'fork', since: 12, text: 'Triff deine erste große Entscheidung: Im Forschungsbaum (oben auf das Buch tippen) wählst du an jeder Weggabelung eins von beiden.', test: h => Object.keys(h.wahl || {}).length >= 1, reward: 40 },
   { id: 'level', text: 'Baue ein Gebäude auf Stufe 3 aus (Gebäude antippen).', test: h => Object.values(h.grid).some(c => c.type === 'building' && c.lvl >= 3), reward: 40 },
   { id: 'skill', since: 8, text: 'Wer Stufe 5 in seinem Beruf erreicht, lernt eine Fähigkeit. Suche die erste aus (Knopf Leute, dann „Können“).', test: h => h.folk.some(f => Object.values(f.skill || {}).some(s => s.some(i => i !== null))), reward: 50 },
@@ -681,6 +706,7 @@ export const GOALS = [
   { id: 'winter', text: 'Bringe dein Tal ohne Hunger durch einen Winter.', test: h => h.fedWinters >= 1, reward: 60 },
   { id: 'iron', text: 'Schmiede Eisenwerkzeug (Eisengießerei, Köhlerei und Schmiede).', test: h => h.made.eisenw >= 1, reward: 100 },
   { id: 'clear', since: 11, text: 'Rode dein erstes Waldstück (ab dem Rang Markgraf im Laden unter „Orte“).', test: h => (h.rode?.done.length || 0) >= 1, reward: 400 },
+  { id: 'wheel', since: 13, text: 'Grabe einen großen Fluss und baue ein Wasserrad daran (beides steht im Forschungsbaum unter „Dorf und Hof“).', test: h => Object.values(h.grid).some(c => c.rad), reward: 250 },
   { id: 'statue', text: 'Errichte die Königsstatue.', test: h => (h.bought.denkmal || 0) >= 1, reward: 200 },
   { id: 'guru', since: 8, text: 'Bilde deinen ersten Meister aus (Stufe 10 in einem Beruf). Wer neben ihm arbeitet, lernt doppelt so schnell.', test: h => h.folk.some(f => Object.values(f.xp || {}).some(x => x >= XP_LEVELS[MASTER - 1])), reward: 300 },
   { id: 'paper', since: 12, text: 'Stelle Papier her (Flachs, dann Leinen, dann die Papiermühle). Deine Schreibstube bringt damit doppelt so viel Wissen.', test: h => h.made.papier >= 1, reward: 150 },
@@ -688,6 +714,7 @@ export const GOALS = [
   { id: 'addon', text: 'Gib einer Werkstatt ab Stufe 3 einen Anbau (Werkstatt antippen, dann „Einstellen“).', test: h => Object.values(h.grid).some(c => c.add), reward: 200 },
   { id: 'glass', text: 'Stelle Fenster her (Glashütte Stufe 2, Sand kommt aus dem Hügelland).', test: h => h.made.fenster >= 1, reward: 300 },
   { id: 'master', text: 'Stelle eine Ware mit der Güte „Fein“ her (geübte Leute, gute Zutaten, Meisterstube).', test: h => Object.values(h.q || {}).some(q => q >= 50), reward: 300 },
+  { id: 'steel', since: 13, text: 'Stelle Stahlwerkzeug her (Hammerwerk auf Stufe 2, direkt neben einem Wasserrad).', test: h => h.made.stahlw >= 1, reward: 500 },
   { id: 'clock', text: 'Das Meisterstück: Baue eine Standuhr beim Uhrmacher.', test: h => h.made.standuhr >= 1, reward: 500 },
   { id: 'coach', text: 'Werde Herzog, kaufe eine Wagnerei und baue die erste Kutsche.', test: h => h.made.kutsche >= 1, reward: 800 },
   { id: 'knight', text: 'Schlage jemanden zum Ritter. Die Ausrüstung kommt aus der Waffenkammer.', test: h => h.folk.some(f => f.ritter), reward: 800 },

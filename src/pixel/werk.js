@@ -7,6 +7,7 @@ import { WAREN_ICONS, WAREN_FILL, drawWare, addonArt } from './waren.js';
 import { HOFWERK, HOFWERK_WINDOWS, MEISTER_WINDOWS, hofwerk } from './hofwerk.js';
 
 const { PAL } = S;
+const ST = PAL.stone;
 const X = S.CELL_OX, Y = S.CELL_OY; // Zelle beginnt bei (6, 28) im 36 × 54 großen Bild
 
 // Eigene Dachfarben (hell, mittel, dunkel, Traufe)
@@ -22,6 +23,8 @@ const ROOF = {
   wachs: ['#ffc078', '#ec8434', '#b65a1c', '#74340c'],
   rauch: ['#8aa4c0', '#587694', '#3c5470', '#223448'],
   stroh: ['#f4e4b0', '#d4b670', '#a48444', '#64481e'],
+  eisen: ['#a8b4c8', '#74849c', '#505e76', '#2c3648'],
+  olive: ['#d4d878', '#a4ac3c', '#767e26', '#464c12'],
 };
 
 // ---------- Kleinteile ----------
@@ -47,7 +50,7 @@ function sign(o, x, y, draw) {
 function hung(o, x, y, c, l) { px(o, '#f4e8c8', x + 1, y - 1, 1, 1); px(o, c, x, y, 3, 1); px(o, c, x + 1, y + 1, 1, 1); px(o, c, x, y + 2, 3, 4); px(o, l, x, y + 2, 1, 3); px(o, c, x + 1, y + 6, 1, 1); px(o, '#20140c', x + 2, y + 5, 1, 1); }
 
 // ---------- Gebäude ----------
-export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede', 'kaeserei', 'glashuette', 'uhrmacher', 'kerzenzieherei', 'raeucherei', 'papiermuehle', ...HOFWERK]);
+export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede', 'kaeserei', 'glashuette', 'uhrmacher', 'kerzenzieherei', 'raeucherei', 'papiermuehle', 'hammerwerk', 'oelmuehle', ...HOFWERK]);
 const GROUND = {
   koehlerei: ['#5a4a3a', '#6e5a46', '#463828'],
   bauhof: PAL.sand, wirtshaus: PAL.sand,
@@ -193,6 +196,29 @@ export function cellSprite(kind) {
         px(o, PAL.wood[1], X + 17, Y + 15, 7, 4); px(o, PAL.wood[0], X + 17, Y + 15, 1, 4); px(o, PAL.wood[2], X + 17, Y + 17, 7, 1); px(o, '#eef2e8', X + 18, Y + 14, 5, 2); px(o, '#c4d4d8', X + 20, Y + 15, 3, 1);
         for (let i = 0; i < 4; i++) { px(o, i % 2 ? '#e4d8bc' : '#fffdf4', X + 17 + (i % 2), Y + 24 - i, 6, 1); px(o, '#b8a684', X + 22 + (i % 2), Y + 24 - i, 1, 1); } px(o, PAL.wood[2], X + 16, Y + 25, 8, 1);
         break;
+      case 'hammerwerk':
+        // Schieferdach, hohe Esse mit Funken, davor der schwere Wasserhammer auf seinem Amboss und frischer Stahl
+        S.bricks(o, X + 17, Y - 5, 5, 18, ST[0], ST[1], ST[2]); px(o, '#3a3a3a', X + 17, Y - 5, 5, 1); smoke(o, X + 18, Y - 8);
+        S.house(o, X, Y + 14, ROOF.eisen, { w: 15, wh: 7, rh: 8, chimney: false });
+        px(o, '#3a2418', X + 16, Y + 8, 7, 7); px(o, '#f08a20', X + 17, Y + 9, 5, 5); px(o, '#ffd84a', X + 18, Y + 10, 3, 3); px(o, '#fff4b8', X + 19, Y + 11, 1, 1);
+        px(o, PAL.wood[2], X + 13, Y + 14, 2, 11); px(o, PAL.wood[0], X + 13, Y + 14, 1, 10);
+        for (let i = 0; i < 13; i++) { px(o, '#dca468', X + 3 + i, Y + 16 + (i < 5 ? 0 : i < 10 ? 1 : 2), 1, 1); px(o, PAL.wood[1], X + 3 + i, Y + 17 + (i < 5 ? 0 : i < 10 ? 1 : 2), 1, 1); }
+        px(o, '#8a92a2', X + 1, Y + 14, 5, 6); px(o, '#e2e6ee', X + 1, Y + 14, 1, 6); px(o, '#c0c6d2', X + 1, Y + 14, 5, 1); px(o, '#525a6a', X + 5, Y + 15, 1, 5);
+        px(o, '#ff9a30', X + 1, Y + 20, 6, 1); px(o, '#ffe27a', X + 2, Y + 20, 3, 1); px(o, '#5a6272', X, Y + 21, 8, 2); px(o, '#a4acba', X, Y + 21, 7, 1); px(o, '#3e4452', X + 2, Y + 23, 4, 2); px(o, '#5a6272', X + 1, Y + 25, 6, 1);
+        px(o, '#ffd84a', X + 8, Y + 19, 1, 1); px(o, '#ff9a30', X + 9, Y + 17, 1, 1); px(o, '#ffd84a', X - 1, Y + 18, 1, 1);
+        for (const [cx, cy] of [[16, 23], [20, 23], [18, 21]]) { px(o, '#8ca0bc', X + cx, Y + cy, 4, 2); px(o, '#e4eefa', X + cx, Y + cy, 3, 1); px(o, '#566a86', X + cx + 3, Y + cy + 1, 1, 1); }
+        break;
+      case 'oelmuehle':
+        // Olivgrünes Dach, davor der runde Kollergang mit stehendem Mahlstein, Ölkrüge und ein Bund Flachs
+        S.house(o, X + 1, Y + 14, ROOF.olive, { w: 14, chimney: false });
+        sign(o, X + 16, Y + 15, (sx, sy) => { px(o, '#e8c030', sx + 2, sy, 1, 1); px(o, '#e8c030', sx + 1, sy + 1, 3, 1); px(o, '#e8c030', sx, sy + 2, 5, 2); px(o, '#c8940e', sx + 1, sy + 4, 3, 1); px(o, '#fff2a0', sx + 1, sy + 2, 1, 1); });
+        px(o, ST[2], X + 1, Y + 23, 15, 2); px(o, ST[1], X, Y + 20, 17, 3); px(o, ST[0], X + 1, Y + 19, 15, 1); px(o, '#a8912c', X + 2, Y + 20, 13, 1); px(o, '#e0c24a', X + 3, Y + 20, 5, 1);
+        px(o, PAL.wood[2], X + 8, Y + 12, 2, 9); px(o, PAL.wood[0], X + 8, Y + 12, 1, 8);
+        for (let yy = -4; yy <= 4; yy++) for (let xx = -3; xx <= 3; xx++) if (Math.hypot(xx * 1.3, yy) <= 4.4) px(o, xx < -1 ? '#eef0f4' : xx > 1 ? '#8a8e9a' : '#bcc0ca', X + 4 + xx, Y + 17 + yy, 1, 1);
+        px(o, '#6e4422', X + 4, Y + 16, 1, 2); px(o, PAL.wood[0], X + 5, Y + 16, 12, 1); px(o, PAL.wood[2], X + 5, Y + 17, 12, 1);
+        for (const [cx, cy] of [[19, 25], [14, 26]]) { px(o, '#b0703a', X + cx, Y + cy - 6, 4, 6); px(o, '#dca06a', X + cx, Y + cy - 6, 1, 5); px(o, '#7a4620', X + cx + 3, Y + cy - 5, 1, 5); px(o, '#b0703a', X + cx + 1, Y + cy - 8, 2, 2); px(o, '#f4d040', X + cx + 1, Y + cy - 8, 2, 1); px(o, '#f4d040', X + cx + 1, Y + cy - 4, 2, 2); }
+        px(o, '#d8b868', X + 20, Y + 16, 3, 1); px(o, '#a88a3c', X + 19, Y + 14, 5, 2); px(o, '#7aa8ff', X + 18, Y + 12, 2, 1); px(o, '#7aa8ff', X + 21, Y + 11, 2, 1); px(o, '#5a8ae8', X + 20, Y + 13, 3, 1);
+        break;
       default: hofwerk(o, kind); break;
     }
   });
@@ -206,12 +232,12 @@ export const WERK_WINDOWS = {
   baeckerei: [[3, 11, 3, 2], [18, 11, 3, 2]], brauhaus: [[2, 12, 3, 2], [18, 16, 4, 1]], wirtshaus: [[2, 12, 3, 2], [2, 9, 3, 1]],
   schneiderei: [[3, 9, 3, 2]], toepferei: [[3, 10, 3, 2], [17, 12, 3, 2]], koehlerei: [[9, 16, 2, 3]], tischlerei: [[3, 10, 3, 2]],
   goldschmiede: [[3, 11, 3, 2]], kaeserei: [[3, 11, 3, 2]], glashuette: [[2, 10, 3, 2], [16, 13, 4, 4]], uhrmacher: [[3, 12, 3, 2], [6, 0, 5, 5]],
-  kerzenzieherei: [[3, 11, 3, 2], [17, 24, 5, 1]], raeucherei: [[2, 10, 3, 2], [17, 14, 4, 2]], papiermuehle: [[3, 10, 3, 2]], schreibstube: [[4, 7, 1, 4], [20, 7, 1, 4]],
+  kerzenzieherei: [[3, 11, 3, 2], [17, 24, 5, 1]], raeucherei: [[2, 10, 3, 2], [17, 14, 4, 2]], papiermuehle: [[3, 10, 3, 2]], hammerwerk: [[2, 9, 3, 2], [17, 9, 5, 5]], oelmuehle: [[3, 9, 3, 2]], schreibstube: [[4, 7, 1, 4], [20, 7, 1, 4]],
   ...HOFWERK_WINDOWS, ...MEISTER_WINDOWS,
 };
 
 // Höhe des Fensters im oberen Stock (ab Stufe 3): je nach Wandhöhe des Hauses (siehe house in sprites.js)
-export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9, uhrmacher: 10, ausstatter: 7, waffenkammer: 7, hofkueche: 7, papiermuehle: 7 }[id] || 6);
+export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9, uhrmacher: 10, ausstatter: 7, waffenkammer: 7, hofkueche: 7, papiermuehle: 7, hammerwerk: 7 }[id] || 6);
 
 // ---------- Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
 export const WERK_ICONS = new Set(['mehl', 'brot', 'bier', 'tuch', 'kleider', 'geschirr', 'bretter', 'moebel', 'ziegel', 'baustoff', 'kohle', 'eisen', 'holzw', 'eisenw', 'schmuck',
