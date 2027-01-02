@@ -115,7 +115,7 @@ Der Winter ist die große Planungsaufgabe: Wer im Herbst nicht vorsorgt, hungert
 
 ## 4. Laden und Gebäude
 
-Der Laden bleibt wie gebaut (Reiter Land, Orte, Gebäude, gesperrte Dinge dunkel mit Hinweis). Neu: ein Reiter **Leute** (Verwalter, Ritter).
+Der Laden bleibt wie gebaut (Reiter Land, Orte, Gebäude, gesperrte Dinge stehen nicht darin, siehe 4j). Neu: ein Reiter **Leute** (Verwalter, Ritter).
 
 **Stufen:** Jedes Gebäude hat **5 Stufen**, jede sieht in der Welt anders aus (Holzhütte → Fachwerk → Steinbau → mit Turm → prachtvoll). Jede Stufe bringt eine **neue Fähigkeit**, nicht nur mehr Prozent.
 
@@ -527,9 +527,35 @@ Das Tal hat jetzt 20 × 20 Felder. Am Anfang ist davon die Lichtung offen (14 ×
 Am Abend des 7. Tags jeder Jahreszeit feiert das Dorf, das erste Mal im ersten Sommer (Tag 14). Die drei Aufgaben stehen am ersten Morgen der Jahreszeit fest (der Herold sagt sie an), die Mengen richten sich nach den Einwohnern von diesem Morgen. Ein Tipp auf den Kalender unter der Uhr zeigt alles. Abgeben kann man die ganze Woche, auch in Teilen.
 
 | Fest | Aufgaben (je Einwohner) |
-|---|## 4j. Forschungsbaum, 15 neue Waren, Entscheidungen und Gunst (Januar 2027)
+|---|---|
+| Frühlingsmarkt | Waren für 10 Taler auf dem Marktkarren, drei Waren in der Güte „Gut“, ein halber Kuchen |
+| Sommerturnier | ein halbes Bier, ein Zehntel Eisenwerkzeug, drei Sterne beim Ringstechen (3 Versuche) |
+| Erntefest | 3 Getreide im Vorrat, ein halbes Brot, ein Viertel Kuchen |
+| Wintermarkt | ein Viertel Glas, ein Zehntel Kleid, ein halber Kuchen |
+
+Kann das Tal eine Ware noch nicht herstellen, wird etwas Einfacheres verlangt (Brot, Wolle, Holz oder Getreide).
+
+- **1 Stern:** 3 Tage lang arbeiten alle 10 % schneller. **2 Sterne:** dazu 10 Wissen. **3 Sterne:** dazu ein Geschenk nach Wahl, nämlich neue Einwohner (1 bis 3 je nach Rang, nur mit freien Wohnplätzen), 15 Wissen oder Festschmuck.
+- **Ohne Stern** fällt das Fest aus, sonst passiert nichts. Geht man ohne zu feiern schlafen, feiert das Dorf allein.
+- **Festschmuck:** Maibaum, Fahnenmast, Dorfbrunnen und Laternenbaum gibt es nur so. Aufstellen und Versetzen kosten nichts. Wer direkt daneben arbeitet, ist 5 % schneller (mehrere Stücke zählen nicht doppelt).
+- **Am Abend:** Das Festfenster geht um 18 Uhr von selbst auf. Beim Feiern springt die Uhr auf 20 Uhr, im Dorf hängen Lichterketten, die Leute tanzen, und bei drei Sternen gibt es ein Feuerwerk.
+- Marktkarren und Marktfrau Berta lassen liegen, was fürs Fest noch fehlt.
+
+### Schwung beim Mithelfen
+
+Drei Sterne im Minispiel bringen Schwung: Auf diesem Feld arbeiten alle bis zum Abend 25 % schneller. So lohnt sich das Mithelfen auch im großen Tal.
+
+**Geprüft mit der Simulation** (drei verschiedene Zufälle, je 4 Jahre): Alle bestanden. Der Anfang ist gleich ruhig geblieben (10 Einwohner am Tag 28). Das erste Stück ist um Tag 48 bis 53 gerodet, vier bis fünf Stücke bis zum Ende des vierten Jahres. Die meisten Feste im ersten Jahr klappen mit drei Sternen, später sind es eher zwei.
+
+**Im Code:** Regeln `src/logic/hofland.js` und `src/logic/hoffest.js`, Fenster `src/ui/hofland.js` und `src/ui/hoffest.js`, Bilder `src/pixel/funde.js`, der Wald in `src/render/world.js` (`setLand`, `woodItems`), Lichterketten in `drawFest`, Ringstechen in `src/ui/minigame.js`.
+
+## 4j. Forschungsbaum, 15 neue Waren, Entscheidungen und Gunst (Januar 2027)
 
 Paket 3 aus dem [Ausbauplan](plan/PLAN.md): echte Wahl statt drei gerader Ketten. Alle Tabellen mit Preisen stehen dort in den Abschnitten 3.1 bis 3.7.
+
+### Der Laden zeigt nur Freigeschaltetes
+
+Im Laden steht nur, was man schon kaufen darf: Dinge aus dem Forschungsbaum erst, wenn sie erforscht sind, alles andere ab seinem Rang oder ab genug verdienten Talern, Festschmuck erst, wenn man welchen geschenkt bekommen hat. Nichts steht mehr dunkel darin. Am Ende jeder Seite sagt eine Karte (`shopMore` in `src/ui/hof.js`), woher mehr kommt, und führt zum Baum oder zum König. So ist auch am Anfang keine Seite leer.
 
 ### Der Baum
 
@@ -581,28 +607,6 @@ Alles Gebaute und Freigeschaltete bleibt. Für geschaffte Ziele und Ränge gibt 
 **Geprüft mit der Simulation** (drei verschiedene Zufälle, je 4 Jahre): Alle bestanden. Der Anfang ist gleich ruhig geblieben (7 bis 8 Einwohner am Tag 14, 10 am Tag 28). Erste Weggabelung an Tag 12 bis 16, alles erforscht an Tag 84 bis 92. Jede Seite jeder Weggabelung wurde mit 6 Zufällen über 3 Jahre verglichen: Keine ist mehr als etwa 6 % besser als die andere.
 
 **Im Code:** Daten `NODES`, `BRANCHES`, `FORKS`, `CHRONIK` in `src/data/hof.js`, Regeln `src/logic/hofbaum.js` (Rezepte immer mit `H.recipesOf(h, id)` holen, weil Weggabelungen sie ändern), Fenster `src/ui/hofbaum.js`, Ereignisse `eventModal` in `src/ui/hof.js`, Wasserrad `wasserrad` in `src/pixel/fluss.js` und `drawWheels` in `src/render/flusslauf.js`, Laternen `lantern` in `src/pixel/figuren.js`.
-
----|
-| Frühlingsmarkt | Waren für 10 Taler auf dem Marktkarren, drei Waren in der Güte „Gut“, ein halber Kuchen |
-| Sommerturnier | ein halbes Bier, ein Zehntel Eisenwerkzeug, drei Sterne beim Ringstechen (3 Versuche) |
-| Erntefest | 3 Getreide im Vorrat, ein halbes Brot, ein Viertel Kuchen |
-| Wintermarkt | ein Viertel Glas, ein Zehntel Kleid, ein halber Kuchen |
-
-Kann das Tal eine Ware noch nicht herstellen, wird etwas Einfacheres verlangt (Brot, Wolle, Holz oder Getreide).
-
-- **1 Stern:** 3 Tage lang arbeiten alle 10 % schneller. **2 Sterne:** dazu 10 Wissen. **3 Sterne:** dazu ein Geschenk nach Wahl, nämlich neue Einwohner (1 bis 3 je nach Rang, nur mit freien Wohnplätzen), 15 Wissen oder Festschmuck.
-- **Ohne Stern** fällt das Fest aus, sonst passiert nichts. Geht man ohne zu feiern schlafen, feiert das Dorf allein.
-- **Festschmuck:** Maibaum, Fahnenmast, Dorfbrunnen und Laternenbaum gibt es nur so. Aufstellen und Versetzen kosten nichts. Wer direkt daneben arbeitet, ist 5 % schneller (mehrere Stücke zählen nicht doppelt).
-- **Am Abend:** Das Festfenster geht um 18 Uhr von selbst auf. Beim Feiern springt die Uhr auf 20 Uhr, im Dorf hängen Lichterketten, die Leute tanzen, und bei drei Sternen gibt es ein Feuerwerk.
-- Marktkarren und Marktfrau Berta lassen liegen, was fürs Fest noch fehlt.
-
-### Schwung beim Mithelfen
-
-Drei Sterne im Minispiel bringen Schwung: Auf diesem Feld arbeiten alle bis zum Abend 25 % schneller. So lohnt sich das Mithelfen auch im großen Tal.
-
-**Geprüft mit der Simulation** (drei verschiedene Zufälle, je 4 Jahre): Alle bestanden. Der Anfang ist gleich ruhig geblieben (10 Einwohner am Tag 28). Das erste Stück ist um Tag 48 bis 53 gerodet, vier bis fünf Stücke bis zum Ende des vierten Jahres. Die meisten Feste im ersten Jahr klappen mit drei Sternen, später sind es eher zwei.
-
-**Im Code:** Regeln `src/logic/hofland.js` und `src/logic/hoffest.js`, Fenster `src/ui/hofland.js` und `src/ui/hoffest.js`, Bilder `src/pixel/funde.js`, der Wald in `src/render/world.js` (`setLand`, `woodItems`), Lichterketten in `drawFest`, Ringstechen in `src/ui/minigame.js`.
 
 ## 5. Automatisieren
 
