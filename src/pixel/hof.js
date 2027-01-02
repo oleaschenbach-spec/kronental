@@ -1,7 +1,7 @@
 // Pixel-Symbole für den Fürstenhof (9 × 9 im 11 × 11 großen Bild, mit dunklem Umriss wie S.icon)
 import { px, sprite, cv, hash } from './core.js';
-import { PAL, house, figure, horse, logs, brickstack, woolbale, sacks, rock, nugget, bush } from './sprites.js';
-import { wareHeap } from './werk.js';
+import { PAL, house, figure, flag, horse, logs, brickstack, woolbale, sacks, rock, nugget, bush } from './sprites.js';
+import { wareHeap, wareIcon } from './werk.js';
 
 export const HOF_ICONS = new Set(['taler', 'leute', 'laden', 'stufe', 'hunger', 'korb', 'karren', 'hand', 'bett', 'uhr']);
 
@@ -163,3 +163,37 @@ export function stormPic() {
   for (const [x, y] of [[44, 24], [80, 28], [33, 20]]) { px(g, '#dc9c1e', x, y, 2, 1); px(g, '#b0700c', x + 2, y + 1); }
   return c;
 }
+
+// ---------- Besuch im Tal (Bilder für die Ereignisse, 90 × 44) ----------
+function hofScene(draw, over) {
+  const W = 90, H = 44, [c, g] = cv(W, H), G = PAL.grass;
+  px(g, G[0], 0, 0, W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = hash(x + 3, y * 7) % 37; if (v < 3) px(g, G[v === 0 ? 1 : v === 1 ? 3 : 2], x, y); }
+  px(g, PAL.sand[1], 0, 33, W, 8); px(g, PAL.sand[0], 0, 34, W, 6);
+  for (let x = 0; x < W; x += 5) px(g, PAL.sand[2], x + (hash(x, 3) % 3), 35 + (hash(x, 4) % 4), 2, 1);
+  g.drawImage(sprite(W, H, draw), 0, 0);
+  over?.(g);
+  return c;
+}
+// Der Wandergeselle mit Hut, Wanderstab und Bündel vor einem Haus
+export const gesellPic = () => hofScene(o => {
+  house(o, 8, 31, PAL.roofs.red, { w: 18, wh: 9, rh: 9 }); house(o, 68, 29, PAL.roofs.blue, { w: 14 }); bush(o, 34, 30, PAL.leaf, 2);
+  px(o, '#8a5a32', 55, 16, 1, 22); px(o, '#c08548', 55, 16, 1, 9);
+  px(o, '#e8443a', 41, 24, 6, 5); px(o, '#ff8a78', 41, 24, 4, 1); px(o, '#a82a22', 45, 25, 2, 4); px(o, '#f4e8c8', 43, 22, 2, 2);
+  figure(o, 50, 38, { robe: '#4a3a34', robeD: '#2e2420', belt: '#f4c22a', hat: 'cap', hatC: '#2a2230', feather: '#e8443a' });
+  px(o, '#2a2230', 46, 24, 9, 1);
+});
+// Zwei Nachbarn, die sich streiten
+export const streitPic = () => hofScene(o => {
+  house(o, 5, 31, PAL.roofs.red, { w: 17, wh: 9, rh: 9 }); house(o, 67, 31, PAL.roofs.blue, { w: 17, wh: 9, rh: 9, door: 3 });
+  figure(o, 36, 38, { robe: '#c8453a', robeD: '#8e2a22', apron: '#f4ecd8', hair: '#6a3e1e' });
+  figure(o, 54, 38, { robe: '#3e64d0', robeD: '#2a46a0', apron: '#f4ecd8', hair: '#e0b050' });
+  px(o, '#f2c49c', 40, 28, 4, 1); px(o, '#f2c49c', 47, 28, 4, 1);
+}, g => { for (const [x, y] of [[40, 15], [47, 13], [54, 16]]) { px(g, '#4a2c14', x - 1, y - 1, 4, 8); px(g, '#ffd84a', x, y, 2, 4); px(g, '#ffd84a', x, y + 5, 2, 1); } });
+// Der Prüfer des Königs mit Federhut und Schriftrolle, daneben die Ware auf einem Samttisch
+export const prueferPic = good => hofScene(o => {
+  flag(o, 12, 10, '#3e64d0'); px(o, PAL.wood[2], 12, 18, 1, 16); house(o, 66, 30, PAL.roofs.blue, { w: 16, wh: 9, rh: 9 });
+  figure(o, 32, 38, { robe: '#6a3a8a', robeD: '#4a2468', belt: '#ffd84a', hat: 'cap', hatC: '#6a3a8a', feather: '#ffffff' });
+  px(o, '#fff8e8', 36, 29, 6, 7); px(o, '#c8b898', 36, 29, 6, 1); px(o, '#a89878', 37, 31, 4, 1); px(o, '#a89878', 37, 33, 3, 1); px(o, '#d8463a', 40, 35, 2, 2);
+  px(o, '#8a2e54', 47, 32, 15, 3); px(o, '#b8487a', 47, 32, 15, 1); px(o, PAL.wood[2], 48, 35, 1, 4); px(o, PAL.wood[2], 60, 35, 1, 4);
+}, g => g.drawImage(wareIcon(good), 49, 21));

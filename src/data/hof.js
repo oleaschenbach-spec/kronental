@@ -372,8 +372,8 @@ export const nodeOf = id => NODES.find(n => n.id === id) || null;
 const fo = (name, icon, text) => ({ name, icon, text });
 export const FORKS = {
   weg: [fo('Pflasterwege', 'pflaster', 'Auf Straßen und durch Orte braucht man nur noch ein Drittel der Zeit statt der Hälfte.'), fo('Große Flöße', 'floss', 'Auf ein Floß passen 12 statt 8 Körbe, und das Verladen dauert nur 8 statt 15 Minuten.')],
-  feld: [fo('Fruchtwechsel', 'getreide', 'Liegt neben einem Acker eine andere Landschaft (auch schräg), ist in jedem Korb 1 mehr.'), fo('Wintersaat', 'schnee', 'Deine Äcker ruhen im Winter nicht mehr. Die Körbe sind dann halb voll.')],
-  handel: [fo('Stammkunden', 'leute', 'Gefallene Preise erholen sich doppelt so schnell.'), fo('Fernhandel', 'wagen', 'In jeder Jahreszeit sind 5 statt 3 Waren gefragt. Die bringen anderthalbmal so viel.')],
+  feld: [fo('Fruchtwechsel', 'pflug', 'Liegt neben einem Acker eine andere Landschaft (auch schräg), ist in jedem Korb 1 mehr.'), fo('Wintersaat', 'schnee', 'Deine Äcker ruhen im Winter nicht mehr. Die Körbe sind dann halb voll.')],
+  handel: [fo('Stammkunden', 'leute', 'Gefallene Preise erholen sich doppelt so schnell.'), fo('Fernhandel', 'karren', 'In jeder Jahreszeit sind 5 statt 3 Waren gefragt. Die bringen anderthalbmal so viel.')],
   zuzug: [fo('Schule', 'buch', 'Neue Einwohner beginnen in dem, was ihnen liegt, schon auf Stufe 4 statt 2.'), fo('Gästehaus', 'haus', 'Jede Nacht zieht 1 Einwohner mehr zu, außer im Winter.')],
   forst: [fo('Aufforsten', 'holz', 'In jedem Korb aus deinen Wäldern ist 1 mehr.'), fo('Guter Meiler', 'kohle', 'Die Köhlerei macht aus jedem Korb 3 statt 2 Holzkohle.')],
   winter: [fo('Warme Stuben', 'bett', 'Im Winter reicht jedem Einwohner 1 Getreide am Tag statt 2.'), fo('Schlitten', 'schlitten', 'Im Winter laufen deine Träger doppelt so schnell.')],
@@ -575,7 +575,7 @@ export const EVENTS = {
   fest: { name: 'Das Dorf möchte feiern', good: true, art: 'markt', text: e => `Spendierst du ${e.n} ${RES_NAME[e.res]}, arbeiten alle 3 Tage lang 10 % schneller.` },
   sturm: { name: 'Ein Sturm zieht durch', good: false, art: 'wasser', text: () => 'Die Wege sind voller Matsch. Heute dauert jeder Weg anderthalbmal so lange. Dafür liegen im Wald viele umgestürzte Bäume.' },
   krank: { name: 'Eine Erkältung geht um', good: false, art: 'kraeuterhexe', text: e => `${e.n} Einwohner ${e.n === 1 ? 'ist' : 'sind'} krank und ${e.n === 1 ? 'schafft' : 'schaffen'} heute viel weniger.${e.again ? '' : ' Ohne Tee stecken sie bis morgen noch 2 andere an.'} Ein Badhaus schützt davor, warme Filzstiefel auch.` },
-  raeuber: { name: 'Räuber in der Nähe!', good: false, art: 'raubzug', text: e => `Heute Nacht ${e.band ? `kommen ${e.band} Räuber und stehlen` : 'stehlen sie'} die Hälfte von allem, was über ${e.limit} Stück im Vorrat liegt. Verkaufe es, verarbeite es oder stelle Wachen auf.` },
+  raeuber: { name: 'Räuber in der Nähe!', good: false, art: 'raubzug', text: e => `Heute Nacht ${e.band ? `kommen ${e.band} Räuber und stehlen` : 'stehlen sie'} die Hälfte von allem, was über ${e.limit} Stück im Vorrat liegt.` },
   gesell: { name: 'Ein Wandergeselle klopft an', good: true, art: 'settlement', text: e => `Er ist ${KIND_NAME[e.kind]} und versteht sein Handwerk (Stufe ${GESELL_LEVEL}). Für ${GESELL_COST} Taler bleibt er für immer. Sonst zieht er morgen weiter und lässt dir aufgeschrieben da, was er weiß: ${GESELL_WISSEN} Wissen.` },
   streit: { name: 'Streit unter Nachbarn', good: false, art: 'markt', text: () => 'Zwei Werkstätten streiten, wer von ihnen die bessere ist. Wem du recht gibst, der strengt sich eine Woche lang besonders an.' },
   pruefer: { name: 'Ein Prüfer des Königs', good: true, art: 'markt', text: () => `Er möchte sehen, was dein Tal kann. Zeig ihm ein feines Stück: Er nimmt es mit, und ${SIEGEL_DAYS} Tage lang zahlt jeder dafür das Doppelte. Schickst du ihn mit leeren Händen weg, sinkt die Gunst des Königs.` },

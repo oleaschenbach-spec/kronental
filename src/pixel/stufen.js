@@ -151,6 +151,7 @@ export const GREAT = new Set(['kathedrale', ...Object.keys(MEISTERWERK)]);
 
 // Bild eines Gebäudes auf Stufe l (36 × 54 wie S.cellSprite), add = Anbau der Werkstatt
 export function levelSprite(kind, l = 1, add = null) {
+  kind = S.artKind(kind);
   const [c, g] = cv(S.CELL_W, S.CELL_H);
   // Boden: ab Stufe 2 Pflaster, ab Stufe 4 heller und größer
   if (GREAT.has(kind) || (l >= 2 && kind !== 'koehlerei')) {

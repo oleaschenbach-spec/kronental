@@ -20,6 +20,8 @@ export function setArtVersions(map = {}) {
   for (const k of Object.keys(ART)) delete ART[k];
   for (const [k, v] of Object.entries(map)) if (v === 1 || v === 2 || v === 3) ART[k] = v;
 }
+// Die Schreibstube im Fürstenhof sieht aus wie die Bibliothek auf der Karte
+export const artKind = kind => (kind === 'schreibstube' ? 'bibliothek' : kind);
 export const artVersion = kind => ART[kind] || DEFAULT_ART[kind] || 1;
 
 // Die Farben stehen je Look in look.js, Bäume, Felsen, Berge und Wolken in nature.js

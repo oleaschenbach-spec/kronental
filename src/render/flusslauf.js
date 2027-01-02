@@ -145,6 +145,22 @@ export function dockAt(w, k, [dx, dy]) {
   return dy > 0 ? { x: mx - 4, y: my - 5, z: my - 2, seite: 'u' } : dy < 0 ? { x: mx - 4, y: my + 8, z: my + 11, seite: 'o' }
     : dx > 0 ? { x: mx - 11, y: my + 5, z: my + 11, seite: 'r' } : { x: mx + 11, y: my + 5, z: my + 11, seite: 'l' };
 }
+// Platz für das Wasserrad: neben dem Steg, unten im Wasser
+function wheelSpot(w, k, [dx, dy]) {
+  const [x, y] = unkey(k), [mx, my] = mid(w, key(x + dx, y + dy));
+  return dy > 0 ? [mx + 12, my + 3] : dy < 0 ? [mx + 12, my + 1] : dx > 0 ? [mx - 8, my - 6] : [mx + 8, my - 6];
+}
+// wheels = [{ k, eis }]: die Räder drehen sich mit der Strömung
+export function drawWheels(ctx, w, wheels, sec) {
+  for (const { k, eis } of wheels) {
+    const side = w.docks?.[k];
+    if (!side) continue;
+    const [x, y] = wheelSpot(w, k, side), b = eis || calm() ? 0 : Math.floor(sec * 7) % 6, t = F.wasserrad(b, eis), X = Math.round(x) + w.ex, Y = Math.round(y) + w.ey;
+    ctx.drawImage(t.img, X - t.ax, Y - t.ay);
+    if (!eis) ctx.drawImage(F.gischt(Math.floor(sec * 5 + X) % 4), X - 12, Y - 8);
+    w.drawFront(ctx, X - 14, Y - 26, X + 14, Y + 4, o => o.bridge || o.fy > Y);
+  }
+}
 export function waterItems(w, list) {
   const put = (t, x, y, z, more = {}) => { const X = Math.round(x - t.ax), Y = Math.round(y - t.ay); list.push({ y: z, draw: g => g.drawImage(t.img, X, Y), occ: { img: t.img, X, Y, fy: z }, ...more }); };
   for (const [k, side] of Object.entries(w.docks || {})) { const p = dockAt(w, k, side); put(F.steg(p.seite), p.x, p.y, p.z); }

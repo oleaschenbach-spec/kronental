@@ -7,6 +7,7 @@ import {
 } from '../data/hof.js';
 import { ic, img, head, plankBtn } from './hud.js';
 import { starUrl } from './minigame.js';
+import { GOOD } from './hofbaum.js';
 import { graphHtml, wareGraph, graphSet } from './hofgraph.js';
 
 const short = n => String(Math.round(n));
@@ -22,7 +23,10 @@ const STATE = {
 const chip = (h, w) => { const [cls, t] = STATE[w.state]; return `<i class="wst ${cls}">${w.state === 'zutat' ? `braucht ${RES_NAME[w.miss]}` : t}</i>`; };
 
 // Warum ist ein Rezept noch gesperrt? (Stufe der Werkstatt, Rang des Spielers)
-const lockText = (h, c, r) => `Ab ${[c.lvl < (r.lvl || 1) && `Stufe ${r.lvl}`, h.rank < (r.rank || 0) && `dem Rang ${RANKS[r.rank].name}`].filter(Boolean).join(' und ')}`;
+const lockText = (h, c, r) => {
+  const a = [c.lvl < (r.lvl || 1) && `Stufe ${r.lvl}`, h.rank < (r.rank || 0) && `dem Rang ${RANKS[r.rank].name}`].filter(Boolean).join(' und '), t = r.tech && !H.known(h, r.out);
+  return a ? `Ab ${a}${t ? ', erst erforschen' : ''}` : 'Erst im Forschungsbaum freischalten';
+};
 
 // ---------- Werkstatt einstellen ----------
 export function werkModal(s, k = s.werkAt) {
@@ -32,7 +36,7 @@ export function werkModal(s, k = s.werkAt) {
   const list = H.planOf(c), it = shopItem(c.id), pts = H.pointsAt(h, k), n = H.workersAt(h, k).length, on = H.active(c);
   let nr = 0;
   const rows = list.map(p => {
-    const r = RECIPES[c.id][p.i], open = H.recipeOpen(c, p.i, h), coin = r.out === 'taler', act = p.on && open;
+    const r = H.recipesOf(h, c.id)[p.i], open = H.recipeOpen(c, p.i, h), coin = r.out === 'taler', act = p.on && open;
     if (!open) return `<div class="wprow lock"><span class="wn"></span>${ic(r.out)}<span class="wpt"><b>${RES_NAME[r.out]}</b><small>${lockText(h, c, r)}: ${Object.entries(r.in).map(([g, m]) => `${m}${ic(g, 'inl')}`).join(' + ')} → ${r.n}${ic(r.out, 'inl')}</small></span></div>`;
     // Ein Meisterwerk, das schon fertig ist
     if (H.workDone(h, r)) return `<div class="wprow"><span class="wn"></span><button class="wi" data-act="hofware" data-g="${r.out}">${ic(r.out)}</button><span class="wpt"><b>${RES_NAME[r.out]}<i class="wst ok">geschafft</i></b><small>Dieses Meisterwerk gibt es nur einmal.</small></span></div>`;
@@ -46,12 +50,12 @@ export function werkModal(s, k = s.werkAt) {
       <span class="wb">${list.length > 1 ? `<button class="btn tiny ${p.on ? 'blue' : ''}" data-act="hofplan" data-f="on" data-i="${p.i}">${p.on ? 'An' : 'Aus'}</button><button class="btn tiny" data-act="hofplan" data-f="up" data-i="${p.i}" ${list.indexOf(p) > 0 ? '' : 'disabled'}>Hoch</button>` : ''}</span></div>`;
   }).join('');
   // Güte des obersten Rezepts erklären
-  const top = on[0] && RECIPES[c.id][on[0].i], g = top && top.out !== 'taler' ? H.gueteParts(h, c, top, pts) : null;
+  const top = on[0] && H.recipesOf(h, c.id)[on[0].i], g = top && top.out !== 'taler' ? H.gueteParts(h, c, top, pts) : null;
   const part = (name, v, icon) => `<span class="${v ? '' : 'nil'}">${ic(icon)}${name} <b>+${short(v)}</b></span>`;
   const hasIn = top && Object.keys(top.in).some(z => RECIPES_GOODS.has(z));
   const guete = g ? `<div class="fsec">Güte: ${RES_NAME[top.out]} <small>${H.gueteName(g.all)}, ${short(g.all)} von 100 Punkten, der Markt zahlt ${short(g.all / 2)} % mehr</small></div>
     <div class="wguete"><span class="gbar"><u style="width:${g.all}%"></u>${GUETE_NAME.slice(1).map(([m]) => `<i style="left:${m}%"></i>`).join('')}</span>
-      <div>${part(n ? `Können der ${KIND_MANY[H.kindAt(c)]}` : 'Können (noch niemand hier)', g.skill, `job_${H.kindAt(c)}`)}${hasIn ? part('Gute Zutaten', g.inp, Object.keys(top.in).find(z => RECIPES_GOODS.has(z))) : ''}${part('Meisterstube', g.add, 'meister')}${g.zunft ? part('Zünfte', g.zunft, 'krone') : ''}</div></div>` : '';
+      <div>${part(n ? `Können der ${KIND_MANY[H.kindAt(c)]}` : 'Können (noch niemand hier)', g.skill, `job_${H.kindAt(c)}`)}${hasIn ? part('Gute Zutaten', g.inp, Object.keys(top.in).find(z => RECIPES_GOODS.has(z))) : ''}${part('Meisterstube', g.add, 'meister')}${g.zunft ? part('Zünfte', g.zunft, 'krone') : ''}${g.fork ? part('Feine Glasur', g.fork, 'fein') : ''}</div></div>` : '';
   const adds = c.lvl < ADD_FROM ? `<div class="wadd lock">${ic('hammer')}<span>Ab <b>Stufe ${ADD_FROM}</b> bekommt diese Werkstatt einen Anbau: ${Object.values(ADDONS).map(a => a.name).join(', ')}. Du musst dich für einen entscheiden.</span></div>`
     : `<div class="wadds">${Object.entries(ADDONS).map(([id, a]) => {
       const own = c.add === id, err = own ? null : H.addBlock(h, k, id);
@@ -110,7 +114,7 @@ const shopName = id => shopItem(id).name;
 function hintText(h, b, g) {
   const n = RES_NAME[b.g], self = b.g === g, wo = b.shop ? shopName(b.shop) : LAND_NAME[b.land];
   switch (b.state) {
-    case 'forschung': return `Dafür brauchst du ${shopItem(b.miss)?.name || wo} aus dem Fähigkeitenbaum.`;
+    case 'forschung': return `Dafür brauchst du „${H.nodeName(b.miss)}“ aus dem Forschungsbaum.`;
     case 'rang': return `${self ? 'Das' : n} gibt es erst ab dem Rang ${RANKS[b.miss].name}. Du bist ${H.rankOf(h).name}.`;
     case 'ort': return `Es fehlt ${b.shop ? 'eine Werkstatt' : 'eine Landschaft'}: ${wo}. Das gibt es im Laden.`;
     case 'stufe': return `${wo} muss erst auf Stufe ${RECIPES[b.shop][b.i].lvl} ausgebaut werden.`;
@@ -124,7 +128,7 @@ function hintText(h, b, g) {
 // Knopf passend zum Engpass
 function hintBtn(h, b) {
   const at = b.at[0];
-  if (b.state === 'forschung') return '<button class="btn tiny blue" data-act="hoftree">Zum Fähigkeitenbaum</button>';
+  if (b.state === 'forschung') return `<button class="btn tiny blue" data-act="hoftree" data-id="${b.miss}">Zum Forschungsbaum</button>`;
   if (b.state === 'rang') return '<button class="btn tiny blue" data-act="hofking">Zum König</button>';
   if (b.state === 'ort') return `<button class="btn tiny blue" data-act="hofshopat" data-t="${SHOP.find(i => (b.shop ? i.id === b.shop : i.id === `land_${b.land}`)).tab}">Zum Laden</button>`;
   if (b.state === 'aus' && b.shop && at) return `<button class="btn tiny blue" data-act="hofwerk" data-k="${at}">Einstellen</button>`;
@@ -143,6 +147,14 @@ function ownHtml(h, g) {
     const k = H.knights(h);
     return k || n ? box(`Du hast <b>${k}</b> Ritter. Eine Räuberbande hat gerade <b>${H.bandOf(h)}</b> Leute.`, n >= 1 ? '<button class="btn tiny blue" data-act="hofritter">Zum Ritter schlagen</button>' : '') : '';
   }
+  if (g === 'kerzen') {
+    const m = h.folk.filter(f => H.wantsLight(h, f)).length;
+    return box(h.licht === false ? 'Abends werden gerade keine Kerzen angezündet.' : `Heute Abend brennen <b>${Math.min(m, Math.floor(n))}</b> Kerzen für ${m === 1 ? 'einen Arbeiter' : `${m} Arbeiter`} in den Werkstätten.`, `<button class="btn tiny ${h.licht === false ? 'blue' : ''}" data-act="hoflicht" data-w="1">${h.licht === false ? 'Wieder anzünden' : 'Nicht anzünden'}</button>`);
+  }
+  if (g === 'laterne' || g === 'stiefel') {
+    const who = h.folk.filter(f => (g === 'laterne' ? f.job === 'carry' : f.job)), at = who.filter(f => f[g]).length;
+    return at || n ? box(`<b>${at} von ${who.length}</b> ${g === 'laterne' ? 'Trägern haben eine Laterne' : 'Leuten tragen Filzstiefel'}.${n && at < who.length ? ' Heute Nacht werden weitere verteilt.' : ''}`) : '';
+  }
   if (g === 'schatz') {
     const k = h.schatz || 0;
     return k || n ? box(`<b>${k} von ${SCHATZ_MAX}</b> Schatztruhen stehen im Vorrat (+${k * SCHATZ_CAP} Platz für jede Ware).`, n >= 1 && k < SCHATZ_MAX ? '<button class="btn tiny blue" data-act="hofschatz">Aufstellen</button>' : '') : '';
@@ -156,7 +168,7 @@ export function wareModal(s, g = s.ware) {
   const h = s.h, w = H.chainOf(h, g), q = H.gueteOf(h, g), raw = !w.shop, fixed = raw && (RES.includes(g) || !H.quiet(h));
   s.open = 'waren'; s.ware = g;
   // Kettenbild: links die Rohstoffe, rechts die fertige Ware (Mengen für 1 Stück). Sehr lange Ketten zeigen nur die letzten Schritte, der Rest kommt beim Antippen.
-  const sum = {}, amount = n => String(Math.round(n * 10) / 10).replace('.', ','), perOf = t => (t.shop ? RECIPES[t.shop][t.i].n : 1);
+  const sum = {}, amount = n => String(Math.round(n * 10) / 10).replace('.', ','), perOf = t => (t.shop ? H.recipesOf(h, t.shop)[t.i].n : 1);
   const count = (t, n, top) => { if (!t.kids.length && !top) sum[t.g] = (sum[t.g] || 0) + n; return t.kids.reduce((m, z) => m + count(z, n * z.need / perOf(t)), t.kids.length ? 0 : 1); };
   // So viele Schritte passen nebeneinander ins Fenster
   const steps = count(w, 1, true) > 9 ? 3 : 4, depth = t => 1 + Math.max(0, ...t.kids.map(depth)), long = depth(w) > steps;
@@ -187,7 +199,7 @@ export function wareModal(s, g = s.ware) {
   if (g === 'gold') also.push('Taler aus der Münzgießerei');
   if (g === 'bier') also.push('Gäste im Wirtshaus');
   if (H.sells(g)) also.push('Markt und Wünsche des Königs');
-  const alt = !raw ? '' : Object.values(LAND_ALT).some(a => a.good === g) || (LAND_ALT[g] && H.researched(h, shopItem(LAND_ALT[g].need))) ? `<div class="phint">Tippe im Tal auf ${LAND_NAME[w.land]}, um zwischen ${RES_NAME[w.land]} und ${RES_NAME[LAND_ALT[w.land].good]} umzuschalten.</div>` : '';
+  const alt = !raw ? '' : Object.values(LAND_ALT).some(a => a.good === g) || (LAND_ALT[g] && H.known(h, LAND_ALT[g].need)) ? `<div class="phint">Tippe im Tal auf ${LAND_NAME[w.land]}, um zwischen ${RES_NAME[w.land]} und ${RES_NAME[LAND_ALT[w.land].good]} umzuschalten.</div>` : '';
   const tree = node(w, 1, true), at = w.at[0], st0 = document.getElementById('modal');
   s.hud.openModal(`
     ${head(RES_NAME[g], g)}
@@ -200,7 +212,7 @@ export function wareModal(s, g = s.ware) {
     <div class="fsec">${raw ? 'Woher kommt es?' : 'So entsteht es'} <small>${raw ? '' : `${long ? 'Für 1 Stück gerechnet. Wo Punkte stehen, geht es weiter: Tippe die Zutat an.' : 'Von links nach rechts, für 1 Stück gerechnet. Tippe etwas an, um es anzusehen.'}`}</small></div>
     <div class="kette">${tree}</div>${raw ? '' : `<div class="phint total">Für 1 Stück brauchst du ${Object.entries(sum).map(([z, n]) => `${amount(n)} ${ic(z, 'inl')}`).join(' + ')}. Roh verkauft wäre das ${amount(Object.entries(sum).reduce((n, [z, m]) => n + m * H.sellPrice(h, z), 0))} ${ic('taler', 'inl')} wert.</div>`}${alt}
     <div class="fsec">Wozu ist es gut?</div>
-    <div class="wuses">${uses.join('')}<small>${uses.length ? 'Außerdem: ' : ''}${also.join(', ')}</small></div>
+    <div class="wuses">${uses.join('')}<small>${uses.length ? 'Außerdem: ' : ''}${also.join(', ')}</small></div>${GOOD[g] ? `<div class="fnote">${ic(g)}<span>${GOOD[g]}</span></div>` : ''}
     <div class="mbtns">${plankBtn('hofwaren', 72, 22, 'wood', `${ic('pfeilL')}<span>Alle Waren</span>`, 74)}${plankBtn('hofpin', 92, 22, 'wood', `<span>Oben anzeigen: ${fixed || H.pinned(h, g) ? 'Ja' : 'Nein'}</span>`, 75).replace('data-act="hofpin"', fixed ? 'disabled' : `data-act="hofpin" data-g="${g}"`)}${at && !raw ? plankBtn('hofwerk', 72, 22, 'wood', '<span>Werkstatt</span>', 76).replace('data-act="hofwerk"', `data-act="hofwerk" data-k="${at}"`) : ''}${plankBtn('hofclose', 60, 22, 'royal', '<span>Fertig</span>', 77)}</div>`, 'hofl ware');
   if (st0) document.getElementById('modal').scrollTop = 0;
 }

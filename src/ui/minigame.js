@@ -2,7 +2,7 @@
 // scharf vergrößert. Jedes Spiel dauert etwa 10 Sekunden und endet mit 0 bis 3 Sternen.
 // Die Regeln (wie viel es gibt) stehen in src/logic/hof.js (help), hier ist nur das Spiel selbst.
 import { cv, px, hash, sprite } from '../pixel/core.js';
-import { LOOK, mixHex, tone } from '../pixel/look.js';
+import { LOOK, lookCache, mixHex, tone } from '../pixel/look.js';
 import { PAL, pine, treeRound, bush } from '../pixel/sprites.js';
 import { festTent } from '../pixel/funde.js';
 import { url } from './uiart.js';
@@ -22,6 +22,9 @@ export const GAMES = {
   milch: { like: 'wolle', name: 'Kühe melken', text: 'Tippe auf die Kühe mit vollem Euter, die über die Weide laufen.', stars: [3, 6, 9], unit: 'Kühe' },
   sand: { like: 'gold', name: 'Sand sieben', text: 'Fische die hellen Sandklumpen aus dem Bach. Die grauen Kiesel lässt du schwimmen.', stars: [2, 5, 8], unit: 'Sand' },
   edel: { like: 'erz', name: 'Edelsteine schlagen', text: 'Tippe auf den Felsen, in dem ein Edelstein funkelt. Daneben schlagen kostet Kraft.', stars: [3, 7, 10], unit: 'Steine' },
+  honig: { like: 'erz', name: 'Honig holen', text: 'Tippe auf den Bienenkorb, aus dem Honig tropft. Falsche Körbe machen die Bienen wütend.', stars: [3, 7, 10], unit: 'Honig' },
+  flachs: { like: 'getreide', name: 'Flachs ernten', text: 'Tippe auf den Flachs, der blau blüht, bevor die Blüten wieder zugehen.', stars: [4, 8, 12], unit: 'Flachs' },
+  fisch: { like: 'gold', name: 'Fische fangen', text: 'Tippe auf die Fische im Fluss. Die grauen Kiesel lässt du schwimmen.', stars: [2, 5, 8], unit: 'Fische' },
   // Turnierspiel beim Sommerfest: Die Lanze folgt dem Finger
   ring: { name: 'Ringstechen', text: 'Dein Pferd läuft von selbst. Zieh mit dem Finger hoch und runter und triff mit der Lanze möglichst viele Ringe.', stars: [4, 7, 9], unit: 'Ringe' },
 };
@@ -165,7 +168,16 @@ export class MiniGame {
   makeBg() {
     const [c, g] = cv(MG_W, MG_H);
     const G = PAL.grass;
-    switch (this.res) {
+    switch (this.skin === 'honig' ? 'honig' : this.res) {
+      case 'honig': {
+        // Lichtung im Wald mit zwei Bänken für die Bienenkörbe
+        ground(g, 0, 0, MG_W, MG_H, [G[1], G[2], G[0]], 3);
+        px(g, '#2a5a2a', 0, 0, MG_W, 7);
+        g.drawImage(sprite(MG_W, 26, o => { for (let x = -4; x < MG_W + 8; x += 13) treeRound(o, x + (hash(x, 1) % 5), 15 + (hash(x, 2) % 4), 6); }), 0, -5);
+        flowers(g, 0, 16, MG_W, 56, 60, 5);
+        for (const y of [33, 59]) g.drawImage(sprite(108, 9, o => { px(o, PAL.wood[0], 1, 1, 106, 2); px(o, PAL.wood[2], 1, 3, 106, 1); for (const x of [5, 52, 100]) { px(o, PAL.wood[1], x, 4, 3, 4); px(o, PAL.wood[2], x + 2, 4, 1, 4); } }), 10, y);
+        break;
+      }
       case 'holz': {
         ground(g, 0, 0, MG_W, MG_H, [G[1], G[2], G[0]], 3);
         // Waldrand hinten
@@ -196,7 +208,7 @@ export class MiniGame {
         ground(g, 0, 16, MG_W, MG_H - 16, ['#8a5a32', '#7a4e2a', '#9a6838'], 9);
         for (let y = 20; y < MG_H; y += 6) { px(g, '#6e4422', 0, y, MG_W, 1); px(g, '#a8784a', 0, y + 1, MG_W, 1); }
         // Stoppeln vom schon geernteten Feld
-        for (let i = 0; i < 70; i++) { const hh = hash(i, 13); px(g, '#c8a040', hh % MG_W, 18 + (hh >>> 8) % 52, 1, 2); }
+        for (let i = 0; i < 70; i++) { const hh = hash(i, 13); px(g, this.skin === 'flachs' ? '#6a9a4a' : '#c8a040', hh % MG_W, 18 + (hh >>> 8) % 52, 1, 2); }
         flowers(g, 0, 0, MG_W, 3, 12, 8);
         break;
       }
@@ -283,7 +295,7 @@ export class MiniGame {
         this.timed = true; this.next = 0.6; this.misses = 0;
         this.rocks = [];
         for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) this.rocks.push({ x: 30 + i * 34, y: 34 + r * 26, glint: 0, flash: 0, seed: r * 3 + i });
-        this.rockArt = this.rocks.map(k => sprite(26, 20, o => boulder(o, 13, 18, k.seed)));
+        this.rockArt = this.rocks.map(k => sprite(26, 20, o => (this.skin === 'honig' ? drawHive(o, 4, 1) : boulder(o, 13, 18, k.seed))));
         break;
       case 'gold':
         this.timed = true; this.items = []; this.next = 0.2;
@@ -455,8 +467,9 @@ export class MiniGame {
         if (s && s.ripe > 0) {
           s.ripe = 0; s.cut = 0.9;
           this.score++;
-          this.parts.push({ x: s.x - 2, y: s.y - 12, vx: 50, vy: -70, col: '#f6d65a', life: 0.6, grav: 60, s: 3 });
-          this.burst(s.x, s.y - 8, ['#f6d65a', '#e4b22c', '#fff0a8'], 6, 30);
+          const cols = this.skin === 'flachs' ? ['#6a8aec', '#a8c0ff', '#4f9a3a'] : ['#f6d65a', '#e4b22c', '#fff0a8'];
+          this.parts.push({ x: s.x - 2, y: s.y - 12, vx: 50, vy: -70, col: cols[0], life: 0.6, grav: 60, s: 3 });
+          this.burst(s.x, s.y - 8, cols, 6, 30);
           this.pop(s.x, s.y - 16, '+1', '#ffe27a');
           this.sfx('harvest');
         }
@@ -480,13 +493,13 @@ export class MiniGame {
         if (!k) return;
         if (k.glint > 0) {
           k.glint = 0; k.flash = 0.25; this.score++;
-          this.burst(k.x, k.y - 8, ['#9ad6ff', '#ffffff', '#4e7ab0', '#555c6e'], 10, 45);
-          this.pop(k.x, k.y - 18, '+1', '#c8ecff');
+          this.burst(k.x, k.y - 8, this.skin === 'honig' ? ['#ffd84a', '#f0a81e', '#fff0a8'] : ['#9ad6ff', '#ffffff', '#4e7ab0', '#555c6e'], 10, 45);
+          this.pop(k.x, k.y - 18, '+1', this.skin === 'honig' ? '#ffe27a' : '#c8ecff');
           this.sfx('coin');
         } else {
           this.misses++;
           k.flash = 0.12;
-          this.burst(k.x, k.y - 8, ['#8e929e', '#b8bcc6'], 4, 20);
+          this.burst(k.x, k.y - 8, this.skin === 'honig' ? ['#3a2410', '#ffd84a'] : ['#8e929e', '#b8bcc6'], this.skin === 'honig' ? 8 : 4, this.skin === 'honig' ? 45 : 20);
           this.sfx('click');
           // Zweimal daneben kostet einen Punkt
           if (this.misses % 2 === 0 && this.score > 0) { this.score--; this.pop(k.x, k.y - 18, '−1', '#ffb0a0'); }
@@ -497,7 +510,7 @@ export class MiniGame {
         const it = this.items.filter(it => Math.abs(it.x - x) <= 8 && Math.abs(it.y - y) <= 8).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
         if (!it) return;
         it.got = true;
-        if (it.nug) { this.score++; this.burst(it.x, it.y, ['#ffd84a', '#fff6b0', '#ffffff'], 8, 35); this.pop(it.x, it.y - 6, '+1', '#ffe27a'); this.sfx('coin'); }
+        if (it.nug) { this.score++; this.burst(it.x, it.y, this.skin === 'fisch' ? ['#8ac4ea', '#ffffff', '#a0d8ff'] : ['#ffd84a', '#fff6b0', '#ffffff'], 8, 35); this.pop(it.x, it.y - 6, '+1', '#ffe27a'); this.sfx('coin'); }
         else { this.burst(it.x, it.y, ['#a0d8ff', '#ffffff'], 6, 25); this.pop(it.x, it.y - 6, 'Kiesel', '#c8d8e0'); this.sfx('click'); }
         break;
       }
@@ -537,7 +550,7 @@ export class MiniGame {
         break;
       }
       case 'getreide':
-        for (const s of this.spots) drawStalk(g, s, this.t);
+        for (const s of this.spots) (this.skin === 'flachs' ? drawFlax : drawStalk)(g, s, this.t);
         break;
       case 'lehm': {
         this.stack.forEach((b, i) => drawBrick(g, b.x, 64 - 6 * (i + 1), b.w, i === 0));
@@ -566,7 +579,8 @@ export class MiniGame {
         this.rocks.forEach((k, i) => {
           const shake = k.flash > 0 ? Math.round(Math.sin(k.flash * 80)) : 0;
           g.drawImage(this.rockArt[i], k.x - 13 + shake, k.y - 19);
-          if (k.glint > 0) drawOre(g, k.x, k.y, this.t, this.skin === 'edel' ? [['#a82c74', '#ffc0e4'], ['#1c7c40', '#d0ffd8'], ['#1e6ab0', '#b4e8ff']][Math.floor(this.t * 0.7) % 3] : undefined);
+          if (k.glint > 0 && this.skin === 'honig') drawHoney(g, k.x, k.y, this.t);
+          else if (k.glint > 0) drawOre(g, k.x, k.y, this.t, this.skin === 'edel' ? [['#a82c74', '#ffc0e4'], ['#1c7c40', '#d0ffd8'], ['#1e6ab0', '#b4e8ff']][Math.floor(this.t * 0.7) % 3] : undefined);
           if (k.flash > 0.13) px(g, 'rgba(255,255,255,0.5)', k.x - 9, k.y - 14, 18, 12);
         });
         break;
@@ -580,7 +594,8 @@ export class MiniGame {
         for (const it of this.items) {
           const x = Math.round(it.x), y = Math.round(it.y + Math.sin(it.ph) * 1.5);
           px(g, 'rgba(36,120,220,0.6)', x - 4, y + 2, 9, 2);
-          if (it.nug) {
+          if (it.nug && this.skin === 'fisch') g.drawImage(fishArt(Math.floor(it.ph * 1.5) % 2), x - 7, y - 5);
+          else if (it.nug) {
             px(g, '#20180f', x - 3, y - 2, 7, 5); px(g, this.skin === 'sand' ? '#d09a3c' : '#e0a020', x - 2, y - 1, 5, 3); px(g, this.skin === 'sand' ? '#ffe69a' : '#ffd84a', x - 2, y - 1, 3, 2); px(g, '#ffffff', x - 2, y - 1, 1, 1);
             if (Math.sin(it.ph * 3) > 0.6) { px(g, '#ffffff', x + 3, y - 4, 1, 1); px(g, '#fff6b0', x + 2, y - 4, 3, 1); px(g, '#fff6b0', x + 3, y - 5, 1, 3); }
           } else {
@@ -644,6 +659,39 @@ function drawAxe(g, x, y, swing) {
   px(g, '#20180f', x - 9 - tilt, y + 13, 10, 8);
   px(g, '#b8bcc6', x - 8 - tilt, y + 14, 8, 6); px(g, '#e0e2e8', x - 8 - tilt, y + 14, 2, 6); px(g, '#62666f', x - 2 - tilt, y + 14, 2, 6);
 }
+// Flachs: erst grün, reif mit blauen Blüten
+function drawFlax(g, s, t) {
+  const x = Math.round(s.x), y = s.y;
+  if (s.cut > 0) { px(g, '#20180f', x - 5, y - 1, 11, 3); px(g, '#8a9a4a', x - 4, y - 1, 9, 2); return; }
+  const ripe = s.ripe > 0, sway = ripe ? Math.round(Math.sin(t * 5 + x) * 1) : 0;
+  px(g, 'rgba(32,24,15,0.35)', x - 7, y + 1, 15, 2);
+  for (const [dx, h] of [[-6, 9], [-3, 12], [0, 14], [3, 12], [6, 9]]) {
+    px(g, '#2a5a2a', x + dx - 1, y - h, 3, h + 1); px(g, '#6ab04a', x + dx, y - h, 1, h + 1); px(g, '#8ccc60', x + dx - 1, y - h + 4, 1, 1); px(g, '#8ccc60', x + dx + 1, y - h + 7, 1, 1);
+    const X = x + dx + sway, Y = y - h - 3;
+    if (ripe) { px(g, '#1e2a6a', X - 2, Y - 1, 5, 5); px(g, '#6a8aec', X - 1, Y - 1, 3, 5); px(g, '#6a8aec', X - 2, Y, 5, 3); px(g, '#a8c0ff', X - 1, Y, 2, 1); px(g, '#fff0a8', X, Y + 1, 1, 1); }
+    else { px(g, '#2a5a2a', X - 1, Y + 1, 3, 3); px(g, '#8ccc60', X, Y + 1, 1, 2); }
+  }
+}
+// Bienenkorb (18 × 18) und der Honig, der heraustropft
+function drawHive(o, x, y) {
+  [[7, 4], [5, 8], [4, 10], [3, 12], [2, 14], [2, 14], [1, 16], [1, 16], [1, 16]].forEach(([a, w], i) => {
+    const Y = y + i * 2, c = i % 2 ? ['#e0b048', '#f4d074', '#b07c24'] : ['#c8923a', '#dcae54', '#94661c'];
+    px(o, c[0], x + a, Y, w, 2); px(o, c[1], x + a + 1, Y, Math.max(2, Math.round(w / 3)), 1); px(o, c[2], x + a + w - Math.max(1, Math.round(w / 5)), Y, Math.max(1, Math.round(w / 5)), 2);
+  });
+  px(o, '#3a2410', x + 7, y + 12, 5, 5); px(o, '#1e1208', x + 8, y + 13, 3, 4);
+}
+function drawHoney(g, x, y, t) {
+  const d = Math.round((t * 6) % 4);
+  px(g, '#a8660c', x - 4, y - 8, 9, 3); px(g, '#ffc02c', x - 3, y - 8, 7, 2); px(g, '#fff0a8', x - 3, y - 8, 3, 1);
+  px(g, '#a8660c', x - 3, y - 6, 3, 5 + (d >> 1)); px(g, '#ffc02c', x - 2, y - 6, 1, 4 + (d >> 1)); px(g, '#a8660c', x + 1, y - 6, 3, 4); px(g, '#ffc02c', x + 2, y - 6, 1, 3);
+  for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1, X = Math.round(x + Math.cos(a) * 12), Y = Math.round(y - 11 + Math.sin(a * 1.3) * 6); px(g, '#ffffff', X, Y - 1, 2, 1); px(g, '#ffd84a', X, Y, 1, 1); px(g, '#3a2410', X + 1, Y, 1, 1); }
+  if (Math.sin(t * 9) > 0) { px(g, '#ffffff', x + 7, y - 18, 1, 3); px(g, '#ffffff', x + 6, y - 17, 3, 1); }
+}
+const fishes = lookCache();
+const fishArt = k => fishes(`fisch${k}`, () => sprite(15, 10, o => {
+  px(o, '#5a9cd0', 4, 3, 7, 4); px(o, '#5a9cd0', 5, 2, 5, 6); px(o, '#8ac4ea', 5, 3, 5, 1); px(o, '#e8f6ff', 5, 6, 5, 1); px(o, '#14202c', 10, 4, 1, 1);
+  px(o, '#2a5a86', 1, k ? 2 : 3, 2, k ? 2 : 1); px(o, '#2a5a86', 1, k ? 5 : 6, 2, 1); px(o, '#5a9cd0', 2, 4, 2, 2); px(o, '#2a5a86', 6, 1, 3, 1);
+}));
 function drawStalk(g, s, t) {
   const { x, y } = s;
   if (s.cut > 0) {

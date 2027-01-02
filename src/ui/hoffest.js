@@ -65,7 +65,7 @@ export function festModal(s) {
   if (n === 3) {
     const list = H.festGifts(h);
     if (!list.some(g => g.id === s.gift && !g.no)) s.gift = (list.find(g => g.id === 'deko') || list[0]).id;
-    const text = { leute: g => ['leute', g.n === 1 ? 'Ein neuer Einwohner' : `${g.n} neue Einwohner`, g.n === 1 ? 'zieht heute noch ins Tal' : 'ziehen heute noch ins Tal'], wissen: () => ['buch', `${FEST_GIFT_WISSEN} Wissen`, 'für den Fähigkeitenbaum'], deko: g => [null, DEKO[g.deko].name, `wer daneben arbeitet, ist ${DEKO_TEMPO} % schneller`] };
+    const text = { leute: g => ['leute', g.n === 1 ? 'Ein neuer Einwohner' : `${g.n} neue Einwohner`, g.n === 1 ? 'zieht heute noch ins Tal' : 'ziehen heute noch ins Tal'], wissen: () => ['buch', `${FEST_GIFT_WISSEN} Wissen`, 'für den Forschungsbaum'], deko: g => [null, DEKO[g.deko].name, `wer daneben arbeitet, ist ${DEKO_TEMPO} % schneller`] };
     gifts = `<div class="fsec">Such dir ein Geschenk aus <small>weil alles geklappt hat</small></div><div class="gifts">${list.map(g => { const [i, a, b] = text[g.id](g); return `<button class="gift ${s.gift === g.id ? 'on' : ''}" data-act="hofgift" data-id="${g.id}" ${g.no ? 'disabled' : ''}>${i ? `<span class="gi">${ic(i)}</span>` : img(cardArtUrl(`d_${g.deko}`, 34, 34, 'a'), 'gpic')}<b>${a}</b><small>${g.no || b}</small></button>`; }).join('')}</div>`;
   }
   s.hud.openModal(`

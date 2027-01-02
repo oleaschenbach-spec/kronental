@@ -44,7 +44,7 @@ import {
   FOODS, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUPS, NAMES, CITY_COST, LEVEL_STUFF,
   MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, RANKS, WISH_FROM, WISH_DAYS, WISH_PAUSE, WISH_PAY, CARRY_PLUS,
   SAT, SAT_DROP, SAT_MIN, SAT_BACK, TREND, SEASON_PRICE, EVENT_FROM, CHEER_DAYS, CHEER_TEMPO, ILL_TEMPO, MUD,
-  isTech, NODES, nodeOf, WISSEN, KINDS, TRADE, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, SKILLS, TRAITS,
+  isTech, nodeOf, WISSEN, KINDS, TRADE, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, SKILLS, TRAITS,
   LAND_ALT, MADE_IN, LIMITS, ADD_FROM, ADDONS, ADD_COST, ADD_TIME, ADD_USE, ADD_GUETE, GUETE_LEVEL, GUETE_IN, GUETE_PRICE, GUETE_DAYS, GUETE_NAME, ZUNFT_GUETE, FOOD_NEED, PINS, PINS_QUIET, QUIET_FROM, QUIET_WALK,
   DIG, BRIDGE, WADE, RAFT, RAFT_MIN, RAFT_GAP, RAFT_KEEP, RAFT_REST, RAFT_LOAD, MOVE_MAX, MOVE_COST, MOVE_MIN, GOALS_OPEN, HIST_DAYS,
   GRID, CLEAR_RANK, KLOSTER_WISSEN, SCHWUNG, DEKO, DEKO_TEMPO, FESTE,
@@ -80,7 +80,7 @@ const fresh4 = () => ({
   event: null, lastEvent: null,  // Ereignis von heute
   cheer: 0,                      // so viele Tage hält die gute Laune vom Dorffest noch
   berta: false, konrad: false,   // Verwalter eingeschaltet?
-  tech: {},                      // im Fähigkeitenbaum freigeschaltet: { Laden-Eintrag: true }
+  tech: {},                      // im Forschungsbaum erforscht: { Eintrag: true }
   wissen: 0,                     // Wissen aus der Schreibstube
   autoSkill: false,              // Fähigkeiten sucht sich jeder selbst aus
 });

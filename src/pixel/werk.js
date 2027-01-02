@@ -19,6 +19,9 @@ const ROOF = {
   kaese: ['#fff0a8', '#f0cc50', '#c89a2c', '#7a5610'],
   glas: ['#a4e8e0', '#4cb4b0', '#2e8086', '#1a5058'],
   uhr: ['#c49af0', '#8a5cc8', '#5e3a98', '#382060'],
+  wachs: ['#ffc078', '#ec8434', '#b65a1c', '#74340c'],
+  rauch: ['#8aa4c0', '#587694', '#3c5470', '#223448'],
+  stroh: ['#f4e4b0', '#d4b670', '#a48444', '#64481e'],
 };
 
 // ---------- Kleinteile ----------
@@ -40,8 +43,11 @@ function sign(o, x, y, draw) {
   draw(x + 3, y - 14);
 }
 
+// Fisch, der am Schwanz hängt
+function hung(o, x, y, c, l) { px(o, '#f4e8c8', x + 1, y - 1, 1, 1); px(o, c, x, y, 3, 1); px(o, c, x + 1, y + 1, 1, 1); px(o, c, x, y + 2, 3, 4); px(o, l, x, y + 2, 1, 3); px(o, c, x + 1, y + 6, 1, 1); px(o, '#20140c', x + 2, y + 5, 1, 1); }
+
 // ---------- Gebäude ----------
-export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede', 'kaeserei', 'glashuette', 'uhrmacher', ...HOFWERK]);
+export const WERK_KINDS = new Set(['baeckerei', 'brauhaus', 'wirtshaus', 'schneiderei', 'toepferei', 'koehlerei', 'tischlerei', 'bauhof', 'goldschmiede', 'kaeserei', 'glashuette', 'uhrmacher', 'kerzenzieherei', 'raeucherei', 'papiermuehle', ...HOFWERK]);
 const GROUND = {
   koehlerei: ['#5a4a3a', '#6e5a46', '#463828'],
   bauhof: PAL.sand, wirtshaus: PAL.sand,
@@ -159,6 +165,34 @@ export function cellSprite(kind) {
         px(o, '#4a2c14', X + 3, Y + 20, 2, 4); px(o, '#f4c22a', X + 3, Y + 20, 1, 2); px(o, '#f4c22a', X + 3, Y + 22, 2, 1);
         S.crates(o, X + 9, Y + 25);
         break;
+      case 'kerzenzieherei':
+        // Haus mit Kerze auf dem Schild, Gestell mit gezogenen Kerzen und ein Kessel mit heißem Wachs
+        S.house(o, X + 1, Y + 16, ROOF.wachs, { w: 13 });
+        sign(o, X + 16, Y + 22, (sx, sy) => { px(o, '#fff2d0', sx + 2, sy + 2, 2, 4); px(o, '#e0a848', sx + 3, sy + 3, 1, 3); px(o, '#ff7a20', sx + 2, sy, 1, 2); px(o, '#ffe680', sx + 3, sy + 1, 1, 1); });
+        px(o, PAL.wood[2], X + 1, Y + 17, 1, 9); px(o, PAL.wood[2], X + 13, Y + 17, 1, 9); px(o, PAL.wood[0], X, Y + 16, 15, 1); px(o, PAL.wood[1], X, Y + 17, 15, 1);
+        for (let i = 0; i < 5; i++) { const c = ['#fff2d0', '#ffd070', '#fff2d0', '#f08a78', '#fff2d0'][i]; px(o, '#8a6a40', X + 3 + i * 2, Y + 18, 1, 1); px(o, c, X + 3 + i * 2, Y + 19, 1, 5 - (i % 2)); }
+        px(o, '#f08a20', X + 17, Y + 24, 5, 1); px(o, '#ffd84a', X + 18, Y + 24, 2, 1); px(o, '#4a4e58', X + 16, Y + 19, 7, 5); px(o, '#8a8e9a', X + 16, Y + 19, 1, 4); px(o, '#2e3038', X + 17, Y + 23, 5, 1); px(o, '#f4b83c', X + 17, Y + 19, 5, 1); px(o, '#ffe9a8', X + 18, Y + 19, 2, 1);
+        S.steam(o, X + 18, Y + 13);
+        break;
+      case 'raeucherei':
+        // kleines Haus, daneben der hohe Räucherofen mit Rauch, davor ein Gestell voller Fische
+        S.bricks(o, X + 15, Y - 1, 8, 18, '#d07a58', '#b05c40', '#843c28'); px(o, '#5a2818', X + 15, Y - 1, 8, 1); px(o, '#e89a78', X + 15, Y, 1, 16);
+        px(o, '#2a1a12', X + 17, Y + 9, 4, 7); px(o, '#6a4a34', X + 18, Y + 10, 2, 3); px(o, '#f08a20', X + 17, Y + 14, 4, 2); px(o, '#ffd84a', X + 18, Y + 15, 2, 1);
+        smoke(o, X + 17, Y - 3); smoke(o, X + 20, Y - 7);
+        S.house(o, X, Y + 15, ROOF.rauch, { w: 13, chimney: false });
+        px(o, PAL.wood[2], X, Y + 16, 1, 10); px(o, PAL.wood[2], X + 14, Y + 16, 1, 10); px(o, PAL.wood[0], X - 1, Y + 16, 17, 1); px(o, PAL.wood[1], X - 1, Y + 17, 17, 1);
+        hung(o, X + 2, Y + 18, '#c87a2c', '#f4bc68'); hung(o, X + 6, Y + 18, '#5a9cd0', '#c8ecff'); hung(o, X + 10, Y + 18, '#c87a2c', '#f4bc68');
+        S.logs(o, X + 16, Y + 25);
+        break;
+      case 'papiermuehle':
+        // Haus mit Strohdach, Bogen auf der Leine, Bütte mit Papierbrei und ein Stapel Papier
+        S.house(o, X + 1, Y + 15, ROOF.stroh, { w: 15, wh: 8, rh: 8, chimney: false });
+        px(o, '#ffffff', X + 7, Y + 8, 3, 4); px(o, '#8a7a68', X + 8, Y + 9, 1, 1); px(o, '#8a7a68', X + 8, Y + 11, 1, 1);
+        px(o, PAL.wood[2], X, Y + 15, 1, 11); px(o, PAL.wood[2], X + 15, Y + 15, 1, 11); px(o, '#f4e8c8', X, Y + 16, 16, 1);
+        for (let i = 0; i < 3; i++) { const a = X + 2 + i * 5; px(o, '#fffdf4', a, Y + 17, 4, 5); px(o, '#d8ccb0', a + 3, Y + 18, 1, 4); px(o, '#c8453a', a + 1, Y + 16, 1, 1); }
+        px(o, PAL.wood[1], X + 17, Y + 15, 7, 4); px(o, PAL.wood[0], X + 17, Y + 15, 1, 4); px(o, PAL.wood[2], X + 17, Y + 17, 7, 1); px(o, '#eef2e8', X + 18, Y + 14, 5, 2); px(o, '#c4d4d8', X + 20, Y + 15, 3, 1);
+        for (let i = 0; i < 4; i++) { px(o, i % 2 ? '#e4d8bc' : '#fffdf4', X + 17 + (i % 2), Y + 24 - i, 6, 1); px(o, '#b8a684', X + 22 + (i % 2), Y + 24 - i, 1, 1); } px(o, PAL.wood[2], X + 16, Y + 25, 8, 1);
+        break;
       default: hofwerk(o, kind); break;
     }
   });
@@ -172,11 +206,12 @@ export const WERK_WINDOWS = {
   baeckerei: [[3, 11, 3, 2], [18, 11, 3, 2]], brauhaus: [[2, 12, 3, 2], [18, 16, 4, 1]], wirtshaus: [[2, 12, 3, 2], [2, 9, 3, 1]],
   schneiderei: [[3, 9, 3, 2]], toepferei: [[3, 10, 3, 2], [17, 12, 3, 2]], koehlerei: [[9, 16, 2, 3]], tischlerei: [[3, 10, 3, 2]],
   goldschmiede: [[3, 11, 3, 2]], kaeserei: [[3, 11, 3, 2]], glashuette: [[2, 10, 3, 2], [16, 13, 4, 4]], uhrmacher: [[3, 12, 3, 2], [6, 0, 5, 5]],
+  kerzenzieherei: [[3, 11, 3, 2], [17, 24, 5, 1]], raeucherei: [[2, 10, 3, 2], [17, 14, 4, 2]], papiermuehle: [[3, 10, 3, 2]], schreibstube: [[4, 7, 1, 4], [20, 7, 1, 4]],
   ...HOFWERK_WINDOWS, ...MEISTER_WINDOWS,
 };
 
 // Höhe des Fensters im oberen Stock (ab Stufe 3): je nach Wandhöhe des Hauses (siehe house in sprites.js)
-export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9, uhrmacher: 10, ausstatter: 7, waffenkammer: 7, hofkueche: 7 }[id] || 6);
+export const upperWindow = (id, dy) => dy - ({ brauhaus: 7, goldschmiede: 7, wirtshaus: 9, uhrmacher: 10, ausstatter: 7, waffenkammer: 7, hofkueche: 7, papiermuehle: 7 }[id] || 6);
 
 // ---------- Symbole (9 × 9 im 11 × 11 großen Bild, wie S.icon) ----------
 export const WERK_ICONS = new Set(['mehl', 'brot', 'bier', 'tuch', 'kleider', 'geschirr', 'bretter', 'moebel', 'ziegel', 'baustoff', 'kohle', 'eisen', 'holzw', 'eisenw', 'schmuck',
