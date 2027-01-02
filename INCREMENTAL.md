@@ -132,7 +132,7 @@ Beispiel **Sägewerk** (die Werkstatt gibt es ab Stufe 1, Stufe 4 und 5 sind noc
 | Gebäude | Rolle im Fürstenhof |
 |---|---|
 | Sägewerk, Ziegel-Brennerei, Woll-Manufaktur, Getreidemühle, Eisengießerei | mehr Ertrag daneben, mit Arbeitern auch Werkstatt |
-| Befestigtes Lager | Lagerplatz, Schutz vor Räubern |
+| Lager | hier geben alle ihre Körbe ab, Lagerplatz, Schutz vor Räubern |
 | Handelsflotte (je Rohstoff) | dieser Rohstoff wird zu einem festen guten Preis verkauft, Preis fällt nicht |
 | Kloster, Bibliothek | Wissen für Forschung |
 | Schmiede | Eisenwerkzeug (Arbeiter schneller, Abschnitt 4b), Ritter stärker |
@@ -247,7 +247,7 @@ Die fünf Erntegebäude behalten ihren Bonus für die Felder daneben. Zusätzlic
 
 - „Arbeiten und Tragen“ gibt es von Anfang an. „Nur Arbeiten“ und „Nur Tragen“ kommen mit der **ersten Werkstatt** (auch Sägewerk, Mühle, Ziegel-Brennerei, Manufaktur oder Eisengießerei).
 - Auch bei „Arbeiten und Tragen“ ist das Ziel wählbar (Acker direkt zur Mühle statt in den Vorrat).
-- **Vorrat** sind alle Siedlungen, Städte und Lager zusammen. Abgegeben wird beim nächsten davon.
+- **Vorrat** sind alle Lager zusammen. Abgegeben wird beim nächsten davon, in Siedlungen und Städten wird nur gewohnt (Abschnitt 4k).
 - **Bedienung:** Knopf „Leute“, Einwohner antippen, Aufgabe wählen, dann im Tal den Ort antippen (beim Tragen Start und Ziel, passende Orte leuchten). Schneller geht es am Feld selbst mit „+“ und „+ Träger“.
 - **Kleiner Stapel:** Vor jedem Feld und jeder Werkstatt ist Platz für **6 Körbe**. Holt niemand etwas ab, steht dort die Arbeit still. Ein Warnzeichen im Tal und ein Satz im Fenster „Leute“ zeigen, wo es hakt.
 - **Träger** nehmen **4 Körbe** auf einmal mit. In eine Werkstatt passen Zutaten für **8 Körbe**.
@@ -466,7 +466,7 @@ Ab **21 Einwohnern** (`QUIET_FROM`) zeigt das Spiel nur noch das Wichtigste. An 
 
 **Graben** (Laden, Reiter „Orte“): Mit dem Finger vom Strom links (oder von einem gegrabenen Stück) aus ziehen, das Wasser kommt am nächsten Morgen. Zurückziehen kürzt den Plan. Im Baumodus steht die Zeit. Jedes Haus und jedes Feld direkt am Wasser bekommt von selbst einen Steg. Zugeschüttet wird vom Ende her: Die Hälfte der Taler kommt zurück, bei einem frischen Graben alles. Bach und großer Fluss können sich nicht kreuzen.
 
-**Kähne und Flöße** fahren von selbst, ohne Träger und immer mit der Strömung (weg vom Strom). Sie bringen Waren zur Werkstatt, die sie braucht, sonst zum nächsten Ort oder Lager. Aus dem Vorrat bringen sie Zutaten zu Werkstätten weiter unten. Ein Teil bleibt dabei immer im Vorrat liegen, damit sie ihn nicht leer fahren. Der beste Aufbau ist also: Felder oben am Wasser, Werkstätten dahinter, Siedlung oder Lager unten. Liegen zwei Orte an beidem, nimmt die Ware den großen Fluss. Einen Korb am Steg zu verladen dauert 15 Minuten.
+**Kähne und Flöße** fahren von selbst, ohne Träger und immer mit der Strömung (weg vom Strom). Sie bringen Waren zur Werkstatt, die sie braucht, sonst zum nächsten Lager. Aus dem Vorrat bringen sie Zutaten zu Werkstätten weiter unten. Ein Teil bleibt dabei immer im Vorrat liegen, damit sie ihn nicht leer fahren. Der beste Aufbau ist also: Felder oben am Wasser, Werkstätten dahinter, Siedlung oder Lager unten. Liegen zwei Orte an beidem, nimmt die Ware den großen Fluss. Einen Korb am Steg zu verladen dauert 15 Minuten.
 
 **Im Spielstand:** Der Bach steht in `h.bach`, nicht im Raster. Der Schlüssel `b3,4` meint die Ecke rechts unten am Feld `3,4`. Großer Fluss sind weiter Felder vom Typ `water` in `h.grid`, ein Wasserrad ist dort `rad: true`.
 
@@ -629,6 +629,19 @@ Alles Gebaute und Freigeschaltete bleibt. Für geschaffte Ziele und Ränge gibt 
 **Geprüft mit der Simulation** (drei verschiedene Zufälle, je 4 Jahre): Alle bestanden. Der Anfang ist gleich ruhig geblieben (7 bis 8 Einwohner am Tag 14, 10 am Tag 28). Erste Weggabelung an Tag 12 bis 16, alles erforscht an Tag 84 bis 92. Jede Seite jeder Weggabelung wurde mit 6 Zufällen über 3 Jahre verglichen: Keine ist mehr als etwa 6 % besser als die andere.
 
 **Im Code:** Daten `NODES`, `BRANCHES`, `FORKS`, `CHRONIK` in `src/data/hof.js`, Regeln `src/logic/hofbaum.js` (Rezepte immer mit `H.recipesOf(h, id)` holen, weil Weggabelungen sie ändern), Fenster `src/ui/hofbaum.js`, Ereignisse `eventModal` in `src/ui/hof.js`, Wasserrad `wasserrad` in `src/pixel/fluss.js` und `drawWheels` in `src/render/flusslauf.js`, Laternen `lantern` in `src/pixel/figuren.js`.
+
+## 4k. Siedlungen zum Wohnen, Lager für die Waren (Januar 2027)
+
+Vom Nutzer so gewünscht: In Siedlungen und Städten wird nur noch gewohnt und geschlafen. Alle Waren liegen im Lager, und dorthin bringen Leute und Boote alles.
+
+- **Am Anfang** steht schon ein Lager zwischen Wald und Acker. Es fasst 50 von jeder Ware, also genauso viel wie vorher ohne Lager. Jedes weitere Lager und jede Ausbaustufe fasst 50 mehr.
+- **Abgeben:** immer im nächsten Lager (`isStore` in `src/logic/hof.js`). Alle Lager sind weiter ein gemeinsamer Vorrat.
+- **Platz:** neben einer Siedlung, am großen Fluss oder einfach an einer Straße, dann nimmt es den Feldern keinen Platz weg.
+- **Das letzte Lager** kann man nicht abreißen, nur versetzen.
+- **Weit weg:** Ist das nächste Lager 4 Felder oder weiter entfernt, steht das im Fenster des Felds.
+- **Abends** laufen alle sichtbar nach Hause in ihre Siedlung, morgens von dort zur Arbeit. Das ist nur fürs Auge, an den Arbeitszeiten ändert sich nichts.
+- **Alte Täler (Fassung 14)** bekommen ein Lager geschenkt. Wären die Wege sonst deutlich länger als vorher, kommen noch weitere dazu, aber nur wo es sich lohnt (`toV14`, `storeSpot`).
+- **Bild:** Stufe 1 und 2 sind jetzt eine Holzscheune mit blauem Dach, ab Stufe 3 bleibt das Lagerhaus aus Stein.
 
 ## 5. Automatisieren
 

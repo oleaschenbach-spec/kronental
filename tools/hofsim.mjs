@@ -19,6 +19,8 @@ const TEIL = process.env.TEIL || '';
 // Neues Spiel mit festem Zufall
 // Die ersten Einwohner bekommen Talent und Eigenschaft beim Erstellen zufällig: für feste Prüfungen hier ohne beides
 const neu = () => { const g = Object.assign(H.createHof(), { seed: SEED }); for (const f of g.folk) Object.assign(f, { talent: null, trait: null, xp: {} }); return g; };
+// Dasselbe Tal ohne Lager: Dann gibt man notfalls in der Siedlung ab (für die Prüfungen von Wegen und Wasser, die mit festen Feldern rechnen)
+const ohne = () => { const g = neu(); delete g.grid['5,5']; g.rev++; return g; };
 let h = neu();
 const fail = msg => { console.log(`FEHLER an Tag ${h.day}: ${msg}`); console.log('NICHT BESTANDEN'); process.exit(1); };
 const talerValue = cost => Object.entries(cost).reduce((n, [k, v]) => n + (k === 'taler' ? v : v * (PRICE[k] || 5)), 0);
@@ -165,7 +167,7 @@ function rules() {
   werkRules();
   folkRules();
   wegRules();
-  flussRules();
+  lagerRules(); flussRules();
   bachRules();
 }
 // Laufwege im Bild: Niemand läuft durch ein Haus, und wo eine Straße liegt, läuft man auf der Straße
@@ -197,8 +199,19 @@ function wegRules() {
   if (H.pathOf(neu(), H.GATE, '5,6')[0][0] !== -0.5) fail('Neue Einwohner kommen nicht über die Brücke');
 }
 // Flussbau: graben, zuschütten, Brücken, und die Flöße fahren von selbst
+// Abgegeben wird nur im Lager, in Siedlungen wird gewohnt
+function lagerRules() {
+  let g = neu(); same(g.grid['5,5']?.id, 'lager', 'Lager am Anfang'); same(H.cap(g), 50, 'Platz am Anfang'); same(H.storeNear(g, '4,5'), '5,5', 'Wald gibt im Lager ab'); same(H.asStore(g, '5,6'), '5,6', 'Siedlung ist kein Lager');
+  same(H.removeGain(g, 5, 5), null, 'das letzte Lager bleibt'); same(typeof H.remove(g, 5, 5), 'string', 'das letzte Lager abreißen');
+  Object.assign(g, { taler: 500, earned: 500 }); g.res.holz = g.res.lehm = 50; same(H.canPlace(g, SHOP[0], 7, 6), false, 'Feld nur an der Siedlung'); same(H.canPlace(g, SHOP.find(i => i.id === 'lager'), 7, 6), true, 'Lager auch an der Straße'); same(H.buy(g, 'lager', 4, 6), null, 'zweites Lager'); same(H.cap(g), 100, 'zwei Lager'); g.grid['4,6'].heute = null; if (!H.removeGain(g, 5, 5)) fail('bei zwei Lagern darf eins weg');
+  // Alle Körbe kommen dort an, keiner in der Siedlung
+  g = neu(); H.setJob(g, g.folk[1], 'both', '4,5', 'store'); g.clock = 120; let n = 0; for (let i = 0; i < 600; i++) for (const o of H.tick(g, 1)) { n++; if (H.key(o.x, o.y) !== '5,5') fail(`Korb landet bei ${o.x},${o.y}`); } if (n < 2) fail('kein Korb im Lager');
+  // Altes Tal: gleich viel Platz, ein geschenktes Lager, alle arbeiten weiter
+  const alt = ohne(); alt.v = 13; alt.day = 9; delete alt.tech.lager; alt.grid['9,6'] = { type: 'settlement' }; alt.grid['4,7'] = { type: 'building', id: 'lager', lvl: 2 }; alt.res.holz = 140; const c0 = H.cap(alt), jobs = alt.folk.map(f => f.job).join(), m = H.loadable(JSON.parse(JSON.stringify(alt)));
+  same(m.v, H.HOF_VERSION, 'Fassung 14'); same(m.news, 14, 'Neuigkeiten 14'); same(H.cap(m), c0, 'gleich viel Platz'); same(m.res.holz, 140, 'nichts verloren'); same(m.folk.map(f => f.job).join(), jobs, 'Aufgaben bleiben'); same(Object.values(m.grid).filter(c => c.id === 'lager').length, 2, 'ein Lager geschenkt');
+}
 function flussRules() {
-  const D = H.DIG, F = H.SOURCE, frisch = () => { const g = Object.assign(neu(), { earned: 1000, taler: 0 }); g.tech.fluss = true; return g; };
+  const D = H.DIG, F = H.SOURCE, frisch = () => { const g = Object.assign(ohne(), { earned: 1000, taler: 0 }); g.tech.fluss = true; return g; };
   if (!H.dig(Object.assign(neu(), { taler: 999, earned: 5000 }), F, ['0,2'])) fail('großer Fluss, bevor er erforscht ist');
   let g = frisch(); g.taler = 200; g.res.holz = 10;
   // Anfang nur am großen Fluss, nicht unter der Brücke, nicht durch Häuser
@@ -220,7 +233,7 @@ function flussRules() {
   // Zuschütten nur vom Ende her, die Hälfte kommt zurück
   if (!H.fillIn(g, '3,7')) fail('in der Mitte zugeschüttet'); const t0 = g.taler; same(H.fillIn(g, '5,7'), null, 'Zuschütten'); same(g.taler, t0 + Math.floor((D + 5) / 2), 'halber Preis zurück');
   // Rohstoff fährt direkt in die Werkstatt weiter unten, das Fertige weiter zum Ort. Eine Siedlung oben schickt Zutaten hinunter.
-  g = frisch(); g.special = true; g.taler = 500; g.grid = { '1,6': { type: 'settlement' }, '3,8': { type: 'land', res: 'holz', out: {} }, '4,6': { type: 'building', id: 'saegewerk', lvl: 1, in: {}, out: {}, make: 0 }, '6,8': { type: 'building', id: 'lager', lvl: 1 } }; g.rev++;
+  g = frisch(); g.special = true; g.taler = 500; g.grid = { '1,6': { type: 'building', id: 'lager', lvl: 1 }, '3,8': { type: 'land', res: 'holz', out: {} }, '4,6': { type: 'building', id: 'saegewerk', lvl: 1, in: {}, out: {}, make: 0 }, '6,8': { type: 'building', id: 'lager', lvl: 1 } }; g.rev++;
   for (const f of g.folk) H.setJob(g, f, null);
   same(H.dig(g, F, ['0,7', '1,7', '2,7', '3,7', '4,7', '5,7', '6,7']), null, 'Graben'); g.res.holz = H.cap(g); H.endDay(g);
   H.setJob(g, g.folk[0], 'both', '3,8', 'store'); H.setJob(g, g.folk[1], 'both', '4,6', 'store');
@@ -246,7 +259,7 @@ function flussRules() {
 // Bäche zwischen den Feldern, kleine Kähne, Wasserräder und was sie antreiben
 function bachRules() {
   const F = H.SOURCE, lauf = (y, n) => Array.from({ length: n }, (_, x) => H.bachKey(x, y)), nass = g => { for (const c of [...Object.values(g.bach), ...Object.values(g.grid)]) delete c.neu; g.rev++; };
-  const frisch = () => Object.assign(neu(), { earned: 1000, taler: 500, day: 2 });
+  const frisch = () => Object.assign(ohne(), { earned: 1000, taler: 500, day: 2 });
   if (!H.dig(Object.assign(neu(), { taler: 99 }), F, ['b0,5'], 'bach')) fail('Bach vor den ersten 100 Talern');
   let g = frisch();
   // Nur vom Strom aus, am Stück, und er nimmt keinen Platz weg
@@ -755,8 +768,8 @@ function landRules() {
   same(typeof H.holdFest(g), 'string', 'Geschenk aussuchen'); const wis = g.wissen || 0, fe = H.holdFest(g, 'deko'); same(fe.stars, 3, 'Fest'); same(g.wissen, wis + 10, 'Wissen vom Fest'); same(g.deko.fahnen, 1, 'Schmuck'); same(typeof H.holdFest(g, 'deko'), 'string', 'zweimal gefeiert');
   const fast = H.tempo(g, g.folk[0]); H.endDay(g); same(g.cheer, CHEER_DAYS, 'gute Laune'); same(g.fest.s, 2, 'nächstes Fest'); same(g.feste.full, 1, 'gezählt'); void fast;
   // Schmuck aufstellen und wieder wegnehmen
-  same(typeof H.buy(g, 'maibaum', 6, 7), 'string', 'Schmuck ohne Fest'); const q = H.key(5, 5), tp = f => H.tempo(g, f); H.setJob(g, g.folk[0], 'both', '6,5', 'store'); const slow = tp(g.folk[0]);
-  same(H.buy(g, 'fahnen', 5, 5), null, 'Fahnen'); same(g.deko.fahnen, 0, 'aufgestellt'); same(tp(g.folk[0]), slow + DEKO_TEMPO, 'Schmuck daneben'); same(H.remove(g, 5, 5), null, 'Schmuck weg'); same(g.deko.fahnen, 1, 'Schmuck zurück'); same(tp(g.folk[0]), slow, 'ohne Schmuck'); void q;
+  same(typeof H.buy(g, 'maibaum', 6, 7), 'string', 'Schmuck ohne Fest'); const q = H.key(7, 5), tp = f => H.tempo(g, f); H.setJob(g, g.folk[0], 'both', '6,5', 'store'); const slow = tp(g.folk[0]);
+  same(H.buy(g, 'fahnen', 7, 5), null, 'Fahnen'); same(g.deko.fahnen, 0, 'aufgestellt'); same(tp(g.folk[0]), slow + DEKO_TEMPO, 'Schmuck daneben'); same(H.remove(g, 7, 5), null, 'Schmuck weg'); same(g.deko.fahnen, 1, 'Schmuck zurück'); same(tp(g.folk[0]), slow, 'ohne Schmuck'); void q;
   // Vergessen: Mit Sternen feiert das Dorf allein, ohne passiert nichts
   g.day = 21; g.fest.day = 21; g.clock = DAY_MIN; for (const t of g.fest.tasks) if (t.kind === 'give') t.got = 0; g.res.getreide = 200; let nacht = H.endDay(g); same(nacht.fest.stars, 1, 'Fest ohne dich'); same(g.fest.s, 3, 'Wintermarkt');
   g.day = 28; g.fest.day = 28; for (const t of g.fest.tasks) t.got = 0; nacht = H.endDay(g); same(nacht.fest.stars, 0, 'Fest ohne Sterne');
@@ -933,6 +946,12 @@ const freeSpots = () => { bestSpot(SHOP[0]); return (spotMem.free ??= H.targets(
 // Bester Platz: Gebäude neben möglichst viele passende Landschaften, Landschaften neben passende Gebäude
 function findSpot(item) {
   if (item.kind === 'road' || item.kind === 'settlement') { const p = nextPlan(); return p && p[0] === item.kind ? [p[1], p[2]] : null; }
+  // Ein Lager kommt dahin, wo es am meisten Weg spart
+  if (item.id === 'lager') {
+    // ... möglichst an die Straße, damit neben den Siedlungen Platz für Felder bleibt
+    const amOrt = (x, y) => [-1, 0, 1].some(a => [-1, 0, 1].some(b => ['settlement', 'city'].includes(h.grid[H.key(x + a, y + b)]?.type))), s = H.storeSpot(h, (x, y) => H.canPlace(h, item, x, y) && (freeSpots() > 3 || !amOrt(x, y)) && !PLAN.some(p => p[1] === x && p[2] === y) && !canalAt(x, y));
+    spotMem.gain = s?.gain || 0; return s && H.canPlace(h, item, ...H.unkey(s.k)) ? H.unkey(s.k) : null;
+  }
   const open = H.targets(h, item).filter(([x, y]) => !PLAN.some(p => p[1] === x && p[2] === y) && (item.wheel ? !CANAL.includes(H.key(x, y)) : !canalAt(x, y)));
   if (!open.length) return null;
   const score = ([x, y]) => {
@@ -963,7 +982,10 @@ function wish() {
   const can = id => { const it = SHOP.find(i => i.id === id); return it && H.unlocked(h, it) && !H.soldOut(h, it) && bestSpot(it) ? it : null; };
   const list = [];
   const spots = freeSpots();
-  if (foodReserve() > H.cap(h) * 0.8 && spots >= 2 && can('lager')) list.push(can('lager'));
+  const stores = all().filter(([, , c]) => c.id === 'lager').length, orte = all().filter(([, , c]) => c.type === 'settlement' || c.type === 'city').length;
+  if (foodReserve() > H.cap(h) * 0.8 && stores < orte + 2 && can('lager')) list.push(can('lager'));
+  // Liegt viel weit weg vom nächsten Lager, kommt ein neues dorthin
+  else if (stores <= orte && can('lager') && spotMem.gain >= 6 && h.taler >= H.price(h, can('lager')).taler) list.push(can('lager'));
   const places = ls.filter(([x, y]) => !H.resting(h, x, y)).length * (h.taler > 3000 ? 2 : MAX_WORKERS) + shops().length / 2;
   let noLand = false;
   // Sind alle Siedlungen gebaut, bleibt Platz für die Werkstätten frei, die noch fehlen
@@ -980,14 +1002,21 @@ function wish() {
   // Von jedem Rohstoff eine Landschaft, sobald Geld da ist
   if (h.taler > 500 && spots > 0) { const r = RES.find(r => !ls.some(([, , c]) => c.res === r) && can(`land_${r}`)); if (r) list.unshift(can(`land_${r}`)); }
   // Fehlt ein Rohstoff dauernd, obwohl überall schon drei Leute arbeiten: noch eine Landschaft davon
-  if (h.taler > 5000 && spots > 1) {
-    const r = ['wolle', 'lehm', 'erz', 'gold', 'holz'].find(r => { const l = ls.filter(([, , c]) => c.res === r); return h.res[r] < 10 && l.length < 6 && l.every(([x, y]) => H.workersAt(h, H.key(x, y)).length >= MAX_WORKERS) && can(`land_${r}`); });
+  if (h.taler > 1500 && spots > 1) {
+    const not = list[0] ? H.price(h, list[0]) : {};
+    const r = ['wolle', 'lehm', 'erz', 'gold', 'holz'].find(r => { const l = ls.filter(([, , c]) => c.res === r); return h.res[r] < (not[r] || 10) && l.length < 6 && l.every(([x, y]) => H.workersAt(h, H.key(x, y)).length >= MAX_WORKERS) && can(`land_${r}`); });
     if (r) list.unshift(can(`land_${r}`));
+  }
+  if (spots === 1 && nextPlan() && hasShop('baeckerei') && h.taler > 300 && ls.length < shops().length) {
+    const n = r => ls.filter(([, , c]) => c.res === r).length, r = ['getreide', 'wolle', 'lehm', 'holz'].sort((a, b) => n(a) - n(b) || h.res[a] - h.res[b])[0];
+    if (can(`land_${r}`)) list.unshift(can(`land_${r}`));
   }
   // Die nächste Werkstatt, deren Zutaten schon da sind
   for (const id of ORDER) {
     const it = can(id);
     if (!it || hasShop(id) || (it.work && !h.res[id] && !canMake(id))) continue;
+    // Der letzte Bauplatz bleibt für eine Landschaft frei, sonst fehlen die Rohstoffe für die nächste Siedlung
+    if (spots < 2 && nextPlan() && hasShop('baeckerei') && !H.atEdge(it) && ls.length <= shops().length) break;
     // Hofwerkstätten erst, wenn das Tal groß genug ist
     if (H.atEdge(it) && !it.work && (h.folk.length < 60 || h.taler < it.cost.taler * 3)) continue;
     if (RECIPES[id] && !it.boost && !Object.keys(RECIPES[id][0].in).every(canMake)) continue;
@@ -1085,7 +1114,9 @@ function assign() {
   if (wish()[0]) for (const [g, k] of Object.entries(H.price(h, wish()[0]))) needNow[g] = (needNow[g] || 0) + k;
   // Ist nichts zu kaufen, geht der nächste Ausbau vor
   if (!wish()[0] && h.day > 56) for (const [g, k] of Object.entries(nextUp(false)?.[2] || {})) needNow[g] = (needNow[g] || 0) + k;
-  // Ist Papier das nächste Ziel, geht es vor (wie bei einem Spieler, der dem Ziel folgt)
+  // Sind das erste Brot oder Papier das nächste Ziel, gehen sie vor (wie bei einem Spieler, der dem Ziel folgt)
+  const brotZiel = H.openGoals(h).some(o => o.id === 'bread') && hasShop('baeckerei') && h.res.getreide > H.eatNeed(h) * 3;
+  if (brotZiel) needNow.brot = (needNow.brot || 0) + 4;
   if (H.openGoals(h).some(o => o.id === 'paper') && canMake('papier')) needNow.papier = (needNow.papier || 0) + 3;
   // Die Garde für den Rang König und das Fest zur Krönung gehen vor
   if (h.rank === 6 && canMake('ritter') && H.knights(h) < 8) needNow.ritter = 1;
@@ -1121,7 +1152,7 @@ function assign() {
     } else {
       const rs = RECIPES[c.id];
       // Was gebraucht wird, zuerst, sonst das, was am meisten bringt. Nur, wofür die Zutaten reichen.
-      const ok = r => Object.entries(r.in).every(([g, m]) => stock[g] - (g === 'getreide' ? foodReserve() : !(forWish[r.out] > stock[r.out]) ? forWish[g] || 0 : 0) >= m * (r.one ? 1 : Math.max(r.bin ? 1 : 2, c.lvl)));
+      const ok = r => Object.entries(r.in).every(([g, m]) => stock[g] - (g === 'getreide' ? (brotZiel && r.out === 'mehl' ? H.eatNeed(h) * 2 : foodReserve()) : !(forWish[r.out] > stock[r.out]) ? forWish[g] || 0 : 0) >= m * (r.one ? 1 : Math.max(r.bin ? 1 : 2, c.lvl)));
       const gain = r => ((needNow[r.out] || 0) > stock[r.out] ? 1000 : (w[r.out] || 0) > stock[r.out] ? 200 : 0) + ((PRICE[r.out] || 1) * r.n - Object.entries(r.in).reduce((s, [g, m]) => s + (PRICE[g] || 3) * m, 0)) * (LUXURY.includes(r.out) || r.out === 'taler' ? H.moodOf(h, r.out) : 0);
       const best = rs.map((r, i) => [r, i]).filter(([r, i]) => offen(c, i) && ok(r)).sort((a, b) => gain(b[0]) - gain(a[0]))[0];
       if (!best) return -1;
@@ -1153,13 +1184,26 @@ function assign() {
   }
   if (pub && h.res.bier + (h.grid[pub].in.bier || 0) > 0) { if (jobs.length >= n) jobs.pop(); jobs.push(['carry', 'store', pub]); }
   const left = [...team];
+  // Fehlt noch der erste Meister, bleiben die drei Besten in ihrem Beruf (wie bei einem Spieler, der dem Ziel folgt)
+  const fest = [];
+  if (h.day > 28 && !h.doneGoals.includes('master')) {
+    const top = team.map(f => [f, Object.entries(f.xp).sort((a, b) => b[1] - a[1])[0]]).filter(t => t[1]).sort((a, b) => b[1][1] - a[1][1]).slice(0, 3);
+    for (const [f, [kind]] of top) {
+      const fits = ([j, a]) => (j === 'carry' ? 'carry' : H.kindAt(h.grid[a])) === kind, i = jobs.findIndex(j => fits(j) && j[0] === f.job && j[1] === f.at && j[2] === f.to), q = i >= 0 ? i : jobs.findIndex(fits);
+      if (q < 0) continue;
+      const [[j, a, b]] = jobs.splice(q, 1); left.splice(left.indexOf(f), 1);
+      if (f.job !== j || f.at !== a || (j !== 'work' && f.to !== b)) fest.push([f, j, a, b]);
+    }
+  }
   const open = jobs.filter(([j, a, b]) => { const i = left.findIndex(f => f.job === j && f.at === a && (j === 'work' || f.to === b)); if (i < 0) return true; left.splice(i, 1); return false; });
-  for (const f of left) H.setJob(h, f, null);
+  for (const f of [...left, ...fest.map(m => m[0])]) H.setJob(h, f, null);
+  for (const m of fest) { const e = H.setJob(h, ...m); if (e) fail(`Meister: ${e}`); }
   for (const [j, a, b] of open) { const kind = j === 'carry' ? 'carry' : H.kindAt(h.grid[a]), f = left.reduce((x, y) => (H.fit(y, kind) > H.fit(x, kind) ? y : x)); left.splice(left.indexOf(f), 1); const e = H.setJob(h, f, j, a, b); if (e) fail(`Aufgabe ${j} ${a} ${b}: ${e}`); }
 }
 
 // Eine Siedlung bringt neue Leute (und damit mehr Essen): Dafür darf der Wintervorrat noch fehlen
-const food = (c, it) => !c.getreide || h.res.getreide - c.getreide >= (it?.kind === 'settlement' && H.seasonOf(h.day) < 2 ? H.eatNeed(h) * 2 : foodReserve());
+// (Ist kein Bauplatz mehr frei, geht die nächste Siedlung vor, sonst gibt es auch nie mehr Äcker)
+const food = (c, it) => !c.getreide || h.res.getreide - c.getreide >= (it?.kind === 'settlement' && (H.seasonOf(h.day) < 2 || freeSpots() < 1) ? H.eatNeed(h) * 2 : foodReserve());
 const ups = () => all().filter(([, , c]) => c.type === 'building').map(([x, y, c]) => [x, y, H.upgradeCost(h, x, y), c]).filter(u => u[2] && Object.keys(u[2]).every(g => g === 'taler' || canMake(g)));
 // Nächster Ausbau: zuerst Werkstätten, die damit ein neues Rezept bekommen, sonst das günstigste Gebäude
 // (für ein Meisterwerk fehlt noch eine Stufe: das geht vor)

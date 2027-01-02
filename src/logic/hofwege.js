@@ -98,7 +98,7 @@ function netOf(h, { size, gate, storeNear, ice, open, bach = [] }) {
     m.nass.add(a).add(c).add(b);
   }
   // Trampelpfade: von jedem Ort zur nächsten Abgabestelle, die nahen zuerst. Die weiteren laufen dann mit auf den Pfaden.
-  const places = Object.keys(h.grid).filter(k => solid(h.grid[k]) && !isTown(h.grid[k]) && h.grid[k].type !== 'find' && h.grid[k].type !== 'deko').map(k => {
+  const places = Object.keys(h.grid).filter(k => solid(h.grid[k]) && h.grid[k].type !== 'find' && h.grid[k].type !== 'deko').map(k => {
     let to = storeNear(k);
     if (to === k) to = null;
     const [x, y] = k.split(',').map(Number), [a, b] = to ? to.split(',').map(Number) : [x, y];
