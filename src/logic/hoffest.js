@@ -5,8 +5,8 @@
 // h.fest = { s: Jahreszeit, day, pop, tasks: [{ kind, g, need, got }], tries, held: null oder { stars, gift, n } }
 // h.feste = { n: gefeierte Feste, best: meiste Sterne, full: Feste mit drei Sternen }
 // h.deko = { Schmuck: so viele liegen zum Aufstellen bereit }
-import { FESTE, FEST_FROM, FEST_GUETE, FEST_GAMES, FEST_WISSEN, FEST_GIFT_WISSEN, FEST_FOLK, CHEER_DAYS, SEASON_DAYS, GOODS, RECIPES, MADE_IN } from '../data/hof.js';
-import { seasonOf, canSleep, cap, homes, cartValue, landFor, cropOf, recipeOpen, count, addFolk } from './hof.js';
+import { FESTE, FEST_FROM, FEST_GUETE, FEST_GAMES, FEST_WISSEN, FEST_GIFT_WISSEN, FEST_FOLK, CHEER_DAYS, SEASON_DAYS, GOODS, MADE_IN, LAUTEN, LAUTEN_DAYS } from '../data/hof.js';
+import { seasonOf, canSleep, cap, homes, cartValue, landFor, cropOf, recipeOpen, recipesOf, count, addFolk } from './hof.js';
 
 export const festOf = s => FESTE[s];
 export const festToday = h => !!h.fest && h.fest.day === h.day;
@@ -20,7 +20,7 @@ export function canMake(h, g, deep = 0) {
   const all = Object.values(h.grid);
   if (landFor(g)) return all.some(c => c.type === 'land' && cropOf(c) === g);
   const [id, i] = MADE_IN[g];
-  return deep < 8 && all.some(c => c.id === id && c.type === 'building' && recipeOpen(c, i, h)) && Object.keys(RECIPES[id][i].in).every(z => canMake(h, z, deep + 1));
+  return deep < 8 && all.some(c => c.id === id && c.type === 'building' && recipeOpen(c, i, h)) && Object.keys(recipesOf(h, id)[i].in).every(z => canMake(h, z, deep + 1));
 }
 // Ein neues Fest ankündigen (am ersten Morgen der Jahreszeit)
 export function newFest(h) {
@@ -94,7 +94,9 @@ export function holdFest(h, gift = null, late = false) {
     if (g.id === 'deko') { r.deko = g.deko; h.deko[g.deko] = (h.deko[g.deko] || 0) + 1; }
   }
   // (Die Nacht zieht gleich einen Tag gute Laune ab, deshalb einer mehr)
-  if (stars >= 1) h.cheer = Math.max(h.cheer, CHEER_DAYS + 1);
+  // Mit drei Lauten gibt es Musik, dann hält die gute Laune länger (die Spielleute behalten sie)
+  if (stars >= 1 && h.res.laute >= LAUTEN) { h.res.laute -= LAUTEN; count(h, 'used', 'laute', LAUTEN); r.laute = true; }
+  if (stars >= 1) h.cheer = Math.max(h.cheer, CHEER_DAYS + 1 + (r.laute ? LAUTEN_DAYS : 0));
   if (stars >= 2) h.wissen = (h.wissen || 0) + FEST_WISSEN;
   if (stars >= 1) { h.feste.n++; h.feste.best = Math.max(h.feste.best, stars); if (stars === 3) h.feste.full++; }
   h.fest.held = r;

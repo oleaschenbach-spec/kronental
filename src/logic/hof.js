@@ -16,6 +16,10 @@
 //   { type: 'find', id, fix }               Fund aus einem gerodeten Waldstück (siehe hofland.js)
 //   { type: 'deko', id }                    Festschmuck (siehe hoffest.js)
 // An jedem Feld können noch stehen: schwung = heute mit drei Sternen mitgeholfen (alle arbeiten dort schneller bis zum Abend), heute = { Ware: Menge }, heute gebaut und so viel bezahlt (bis zum Abend gibt es alles zurück), umzug = heute versetzt
+// h.licht = abends Kerzen anzünden (Werkstätten arbeiten bis 20 Uhr), f.late = heute Abend arbeitet er weiter, f.laterne = Träger mit Laterne, f.stiefel = so viele Tage halten seine Filzstiefel
+// An der Schreibstube steht noch brille = so viele Gelehrte haben eine Brille. lob = so viele Tage strengt sich eine Werkstatt besonders an (Streit unter Nachbarn)
+// h.siegel = { g, d } der Prüfer des Königs hat diese Ware gelobt (doppelter Preis, noch d Tage), h.gunst = Gunst des Königs (0 bis 5 Herzen)
+// h.tech, h.wahl, h.chronik, h.wissen: der Forschungsbaum (siehe hofbaum.js)
 // h.hist = { n, made, used, sold, taler, spent, folk } die letzten Tage für die Kurven im Warenbuch (Listen, der letzte Eintrag ist gestern)
 // h.floss = [{ g, n, a, b, way, t }] die Flöße: Ware, Menge, Start, Ziel, Wasserfelder dazwischen, Minuten seit dem Ablegen
 // h.q = { Ware: 0 bis 100 } die Güte der Waren im Tal, h.schatz = so viele Schatztruhen stehen im Vorrat
@@ -34,11 +38,13 @@
 import {
   RES, RAW, ALL, GOODS, LUXURY, SHOP, shopItem, PRICE, BASKET_MIN, BASKET, MAX_WORKERS, DEEDS, HELP_BASKETS, BASE_CAP, STORE, HOMES,
   LEVEL_MAX, GOALS, DAY_MIN, WORK_FROM, WORK_TO, FIRST_CLOCK, DAY_START,
-  SEASON_DAYS, SEASON_MULT, SEASON_EAT, RECIPES, PUB_BEER, PUB_BEDS, WALK, CARRY, STACK, BIN,
+  SEASON_DAYS, SEASON_MULT, SEASON_EAT, EVENING, BOOT_WALK, BOOT_DAYS, MET_BEER, BOOK_WISSEN, PAPER_WISSEN, GLASSES_WISSEN, WHEEL, MILLS, LAUTEN,
+  FORK_FOLK, FORK_GUEST, FORK_RAFT, FORK_LOAD, FORK_TOOL, GOAL_WISSEN, RANK_WISSEN, CHRONIK, TEE, STREIT_TEMPO, STREIT_DAYS, SIEGEL_DAYS, SIEGEL_PRICE,
+  GESELL_LEVEL, GESELL_COST, GESELL_WISSEN, FAMILIE_LEVEL, GUNST_MAX, GUNST_START, GUNST_GOOD, GUNST_PAY, GUNST_BAD, RECIPES, PUB_BEER, PUB_BEDS, WALK, CARRY, STACK, BIN,
   FOODS, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUPS, NAMES, CITY_COST, LEVEL_STUFF,
   MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, RANKS, WISH_FROM, WISH_DAYS, WISH_PAUSE, WISH_PAY, CARRY_PLUS,
   SAT, SAT_DROP, SAT_MIN, SAT_BACK, TREND, SEASON_PRICE, EVENT_FROM, CHEER_DAYS, CHEER_TEMPO, ILL_TEMPO, MUD,
-  isTech, techCost, techBefore, WISSEN, KINDS, TRADE, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, SKILLS, TRAITS,
+  isTech, NODES, nodeOf, WISSEN, KINDS, TRADE, XP_LEVELS, LEVEL_TEMPO, MASTER, PICK_AT, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, SKILLS, TRAITS,
   LAND_ALT, MADE_IN, LIMITS, ADD_FROM, ADDONS, ADD_COST, ADD_TIME, ADD_USE, ADD_GUETE, GUETE_LEVEL, GUETE_IN, GUETE_PRICE, GUETE_DAYS, GUETE_NAME, ZUNFT_GUETE, FOOD_NEED, PINS, PINS_QUIET, QUIET_FROM, QUIET_WALK,
   DIG, BRIDGE, WADE, RAFT, RAFT_MIN, RAFT_GAP, RAFT_KEEP, RAFT_REST, RAFT_LOAD, MOVE_MAX, MOVE_COST, MOVE_MIN, GOALS_OPEN, HIST_DAYS,
   GRID, CLEAR_RANK, KLOSTER_WISSEN, SCHWUNG, DEKO, DEKO_TEMPO, FESTE,
@@ -48,10 +54,12 @@ import { isRoad, route, trails, along, GATE } from './hofwege.js';
 import { SOURCE, BRIDGE_ROW, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digBlock, digPlan, digCost, digCount, digNext, digEndsWell, digStarts, isEnd, fillGain, bridgeBlock, bridgeDir } from './hoffluss.js';
 
 import { isOpen, clearTick, clearNeeds, findPlus, hasFind, towerOk } from './hofland.js';
-import { newFest, festNight, festNeeds } from './hoffest.js';
+import { newFest, festNight, festNeeds, festToday } from './hoffest.js';
+import { chose, known, nodeVisible, recipesOf, trendSize, forkPrice, forkGuete, gainWissen } from './hofbaum.js';
 
 export { GRID };
-export const HOF_VERSION = 11;
+export const HOF_VERSION = 12;
+const STUBE_AUSGLEICH = 30;   // (so viel Wissen nachträglich, siehe toV12)
 export const key = (x, y) => `${x},${y}`;
 export const unkey = k => k.split(',').map(Number);
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -76,6 +84,8 @@ const fresh4 = () => ({
   wissen: 0,                     // Wissen aus der Schreibstube
   autoSkill: false,              // Fähigkeiten sucht sich jeder selbst aus
 });
+// Was ab Fassung 12 dazukam (Forschungsbaum mit Weggabelungen, Kerzen, Gunst des Königs)
+const fresh12 = () => ({ wahl: {}, chronik: { n: 0, platz: 0, preis: 0, wohnen: 0 }, licht: true, gunst: GUNST_START, siegel: null });
 // Was ab Fassung 11 dazukam (Roden, Feste)
 const fresh11 = () => ({ rode: { done: [], given: {}, now: null, finds: {}, news: null }, fest: null, feste: { n: 0, best: 0, full: 0 }, deko: {} });
 const newHist = () => ({ n: 0, made: {}, used: {}, sold: {}, taler: [], spent: [], folk: [] });
@@ -123,6 +133,7 @@ export function createHof() {
     doneGoals: [],       // geschaffte Ziele (GOALS), die nächsten drei stehen im Bild
     ...fresh4(),
     ...fresh11(),
+    ...fresh12(),
   };
   for (let i = 0; i < 3; i++) addFolk(h);
   setJob(h, h.folk[0], 'both', key(6, 5), 'store');
@@ -135,7 +146,7 @@ export function loadable(h) {
   if (h.v === HOF_VERSION) return Array.isArray(h.folk) ? h : null;
   let n = null;
   // Fassung 3 (Werkstätten und Träger): es kommen nur Felder dazu
-  const STEPS = { 5: toV6, 6: toV7, 7: toV8, 8: toV9, 9: toV10, 10: toV11 }, up = o => { while (STEPS[o.v]) o = STEPS[o.v](o); return o; };
+  const STEPS = { 5: toV6, 6: toV7, 7: toV8, 8: toV9, 9: toV10, 10: toV11, 11: toV12 }, up = o => { while (STEPS[o.v]) o = STEPS[o.v](o); return o; };
   if (STEPS[h.v]) return Array.isArray(h.folk) ? up(h) : null;
   if (h.v === 4) n = Array.isArray(h.folk) ? h : null;
   else if (h.v === 3) n = Array.isArray(h.folk) ? { ...fresh4(), ...h, nextWish: h.day + 2, news: 4 } : null;
@@ -227,12 +238,28 @@ function toV10(h) {
 }
 // Fassung 10 -> 11: Waldstücke zum Roden und die vier Feste. Das Raster ist größer, alles steht noch auf seinem Feld.
 function toV11(h) {
-  h.v = HOF_VERSION;
+  h.v = 11;
   for (const [k, v] of Object.entries(fresh11())) h[k] ??= v;
   // Ist die Woche schon halb vorbei, kommt das erste Fest erst in der nächsten Jahreszeit
   if (dayInSeason(h.day) <= 4) newFest(h);
   h.rev = (h.rev || 0) + 1;
   if (h.day > 1 && !h.news && !h.migrated) h.news = 11;
+  return h;
+}
+// Fassung 11 -> 12: der neue Forschungsbaum und 15 neue Waren. Alles Freigeschaltete bleibt. Für geschaffte Ziele und Ränge gibt es das Wissen nachträglich.
+function toV12(h) {
+  h.v = HOF_VERSION;
+  for (const k of ['res', 'cart', 'made']) h[k] = { ...zero(), ...h[k] };
+  h.today = { ...newDay(), ...h.today, got: { ...zero(), ...h.today?.got } };
+  for (const [k, v] of Object.entries(fresh12())) h[k] ??= v;
+  if (!h.menu.includes('raeucher')) h.menu.splice(Math.max(0, h.menu.indexOf('getreide')), 0, 'raeucher');
+  gainWissen(h, GOAL_WISSEN * h.doneGoals.length + RANK_WISSEN * h.rank);
+  // Die Schreibstube stand bisher unter einem falschen Namen im Tal und hat nachts nichts gebracht: umbenennen und einen Ausgleich geben
+  for (const c of Object.values(h.grid)) if (c.type === 'building' && c.id === 'bibliothek') { c.id = 'schreibstube'; gainWissen(h, STUBE_AUSGLEICH); }
+  // Die neuen Familien von heute sind nach den alten Regeln schon eingezogen
+  if (h.event?.type === 'familie') h.event = null;
+  h.rev = (h.rev || 0) + 1;
+  if (h.day > 1 && !h.news && !h.migrated) h.news = 12;
   return h;
 }
 // Fassung 1 (Echtzeit): Gebautes bleibt stehen, Zahlen werden kleiner, die Zeit beginnt am ersten Frühlingsmorgen
@@ -290,14 +317,16 @@ export function clockText(h) {
 // Arbeitsbeginn: 8 Uhr, mit der Turmuhr schon um 7
 // Mit f zählt auch die Eigenschaft (Frühaufsteher, Langschläfer)
 export const workFrom = (h, f = null) => Math.max(0, WORK_FROM - (level(h, 'turmuhr') ? CLOCK_MIN : 0) - (f ? fxOf(h, f).start : 0));
-export const working = (h, f = null) => h.clock >= workFrom(h, f) && h.clock < WORK_TO;
+// Abends arbeitet nur weiter, wer eine Kerze oder Laterne hat (f.late)
+export const working = (h, f = null) => h.clock >= workFrom(h, f) && h.clock < (f?.late ? EVENING : WORK_TO);
 export const canSleep = h => h.clock >= WORK_TO;
 export const dayOver = h => h.clock >= DAY_MIN;
 
 // ---------- Werte ----------
 export const cells = h => Object.entries(h.grid).map(([k, c]) => [...unkey(k), c]);
 const buildings = (h, id) => Object.values(h.grid).filter(c => c.type === 'building' && c.id === id);
-export const homes = h => Object.values(h.grid).reduce((n, c) => n + (HOMES[c.type] || 0) + (c.type === 'building' && c.id === 'wirtshaus' ? PUB_BEDS * c.lvl : 0), 0);
+export const homesIn = (h, c) => (HOMES[c.type] || 0) + (c.type === 'city' ? CHRONIK.wohnen.n * (h.chronik?.wohnen || 0) : 0) + (c.type === 'building' && c.id === 'wirtshaus' ? PUB_BEDS * c.lvl : 0);
+export const homes = h => Object.values(h.grid).reduce((n, c) => n + homesIn(h, c), 0);
 export const towns = h => Object.values(h.grid).filter(isTown).length;
 export const population = h => h.folk.length;
 export const freeFolk = h => h.folk.filter(f => !f.job && !f.rode);
@@ -310,12 +339,16 @@ export const level = (h, id) => { for (const k in h.grid) if (h.grid[k].id === i
 export const proud = h => level(h, 'denkmal') > 0;
 export const nameOf = f => NAMES[f.n % NAMES.length] + (f.n >= NAMES.length ? ` ${['II', 'III', 'IV', 'V'][Math.min(3, Math.floor(f.n / NAMES.length) - 1)]}` : '');
 export function cap(h) {
-  let n = BASE_CAP + SCHATZ_CAP * (h.schatz || 0);
+  let n = BASE_CAP + SCHATZ_CAP * (h.schatz || 0) + CHRONIK.platz.n * (h.chronik?.platz || 0);
   for (const c of buildings(h, 'lager')) n += STORE * c.lvl;
   return n;
 }
 export const seasonMult = (h, res) => SEASON_MULT[seasonOf(h.day)][res] ?? 1;
-export const resting = (h, x, y) => { const c = h.grid[key(x, y)]; return !!c && c.type === 'land' && seasonMult(h, c.res) === 0; };
+// Dasselbe für ein bestimmtes Feld (Honig und Fisch haben ihre eigenen Jahreszeiten)
+export const cropMult = (h, c) => (c.alt && LAND_ALT[c.res]?.mult ? LAND_ALT[c.res].mult[seasonOf(h.day)] : seasonMult(h, c.res));
+// Wintersaat: So voll sind die Körbe dann auf dem Acker, auch wenn er eigentlich ruht
+const saat = (h, c) => (c.res === 'getreide' && chose(h, 'feld', 1) ? 0.5 : 0);
+export const resting = (h, x, y) => { const c = h.grid[key(x, y)]; return !!c && c.type === 'land' && cropMult(h, c) === 0 && !saat(h, c); };
 // Gebäude daneben (auch schräg), das in jeden Korb etwas dazulegt: Stufe 1 +1, Stufe 2 +2 ...
 // Stehen mehrere passende Gebäude daneben, zählt nur das beste (damit die Zahlen klein bleiben).
 export function boostOf(h, x, y) {
@@ -329,7 +362,7 @@ export function boostOf(h, x, y) {
   return n;
 }
 // Zweite Ernte: Weide, Hügelland und Gebirge können auch Milch, Sand oder Edelsteine liefern
-export const altOf = (h, c) => { const a = c?.type === 'land' && LAND_ALT[c.res]; return a && researched(h, shopItem(a.need)) ? a : null; };
+export const altOf = (h, c) => { const a = c?.type === 'land' && LAND_ALT[c.res]; return a && known(h, a.need) ? a : null; };
 export const cropOf = c => (c.alt && LAND_ALT[c.res] ? LAND_ALT[c.res].good : c.res);
 export function setCrop(h, x, y, alt) {
   const c = h.grid[key(x, y)];
@@ -337,15 +370,23 @@ export function setCrop(h, x, y, alt) {
   if (alt) c.alt = true; else delete c.alt;
   return null;
 }
+// Aufforsten: jeder Wald 1 mehr. Fruchtwechsel: ein Acker neben einer anderen Landschaft 1 mehr.
+export function forkPlus(h, x, y) {
+  const c = h.grid[key(x, y)];
+  if (c.res === 'holz') return chose(h, 'forst', 0) ? 1 : 0;
+  if (c.res !== 'getreide' || !chose(h, 'feld', 0)) return 0;
+  return N8.some(([a, b]) => { const o = h.grid[key(x + a, y + b)]; return o?.type === 'land' && o.res !== c.res; }) ? 1 : 0;
+}
 // So viel ist in einem Korb dieser Landschaft (mit Gebäuden daneben und Jahreszeit)
 // winter: so voll ist er auf einem ruhenden Feld (nur mit der passenden Fähigkeit, sonst 0)
 export function basket(h, x, y, winter = 0) {
   const c = h.grid[key(x, y)];
   if (!c || c.type !== 'land') return 0;
-  const m = seasonMult(h, c.res);
-  const full = BASKET + boostOf(h, x, y) + findPlus(h, x, y);
+  const m = cropMult(h, c);
+  const full = BASKET + boostOf(h, x, y) + (c.alt ? 0 : findPlus(h, x, y)) + forkPlus(h, x, y);
+  winter = Math.max(winter, saat(h, c));
   if (!m) return winter ? Math.max(1, Math.floor(full * winter)) : 0;
-  const n = full * m * (h.event?.type === 'ernte' && h.event.res === c.res ? 2 : 1);
+  const n = full * m * (h.event?.type === 'ernte' && !h.event.pick && h.event.res === c.res ? 2 : 1);
   return c.alt && n ? Math.max(1, Math.floor(n * (LAND_ALT[c.res]?.part || 1))) : n;
 }
 
@@ -358,7 +399,8 @@ function newBuilding(id, lvl = 1) {
 export const mult = (c, r) => (r.one ? 1 : c.lvl);
 export const isShop = c => !!c && c.type === 'building' && !!RECIPES[c.id];
 // Das Rezept, das gerade läuft (oder als Nächstes drankommt)
-export const recipe = c => (isShop(c) ? RECIPES[c.id][c.make || 0] : null);
+// (mit h so, wie es in diesem Tal gilt, siehe Weggabelungen in hofbaum.js)
+export const recipe = (c, h = null) => (isShop(c) ? (h ? recipesOf(h, c.id) : RECIPES[c.id])[c.make || 0] : null);
 // Ware, die hier gerade entsteht
 export const goodOf = c => (c?.type === 'land' ? cropOf(c) : recipe(c)?.out || null);
 // ---------- Produktionsliste ----------
@@ -376,7 +418,7 @@ export function planOf(c) {
   return c.plan;
 }
 // Kann diese Werkstatt das Rezept schon? Mit h zählt auch der Rang.
-export const recipeOpen = (c, i, h = null) => c.lvl >= (RECIPES[c.id][i].lvl || 1) && (!h || h.rank >= (RECIPES[c.id][i].rank || 0));
+export const recipeOpen = (c, i, h = null) => { const r = RECIPES[c.id][i]; return c.lvl >= (r.lvl || 1) && (!h || (h.rank >= (r.rank || 0) && (!r.tech || known(h, r.out)))); };
 // Eingeschaltete Rezepte in ihrer Reihenfolge
 export const active = c => (isShop(c) ? planOf(c).filter(p => p.on && recipeOpen(c, p.i)) : []);
 // Genug im Vorrat? Dann macht die Werkstatt damit Pause.
@@ -393,6 +435,7 @@ export function planSwitch(h, k, i) {
   const c = h.grid[k], p = isShop(c) && planOf(c).find(p => p.i === i);
   if (!p) return 'Gibt es nicht.';
   if (!recipeOpen(c, i)) return `Das geht erst ab Stufe ${RECIPES[c.id][i].lvl}.`;
+  if (RECIPES[c.id][i].tech && !known(h, RECIPES[c.id][i].out)) return 'Das musst du erst im Forschungsbaum erforschen.';
   if (!recipeOpen(c, i, h)) return `Das geht erst ab dem Rang ${RANKS[RECIPES[c.id][i].rank].name}.`;
   if (!p.on && workDone(h, RECIPES[c.id][i])) return 'Dieses Meisterwerk gibt es nur einmal, und du hast es schon.';
   if (p.on && active(c).length < 2) return 'Mindestens ein Rezept muss an bleiben. Soll hier Pause sein, nimm die Arbeiter weg.';
@@ -440,9 +483,9 @@ export function gueteParts(h, c, r, pts) {
   const inp = Object.entries(r.in).filter(([g]) => GOODS.includes(g)), n = inp.reduce((s, e) => s + e[1], 0);
   const p = {
     skill: Math.round(pts), inp: n ? Math.round(inp.reduce((s, [g, m]) => s + (h.q[g] || 0) * m, 0) / n * GUETE_IN) : 0,
-    add: c.add === 'meister' ? ADD_GUETE : 0, zunft: h.rank >= 6 ? ZUNFT_GUETE : 0,
+    add: c.add === 'meister' ? ADD_GUETE : 0, zunft: h.rank >= 6 ? ZUNFT_GUETE : 0, fork: forkGuete(h, c.id),
   };
-  return { ...p, all: Math.min(100, p.skill + p.inp + p.add + p.zunft) };
+  return { ...p, all: Math.min(100, p.skill + p.inp + p.add + p.zunft + p.fork) };
 }
 // Neue Ware mischt sich unter das, was schon da ist
 function mixGuete(h, g, n, q) {
@@ -455,7 +498,7 @@ export function basketSize(h, k) {
   const c = h.grid[k];
   if (!c) return 0;
   if (c.type === 'land') return basket(h, ...unkey(k));
-  const r = recipe(c);
+  const r = recipe(c, h);
   return r ? r.n * mult(c, r) : 0;
 }
 // So viel passt auf den Stapel davor (auf einem ruhenden Feld so viel wie mit halb vollen Körben)
@@ -467,10 +510,10 @@ export const binOf = (h, k) => Object.fromEntries(Object.entries(bins(h, k)).map
 // Dasselbe mit der Zahl der Körbe dazu: { Ware: [Menge, Körbe] }. Von teuren Zutaten liegt weniger herum.
 function bins(h, k) {
   const c = h.grid[k];
-  if (c?.type === 'building' && c.id === 'wirtshaus') return { bier: [PUB_BEER * c.lvl * 4, BIN] };
+  if (c?.type === 'building' && c.id === 'wirtshaus') return { bier: [PUB_BEER * c.lvl * 4, BIN], ...(known(h, 'met') ? { met: [Math.ceil(PUB_BEER * c.lvl * 4 / MET_BEER), BIN] } : {}) };
   const bin = {};
   for (const p of active(c)) {
-    const r = RECIPES[c.id][p.i], b = r.bin || BIN;
+    const r = recipesOf(h, c.id)[p.i], b = r.bin || BIN;
     for (const [g, n] of Object.entries(r.in)) { const m = n * mult(c, r) * b; if (!(bin[g]?.[0] >= m)) bin[g] = [m, b]; }
   }
   return bin;
@@ -498,17 +541,20 @@ export function setRecipe(h, x, y, i) {
 // ---------- Wege ----------
 // Wie weit ist es von einem Feld zu allen anderen? (Straßen und Orte zählen halb, durchs Wasser dauert es lange.)
 // Wird gemerkt, bis umgebaut wird. Das ist nur die Laufzeit: Wo die Leute im Bild entlanglaufen, steht in hofwege.js.
-// Gerechnet wird in halben Feldern mit Feldnummern (x + y * GRID), das geht auch in einem großen Tal schnell genug.
+// Gerechnet wird in Sechsteln eines Felds mit Feldnummern (x + y * GRID), das geht auch in einem großen Tal schnell genug.
+// (Wiese 6, Straße und Ort 3, mit Pflasterwegen 2)
+const FIELD = 6;
 const ways = new WeakMap();
 const NEXT = Array.from({ length: GRID * GRID }, (_, i) => N8.map(([dx, dy]) => [i % GRID + dx, Math.floor(i / GRID) + dy]).filter(([x, y]) => inside(x, y)).map(([x, y]) => x + y * GRID));
 const cellNo = k => { const [x, y] = unkey(k); return inside(x, y) ? x + y * GRID : -1; };
 function waysOf(h) {
   let m = ways.get(h);
   if (m && m.rev === h.rev && m.src === h.grid) return m;
-  m = { rev: h.rev, src: h.grid, from: {}, near: {}, cost: new Uint8Array(GRID * GRID).fill(2) };
+  m = { rev: h.rev, src: h.grid, from: {}, near: {}, cost: new Uint8Array(GRID * GRID).fill(FIELD) };
+  const road = chose(h, 'weg', 0) ? FIELD / 3 : FIELD / 2;
   // (0 = hier steht noch Wald, da kommt niemand durch)
   for (let i = 0; i < GRID * GRID; i++) if (!isOpen(h, i % GRID, Math.floor(i / GRID))) m.cost[i] = 0;
-  for (const [k, c] of Object.entries(h.grid)) m.cost[cellNo(k)] = isRoad(c) || isTown(c) ? 1 : isWater(c) && !c.neu && !frozen(h) ? WADE * 2 : 2;
+  for (const [k, c] of Object.entries(h.grid)) m.cost[cellNo(k)] = isRoad(c) || isTown(c) ? road : isWater(c) && !c.neu && !frozen(h) ? WADE * FIELD : FIELD;
   ways.set(h, m);
   return m;
 }
@@ -523,9 +569,9 @@ function waysFrom(h, k) {
   }
   return (m.from[k] = dist);
 }
-const far = (h, a, b) => { const n = cellNo(b), d = n < 0 ? 65535 : waysFrom(h, a)[n]; return d === 65535 ? 1 : d / 2; };
+const far = (h, a, b) => { const n = cellNo(b), d = n < 0 ? 65535 : waysFrom(h, a)[n]; return d === 65535 ? 1 : d / FIELD; };
 // Wegstrecke von a nach b in Feldern. Mindestens 1, damit auch der Nachbar etwas Zeit kostet.
-const way = (h, a, b) => Math.max(1, far(h, a, b), far(h, b, a));
+export const way = (h, a, b) => Math.max(1, far(h, a, b), far(h, b, a));
 // Nächste Abgabestelle (Ort oder Lager) von einem Feld aus
 export function storeNear(h, k) {
   if (isStore(h, k) && k !== 'store') return k;
@@ -554,14 +600,16 @@ function numberFor(h, id) {
 const TRAIT_IDS = Object.keys(TRAITS);
 const traitFor = (h, id) => TRAIT_IDS[numberFor(h, id * 31 + 17) % TRAIT_IDS.length];
 export function addFolk(h) {
-  const id = h.nextId++, talent = KINDS[numberFor(h, id) % KINDS.length];
+  const id = h.nextId++, talent = KINDS[numberFor(h, id) % KINDS.length], start = chose(h, 'zuzug', 0) ? FORK_FOLK : TALENT_START;
   const f = {
-    id, n: id, talent, trait: traitFor(h, id), xp: { [talent]: XP_LEVELS[TALENT_START - 1] }, skill: {}, acc: {},
+    id, n: id, talent, trait: traitFor(h, id), xp: { [talent]: XP_LEVELS[start - 1] }, skill: {}, acc: {},
     job: null, at: null, to: null, food: 'getreide', tool: null, s: null, p: 0, batch: 0, bm: 0, load: {}, here: null, go: null, t: null, len: null, why: null,
   };
   h.folk.push(f);
   return f;
 }
+// Ein Handwerker zieht zu, der diesen Beruf schon auf Stufe lvl kann
+function addMaster(h, kind, lvl) { const f = addFolk(h); f.talent = kind; f.xp = { [kind]: XP_LEVELS[lvl - 1] }; return f; }
 // ---------- Können: Berufe, Stufen, Fähigkeiten ----------
 // Welcher Beruf wird an diesem Ort gebraucht? (null = hier arbeitet niemand)
 export const kindAt = c => (c?.type === 'land' ? c.res : TRADE[c?.id] || null);
@@ -608,7 +656,8 @@ export const crewOf = (h, f) => (f.job ? crews(h, crewKey(f))[crewKey(f)] : { te
 export function learnRate(h, f, crew = crewOf(h, f)) {
   const k = workKind(h, f);
   if (!k) return 0;
-  return (f.talent === k ? TALENT_LEARN : 1) * (1 + fxFor(f, k).learn / 100) * (crew.masters && !isMaster(f, k) ? MASTER_LEARN : 1);
+  const ernte = h.event?.type === 'ernte' && h.event.pick && f.job !== 'carry' && h.grid[f.at]?.res === h.event.res ? 3 : 1;
+  return ernte * (f.talent === k ? TALENT_LEARN : 1) * (1 + fxFor(f, k).learn / 100) * (crew.masters && !isMaster(f, k) ? MASTER_LEARN : 1);
 }
 // Offene Entscheidungen: [{ f, kind, tier }]. tier 0 = Stufe 5, 1 = Stufe 10
 export const openPicks = f => kindsOf(f).flatMap(kind => PICK_AT.map((lvl, tier) => ({ f, kind, tier, lvl })).filter(p => levelIn(f, kind) >= p.lvl && (f.skill?.[kind]?.[p.tier] ?? null) === null));
@@ -678,12 +727,17 @@ export function dekoNear(h, k) {
   }
   return m.at.has(k);
 }
-export const tempoHere = (h, f) => (!f.job || f.job === 'carry' ? 0 : (h.grid[f.at]?.schwung ? SCHWUNG : 0) + (dekoNear(h, f.at) ? DEKO_TEMPO : 0));
+// Mühle, Sägewerk und Papiermühle mit Wasserrad (im Winter steht es still)
+export const wheelAt = (h, k) => MILLS.has(h.grid[k]?.id) && !frozen(h) && atWater(h, k);
+export const placeTempo = (h, k) => [
+  ['Schwung', h.grid[k]?.schwung ? SCHWUNG : 0], ['Festschmuck', dekoNear(h, k) ? DEKO_TEMPO : 0], ['Wasserrad', wheelAt(h, k) ? WHEEL : 0], ['Stolz auf dein Lob', h.grid[k]?.lob ? STREIT_TEMPO : 0],
+].filter(t => t[1]);
+export const tempoHere = (h, f) => { if (!f.job || f.job === 'carry') return 0; const c = h.grid[f.at]; return (c?.schwung ? SCHWUNG : 0) + (dekoNear(h, f.at) ? DEKO_TEMPO : 0) + (c?.lob ? STREIT_TEMPO : 0) + (MILLS.has(c?.id) && wheelAt(h, f.at) ? WHEEL : 0); };
 // crew und all nur, damit in einer Minute nicht für jeden alles neu gezählt wird
 export const tempo = (h, f, crew = crewOf(h, f), all = allTempo(h)) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + LEVEL_TEMPO * levelNow(h, f) + fxOf(h, f).tempo + crew.team + all + tempoHere(h, f));
 // So viele Körbe nimmt ein Träger auf einmal mit, und so lange dauert ein Feld Weg
 export const carry = (h, f = null) => (CARRY + (h.rank >= 3 ? CARRY_PLUS : 0) + (f?.job === 'carry' ? fxFor(f, 'carry').load : 0)) * (f?.wagen && f.job === 'carry' ? WAGEN : 1);
-export const walkMin = (h, f = null) => WALK * (h.event?.type === 'sturm' ? MUD : 1) / (1 + (f ? fxOf(h, f).walk : 0) / 100);
+export const walkMin = (h, f = null) => WALK * (h.event?.type === 'sturm' ? MUD : 1) / (1 + (f ? fxOf(h, f).walk + (f.stiefel ? BOOT_WALK : 0) : 0) / 100) / (f?.job === 'carry' && seasonOf(h.day) === 3 && chose(h, 'winter', 1) ? 2 : 1);
 // Reihenfolge bei Essen und Werkzeug: nach Gruppe. Wer nichts zu tun hat, kommt zuletzt.
 function ranked(h) {
   const r = f => { const g = groupOf(h, f); return g ? h.prio.indexOf(g) : 9; };
@@ -747,19 +801,21 @@ export function estimate(h, f) {
     return { n: Math.floor(min / (2 * walkMin(h, f) * distance(h, f.at, f.to)) * per), g };
   }
   const c = h.grid[f.at], g = goodOf(c);
-  let cycle = basketMin(c);
+  let cycle = basketMin(c, recipe(c, h));
   if (f.job === 'both') {
-    if (g !== 'taler') cycle += byRaft(h, f, g) ? RAFT_LOAD : 2 * walkMin(h, f) * distance(h, f.at, f.to);
+    if (g !== 'taler') cycle += byRaft(h, f, g) ? raftLoad(h) : 2 * walkMin(h, f) * distance(h, f.at, f.to);
     if (isShop(c) && (frozen(h) || !upFrom(h, f.at).some(k => isStore(h, k)))) cycle += 2 * walkMin(h, f) * distance(h, f.at, 'store') / carry(h);
   }
   return { n: Math.floor(min / cycle * (basketSize(h, f.at) || basket(h, ...unkey(f.at), x.winter)) * (1 + x.more / 100)), g };
 }
 
 // ---------- Essen ----------
+// So viel Getreide isst jeder am Tag (im Winter doppelt so viel, außer mit warmen Stuben)
+export const grainPer = (h, season = seasonOf(h.day)) => (season === 3 && chose(h, 'winter', 0) ? 1 : SEASON_EAT[season]);
 // Wer bekommt heute Nacht was? Geht für jeden die Essensliste von oben nach unten durch. Ändert nichts.
 export function planMeals(h) {
-  const EAT = ['bankett', 'brot', 'bier', 'kaese', 'getreide'], left = Object.fromEntries(EAT.map(g => [g, h.res[g]])), use = Object.fromEntries(EAT.map(g => [g, 0]));
-  const grain = SEASON_EAT[seasonOf(h.day)], eat = {};
+  const EAT = ['bankett', 'brot', 'bier', 'kaese', 'raeucher', 'getreide'], left = Object.fromEntries(EAT.map(g => [g, h.res[g]])), use = Object.fromEntries(EAT.map(g => [g, 0]));
+  const grain = grainPer(h), eat = {};
   const NEED = { ...FOOD_NEED, getreide: { getreide: grain } };
   let hungry = 0;
   for (const f of ranked(h)) {
@@ -777,7 +833,7 @@ export function planMeals(h) {
 // So viel Getreide bräuchte das ganze Tal heute, wenn es nur Getreide gäbe
 // Mit so vielen Mündern: Vielfraße zählen doppelt, Genügsame halb
 export const mouths = h => Math.ceil(h.folk.reduce((n, f) => n + fxFor(f, null).eat, 0));
-export const eatNeed = h => mouths(h) * SEASON_EAT[seasonOf(h.day)];
+export const eatNeed = h => mouths(h) * grainPer(h);
 
 // ---------- Zeit vergeht ----------
 // In den Vorrat legen. Gibt zurück, wie viel hineingepasst hat.
@@ -808,7 +864,7 @@ function lucky(f, what, pct, look = false) {
 // Zutaten für den nächsten Korb nehmen: das erste Rezept der Liste, für das sie reichen. Gibt true zurück, wenn es losgeht.
 function startBatch(h, f, c, list) {
   for (const p of list) {
-    const r = RECIPES[c.id][p.i], m = batches(c, r);
+    const r = recipesOf(h, c.id)[p.i], m = batches(c, r);
     // Wer selbst holt, holt lieber für das obere Rezept, als mit dem unteren anzufangen
     if (!m) { if (f.job === 'both' && batches(c, r, g => inStore(h, g))) return false; continue; }
     f.batch = m; f.bm = p.i; f.used = needOf(c, r, m); c.make = p.i;
@@ -900,6 +956,8 @@ function act(h, f, t, out) {
   }
   // Arbeiten (am Tag nach dem Versetzen wird erst eingerichtet)
   if (c.umzug) { f.why = 'umzug'; return 0; }
+  // Sturm: Die Feldleute sammeln heute umgestürzte Bäume
+  if (c.type === 'land' && h.event?.type === 'sturm' && h.event.pick) { f.why = 'sturm'; return 0; }
   const x = fxOf(h, f);
   if (c.type === 'land' && !x.winter && resting(h, ...unkey(f.at))) { f.why = 'ruht'; return 0; }
   if (isShop(c) && !f.batch) {
@@ -907,7 +965,7 @@ function act(h, f, t, out) {
     if (!list.length) { f.why = 'genug'; return 0; }
     if (!startBatch(h, f, c, list)) {
       // Reicht es zusammen mit dem Vorrat für einen Korb? Dann selbst holen.
-      if (f.job === 'both' && list.some(p => batches(c, RECIPES[c.id][p.i], g => inStore(h, g)))) {
+      if (f.job === 'both' && list.some(p => batches(c, recipesOf(h, c.id)[p.i], g => inStore(h, g)))) {
         // Ist gleich ein Floß mit Zutaten da, wartet er darauf
         if (h.floss.some(r => r.b === f.at && raftTime(r) - r.t < 40)) { f.why = 'floss'; return 0; }
         f.why = null; walk(f, storeNear(h, f.at), 'fetch'); return t;
@@ -918,13 +976,13 @@ function act(h, f, t, out) {
     }
   }
   if (f.p < 1) {
-    const len = basketMin(c, isShop(c) ? RECIPES[c.id][f.bm || 0] : null), need = (1 - f.p) * len;
+    const len = basketMin(c, isShop(c) ? recipesOf(h, c.id)[f.bm || 0] : null), need = (1 - f.p) * len;
     f.why = null;
     if (t < need) { f.p += t / len; return 0; }
     f.p = 1; t -= need;
   }
   // Korb fertig
-  const r = isShop(c) ? RECIPES[c.id][f.bm || 0] : null;
+  const r = isShop(c) ? recipesOf(h, c.id)[f.bm || 0] : null;
   const more = r?.one ? 0 : x.more, g = r ? r.out : cropOf(c), n = (r ? r.n * f.batch : basket(h, ...unkey(f.at), x.winter)) * (lucky(f, 'more', more, true) ? 2 : 1);
   // Am Fluss trägt niemand: Der Korb kommt auf den Steg, solange dort Platz ist
   const raft = f.job === 'both' && g !== 'taler' && byRaft(h, f, g) && stackOf(h, f.at) + n <= stackCap(h, f.at);
@@ -948,7 +1006,7 @@ function act(h, f, t, out) {
   if (r) mixGuete(h, g, n, gueteParts(h, c, r, skillPoints(f, kindAt(c))).all);
   if (r?.one) endWork(h, c, r);
   // (Auf das Floß laden dauert ein bisschen: So lange ist der nächste Korb noch „unter null“)
-  if (f.job === 'work' || raft) { c.out[g] = (c.out[g] || 0) + n; if (raft) f.p = -RAFT_LOAD / basketMin(c, r); return t; }
+  if (f.job === 'work' || raft) { c.out[g] = (c.out[g] || 0) + n; if (raft) f.p = -raftLoad(h) / basketMin(c, r); return t; }
   // Den eigenen Korb wegbringen. Liegt noch etwas auf dem Stapel, nimmt er bis zu einem Korb davon mit.
   f.load = { [g]: n };
   const k = Math.min(c.out[g] || 0, n);
@@ -994,6 +1052,8 @@ function raftGoal(h, k, g) {
   if (home && s0 && h.grid[k].shopLast && h.res[g] + onWay(h, 'store', g) < cap(h) * RAFT_KEEP) return home;
   return (s0?.full < 0.5 ? s0 : home) || s0 || null;
 }
+export const raftSize = h => (chose(h, 'weg', 1) ? FORK_RAFT : RAFT);
+const raftLoad = h => (chose(h, 'weg', 1) ? FORK_LOAD : RAFT_LOAD);
 const castOff = (h, g, n, a, b) => { h.floss.push({ g, n, a, b, way: floatWay(h, a, b), t: 0 }); };
 export const raftTime = r => Math.max(1, r.way.length) * RAFT_MIN;
 // Ein Floß legt an: abladen, was passt. Gibt zurück, was übrig bleibt.
@@ -1032,7 +1092,7 @@ function drift(h, min, out, load = true) {
     for (const [g, n] of Object.entries(c.out)) {
       const to = raftGoal(h, k, g);
       if (!to) continue;
-      const load = Math.min(n, to.room, RAFT * pileSize(h, k));
+      const load = Math.min(n, to.room, raftSize(h) * pileSize(h, k));
       if (!(load > 0)) continue;
       castOff(h, g, load, k, to.b);
       c.shopLast = !isStore(h, to.b);
@@ -1062,14 +1122,17 @@ const EARLY = Math.max(...Object.values(TRAITS).map(t => t.fx.start || 0));
 export function tick(h, min) {
   const out = [];
   if (!(min > 0) || dayOver(h)) return out;
+  // Um 18 Uhr gehen die Kerzen an: bis dahin und danach getrennt rechnen
+  if (h.clock < WORK_TO && h.clock + min > WORK_TO) { const a = WORK_TO - h.clock; return [...tick(h, a), ...tick(h, min - a)]; }
   const from = h.clock, to = Math.min(DAY_MIN, from + min);
   // Nur die Minuten innerhalb der Arbeitszeit zählen (Frühaufsteher fangen eher an)
   const start = workFrom(h);
-  if (from < WORK_TO && to > start - EARLY) {
+  const late = from >= WORK_TO && from < EVENING;
+  if ((from < WORK_TO && to > start - EARLY) || (late && h.folk.some(f => f.late))) {
     const crew = crews(h), all = allTempo(h);
     for (const f of h.folk) {
-      if (!f.job) continue;
-      const kind = workKind(h, f), work = Math.min(to, WORK_TO) - Math.max(from, Math.max(0, start - fxFor(f, kind).start)), team = crew[crewKey(f)];
+      if (!f.job || (late && !f.late)) continue;
+      const kind = workKind(h, f), work = Math.min(to, late ? EVENING : WORK_TO) - Math.max(from, Math.max(0, start - fxFor(f, kind).start)), team = crew[crewKey(f)];
       if (work <= 0) continue;
       let t = work * tempo(h, f, team, all) / 100;
       for (let i = 0; t > 1e-9 && i < 200; i++) t = act(h, f, t, out);
@@ -1081,8 +1144,25 @@ export function tick(h, min) {
   drift(h, to - from, out, from < WORK_TO);
   h.clock = to;
   // Marktfrau Berta belädt zum Feierabend den Karren
-  if (h.berta && h.rank >= 1 && from < WORK_TO && to >= WORK_TO) bertaLoad(h);
+  if (from < WORK_TO && to >= WORK_TO) { lightUp(h); if (h.berta && h.rank >= 1) bertaLoad(h); }
   return out;
+}
+// Was davon nicht für den König, ein Fest oder fürs Roden gebraucht wird
+const spare = (h, g, king = kingNeeds(h)) => Math.max(0, h.res[g] - (king[g] || 0));
+// Feierabend: Wer eine Kerze bekommt (Werkstatt, 1 je Arbeiter) oder eine Laterne hat (Träger), arbeitet bis 20 Uhr weiter.
+// Die Kerzen gehen zuerst an die teuersten Waren. Am Festabend feiern alle.
+export const wantsLight = (h, f) => f.job && f.job !== 'carry' && isShop(h.grid[f.at]) && !f.why;
+function lightUp(h) {
+  if (festToday(h)) return;
+  for (const f of h.folk) if (f.job === 'carry' && f.laterne) f.late = true;
+  let n = h.licht === false ? 0 : spare(h, 'kerzen');
+  if (n < 1) return;
+  const worth = f => { const c = h.grid[f.at], r = recipesOf(h, c.id)[f.batch ? f.bm || 0 : c.make || 0]; return (PRICE[r.out] || 1) * r.n * h.grid[f.at].lvl; };
+  for (const f of h.folk.filter(f => wantsLight(h, f)).sort((a, b) => worth(b) - worth(a) || a.id - b.id)) {
+    if (n < 1) break;
+    n--; h.res.kerzen--; f.late = true; count(h, 'used', 'kerzen', 1);
+    h.today.licht = (h.today.licht || 0) + 1;
+  }
 }
 // Wo ist jeder gerade? Für die Welt: { f, from, to, k } (k = 0 bis 1 unterwegs) oder { f, at }
 export const whereIs = f => (f.s === 'go' ? { from: f.here, to: f.go.to, k: f.t === null || !f.len ? 0 : 1 - f.t / f.len } : { at: f.here });
@@ -1134,7 +1214,7 @@ export function mainProblems(h) {
 
 // Welche Zutat fehlt in dieser Werkstatt?
 export function missing(h, k) {
-  const c = h.grid[k], r = recipe(c);
+  const c = h.grid[k], r = recipe(c, h);
   return r ? Object.entries(needOf(c, r, 1)).find(([g, n]) => ready(c, g) < n)?.[0] || null : null;
 }
 
@@ -1200,7 +1280,7 @@ export function help(h, x, y, stars = 1) {
 export const sells = res => (PRICE[res] || 0) > 0 && !MEISTER.includes(res);
 export const moodOf = (h, res) => h.mood[res] ?? 1;
 export const wanted = (h, res) => (h.trend.includes(res) ? TREND : 1) * (SEASON_PRICE[seasonOf(h.day)][res] || 1);
-const basePrice = (h, res) => (PRICE[res] || 0) * wanted(h, res) * (1 + MARKET_BONUS * level(h, 'markt') / 100) * guetePrice(h, res);
+const basePrice = (h, res) => (PRICE[res] || 0) * wanted(h, res) * (h.siegel?.g === res ? SIEGEL_PRICE : 1) * forkPrice(h, res) * (1 + MARKET_BONUS * level(h, 'markt') / 100) * guetePrice(h, res);
 const moodDrop = (h, res) => SAT_DROP * (PRICE[res] || 0) / (SAT * (1 + 0.5 * level(h, 'markt')));  // je verkauftes Stück
 export const sellPrice = (h, res) => Math.round(basePrice(h, res) * moodOf(h, res) * 10) / 10;
 // So viele Taler bringen n Stück auf einmal (der Preis fällt schon beim Verkaufen)
@@ -1214,11 +1294,11 @@ export const cartValue = h => ALL.reduce((n, r) => n + saleValue(h, r, h.cart[r]
 // So viel Getreide soll beim Aufladen liegen bleiben: Essen für 2 Tage, ab Herbst für den ganzen Winter
 export function keepFood(h) {
   const s = seasonOf(h.day), n = mouths(h);
-  if (s === 3) return n * 2 * (SEASON_DAYS - dayInSeason(h.day) + 1);
-  return s === 2 ? n * 2 * (SEASON_DAYS + 1) : eatNeed(h) * 2;
+  if (s === 3) return n * grainPer(h, 3) * (SEASON_DAYS - dayInSeason(h.day) + 1);
+  return s === 2 ? n * grainPer(h, 3) * (SEASON_DAYS + 1) : eatNeed(h) * 2;
 }
 // Alles, was gerade in einer Werkstatt gebraucht wird (nur eingeschaltete Rezepte)
-export const usedGoods = h => new Set(Object.values(h.grid).flatMap(c => active(c).flatMap(p => Object.keys(RECIPES[c.id][p.i].in))));
+export const usedGoods = h => new Set(Object.values(h.grid).flatMap(c => active(c).flatMap(p => Object.keys(recipesOf(h, c.id)[p.i].in))));
 // „Alles aufladen“: fertige Waren und alle Rohstoffe, die keine eigene Werkstatt braucht. Essen, Werkzeug und Zutaten bleiben da.
 // Was der König gerade haben möchte, bleibt auch da.
 export function loadAll(h) {
@@ -1230,9 +1310,11 @@ export function loadAll(h) {
   }
   return t;
 }
-// Das behält man besser selbst: Kutschen für Träger ohne Wagen, Ausrüstung für die Ritter, die gegen Räuber noch fehlen, und Schatztruhen, solange Platz dafür ist
+// Das behält man besser selbst: Kutschen und Laternen für Träger ohne, Brillen und Bücher für die Gelehrten, Lauten fürs Fest, Ausrüstung für die Ritter, die gegen Räuber noch fehlen, und Schatztruhen, solange Platz dafür ist
 export const ownUse = (h, g) => (g === 'kutsche' ? h.folk.filter(f => f.job === 'carry' && !f.wagen).length
-  : g === 'ritter' ? Math.max(0, Math.max(bandOf(h), h.rank === 6 ? 8 : 0) - knights(h)) : g === 'schatz' ? SCHATZ_MAX - (h.schatz || 0) : 0);
+  : g === 'ritter' ? Math.max(0, Math.max(bandOf(h), h.rank === 6 ? 8 : 0) - knights(h)) : g === 'schatz' ? SCHATZ_MAX - (h.schatz || 0)
+  : g === 'laterne' ? h.folk.filter(f => f.job === 'carry' && !f.laterne).length : g === 'brille' ? glassesRoom(h) : g === 'buecher' ? (level(h, 'schreibstube') ? 3 : 0) : g === 'laute' ? LAUTEN : 0);
+const glassesRoom = h => { const c = buildings(h, 'schreibstube')[0]; return c ? c.lvl - (c.brille || 0) : 0; };
 // Marktfrau Berta: eigene Regeln pro Ware in h.bertaRules = { Ware: { on, keep, min } }.
 // on: verkaufen ja/nein, keep: so viel bleibt immer im Lager, min: nur ab diesem Preis (Prozent vom Grundpreis, 0 = immer).
 // Ohne Regel macht sie dasselbe wie „Alles aufladen“.
@@ -1276,13 +1358,15 @@ export function load(h, res, n) {
   return -n;
 }
 
-export const toolDays = (h, k) => TOOL_DAYS + Math.round(GUETE_DAYS * (h.q[k] || 0) / 100);
+export const toolDays = (h, k) => (k === 'eisenw' && chose(h, 'stahl', 1) ? FORK_TOOL : TOOL_DAYS) + Math.round(GUETE_DAYS * (h.q[k] || 0) / 100);
 
 // ---------- Die Nacht ----------
 // Der Tag ist vorbei (um 2 Uhr oder „Schlafen gehen“): verkaufen, essen, Bier, Zuzug, Werkzeug, neuer Morgen.
 // Gibt den Nacht-Bericht zurück.
 export function endDay(h) {
   const season = seasonOf(h.day);
+  // Geht der Fürst früher schlafen, arbeiten die Leute mit Kerzen und Laternen trotzdem bis 20 Uhr
+  if (h.clock >= WORK_TO && h.clock < EVENING && h.folk.some(f => f.late)) tick(h, EVENING - h.clock);
   // Flöße, die noch unterwegs sind, kommen in der Nacht an
   drift(h, 9999, [], false);
   const r = { day: h.day, season, got: { ...h.today.got }, coins: h.today.coins || 0, baskets: h.today.baskets, cart: { ...h.cart }, taler: 0 };
@@ -1296,13 +1380,11 @@ export function endDay(h) {
     h.cart[res] = 0;
     h.mood[res] = Math.max(SAT_MIN, moodOf(h, res) - moodDrop(h, res) * n);
   }
-  // Die Schreibstube bringt Wissen für den Fähigkeitenbaum
-  const wis = WISSEN * level(h, 'schreibstube');
-  if (wis) { h.wissen = (h.wissen || 0) + wis; r.wissen = wis; }
+  nightWissen(h, r);
   // Im Kloster wird auch weiter geschrieben
-  if (hasFind(h, 'kloster')) { h.wissen = (h.wissen || 0) + KLOSTER_WISSEN; r.kloster = KLOSTER_WISSEN; }
+  if (hasFind(h, 'kloster')) r.kloster = gainWissen(h, KLOSTER_WISSEN);
   // Die Preise erholen sich
-  for (const res of Object.keys(h.mood)) { h.mood[res] += SAT_BACK; if (h.mood[res] >= 1) delete h.mood[res]; }
+  for (const res of Object.keys(h.mood)) { h.mood[res] += SAT_BACK * (chose(h, 'handel', 0) ? 2 : 1); if (h.mood[res] >= 1) delete h.mood[res]; }
   // Räuber: holen sich die Hälfte von allem, was über der Grenze liegt
   if (h.event?.type === 'raeuber' && !h.event.done) {
     // Jeder Ritter vertreibt einen Räuber. Sind es genug, kommt gar keiner durch, und die Bande lässt ihre Beute liegen.
@@ -1323,20 +1405,24 @@ export function endDay(h) {
   // Wirtshäuser schenken Bier aus
   let pubs = 0;
   for (const c of buildings(h, 'wirtshaus')) {
-    const m = Math.min(c.lvl, Math.floor((c.in.bier || 0) / PUB_BEER));
-    if (m) { c.in.bier -= m * PUB_BEER; pubs += m; count(h, 'used', 'bier', m * PUB_BEER); }
+    // (ein Met zählt wie zwei Bier)
+    const m = Math.min(c.lvl, Math.floor(((c.in.bier || 0) + (c.in.met || 0) * MET_BEER) / PUB_BEER));
+    if (!m) continue;
+    const met = Math.min(c.in.met || 0, Math.max(Math.floor(m * PUB_BEER / MET_BEER), Math.ceil((m * PUB_BEER - (c.in.bier || 0)) / MET_BEER))), beer = Math.max(0, m * PUB_BEER - met * MET_BEER);
+    if (met) { c.in.met -= met; count(h, 'used', 'met', met); r.met = (r.met || 0) + met; }
+    if (beer) { c.in.bier -= beer; count(h, 'used', 'bier', beer); r.beer = (r.beer || 0) + beer; }
+    pubs += m;
   }
-  r.beer = pubs * PUB_BEER;
   r.grown = h.today.grown || [];
   // Zuzug: freie Wohnplätze und alle satt (außer im Frühling muss noch etwas Essen übrig bleiben).
   // Im Winter zieht nur jemand zu, wenn ein Wirtshaus Bier ausschenkt.
   r.space = homes(h) - h.folk.length;
-  const spare = season === 0 || h.res.getreide + h.res.brot >= 2;
+  const spareFood = season === 0 || h.res.getreide + h.res.brot + h.res.raeucher >= 2;
   // Je höher dein Rang, desto mehr Leute hören von deinem Tal. Am Anfang kommt nur jede zweite Nacht jemand.
   const max = MOVE_MAX[h.rank], own = Math.min(towns(h), Math.floor((h.day + 1) * max) - Math.floor(h.day * max));
-  const come = (season === 3 ? 0 : own + (proud(h) ? 1 : 0) + level(h, 'rathaus')) + pubs + (level(h, 'kathedrale') ? DOM_MOVE : 0) + (level(h, 'thron') ? 1 : 0) + (hasFind(h, 'quelle') ? 1 : 0);
+  const come = (season === 3 ? 0 : own + (proud(h) ? 1 : 0) + level(h, 'rathaus') + (chose(h, 'zuzug', 1) ? FORK_GUEST : 0)) + pubs + (level(h, 'kathedrale') ? DOM_MOVE : 0) + (level(h, 'thron') ? 1 : 0) + (hasFind(h, 'quelle') ? 1 : 0);
   r.slow = own < Math.min(1, towns(h));
-  r.moved = r.fed && spare ? Math.max(0, Math.min(r.space, come)) : 0;
+  r.moved = r.fed && spareFood ? Math.max(0, Math.min(r.space, come)) : 0;
   for (let i = 0; i < r.moved; i++) addFolk(h);
   // Werkzeug: altes nutzt sich ab, neues wird nach der Reihenfolge verteilt
   r.tools = 0; r.worn = 0;
@@ -1352,16 +1438,30 @@ export function endDay(h) {
   for (const f of h.folk) if (f.wagen && f.job !== 'carry') { f.wagen = false; h.res.kutsche = Math.min(cap(h), h.res.kutsche + 1); }
   r.wagen = 0;
   for (const f of ranked(h)) if (f.job === 'carry' && !f.wagen && h.res.kutsche >= 1) { h.res.kutsche--; f.wagen = true; r.wagen++; count(h, 'used', 'kutsche', 1); }
+  // Laternen für die Träger, genauso wie die Kutschen
+  for (const f of h.folk) if (f.laterne && f.job !== 'carry') { f.laterne = false; h.res.laterne = Math.min(cap(h), h.res.laterne + 1); }
+  const need = kingNeeds(h);
+  r.laterne = 0;
+  for (const f of ranked(h)) if (f.job === 'carry' && !f.laterne && spare(h, 'laterne', need) >= 1) { h.res.laterne--; f.laterne = true; r.laterne++; count(h, 'used', 'laterne', 1); }
+  // Filzstiefel: die alten laufen sich ab, neue bekommen zuerst die Träger
+  r.stiefel = 0;
+  for (const f of h.folk) if (f.stiefel && f.job) f.stiefel--;
+  const walks = f => (f.job === 'carry' ? 0 : f.job === 'both' ? 1 : 2);
+  for (const f of [...h.folk].filter(f => f.job && !f.stiefel).sort((a, b) => walks(a) - walks(b) || a.id - b.id)) { if (spare(h, 'stiefel', need) < 1) break; h.res.stiefel--; f.stiefel = BOOT_DAYS; r.stiefel++; count(h, 'used', 'stiefel', 1); }
   // Gegrabene Stücke füllen sich mit Wasser
   const dug = Object.values(h.grid).filter(c => c.neu);
   for (const c of dug) delete c.neu;
   if (dug.length) { h.rev++; r.dug = dug.length; }
   // Was heute gebaut oder versetzt wurde, gehört ab jetzt fest dazu
-  for (const c of Object.values(h.grid)) { delete c.heute; delete c.umzug; delete c.schwung; }
+  for (const c of Object.values(h.grid)) { delete c.heute; delete c.umzug; delete c.schwung; if (c.lob && --c.lob <= 0) delete c.lob; }
+  for (const f of h.folk) delete f.late;
+  if (h.siegel && --h.siegel.d <= 0) h.siegel = null;
+  eventNight(h, r);
   // Neuer Morgen
   h.day++;
   h.clock = 0;
   h.deeds = deedsPerDay(h);
+  r.licht = h.today.licht || 0;
   h.last = { made: h.today.made || {}, used: h.today.used || {} };
   note(h, { ...h.last, sold: r.cart }, ...dayMoney(h));
   h.hist.t0 = h.taler; h.hist.e0 = h.earned;
@@ -1385,6 +1485,24 @@ export function endDay(h) {
   r.event = h.event;
   if (h.konrad && h.rank >= 2) r.konrad = konradMorning(h);
   return r;
+}
+
+// Die Schreibstube in der Nacht: je Stufe 2 Wissen, mit Papier 2 mehr, mit Brillen noch 1. Dazu lesen die Gelehrten ein Buch.
+export function wissenNight(h) {
+  const c = buildings(h, 'schreibstube')[0], lvl = c?.lvl || 0, need = lvl ? kingNeeds(h) : {};
+  const papier = Math.min(lvl, Math.floor(spare(h, 'papier', need))), brille = Math.min(lvl, c?.brille || 0), buch = lvl && spare(h, 'buecher', need) >= 1 ? 1 : 0;
+  return { lvl, papier, brille, buch, n: WISSEN * lvl + PAPER_WISSEN * papier + GLASSES_WISSEN * brille + BOOK_WISSEN * buch };
+}
+function nightWissen(h, r) {
+  const c = buildings(h, 'schreibstube')[0];
+  if (!c) return;
+  // Neue Brillen halten für immer
+  while ((c.brille || 0) < c.lvl && spare(h, 'brille') >= 1) { h.res.brille--; c.brille = (c.brille || 0) + 1; count(h, 'used', 'brille', 1); r.brille = (r.brille || 0) + 1; }
+  const w = wissenNight(h);
+  if (w.papier) { h.res.papier -= w.papier; count(h, 'used', 'papier', w.papier); }
+  if (w.buch) { h.res.buecher--; count(h, 'used', 'buecher', 1); r.buch = BOOK_WISSEN; }
+  r.papier = w.papier;
+  r.wissen = gainWissen(h, w.n);
 }
 
 // ---------- Aufzeichnungen für das Warenbuch ----------
@@ -1484,6 +1602,7 @@ export function deliver(h, id) {
     taler = Math.round(h.wish.pay * gs.reduce((n, g) => n + guetePrice(h, g), 0) / gs.length);
     h.taler += taler; h.earned += taler;
     h.wishes++; h.wish = null; h.nextWish = h.day + WISH_PAUSE;
+    h.gunst = Math.min(GUNST_MAX, h.gunst + 1);
   }
   return { got, done, taler };
 }
@@ -1494,10 +1613,15 @@ export function checkRank(h) {
   h.rank++; h.given = {};
   const n = rankOf(h);
   h.taler += n.taler; h.earned += n.taler;
+  gainWissen(h, RANK_WISSEN);
   if (h.rank === 2) h.deeds++;
   return n;
 }
 export const wishPay = h => (level(h, 'hofkutsche') ? WISH_PAY_KUTSCHE : WISH_PAY);
+// Der König ist enttäuscht. Bei null Herzen schickt er zwei Wochen lang keinen Boten.
+function loseFavor(h) { h.gunst = Math.max(0, h.gunst - 1); if (!h.gunst && !h.wish) h.nextWish = Math.max(h.nextWish, h.day + GUNST_BAD); }
+// So viel Mal den normalen Preis legt er bei guter Gunst noch drauf
+export const gunstPay = h => (h.gunst >= GUNST_GOOD ? GUNST_PAY : 1);
 // Morgens: ein Wunsch läuft ab, oder ein neuer kommt
 function kingMorning(h, r) {
   if (h.wish && h.day > h.wish.by) {
@@ -1505,10 +1629,13 @@ function kingMorning(h, r) {
     const t = Object.entries(h.wish.given).reduce((s, [g, n]) => s + Math.floor((PRICE[g] || 0) * n), 0);
     h.taler += t; h.earned += t;
     r.wishLost = { taler: t }; h.wish = null; h.nextWish = h.day + WISH_PAUSE;
+    loseFavor(h);
   }
   if (h.wish || h.day < h.nextWish) return;
+  // Nach der Schmollpause gibt der König dir eine neue Chance
+  h.gunst = Math.max(1, h.gunst);
   // Etwas, das im Tal wirklich entsteht. Höhere Ränge: lieber Waren als Rohstoffe
-  const busy = g => Object.keys(h.grid).some(k => (h.grid[k].type === 'land' ? cropOf(h.grid[k]) === g && seasonMult(h, h.grid[k].res) > 0 : active(h.grid[k]).some(p => RECIPES[h.grid[k].id][p.i].out === g)));
+  const busy = g => Object.keys(h.grid).some(k => (h.grid[k].type === 'land' ? cropOf(h.grid[k]) === g && cropMult(h, h.grid[k]) > 0 : active(h.grid[k]).some(p => RECIPES[h.grid[k].id][p.i].out === g)));
   const goods = GOODS.filter(g => sells(g) && h.made[g] >= 4 && busy(g)), raw = RAW.filter(g => sells(g) && h.made[g] >= 10 && busy(g) && (g !== 'getreide' || seasonOf(h.day) < 2));
   const pool = goods.length && rand(h) < 0.5 + 0.15 * h.rank ? goods : raw.length ? raw : goods;
   if (!pool.length) return;
@@ -1516,35 +1643,47 @@ function kingMorning(h, r) {
   // Nie mehr, als bisher schon einmal hergestellt wurde (sonst wäre es nicht zu schaffen)
   const round = x => (x >= 20 ? Math.round(x / 5) * 5 : Math.max(3, Math.round(x)));
   const n = round(Math.min(40 + 35 * h.rank, worth * (0.8 + rand(h) * 0.5) / PRICE[g], Math.max(PRICE[g] > 100 ? 3 : 6, h.made[g] * 0.4)));
-  h.wish = { give: { [g]: n }, given: {}, by: h.day + WISH_DAYS, pay: Math.ceil(n * PRICE[g] * wishPay(h) * (1 + HALL_BONUS * level(h, 'rathaus') / 100)) + 5 };
+  h.wish = { give: { [g]: n }, given: {}, by: h.day + WISH_DAYS, pay: Math.ceil(n * PRICE[g] * wishPay(h) * gunstPay(h) * (1 + HALL_BONUS * level(h, 'rathaus') / 100)) + 5 };
   r.wish = h.wish;
 }
 
 // ---------- Gefragte Waren und Ereignisse ----------
-// Jede Jahreszeit sind ein Rohstoff und zwei Waren gefragt. Es sind Dinge, die man schon herstellt (oder bald herstellen kann).
+// Jede Jahreszeit sind ein Rohstoff und zwei Waren gefragt (mit Fernhandel vier). Es sind Dinge, die man schon herstellt (oder bald herstellen kann).
 function rollTrend(h) {
-  const raw = RAW.filter(g => sells(g) && (h.made[g] > 0 || g === 'holz')), goods = GOODS.filter(g => sells(g) && h.made[g] > 0);
+  const raw = RAW.filter(g => sells(g) && (h.made[g] > 0 || g === 'holz'));
   h.trend = [pickOne(h, raw)];
-  for (let i = 0; i < 2 && goods.length; i++) h.trend.push(goods.splice(Math.floor(rand(h) * goods.length), 1)[0]);
+  fillTrend(h);
+}
+export function fillTrend(h) {
+  const goods = GOODS.filter(g => sells(g) && h.made[g] > 0 && !h.trend.includes(g));
+  while (h.trend.length < trendSize(h) && goods.length) h.trend.push(goods.splice(Math.floor(rand(h) * goods.length), 1)[0]);
 }
 // Wegen des Wetters und der Leute: an etwa jedem zweiten Tag passiert etwas
 function rollEvent(h) {
-  const last = h.event?.type;
+  const last = h.event?.type, spread = last === 'krank' && !h.event.done && !h.event.again;
   for (const f of h.folk) f.ill = false;
   h.event = null;
+  // Ohne Tee hat sich noch jemand angesteckt
+  if (spread && !level(h, 'badhaus')) { const n = makeIll(h, 2); if (n) { h.event = { type: 'krank', n, again: true, pay: n * TEE }; return; } }
   if (h.day < EVENT_FROM || rand(h) > (last ? 0.3 : 0.6)) return;
   const pop = h.folk.length, free = homes(h) - pop, s = seasonOf(h.day), limit = Math.max(30, Math.floor(cap(h) / 2));
   const lands = [...new Set(Object.entries(h.grid).filter(([k, c]) => c.type === 'land' && !resting(h, ...unkey(k)) && workersAt(h, k).length).map(([, c]) => c.res))];
   const deals = SHOP.filter(i => i.kind === 'building' && i.cost.taler >= 30 && !i.max && unlocked(h, i));
+  // Werkstätten, in denen gerade gearbeitet wird, und feine Waren, die teuersten zuerst
+  const crafts = Object.keys(h.grid).filter(k => isShop(h.grid[k]) && workersAt(h, k).length);
+  const fine = GOODS.filter(g => sells(g) && h.res[g] >= 1 && gueteOf(h, g) >= 50).sort((a, b) => PRICE[b] - PRICE[a]);
   const treat = ['brot', 'bier', 'getreide'].find(g => h.res[g] >= Math.ceil(pop / 2) + (g === 'getreide' ? eatNeed(h) : 0));
   const pool = [
-    [4, 'ernte', () => lands.length && { res: pickOne(h, lands) }],
+    [4, 'ernte', () => { if (!lands.length) return null; const res = pickOne(h, lands); return { res, good: Object.values(h.grid).filter(c => c.type === 'land' && c.res === res).every(c => c.alt) ? LAND_ALT[res].good : res }; }],
     [3, 'baumeister', () => deals.length && { item: pickOne(h, deals).id }],
     [4, 'haendler', () => ({ offers: rollOffers(h) })],
-    [free >= 1 && s !== 3 ? 3 : 0, 'familie', () => ({ n: Math.min(free, 1 + Math.floor(rand(h) * Math.min(3, 1 + h.rank))) })],
+    [free >= 1 && s !== 3 ? 3 : 0, 'familie', () => ({ n: Math.min(free, 1 + Math.floor(rand(h) * Math.min(3, 1 + h.rank))), kind: lackKind(h) })],
+    [free >= 1 && h.rank >= 1 && lackKind(h) ? 2 : 0, 'gesell', () => ({ kind: lackKind(h) })],
+    [h.rank >= 1 && crafts.length >= 2 ? 3 : 0, 'streit', () => { const a = pickOne(h, crafts); return { at: [a, pickOne(h, crafts.filter(k => k !== a))] }; }],
+    [h.rank >= 2 && fine.length ? 3 : 0, 'pruefer', () => ({ goods: fine.slice(0, 3) })],
     [treat && pop >= 8 && !h.cheer ? 3 : 0, 'fest', () => ({ res: treat, n: Math.ceil(pop / 2) })],
     [s === 0 || s === 2 ? 4 : 1, 'sturm', () => ({})],
-    [pop >= 8 && !level(h, 'badhaus') ? (s === 3 ? 5 : 2) : 0, 'krank', () => ({ n: Math.ceil(pop / 5) })],
+    [pop >= 8 && !level(h, 'badhaus') ? (s === 3 ? 5 : 2) : 0, 'krank', () => { const n = Math.ceil(pop / 5); return { n, pay: n * TEE }; }],
     [h.rank >= 1 && ALL.some(g => h.res[g] > limit + 10) ? 4 : 0, 'raeuber', () => ({ limit, band: bandOf(h), pay: 10 + pop * 2 })],
   ].filter(e => e[0] && e[1] !== h.lastEvent);
   let w = rand(h) * pool.reduce((n, e) => n + e[0], 0);
@@ -1552,8 +1691,33 @@ function rollEvent(h) {
   if (!data) return;
   h.event = { type: e[1], ...data };
   h.lastEvent = e[1];
-  if (e[1] === 'familie') for (let i = 0; i < data.n; i++) addFolk(h);
-  if (e[1] === 'krank') { const left = [...h.folk]; for (let i = 0; i < data.n; i++) left.splice(Math.floor(rand(h) * left.length), 1)[0].ill = true; }
+  if (e[1] === 'krank') { h.event.n = makeIll(h, data.n); h.event.pay = h.event.n * TEE; if (!h.event.n) h.event = null; }
+}
+// So viele Leute werden krank (wer Filzstiefel trägt, bleibt gesund). Gibt zurück, wie viele es sind.
+function makeIll(h, n) {
+  const left = h.folk.filter(f => !f.stiefel), k = Math.min(n, left.length);
+  for (let i = 0; i < k; i++) left.splice(Math.floor(rand(h) * left.length), 1)[0].ill = true;
+  return k;
+}
+// Welcher Beruf fehlt gerade am meisten? (Werkstatt, deren bester Arbeiter noch am wenigsten kann)
+export function lackKind(h) {
+  const kinds = [...new Set(Object.values(h.grid).filter(isShop).map(c => TRADE[c.id]))], best = k => Math.max(0, ...h.folk.map(f => levelIn(f, k)));
+  return kinds.sort((a, b) => best(a) - best(b) || KINDS.indexOf(a) - KINDS.indexOf(b))[0] || null;
+}
+// So viel Sturmholz könnten die Feldleute heute noch sammeln: etwa so viel, wie sie sonst geerntet hätten
+export function stormWood(h) {
+  const left = (WORK_TO - Math.max(h.clock, WORK_FROM)) / (WORK_TO - WORK_FROM);
+  return left <= 0 ? 0 : Math.floor(h.folk.filter(f => f.job && f.job !== 'carry' && h.grid[f.at]?.type === 'land').reduce((n, f) => n + estimate(h, f).n, 0) * left);
+}
+// Muss der Fürst heute noch etwas entscheiden? (Wer nichts sagt, bekommt die erste Möglichkeit oder gar nichts)
+export const eventOpen = h => !!h.event && !h.event.done && h.event.type !== 'baumeister' && (h.event.type !== 'haendler' || h.event.offers.some(o => !o.done)) && (h.event.type !== 'sturm' || stormWood(h) > 0) && !h.event.sold;
+// Was am Ende des Tages von selbst passiert, wenn niemand geantwortet hat
+function eventNight(h, r) {
+  const e = h.event;
+  if (!e || e.done) return;
+  if (e.type === 'familie') { r.familie = Math.min(e.n, Math.max(0, homes(h) - h.folk.length)); for (let i = 0; i < r.familie; i++) addFolk(h); }
+  if (e.type === 'gesell') r.gesell = gainWissen(h, GESELL_WISSEN);
+  if (e.type === 'pruefer') { loseFavor(h); r.pruefer = true; }
 }
 // Drei Angebote des Wanderhändlers: gegen Taler (günstig), gegen etwas, das man viel hat, und er kauft etwas teuer
 function rollOffers(h) {
@@ -1569,7 +1733,12 @@ function rollOffers(h) {
   }
   return out;
 }
-// Auf das Ereignis antworten: Angebot i annehmen, das Fest bezahlen oder Wachen aufstellen. Gibt einen Fehlertext oder null zurück.
+// Räuber in der Nähe: alles über der Grenze zum halben Grundpreis verkaufen { goods, n, taler }
+export function quickSale(h, e = h.event) {
+  const goods = Object.fromEntries(ALL.filter(g => sells(g) && h.res[g] > e.limit).map(g => [g, Math.floor(h.res[g] - e.limit)])), n = sum(goods);
+  return { goods, n, taler: Math.floor(Object.entries(goods).reduce((t, [g, k]) => t + k * PRICE[g] / 2, 0)) };
+}
+// Auf das Ereignis antworten: i = Nummer der Möglichkeit (oder des Angebots). Gibt einen Fehlertext oder null zurück.
 export function answerEvent(h, i = 0) {
   const e = h.event;
   if (!e) return 'Heute ist nichts Besonderes.';
@@ -1590,8 +1759,62 @@ export function answerEvent(h, i = 0) {
     return null;
   }
   if (e.type === 'raeuber') {
+    if (i === 1) {
+      // Alles über der Grenze schnell zum halben Preis verkaufen
+      const l = quickSale(h, e);
+      if (!l.n) return 'Gerade liegt nirgends zu viel.';
+      for (const [g, n] of Object.entries(l.goods)) { h.res[g] -= n; h.sold += n; }
+      h.taler += l.taler; h.earned += l.taler; e.sold = l.taler;
+      return null;
+    }
     if (h.taler < e.pay) return 'Dafür reichen die Taler nicht.';
     h.taler -= e.pay; e.done = true;
+    return null;
+  }
+  const room = homes(h) - h.folk.length;
+  if (e.type === 'ernte') { e.pick = i; e.done = true; return null; }
+  if (e.type === 'sturm') {
+    const n = stormWood(h);
+    if (!n) return 'Heute ist es dafür zu spät.';
+    const k = store(h, 'holz', n);
+    h.made.holz += k; count(h, 'made', 'holz', k);
+    Object.assign(e, { pick: 1, wood: k, done: true });
+    return null;
+  }
+  if (e.type === 'krank') {
+    if (h.taler < e.pay) return 'Dafür reichen die Taler nicht.';
+    h.taler -= e.pay; e.done = true;
+    for (const f of h.folk) f.ill = false;
+    return null;
+  }
+  if (e.type === 'familie') {
+    if (room < 1) return 'Gerade ist kein Wohnplatz frei.';
+    if (i === 1 && !e.kind) return 'Gibt es nicht.';
+    if (i === 1) addMaster(h, e.kind, FAMILIE_LEVEL); else for (let j = 0; j < Math.min(e.n, room); j++) addFolk(h);
+    e.pick = i; e.done = true;
+    return null;
+  }
+  if (e.type === 'gesell') {
+    if (i === 1) gainWissen(h, GESELL_WISSEN);
+    else {
+      if (room < 1) return 'Gerade ist kein Wohnplatz frei.';
+      if (h.taler < GESELL_COST) return 'Dafür reichen die Taler nicht.';
+      h.taler -= GESELL_COST; addMaster(h, e.kind, GESELL_LEVEL);
+    }
+    e.pick = i; e.done = true;
+    return null;
+  }
+  if (e.type === 'streit') {
+    const c = h.grid[e.at[i]];
+    if (!isShop(c)) return 'Diese Werkstatt gibt es nicht mehr.';
+    c.lob = STREIT_DAYS; e.pick = i; e.done = true;
+    return null;
+  }
+  if (e.type === 'pruefer') {
+    const g = e.goods[i];
+    if (!g || h.res[g] < 1) return 'Davon ist gerade nichts im Vorrat.';
+    h.res[g]--; count(h, 'used', g, 1);
+    h.siegel = { g, d: SIEGEL_DAYS }; e.pick = i; e.done = true;
     return null;
   }
   return 'Da kannst du nichts tun.';
@@ -1618,7 +1841,7 @@ export function autoAssign(h) {
     else {
       // Nur, wenn die Zutaten für ein paar Körbe reichen (auch für die, die hier schon arbeiten)
       const n = workersAt(h, k).length + 1;
-      const r = todo(h, c).map(p => RECIPES[c.id][p.i]).find(r => Object.entries(r.in).every(([i, m]) => (c.in[i] || 0) + inStore(h, i) >= m * mult(c, RECIPES[c.id].find(q => q.in[i] === m) || recipe(c)) * 2 * n));
+      const r = todo(h, c).map(p => recipesOf(h, c.id)[p.i]).find(r => Object.entries(r.in).every(([i, m]) => (c.in[i] || 0) + inStore(h, i) >= m * mult(c, r) * 2 * n));
       if (!r) return -1;
       g = r.out;
       v = Math.max(2, (g === 'taler' ? r.n : PRICE[g] * r.n) - Object.entries(r.in).reduce((s, [i, m]) => s + (PRICE[i] || 3) * m * 0.5, 0)) * c.lvl * 5;
@@ -1691,29 +1914,10 @@ function konradMorning(h) {
 }
 
 // ---------- Laden ----------
-export const visible = (h, item) => h.earned >= (item.need || 0) && h.rank >= (item.rank || 0);
-export const researched = (h, item) => !isTech(item) || !!h.tech?.[item.id];
+// Dinge aus dem Forschungsbaum gibt es, sobald sie erforscht sind, alles andere ab einem Rang oder von Anfang an
+export const visible = (h, item) => { const n = nodeOf(item.id); return n ? known(h, n.id) || nodeVisible(h, n) : h.earned >= (item.need || 0) && h.rank >= (item.rank || 0); };
+export const researched = (h, item) => !isTech(item) || known(h, item.id);
 export const unlocked = (h, item) => visible(h, item) && researched(h, item);
-// Fähigkeitenbaum: kann man das jetzt freischalten? Gibt den Grund zurück oder null.
-export function techBlock(h, item) {
-  if (researched(h, item)) return 'Schon freigeschaltet.';
-  if (!visible(h, item)) return `Erst ab ${item.need} verdienten Talern.`;
-  const pre = techBefore(item);
-  if (pre && !researched(h, pre)) return `Erst ${pre.name} freischalten.`;
-  return null;
-}
-// Freischalten mit 'taler' oder 'wissen'
-export function research(h, id, how) {
-  const it = shopItem(id);
-  if (!it) return 'Gibt es nicht.';
-  const err = techBlock(h, it);
-  if (err) return err;
-  const c = techCost(it);
-  if (how === 'wissen') { if ((h.wissen || 0) < c.wissen) return 'Nicht genug Wissen.'; h.wissen -= c.wissen; }
-  else { if (h.taler < c.taler) return 'Nicht genug Taler.'; h.taler -= c.taler; }
-  h.tech[id] = true;
-  return null;
-}
 export const soldOut = (h, item) => !!item.max && (h.bought[item.id] || 0) >= item.max;
 // Preis für das nächste Stück (jedes weitere kostet etwas mehr, auf ganze Zahlen gerundet)
 export function price(h, item) {
@@ -1760,7 +1964,7 @@ export function buy(h, id, x, y) {
   h.bought[id] = (h.bought[id] || 0) + 1;
   if (item.kind === 'deko') h.deko[id]--;
   h.grid[key(x, y)] = item.kind === 'deko' ? { type: 'deko', id } : item.kind === 'land' ? { type: 'land', res: item.res, out: {} }
-    : item.kind === 'building' ? newBuilding(item.card)
+    : item.kind === 'building' ? newBuilding(item.id)
     : { type: item.kind };
   h.grid[key(x, y)].heute = cost;
   h.rev++;
@@ -1770,7 +1974,7 @@ export function buy(h, id, x, y) {
 
 // ---------- Abreißen, zurücknehmen und versetzen ----------
 // Der Eintrag im Laden, zu dem ein Feld gehört
-export const itemOf = c => SHOP.find(s => (c.type === 'land' ? s.kind === 'land' && s.res === c.res : c.type === 'deko' ? s.id === c.id : c.type === 'building' ? s.card === c.id : s.kind === (c.type === 'city' ? 'settlement' : c.type)));
+export const itemOf = c => SHOP.find(s => (c.type === 'land' ? s.kind === 'land' && s.res === c.res : c.type === 'deko' ? s.id === c.id : c.type === 'building' ? s.id === c.id : s.kind === (c.type === 'city' ? 'settlement' : c.type)));
 const plus = (a, b) => { const o = { ...a }; for (const [g, n] of Object.entries(b)) o[g] = (o[g] || 0) + n; return o; };
 // Was in einem Feld steckt: Kaufpreis, alle Ausbaustufen und der Anbau
 function worth(c) {
@@ -1956,10 +2160,10 @@ export function wareState(h, g) {
     s.land = land.res;
     s.at = all.filter(k => cropOf(h.grid[k]) === g);
     s.n = s.at.reduce((n, k) => n + workersAt(h, k).length, 0);
-    const need = land.alt ? shopItem(LAND_ALT[land.res].need) : null, item = shopItem(`land_${land.res}`);
-    s.state = need && !researched(h, need) ? 'forschung' : !unlocked(h, item) && !all.length ? 'forschung' : !all.length ? 'ort' : !s.at.length ? 'aus'
-      : seasonMult(h, land.res) === 0 ? 'ruht' : !s.n ? 'leute' : h.res[g] >= cap(h) ? 'voll' : 'gut';
-    if (s.state === 'forschung') s.miss = need && !researched(h, need) ? need.id : item.id;
+    const need = land.alt ? LAND_ALT[land.res].need : null, item = shopItem(`land_${land.res}`);
+    s.state = need && !known(h, need) ? 'forschung' : !unlocked(h, item) && !all.length ? 'forschung' : !all.length ? 'ort' : !s.at.length ? 'aus'
+      : s.at.every(k => resting(h, ...unkey(k))) ? 'ruht' : !s.n ? 'leute' : h.res[g] >= cap(h) ? 'voll' : 'gut';
+    if (s.state === 'forschung') s.miss = need && !known(h, need) ? need : item.id;
     return s;
   }
   const [id, i] = MADE_IN[g];
@@ -1967,6 +2171,7 @@ export function wareState(h, g) {
   const rank = Math.max(shopItem(id).rank || 0, RECIPES[id][i].rank || 0);
   if (h.rank < rank) { s.state = 'rang'; s.miss = rank; return s; }
   if (workDone(h, RECIPES[id][i])) { s.state = 'fertig'; return s; }
+  if (RECIPES[id][i].tech && !known(h, g) && (unlocked(h, shopItem(id)) || s.at.length)) { s.state = 'forschung'; s.miss = g; return s; }
   if (!s.at.length) { s.state = unlocked(h, shopItem(id)) ? 'ort' : 'forschung'; s.miss = id; return s; }
   const open = s.at.filter(k => recipeOpen(h.grid[k], i));
   if (!open.length) { s.state = 'stufe'; return s; }
@@ -1979,14 +2184,14 @@ export function wareState(h, g) {
   if (h.res[g] >= cap(h)) { s.state = 'voll'; return s; }
   if (on.some(k => h.folk.some(f => f.at === k && f.batch && f.bm === i))) return s;
   // Was fehlt? Zählt alles, was in der Werkstatt und im Vorrat liegt
-  const lack = Object.entries(RECIPES[id][i].in).find(([z, m]) => on.every(k => ready(h.grid[k], z) + inStore(h, z) < m));
+  const lack = Object.entries(recipesOf(h, id)[i].in).find(([z, m]) => on.every(k => ready(h.grid[k], z) + inStore(h, z) < m));
   if (lack) { s.state = 'zutat'; s.miss = lack[0]; return s; }
   if (on.every(k => todo(h, h.grid[k])[0]?.i !== i)) s.state = 'dran';
   return s;
 }
 // Die ganze Kette hinter einer Ware als Baum: { ...wareState, kids: [Zutaten] }
 export function chainOf(h, g, seen = []) {
-  const s = wareState(h, g), r = s.shop ? RECIPES[s.shop][s.i] : null;
+  const s = wareState(h, g), r = s.shop ? recipesOf(h, s.shop)[s.i] : null;
   return { ...s, kids: r ? Object.entries(r.in).filter(([z]) => !seen.includes(z)).map(([z, n]) => ({ ...chainOf(h, z, [...seen, g]), need: n })) : [] };
 }
 // Der Engpass: die tiefste Stelle, an der es hakt und die gerade jemand braucht (oder null, wenn alles läuft)
@@ -2016,10 +2221,12 @@ export function checkGoal(h) {
   const g = openGoals(h).find(g => g.test(h));
   if (!g) return null;
   h.taler += g.reward; h.earned += g.reward;
+  gainWissen(h, GOAL_WISSEN);
   h.doneGoals.push(g.id);
   return g;
 }
 
 export * from './hofland.js';
 export * from './hoffest.js';
+export * from './hofbaum.js';
 export { SHOP, RANKS, SOURCE, BRIDGE_ROW, BRIDGE, DIG, digCount, digNext, GATE, along, isRoad, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digCost, digEndsWell, isEnd };

@@ -5,8 +5,8 @@
 // Aufruf: npm run hofsim   (oder: node tools/hofsim.mjs 4 für 4 Jahre)
 // Beendet sich mit Fehlercode 1, wenn etwas nicht stimmt.
 import * as H from '../src/logic/hof.js';
-import { techCost,
-  SHOP, RES, ALL, GOODS, PRICE, GOALS, RECIPES, LUXURY, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec, RANKS, EVENTS,
+import {
+  NODES, SHOP, RES, ALL, GOODS, PRICE, GOALS, RECIPES, LUXURY, MAX_WORKERS, DAY_MIN, WORK_FROM, WORK_TO, SEASON_DAYS, SEASON_NAME, LEVEL_MAX, paceSec, RANKS, EVENTS,
   MEISTER, WAGEN, SCHATZ_CAP, SCHATZ_MAX, LOOT, WISH_PAY, WISH_PAY_KUTSCHE, CLOCK_MIN, BASKET_MIN, WALK, CARRY, FOOD_TEMPO, TOOL_TEMPO, TOOL_DAYS, RAW, MADE_IN, LAND_ALT, KINDS, KIND_NAME, CRAFTS, TRADE, SKILLS, TRAITS, XP_LEVELS, LEVEL_TEMPO, TALENT_START, TALENT_LEARN, MASTER_LEARN, RELEARN, QUIET_WALK, ADDONS, ADD_COST, ADD_FROM,
   OPEN, AREAS, CLEAR, FINDS, FESTE, SCHWUNG, DEKO_TEMPO, DEKO, CHEER_DAYS, TOWER_COST,
 } from '../src/data/hof.js';
@@ -14,6 +14,8 @@ import { techCost,
 const YEARS = +(process.argv[2] || 3);
 const DAYS = YEARS * 4 * SEASON_DAYS;
 const SEED = +(process.argv[3] || 4711);
+// Zum schnellen Prüfen in zwei Teilen gleichzeitig: TEIL=regeln (nur die festen Prüfungen) oder TEIL=spiel (nur die lange Partie)
+const TEIL = process.env.TEIL || '';
 // Neues Spiel mit festem Zufall
 // Die ersten Einwohner bekommen Talent und Eigenschaft beim Erstellen zufällig: für feste Prüfungen hier ohne beides
 const neu = () => { const g = Object.assign(H.createHof(), { seed: SEED }); for (const f of g.folk) Object.assign(f, { talent: null, trait: null, xp: {} }); return g; };
@@ -55,15 +57,15 @@ function check() {
 const day = g => { while (g.clock < WORK_TO) H.tick(g, 1); };
 const same = (a, b, what) => { if (a !== b) fail(`${what}: ${a} statt ${b}`); };
 function rules() {
-  // Fähigkeitenbaum: erst freischalten, dann kaufen, und nur der Reihe nach
+  // Forschungsbaum: erst freischalten, dann kaufen, und nur der Reihe nach
   {
-    const g = neu();
+    const g = neu(), item = id => SHOP.find(i => i.id === id);
     g.earned = 1000; g.taler = 1000;
-    if (H.unlocked(g, SHOP.find(i => i.id === 'land_lehm'))) fail('Lehm ohne Freischalten im Laden');
-    if (!H.research(g, 'land_wolle', 'taler')) fail('Wolle vor Lehm freigeschaltet');
-    if (H.research(g, 'land_lehm', 'taler')) fail('Lehm nicht freischaltbar');
-    if (!H.unlocked(g, SHOP.find(i => i.id === 'land_lehm'))) fail('Lehm nach Freischalten nicht im Laden');
-    if (!H.research(g, 'land_wolle', 'wissen')) fail('Wolle ohne Wissen freigeschaltet');
+    if (H.unlocked(g, item('land_lehm'))) fail('Lehm ohne Freischalten im Laden');
+    if (!H.research(g, 'ziegelei')) fail('Ziegelei vor Lehm freigeschaltet');
+    if (H.research(g, 'land_lehm')) fail('Lehm nicht freischaltbar');
+    if (!H.unlocked(g, item('land_lehm'))) fail('Lehm nach Freischalten nicht im Laden');
+    if (!H.research(g, 'giesserei')) fail('Gießerei vor dem Rang Graf freigeschaltet');
     // Alter Spielstand (Fassung 4): Gekauftes bleibt freigeschaltet, alle bekommen ein Talent
     const old = JSON.parse(JSON.stringify(neu()));
     old.v = 4; delete old.tech; old.earned = 200; for (const x of old.folk) { delete x.talent; delete x.xp; }
@@ -312,6 +314,7 @@ function folkRules() {
   if (n8.folk.some(o => !TRAITS[o.trait])) fail('keine Eigenschaft'); same(n8.news, 8, 'Neuigkeiten'); H.pickAll(n8);
   // Die Ziele aus Fassung 9 (Fluss) kommen zuerst, dann die aus Fassung 8, dann geht es weiter, wo man war
   same(H.currentGoal(n8).id, 'river', 'neues Ziel'); n8.earned = 1000; n8.taler = 50; same(H.dig(n8, H.SOURCE, ['0,2']), null, 'Graben im alten Spielstand'); H.endDay(n8); same(H.checkGoal(n8)?.id, 'river', 'Ziel Fluss'); n8.geflossen = 50; same(H.checkGoal(n8)?.id, 'raft', 'Ziel Floß');
+  same(H.currentGoal(n8).id, 'fork', 'neues Ziel Weggabelung'); n8.wahl.weg = 1; same(H.checkGoal(n8)?.id, 'fork', 'Ziel Weggabelung'); same(n8.wissen >= 2, true, 'Wissen für ein Ziel');
   same(H.currentGoal(n8).id, 'skill', 'neues Ziel');
   const reward = H.checkGoal(n8); same(reward?.id, 'skill', 'Ziel geschafft'); same(H.currentGoal(n8).id, 'feast', 'neues Ziel Fest'); n8.feste.best = 2; same(H.checkGoal(n8)?.id, 'feast', 'Ziel Fest'); same(GOALS.findIndex(o => o.id === H.currentGoal(n8).id) >= 20, true, 'danach geht es da weiter, wo man war');
   same(H.loadable(JSON.parse(JSON.stringify(n8))).folk[0].xp.schmied, x.xp.schmied, 'noch einmal laden'); day(n8); H.endDay(n8);
@@ -320,7 +323,7 @@ function folkRules() {
 function werkRules() {
   const mit = (id, lvl = 1, k = '4,6') => {
     const g = neu(); g.special = true; g.earned = 99999; g.taler = 99999;
-    for (const it of SHOP) g.tech[it.id] = true;
+    for (const t of NODES) if (!H.FORKS[t.id]) g.tech[t.id] = true;
     g.grid[k] = { type: 'building', id, lvl, in: {}, out: {}, make: 0 };
     g.grid['4,7'] = { type: 'building', id: 'lager', lvl: 5 };
     g.rev++;
@@ -475,7 +478,7 @@ function hofRules(mit) {
   same(H.active(n7.grid[k]).map(p => RECIPES.goldschmiede[p.i].out).join(), 'schmuck,diadem', 'neue Rezepte sind aus');
   n7.res.getreide = 50; day(n7); H.endDay(n7);
 }
-rules();
+if (TEIL !== 'spiel') rules();
 
 // ---------- Durcheinander-Test ----------
 // Zufällige Aufgaben, Wege und Umbauten. Dabei darf nichts verloren gehen oder aus dem Nichts entstehen.
@@ -495,13 +498,13 @@ const seen = new Set();   // Ereignisse, die vorgekommen sind
 function mess() {
   h = neu();
   Object.assign(h, { taler: 99999, earned: 99999 });
-  for (const it of SHOP) h.tech[it.id] = true;
+  for (const n of NODES) if (!H.FORKS[n.id] && n.id !== 'chronik') h.tech[n.id] = true;
   for (const it of SHOP) if (it.kind !== 'deko') for (let i = 0; i < (it.kind === 'road' ? 3 : it.kind === 'settlement' ? 2 : 1); i++) {
     for (const g of ALL) h.res[g] = 50;
     const spots = H.targets(h, it);
     // Lager zuerst groß machen, damit alles hineinpasst
     h.rank = it.rank || 1;
-    if (spots.length) { const e = H.buy(h, it.id, ...pick(spots)); if (e) fail(`Aufbau ${it.id}: ${e}`); }
+    if (spots.length) { const at = pick(spots), e = H.buy(h, it.id, ...at); if (e) fail(`Aufbau ${it.id}: ${e}`); if (H.itemOf(h.grid[H.key(...at)])?.id !== it.id) fail(`${it.id} steht unter falschem Namen im Tal`); H.upgradeCost(h, ...at); }
   }
   for (let i = 0; i < 400; i++) {
     const it = pick(SHOP), spots = H.targets(h, it);
@@ -535,6 +538,8 @@ function mess() {
     if (i % 7 === 0) { const before = {}, jobs = h.folk.filter(f => f.job).length; for (const g of ALL) before[g] = total(g); H.sortFolk(h); if (h.folk.filter(f => f.job).length < jobs) fail('beim Verteilen gehen Aufgaben verloren'); for (const g of ALL) if (total(g) > before[g]) fail(`Verteilen: ${g} aus dem Nichts`); check(); }
     // Ein paar Leute ziehen weg, damit wieder Platz für neue Familien ist
     if (i % 40 === 20) for (const f of h.folk.splice(5)) if (f.load && Object.values(f.load).some(n => n) || f.batch || f.rode) h.folk.push(f);
+    // Zwischendurch bei einer Weggabelung die Seite wechseln und an der Chronik schreiben
+    if (rnd() < 0.2) { const id = pick(Object.keys(H.FORKS)); h.wissen = 500; const e = H.research(h, id, H.chose(h, id, 0) ? 1 : 0); if (e && h.rank >= H.nodeOf(id).rank && !/^Erst/.test(e)) fail(`Weggabelung ${id}: ${e}`); if (rnd() < 0.3) H.research(h, 'chronik', pick(['platz', 'preis', 'wohnen'])); }
     if (i === 50) Object.assign(h, { rank: 3, berta: true, konrad: true });
     if (i === 200) h.rank = 6;
     // Roden und feiern
@@ -580,7 +585,7 @@ function mess() {
     if (!H.loadable(JSON.parse(JSON.stringify(h)))) fail('Spielstand nicht ladbar');
   }
 }
-mess();
+if (TEIL !== 'spiel') mess();
 
 // Umbauen, Eis, Ziele, Zuzug und die Aufzeichnungen fürs Warenbuch
 function umbauRules() {
@@ -633,7 +638,7 @@ function umbauRules() {
   const v9 = JSON.parse(JSON.stringify(neu())); v9.v = 9; v9.goal = 5; v9.day = 4; v9.doneGoals = ['tool']; delete v9.hist; v9.last = { made: { holz: 7 }, used: {} };
   const n10 = H.loadable(v9); same(n10.v, H.HOF_VERSION, 'Fassung'); same(n10.news, 10, 'Neuigkeiten 10'); if (!n10.doneGoals.includes('help') || !n10.doneGoals.includes('tool') || 'goal' in n10) fail('Ziele nach Fassung 10'); same(H.history(n10, 7)[0].made, 7, 'gestern im Graphen');
 }
-umbauRules();
+if (TEIL !== 'spiel') umbauRules();
 
 // Roden, Funde, Feste, Festschmuck und der Schwung nach drei Sternen
 function landRules() {
@@ -695,11 +700,96 @@ function landRules() {
   // Schwung nach drei Sternen, nur heute und nur auf diesem Feld
   g = neu(); g.clock = WORK_FROM; const a0 = H.tempo(g, g.folk[0]); H.help(g, 6, 5, 2); same(H.tempo(g, g.folk[0]), a0, 'kein Schwung'); H.help(g, 6, 5, 3); same(H.tempo(g, g.folk[0]), a0 + SCHWUNG, 'Schwung'); day(g); H.endDay(g); if (g.grid['6,5'].schwung) fail('Schwung am nächsten Tag');
   // Alte Fassung 10
-  const v10 = JSON.parse(JSON.stringify(neu())); v10.v = 10; v10.day = 30; for (const k of ['rode', 'fest', 'feste', 'deko']) delete v10[k]; const n11 = H.loadable(v10); same(n11.v, 11, 'Fassung 11'); same(n11.news, 11, 'Neuigkeiten 11'); same(n11.fest?.day, 35, 'Fest nach dem Laden'); same(n11.rode.done.length, 0, 'noch nichts gerodet');
+  const v10 = JSON.parse(JSON.stringify(neu())); v10.v = 10; v10.day = 30; for (const k of ['rode', 'fest', 'feste', 'deko']) delete v10[k]; const n11 = H.loadable(v10); same(n11.v, H.HOF_VERSION, 'Fassung 11'); same(n11.news, 11, 'Neuigkeiten 11'); same(n11.fest?.day, 35, 'Fest nach dem Laden'); same(n11.rode.done.length, 0, 'noch nichts gerodet');
 }
-landRules();
+if (TEIL !== 'spiel') landRules();
+
+// Forschungsbaum, Weggabelungen, die neuen Waren, Ereignisse mit Entscheidung und die Gunst des Königs
+function baumRules() {
+  const k = '4,6';
+  // Ein reiches Tal mit allem, was erforscht werden kann (ohne Weggabelungen)
+  const reich = (o = {}) => { const g = Object.assign(neu(), { taler: 1e5, earned: 1e5, wissen: 1e4, rank: 4, special: true, ...o }); for (const n of NODES) if (!H.FORKS[n.id] && n.id !== 'chronik') g.tech[n.id] = true; g.grid['9,9'] = { type: 'city' }; while (g.folk.length < 8) H.addFolk(g); for (const f of g.folk) { Object.assign(f, { trait: null, talent: null, xp: {} }); H.setJob(g, f, null); } for (const r of ALL) g.res[r] = 20; g.res.getreide = 45; g.event = null; g.rev++; return g; };
+  const shop = (g, id, lvl = 1, at = k) => { g.grid[at] = { type: 'building', id, lvl, in: {}, out: {}, make: 0, plan: RECIPES[id].map((_, i) => ({ i, on: !i, max: 0 })) }; g.rev++; return g.grid[at]; };
+  const wahl = (g, id, i) => { if (id === 'handel') g.wahl.weg ??= 1; if (id === 'winter') g.wahl.zuzug ??= 0; const e = H.research(g, id, i); if (e) fail(`Weggabelung ${id}: ${e}`); };
+  // Aufbau des Baums: Jeder Eintrag ist erreichbar, Wissen kostet nur das Neue
+  same(NODES.length, 49, 'Forschungen'); same(Object.keys(H.FORKS).length, 10, 'Weggabelungen');
+  let g = Object.assign(reich(), { tech: {} }), left = NODES.filter(n => n.id !== 'chronik').length;
+  for (let go = true; go;) { go = false; for (const n of H.readyNodes(g)) if (n.id !== 'chronik') { const e = H.research(g, n.id, 0); if (e) fail(`${n.id}: ${e}`); left--; go = true; } }
+  same(left, 0, 'alles erforschbar');
+  // Weggabelung: eine Seite, umentscheiden kostet noch einmal
+  g = reich(); g.wissen = 45; same(typeof H.research(g, 'weg'), 'string', 'ohne Seite'); wahl(g, 'weg', 0); same(g.wissen, 25, 'Wissen bezahlt'); same(typeof H.research(g, 'weg', 0), 'string', 'zweimal dasselbe'); wahl(g, 'weg', 1); same(g.wissen, 5, 'umentschieden'); same(H.chose(g, 'weg', 0), false, 'nur eine Seite'); same(typeof H.research(g, 'weg', 0), 'string', 'zu wenig Wissen');
+  g = reich({ rank: 0 }); same(typeof H.research(g, 'handel', 0), 'string', 'Reihe Graf');
+  // Chronik: wird teurer und wirkt
+  g = reich(); for (const f of Object.keys(H.FORKS)) wahl(g, f, 0); g.wissen = 360; const cap0 = H.cap(g), homes0 = H.homes(g), pr = H.sellPrice(g, 'moebel');
+  same(H.research(g, 'chronik', 'platz'), null, 'Kapitel 1'); same(H.research(g, 'chronik', 'wohnen'), null, 'Kapitel 2'); same(H.research(g, 'chronik', 'preis'), null, 'Kapitel 3'); same(g.wissen, 0, 'Preis der Kapitel');
+  same(H.cap(g), cap0 + 10, 'größere Keller'); same(H.homes(g), homes0 + 1, 'mehr Wohnplätze'); same(H.sellPrice(g, 'moebel') > pr, true, 'bessere Preise');
+  // Wege und Flöße
+  g = reich(); for (const x of [5, 6, 7, 8]) g.grid[`${x},9`] = { type: 'road' }; g.grid['4,9'] = { type: 'land', res: 'lehm', out: {} }; g.rev++;
+  const t0 = H.way(g, '4,9', '9,9'); wahl(g, 'weg', 0); if (!(H.way(g, '4,9', '9,9') < t0 * 0.8)) fail('Pflasterwege helfen nicht');
+  same(H.raftSize(g), 8, 'Floß'); wahl(g, 'weg', 1); same(H.raftSize(g), 12, 'großes Floß');
+  // Felder: Fruchtwechsel, Wintersaat, Aufforsten, Honig, Flachs, Fisch
+  g = reich(); g.grid = { '5,5': { type: 'land', res: 'getreide', out: {} }, '6,6': { type: 'land', res: 'holz', out: {} }, '9,9': { type: 'settlement' }, '2,2': { type: 'land', res: 'getreide', out: {} }, '3,9': { type: 'land', res: 'gold', out: {} } }; g.rev++; g.day = 1;
+  const b = H.basket(g, 5, 5), b2 = H.basket(g, 2, 2); wahl(g, 'feld', 0); same(H.basket(g, 5, 5) > b, true, 'Fruchtwechsel'); same(H.basket(g, 2, 2), b2, 'Fruchtwechsel nur neben etwas anderem');
+  g.day = 22; same(H.resting(g, 5, 5), true, 'Winter'); wahl(g, 'feld', 1); same(H.resting(g, 5, 5), false, 'Wintersaat'); same(H.basket(g, 5, 5), 1, 'halbe Körbe');
+  const w1 = H.basket(g, 6, 6); wahl(g, 'forst', 0); same(H.basket(g, 6, 6) > w1, true, 'Aufforsten');
+  same(H.setCrop(g, 6, 6, true), null, 'Honig'); same(H.resting(g, 6, 6), true, 'kein Honig im Winter'); g.day = 8; same(H.resting(g, 6, 6), false, 'Honig im Sommer'); same(H.goodOf(g.grid['6,6']), 'honig', 'Honig im Korb');
+  same(H.setCrop(g, 5, 5, true), null, 'Flachs'); same(H.goodOf(g.grid['5,5']), 'flachs', 'Flachs im Korb'); g.day = 22; same(H.setCrop(g, 3, 9, true), null, 'Fisch'); same(H.resting(g, 3, 9), false, 'Fisch im Winter');
+  g.tech.raeucherei = false; same(typeof H.setCrop(Object.assign(g, { grid: { ...g.grid, '3,9': { type: 'land', res: 'gold', out: {} } } }), 3, 9, true), 'string', 'Fisch ohne Räucherei');
+  // Rezepte der Weggabelungen
+  const perBasket = (id, i, f, side) => { const g2 = reich(), c = shop(g2, id, 1); c.make = i; const a = H.recipe(c, g2); wahl(g2, f, side); const z = H.recipe(c, g2); return [a, z]; };
+  for (const [id, i, f, side, n] of [['koehlerei', 0, 'forst', 1, 3], ['ziegelei', 0, 'ofen', 0, 3], ['glashuette', 0, 'ofen', 0, 3], ['baeckerei', 0, 'back', 0, 5]]) { const [a, z] = perBasket(id, i, f, side); if (z.n !== n || a.n >= n) fail(`${f}: ${a.n} → ${z.n}`); }
+  { const [a, z] = perBasket('schmiede', 0, 'stahl', 0); if (!a.in.kohle || z.in.kohle) fail('Blasebalg'); const [d, e] = perBasket('weberei', 0, 'stoff', 0); if (!((e.time || 1) < (d.time || 1))) fail('Trittwebstuhl'); }
+  // Der Blasebalg arbeitet auch wirklich ohne Holzkohle, und beim Wechseln geht nichts verloren
+  g = reich(); shop(g, 'schmiede'); wahl(g, 'stahl', 0); g.res.kohle = 0; H.setJob(g, g.folk[0], 'both', k, 'store'); day(g); if (!g.made.eisenw) fail('Schmiede ohne Kohle'); same(H.toolDays(g, 'eisenw') >= 14, false, 'noch kein Meisterstahl'); wahl(g, 'stahl', 1); same(H.toolDays(g, 'eisenw') >= 14, true, 'Meisterstahl');
+  g = reich(); const k0 = H.sellPrice(g, 'kleider'), ku = H.sellPrice(g, 'kuchen'); wahl(g, 'stoff', 1); wahl(g, 'back', 1); same(H.sellPrice(g, 'kleider') > k0 * 1.2, true, 'Färberei'); same(H.sellPrice(g, 'kuchen') > ku * 1.2, true, 'Zuckerguss');
+  g = reich(); const c5 = shop(g, 'toepferei'), gp = H.gueteParts(g, c5, H.recipe(c5, g), 0).all; wahl(g, 'ofen', 1); same(H.gueteParts(g, c5, H.recipe(c5, g), 0).all, gp + 25, 'Feine Glasur');
+  // Handel, Zuzug, Winter
+  g = reich(); for (const z of GOODS) g.made[z] = 5; g.trend = ['holz', 'brot', 'moebel']; wahl(g, 'handel', 1); same(g.trend.length, 5, 'Fernhandel sofort'); same(new Set(g.trend).size, 5, 'fünf verschiedene');
+  const back = side => { const q = reich(); wahl(q, 'handel', side); q.mood.moebel = 0.5; H.endDay(q); return q.mood.moebel; }; if (!(back(0) > back(1))) fail('Stammkunden');
+  g = reich(); wahl(g, 'zuzug', 0); const neuF = H.addFolk(g); same(H.levelIn(neuF, neuF.talent), 4, 'Schule');
+  const zieht = side => { const q = reich({ grid: { '5,6': { type: 'city' }, '9,9': { type: 'city' } } }); wahl(q, 'zuzug', side); q.folk.length = 4; return H.endDay(q).moved; }; same(zieht(1), zieht(0) + 1, 'Gästehaus');
+  g = reich({ day: 22 }); const e1 = H.eatNeed(g); wahl(g, 'winter', 0); same(H.eatNeed(g), e1 / 2, 'Warme Stuben'); wahl(g, 'winter', 1); same(H.eatNeed(g), e1, 'ohne warme Stuben'); H.setJob(g, g.folk[0], 'carry', 'store', '9,9'); g.folk[0].job = 'carry'; const wm = H.walkMin(g, g.folk[0]); g.day = 1; same(H.walkMin(g, g.folk[0]), wm * 2, 'Schlitten');
+  // Wasserrad
+  g = reich({ grid: { '5,6': { type: 'settlement' }, '1,4': { type: 'building', id: 'saegewerk', lvl: 1, in: {}, out: {}, make: 0 } } }); g.rev++; same(H.wheelAt(g, '1,4'), false, 'ohne Fluss'); H.dig(g, H.SOURCE, ['0,5', '1,5']); H.endDay(g); H.setJob(g, g.folk[0], 'work', '1,4'); same(H.wheelAt(g, '1,4'), true, 'Wasserrad'); same(H.tempoHere(g, g.folk[0]), 25, 'Wasserrad ist schneller'); g.day = 22; same(H.wheelAt(g, '1,4'), false, 'im Winter steht es');
+  // Abends: Kerzen für die Werkstatt, Laternen für Träger. Ohne Kerze ist um 18 Uhr Schluss.
+  const abend = (kerzen, licht = true) => { const q = reich(); q.licht = licht; shop(q, 'saegewerk', 3); q.res.holz = 40; q.res.bretter = 0; q.res.kerzen = kerzen; H.setJob(q, q.folk[0], 'both', k, 'store'); H.setJob(q, q.folk[1], 'both', k, 'store'); while (q.clock < WORK_TO) { H.tick(q, 1); q.res.holz = 40; q.res.bretter = 0; } const m = q.made.bretter; H.tick(q, 5); const late = q.folk.filter(f => f.late).length; while (q.clock < 1000) H.tick(q, 7); return [late, q.res.kerzen, q.made.bretter > m, q]; };
+  same(abend(5).slice(0, 3).join(), '2,3,true', 'zwei Kerzen'); same(abend(1).slice(0, 2).join(), '1,0', 'eine Kerze'); same(abend(5, false).slice(0, 3).join(), '0,5,false', 'Kerzen aus'); { const q = abend(5)[3], n = H.endDay(q); same(n.licht, 2, 'Kerzen im Bericht'); if (q.folk.some(f => f.late)) fail('morgens noch spät'); }
+  // Wer früh schläft, verliert nichts
+  { const a = reich(), z = reich(); for (const q of [a, z]) { shop(q, 'saegewerk', 1); H.setJob(q, q.folk[0], 'both', k, 'store'); q.res.holz = 40; day(q); } H.endDay(a); while (z.clock < 900) H.tick(z, 1); H.endDay(z); if (Math.abs(a.made.bretter - z.made.bretter) > 4) fail(`Schlafen kostet Arbeit: ${a.made.bretter} und ${z.made.bretter}`); }
+  g = reich(); g.res.laterne = 1; g.res.stiefel = 3; H.setJob(g, g.folk[0], 'carry', 'store', '9,9'); Object.assign(g.folk[0], { job: 'carry', at: 'store', to: '9,9' }); const wz = H.walkMin(g, g.folk[0]); g.event = null; let n = H.endDay(g); same(n.laterne, 1, 'Laterne verteilt'); same(g.folk[0].stiefel, 14, 'Stiefel'); same(n.stiefel, 1, 'Stiefel nur, wer arbeitet'); g.event = null; if (!(H.walkMin(g, g.folk[0]) < wz)) fail('Stiefel sind nicht schneller'); H.setJob(g, g.folk[0], null); H.endDay(g); same(g.folk[0].laterne, false, 'Laterne zurück'); same(g.res.laterne, 1, 'Laterne im Vorrat');
+  // Schreibstube: Papier, Brillen, Bücher
+  g = reich(); g.grid['3,4'] = { type: 'building', id: 'schreibstube', lvl: 2 }; g.rev++; for (const z of ['papier', 'brille', 'buecher']) g.res[z] = 0; same(H.wissenNight(g).n, 4, 'ohne Papier'); g.res.papier = 1; same(H.wissenNight(g).n, 6, 'ein Papier'); g.res.papier = 9; g.res.brille = 3; g.res.buecher = 2; const wi = g.wissen; n = H.endDay(g); same(g.wissen, wi + 2 * 5 + 10, 'Papier, Brillen und ein Buch'); same(g.res.papier, 7, 'Papier verbraucht'); same(g.res.brille, 1, 'zwei Brillen aufgesetzt'); same(g.res.buecher, 1, 'ein Buch je Nacht');
+  // Essen: Räucherfisch, im Winter reicht einer
+  g = reich({ day: 22 }); g.menu = ['raeucher', 'getreide']; g.res.raeucher = 5; same(H.endDay(g).ate.raeucher, 5, 'Räucherfisch'); same(g.folk.filter(f => f.food === 'raeucher').length, 5, 'einer je Einwohner');
+  // Wirtshaus: ein Met zählt wie zwei Bier
+  g = reich({ day: 22 }); g.grid[k] = { type: 'building', id: 'wirtshaus', lvl: 1, in: { met: 2, bier: 0 } }; g.rev++; same(H.endDay(g).met, 2, 'Met ausgeschenkt');
+  // Fest mit Lauten
+  g = reich(); g.day = 14; g.clock = WORK_TO; g.fest = { s: 1, day: 14, pop: 8, tasks: [{ kind: 'give', g: 'holz', need: 1, got: 1 }, { kind: 'stock', g: 'eisen', need: 99 }, { kind: 'game', need: 3, got: 0 }], tries: 3, held: null }; g.res.laute = 3; H.holdFest(g); same(g.cheer, CHEER_DAYS + 3, 'Lauten'); same(g.res.laute, 0, 'Lauten verschenkt');
+  // Ereignisse mit Entscheidung
+  const ev = (e, o) => { const q = reich(o); q.event = e; return q; };
+  g = ev({ type: 'ernte', res: 'getreide' }); g.day = 1; const eb = H.basket(g, 6, 5); H.answerEvent(g, 1); same(H.basket(g, 6, 5) < eb, true, 'lernen statt ernten'); H.setJob(g, g.folk[0], 'work', '6,5'); H.tick(g, WORK_FROM + 60); if (!(g.folk[0].xp.getreide >= 150)) fail('dreimal so schnell lernen'); same(typeof H.answerEvent(g, 0), 'string', 'nur einmal entscheiden');
+  g = ev({ type: 'sturm' }); g.day = 1; g.res.holz = 0; H.setJob(g, g.folk[0], 'both', '6,5', 'store'); const sw = H.stormWood(g); same(sw > 0, true, 'Sturmholz'); same(H.answerEvent(g, 1), null, 'Holz sammeln'); same(g.res.holz, sw, 'Sturmholz im Vorrat'); const g0 = g.made.getreide; day(g); same(g.made.getreide, g0, 'heute keine Ernte');
+  g = ev({ type: 'krank', n: 2, pay: 10 }); g.folk[0].ill = g.folk[1].ill = true; same(H.answerEvent(g, 0), null, 'Tee'); same(g.folk.filter(f => f.ill).length, 0, 'alle gesund');
+  g = ev({ type: 'krank', n: 2, pay: 10 }); H.endDay(g); same(g.event?.again, true, 'Ansteckung'); same(g.folk.filter(f => f.ill).length, 2, 'zwei angesteckt'); H.endDay(g); if (g.event?.again) fail('steckt ewig an');
+  g = ev({ type: 'raeuber', limit: 10, pay: 5, band: 3 }); const q0 = H.quickSale(g), ta = g.taler; H.answerEvent(g, 1); same(g.taler, ta + q0.taler, 'schnell verkauft'); same(g.res.holz, 10, 'nur der Überschuss'); same(Object.keys(H.endDay(g).stolen).filter(H.sells).length, 0, 'nichts mehr zu holen');
+  const voll = { grid: { '5,6': { type: 'settlement' }, '9,9': { type: 'city' } } };
+  g = ev({ type: 'familie', n: 2, kind: 'koch' }, voll); let p = g.folk.length; same(H.answerEvent(g, 1), null, 'Handwerker'); same(g.folk.length, p + 1, 'einer zieht ein'); same(H.levelIn(g.folk[p], 'koch'), 4, 'Stufe 4');
+  g = ev({ type: 'familie', n: 2, kind: 'koch' }, voll); g.res.getreide = 0; g.res.brot = 0; g.res.raeucher = 0; p = g.folk.length; same(H.endDay(g).familie, 2, 'Familie ohne Antwort');
+  g = ev({ type: 'gesell', kind: 'schmied' }, voll); p = g.folk.length; H.answerEvent(g, 0); same(H.levelIn(g.folk[p], 'schmied'), 6, 'Geselle'); g = ev({ type: 'gesell', kind: 'schmied' }); const wb = g.wissen; H.answerEvent(g, 1); same(g.wissen, wb + 10, 'Wissen vom Gesellen');
+  g = reich(); shop(g, 'saegewerk'); shop(g, 'weberei', 1, '4,8'); g.event = { type: 'streit', at: [k, '4,8'] }; H.answerEvent(g, 1); H.setJob(g, g.folk[0], 'work', '4,8'); same(H.tempoHere(g, g.folk[0]), 10, 'Lob'); for (let i = 0; i < 7; i++) { g.res.getreide = 45; H.endDay(g); } same(H.tempoHere(g, g.folk[0]), 0, 'Lob vorbei');
+  g = ev({ type: 'pruefer', goods: ['moebel', 'kleider'] }); const mp = H.sellPrice(g, 'kleider'); H.answerEvent(g, 1); same(H.sellPrice(g, 'kleider'), mp * 2, 'doppelter Preis'); same(g.res.kleider, 19, 'Ware gezeigt'); for (let i = 0; i < 7; i++) { g.res.getreide = 45; g.event = null; H.endDay(g); } same(g.siegel, null, 'Siegel läuft ab');
+  g = ev({ type: 'pruefer', goods: ['moebel'] }); H.endDay(g); same(g.gunst, 2, 'Prüfer ohne Antwort');
+  // Gunst: Wünsche, bei null Herzen Pause, ab vier mehr Geld
+  g = reich(); g.wish = { give: { holz: 1 }, given: {}, by: 99, pay: 5 }; H.deliver(g, 'wish'); same(g.gunst, 4, 'Gunst steigt'); same(H.gunstPay(g), 1.25, 'zahlt mehr');
+  g.gunst = 1; g.wish = { give: { holz: 1 }, given: {}, by: g.day, pay: 5 }; g.event = null; H.endDay(g); same(g.gunst, 0, 'Gunst weg'); same(g.nextWish >= g.day + 13, true, 'zwei Wochen Pause'); H.setJob(g, g.folk[0], 'both', '6,5', 'store'); g.made.getreide = 40; g.day = 8 + 28; g.nextWish = 36; g.event = null; H.endDay(g); same(g.gunst, 1, 'neue Chance'); if (!g.wish) fail('kein neuer Wunsch');
+  // Alte Fassung 11: alles Freigeschaltete bleibt, Wissen gibt es nachträglich
+  const v11 = JSON.parse(JSON.stringify(neu())); Object.assign(v11, { v: 11, day: 50, rank: 2, wissen: 7, tech: { muehle: true, schmiede: true }, doneGoals: ['help', 'worker', 'cart'] }); for (const q of ['wahl', 'chronik', 'licht', 'gunst', 'siegel']) delete v11[q]; for (const q of ['honig', 'kerzen', 'brille']) for (const m of ['res', 'cart', 'made']) delete v11[m][q]; v11.menu = ['bankett', 'mahl', 'fest', 'brot', 'getreide']; v11.grid['9,9'] = { type: 'building', id: 'bibliothek', lvl: 1 };
+  const n12 = H.loadable(v11); same(n12.v, H.HOF_VERSION, 'Fassung 12'); same(n12.wissen, 7 + 3 * 2 + 2 * 15 + 30, 'Wissen nachträglich'); same(H.wissenNight(n12).n, 2, 'Schreibstube repariert'); same(!!H.upgradeCost(n12, 9, 9), true, 'Schreibstube ausbauen'); same(n12.tech.schmiede, true, 'Schmiede bleibt'); same(n12.res.honig, 0, 'neue Waren'); same(n12.menu.join(), 'bankett,mahl,fest,brot,raeucher,getreide', 'Essensliste'); same(n12.news, 12, 'Neuigkeiten 12'); same(n12.gunst, 3, 'Gunst am Anfang'); for (let i = 0; i < 10; i++) { n12.res.getreide = 50; day(n12); H.endDay(n12); }
+}
+if (TEIL !== 'spiel') baumRules();
 
 // ---------- Ein ganzes Spiel ----------
+if (TEIL === 'regeln') { console.log('Feste Prüfungen: BESTANDEN'); process.exit(0); }
 h = neu();
 h.autoSkill = true;
 
@@ -794,7 +884,8 @@ const hasShop = id => all().some(([, , c]) => c.id === id);
 const canMake = g => lands().some(([, , c]) => c.res === g || H.altOf(h, c)?.good === g) || shops().some(([, , c]) => RECIPES[c.id].some((r, i) => r.out === g && offen(c, i)));
 const offen = (c, i) => H.recipeOpen(c, i, h) && !H.workDone(h, RECIPES[c.id][i]);
 // Reihenfolge, in der der Computer die Werkstätten haben will
-const ORDER = ['saegewerk', 'muehle', 'baeckerei', 'ziegelei', 'toepferei', 'tischlerei', 'weberei', 'brauhaus', 'schneiderei', 'wirtshaus', 'giesserei', 'koehlerei', 'bauhof', 'schmiede', 'kaeserei', 'muenze', 'goldschmiede', 'glashuette', 'markt', 'denkmal', 'badhaus', 'uhrmacher', 'rathaus', 'wagnerei', 'waffenkammer', 'hofkueche', 'ausstatter', 'kathedrale', 'turmuhr', 'hofkutsche', 'thron'];
+const ORDER = ['saegewerk', 'muehle', 'baeckerei', 'ziegelei', 'toepferei', 'tischlerei', 'schreibstube', 'weberei', 'brauhaus', 'schneiderei', 'wirtshaus', 'giesserei', 'koehlerei', 'bauhof', 'schmiede', 'kaeserei', 'muenze', 'goldschmiede', 'glashuette', 'markt', 'denkmal', 'badhaus', 'uhrmacher', 'rathaus', 'wagnerei', 'waffenkammer', 'hofkueche', 'ausstatter', 'kathedrale', 'turmuhr', 'hofkutsche', 'thron'];
+ORDER.splice(ORDER.indexOf('markt'), 0, 'kerzenzieherei', 'papiermuehle', 'raeucherei');
 
 // Was will der Computer als Nächstes? (einfache Reihenfolge)
 function wish() {
@@ -806,9 +897,9 @@ function wish() {
   const places = ls.filter(([x, y]) => !H.resting(h, x, y)).length * (h.taler > 3000 ? 2 : MAX_WORKERS) + shops().length / 2;
   let noLand = false;
   // Sind alle Siedlungen gebaut, bleibt Platz für die Werkstätten frei, die noch fehlen
-  const keep = nextPlan() ? 1 : ORDER.filter(id => !hasShop(id) && !H.atEdge(SHOP.find(i => i.id === id))).length;
+  const keep = nextPlan() ? 1 + ['kerzenzieherei', 'papiermuehle', 'raeucherei'].filter(id => h.rank >= 2 && !hasShop(id)).length : ORDER.filter(id => !hasShop(id) && !H.atEdge(SHOP.find(i => i.id === id))).length;
   if (places < h.folk.length + 1 && spots > keep) {
-    const order = ls.filter(l => l[2].res === 'getreide').length * 8 < h.folk.length * 1.5 ? ['getreide'] : ['gold', 'erz', 'wolle', 'lehm', 'holz', 'getreide'].sort((a, b) => ls.filter(l => l[2].res === a).length - ls.filter(l => l[2].res === b).length);
+    const order = ls.filter(l => l[2].res === 'getreide').length * 8 < h.folk.length * (h.folk.length > 40 ? 0.9 : 1.5) ? ['getreide'] : ['gold', 'erz', 'wolle', 'lehm', 'holz', 'getreide'].sort((a, b) => ls.filter(l => l[2].res === a).length - ls.filter(l => l[2].res === b).length);
     noLand = true;
     for (const r of order) { const it = can(`land_${r}`); if (it) { list.push(it); noLand = false; break; } }
   }
@@ -818,6 +909,11 @@ function wish() {
   }
   // Von jedem Rohstoff eine Landschaft, sobald Geld da ist
   if (h.taler > 500 && spots > 0) { const r = RES.find(r => !ls.some(([, , c]) => c.res === r) && can(`land_${r}`)); if (r) list.unshift(can(`land_${r}`)); }
+  // Fehlt ein Rohstoff dauernd, obwohl überall schon drei Leute arbeiten: noch eine Landschaft davon
+  if (h.taler > 5000 && spots > 1) {
+    const r = ['wolle', 'lehm', 'erz', 'gold', 'holz'].find(r => { const l = ls.filter(([, , c]) => c.res === r); return h.res[r] < 10 && l.length < 6 && l.every(([x, y]) => H.workersAt(h, H.key(x, y)).length >= MAX_WORKERS) && can(`land_${r}`); });
+    if (r) list.unshift(can(`land_${r}`));
+  }
   // Die nächste Werkstatt, deren Zutaten schon da sind
   for (const id of ORDER) {
     const it = can(id);
@@ -839,6 +935,8 @@ function wish() {
 }
 const cityCost = () => { const c = all().find(([, , c]) => c.type === 'settlement'); return c && hasShop('bauhof') ? H.upgradeCost(h, c[0], c[1]) : null; };
 
+// Alle Waren, die aus etwas anderem entstehen: das Ende der Kette zuerst
+const CHAIN = ['buecher', 'laute', 'laterne', 'brille', 'pastete', 'lebkuchen', 'met', 'stiefel', 'papier', 'leinen', 'raeucher', 'kerzen', 'thron', 'hofkutsche', 'turmuhr', 'tafel', 'kronen', 'schatz', 'ritter', 'kutsche', 'bankett', 'standuhr', 'diadem', 'ruestung', 'truhe', 'pracht', 'teppich', 'fein', 'fassbier', 'kuchen', 'fenster', 'schmuck', 'eisenw', 'holzw', 'moebel', 'kleider', 'fass', 'raedchen', 'glas', 'baustoff', 'geschirr', 'bier', 'brot', 'kaese', 'mehl', 'tuch', 'ziegel', 'bretter', 'eisen', 'kohle'];
 // So viel möchte der Computer von jeder Ware dahaben (Wünsche, Essen, Werkzeug und alles, was dafür nötig ist)
 function wants() {
   const w = {}, n = h.folk.length, add = (g, k) => { if (g !== 'taler') w[g] = (w[g] || 0) + k; };
@@ -860,9 +958,20 @@ function wants() {
   if (canMake('ritter')) add('ritter', Math.min(2, Math.max(H.bandOf(h), 8) - H.knights(h)));
   if (canMake('schatz') && h.schatz < SCHATZ_MAX) add('schatz', 1);
   if (canMake('bankett')) add('bankett', n / 2);
+  // Kerzen für den Abend, Papier und Brillen für die Schreibstube, Stiefel und Laternen für die Träger, Lauten fürs Fest
+  const sh = h.folk.filter(f => f.job && f.job !== 'carry' && H.isShop(h.grid[f.at])).length, desk = all().find(([, , c]) => c.id === 'schreibstube')?.[2];
+  if (canMake('kerzen')) add('kerzen', sh * 2);
+  if (canMake('papier') && desk) add('papier', desk.lvl * 4);
+  if (canMake('brille') && desk) add('brille', desk.lvl - (desk.brille || 0));
+  if (canMake('buecher') && desk) add('buecher', 2);
+  if (canMake('laute')) add('laute', 3);
+  if (canMake('laterne')) add('laterne', H.ownUse(h, 'laterne'));
+  if (canMake('stiefel')) add('stiefel', Math.ceil(n / 14) + 2);
+  if (canMake('raeucher')) add('raeucher', n);
+  if (canMake('met')) add('met', 4);
   // Zahnräder für den nächsten Anbau
   if (canMake('raedchen') && shops().some(([, , c]) => c.lvl >= ADD_FROM && !c.add)) add('raedchen', ADD_COST.raedchen);
-  for (const g of ['thron', 'hofkutsche', 'turmuhr', 'tafel', 'kronen', 'schatz', 'ritter', 'kutsche', 'bankett', 'standuhr', 'diadem', 'ruestung', 'truhe', 'pracht', 'teppich', 'fein', 'fassbier', 'kuchen', 'fenster', 'schmuck', 'eisenw', 'holzw', 'moebel', 'kleider', 'fass', 'raedchen', 'glas', 'baustoff', 'geschirr', 'bier', 'brot', 'kaese', 'mehl', 'tuch', 'ziegel', 'bretter', 'eisen', 'kohle']) {
+  for (const g of CHAIN) {
     const s = shops().find(([, , c]) => RECIPES[c.id].some((r, i) => r.out === g && offen(c, i)));
     const lack = (w[g] || 0) - h.res[g];
     if (!s || lack <= 0) continue;
@@ -877,10 +986,10 @@ function crops() {
   const next = wish()[0] ? H.price(h, wish()[0]) : {}, king = H.kingNeeds(h);
   for (const [res, a] of Object.entries(LAND_ALT)) {
     const ls = lands().filter(([, , c]) => c.res === res && H.altOf(h, c));
-    if (!ls.length || !hasShop(a.need)) continue;
+    if (!ls.length || (SHOP.some(i => i.id === a.need) && !hasShop(a.need))) continue;
     ls.forEach(([x, y, c], i) => {
-      const need = 10 + (next[res] || 0) + Math.min(60, king[res] || 0);   // so viel vom Rohstoff muss da sein
-      const alt = ls.length > 1 && i > 0 ? false : c.alt ? h.res[res] >= need : h.res[res] >= need + 15 && h.res[a.good] < 30;
+      const need = 10 + (res === 'getreide' ? foodReserve() : 0) + (next[res] || 0) + Math.min(60, king[res] || 0);   // so viel vom Rohstoff muss da sein
+      const ruht = (a.mult || [1, 1, 1, res === 'getreide' ? 0 : 1])[H.seasonOf(h.day)] === 0, alt = ruht || (ls.length > 1 && i > 0) ? false : c.alt ? h.res[res] >= need : h.res[res] >= need + 15 && h.res[a.good] < 30;
       if (!!c.alt !== alt) H.setCrop(h, x, y, alt);
     });
   }
@@ -904,16 +1013,27 @@ function assign() {
   // Die Garde für den Rang König und das Fest zur Krönung gehen vor
   if (h.rank === 6 && canMake('ritter') && H.knights(h) < 8) needNow.ritter = 1;
   delete needNow.taler;
+  // Was für den Wunsch oder für die Aufträge des Königs noch fehlt, braucht auch seine Zutaten (Brot braucht Mehl)
+  const withParts = need => {
+    for (const g of CHAIN) {
+      const s = shops().find(([, , c]) => RECIPES[c.id].some((r, i) => r.out === g && offen(c, i))), lack = (need[g] || 0) - h.res[g];
+      if (!s || lack <= 0) continue;
+      const r = RECIPES[s[2].id].find(r => r.out === g);
+      for (const [i, m] of Object.entries(r.in)) need[i] = (need[i] || 0) + Math.ceil(lack / r.n) * m;
+    }
+  };
+  withParts(needNow);
   const forWish = { ...needNow };   // bleibt liegen, auch wenn der König gerade etwas anderes will
   for (const [g, k] of Object.entries(H.kingNeeds(h))) needNow[g] = (needNow[g] || 0) + Math.min(k, 30);
+  withParts(needNow);
   const team = h.folk.filter(f => !f.rode), n = team.length, winter = H.seasonOf(h.day) === 3;
   const count = {};
   const room = k => MAX_WORKERS - (count[k] || 0);
   const put = k => { count[k] = (count[k] || 0) + 1; plan.push(k); };
   const perDay = k => 5 * H.basketSize(h, k);
   let food = 0;
-  const foodNeed = winter ? 0 : H.eatNeed(h) + Math.max(0, foodReserve() - h.res.getreide) / Math.max(1, (SEASON_DAYS - H.dayInSeason(h.day) + 1)) + (hasShop('baeckerei') ? n / 2 : 0);
-  const acker = lands().filter(([x, y, c]) => c.res === 'getreide' && !H.resting(h, x, y)).map(([x, y]) => H.key(x, y)).sort((a, b) => perDay(b) - perDay(a));
+  const foodNeed = winter && H.chose(h, 'feld', 1) ? H.eatNeed(h) : winter ? 0 : H.eatNeed(h) + Math.max(0, foodReserve() - h.res.getreide) / Math.max(1, (SEASON_DAYS - H.dayInSeason(h.day) + 1)) + (hasShop('baeckerei') ? n / 2 : 0);
+  const acker = lands().filter(([x, y, c]) => c.res === 'getreide' && !c.alt && !H.resting(h, x, y)).map(([x, y]) => H.key(x, y)).sort((a, b) => perDay(b) - perDay(a));
   for (const k of acker) while (food < foodNeed && room(k) > 0 && plan.length < n) { put(k); food += perDay(k); }
   const value = k => {
     const c = h.grid[k];
@@ -924,7 +1044,7 @@ function assign() {
     } else {
       const rs = RECIPES[c.id];
       // Was gebraucht wird, zuerst, sonst das, was am meisten bringt. Nur, wofür die Zutaten reichen.
-      const ok = r => Object.entries(r.in).every(([g, m]) => stock[g] - (g === 'getreide' ? foodReserve() : !forWish[r.out] ? forWish[g] || 0 : 0) >= m * (r.one ? 1 : Math.max(r.bin ? 1 : 2, c.lvl)));
+      const ok = r => Object.entries(r.in).every(([g, m]) => stock[g] - (g === 'getreide' ? foodReserve() : !(forWish[r.out] > stock[r.out]) ? forWish[g] || 0 : 0) >= m * (r.one ? 1 : Math.max(r.bin ? 1 : 2, c.lvl)));
       const gain = r => ((needNow[r.out] || 0) > stock[r.out] ? 1000 : (w[r.out] || 0) > stock[r.out] ? 200 : 0) + ((PRICE[r.out] || 1) * r.n - Object.entries(r.in).reduce((s, [g, m]) => s + (PRICE[g] || 3) * m, 0)) * (LUXURY.includes(r.out) || r.out === 'taler' ? H.moodOf(h, r.out) : 0);
       const best = rs.map((r, i) => [r, i]).filter(([r, i]) => offen(c, i) && ok(r)).sort((a, b) => gain(b[0]) - gain(a[0]))[0];
       if (!best) return -1;
@@ -969,16 +1089,32 @@ const ups = () => all().filter(([, , c]) => c.type === 'building').map(([x, y, c
 const opens = c => (h.rank >= 5 && (RECIPES[c.id] || []).some(r => r.one && r.lvl > c.lvl) ? 2 : 0) + (RECIPES[c.id] || []).some(r => r.lvl === c.lvl + 1) || (H.isShop(c) && c.lvl === ADD_FROM - 1);
 const upList = store => ups().sort((a, b) => store * ((b[3].id === 'lager') - (a[3].id === 'lager')) || (h.day > 28) * (opens(b[3]) - opens(a[3])) || talerValue(a[2]) - talerValue(b[2]));
 const nextUp = store => upList(store)[0];
+// Forschungsbaum: Mit Talern das, was als Nächstes kommt, mit Wissen das Günstigste zuerst, danach die Chronik.
+// Seiten der Weggabelungen: SEITE=0 oder 1 für alle, WAHL=weg:1,feld:0 für einzelne, sonst je nach Zufallszahl mal so, mal so
+const WAHL = Object.fromEntries((process.env.WAHL || '').split(',').filter(Boolean).map(t => t.split(':')));
+const techAt = {};
+const sideOf = id => (WAHL[id] !== undefined ? +WAHL[id] : process.env.SEITE !== undefined ? +process.env.SEITE : (Object.keys(H.FORKS).indexOf(id) + SEED) % 2);
+const learnTaler = () => { const n = H.readyNodes(h).find(n => { const c = H.nodeCost(h, n); return c.taler && (h.taler >= c.taler * 2 || SHOP.find(i => i.id === n.id).need <= h.earned / 4); }); if (n) H.research(h, n.id); return !!n; };
+function learnTree() {
+  // Mit Wissen zuerst, was das aktuelle Ziel braucht (Kerzen, Papier, Statue), dann der Reihe nach
+  const goal = { candle: ['kerzenzieherei'], statue: ['handel'], paper: ['papiermuehle', 'leinen'] }[H.currentGoal(h)?.id] || (h.rank === 3 && !H.known(h, 'handel') ? ['handel'] : []);
+  if (goal.some(id => !H.known(h, id) && !H.nodeBlock(h, id) && H.nodeCost(h, H.nodeOf(id)).wissen > h.wissen)) return learnTaler();
+  for (const n of H.readyNodes(h).sort((a, b) => goal.includes(b.id) - goal.includes(a.id))) {
+    const c = H.nodeCost(h, n), it = SHOP.find(i => i.id === n.id);
+    if (c.taler && !(h.taler >= c.taler * 2 || it.need <= h.earned / 4)) continue;
+    // Die Chronik erst, wenn sonst nichts mehr fehlt (oder genug übrig ist)
+    if (n.id === 'chronik' && h.wissen < 200 && NODES.some(o => o.wissen && o.id !== 'chronik' && !H.known(h, o.id))) continue;
+    const e = H.research(h, n.id, n.id === 'chronik' ? ['platz', 'preis', 'wohnen'][h.chronik.n % 3] : sideOf(n.id));
+    if (e) fail(`Forschen ${n.id}: ${e}`);
+    techAt[n.id] ??= [h.day, n.wissen];
+    return true;
+  }
+  return false;
+}
 function shop() {
   while (h.res.schatz && h.schatz < SCHATZ_MAX) H.placeChest(h);
   while (h.res.ritter && H.knights(h) < Math.max(8, H.bandOf(h))) H.makeKnight(h);
-  // Fähigkeitenbaum: der Computer schaltet frei, was als Nächstes kommt (zuerst mit Wissen, sonst mit Talern)
-  for (const it of SHOP) {
-    if (H.techBlock(h, it)) continue;
-    const c = techCost(it);
-    if (h.wissen >= c.wissen) { H.research(h, it.id, 'wissen'); return true; }
-    if (h.taler >= c.taler * 2 || (h.taler >= c.taler && it.need <= h.earned / 4)) { H.research(h, it.id, 'taler'); return true; }
-  }
+  if (learnTree()) return true;
   if (digCanal() || clearing()) return true;
   const want = wish()[0];
   const cost = want ? H.price(h, want) : {};
@@ -1037,6 +1173,8 @@ function king() {
   if (h.rank >= 1) h.berta = false;
   const e = h.event;
   if (e?.type === 'haendler') e.offers.forEach((o, i) => { if (o.get.taler || h.taler > 10 * (o.give.taler || 0)) H.answerEvent(h, i); });
+  else if (e?.type === 'gesell') { if (H.answerEvent(h, h.taler > 400 ? 0 : 1)) H.answerEvent(h, 1); }
+  else if (e?.type === 'familie') { if (h.day % 2) H.answerEvent(h, 1); }
   else if (e && (e.res !== 'getreide' || H.seasonOf(h.day) < 2) && h.taler > 4 * (e.pay || 0)) H.answerEvent(h);
 }
 
@@ -1092,13 +1230,17 @@ for (const g of GOALS) console.log(`  ${g.id.padEnd(8)} ${goalAt[g.id] !== undef
 for (let i = 0; i < 60 && !seen.has('familie'); i++) {
   const g = Object.assign(neu(), { seed: SEED + i, day: 9 }); g.folk.length = 2; g.res.getreide = 50;
   const e = H.endDay(g).event;
-  if (e?.type === 'familie') { seen.add('familie'); if (g.folk.length <= 2 || g.folk.length > H.homes(g)) fail('Familie zieht nicht ein'); }
+  if (e?.type === 'familie') { seen.add('familie'); const k = g.folk.length; H.answerEvent(g, 0); if (g.folk.length !== k + Math.min(e.n, H.homes(g) - k)) fail('Familie zieht nicht ein'); }
 }
-for (const e of Object.keys(EVENTS)) if (!seen.has(e) && !events[e]) fail(`Ereignis kommt nie vor: ${e}`);
+// Der Wandergeselle kommt nur, wenn ein Wohnplatz frei ist und ein Handwerk fehlt
+for (let i = 0; i < 200 && !seen.has('gesell') && !events.gesell; i++) { const g = Object.assign(neu(), { seed: SEED + i, day: 9, rank: 1 }); g.folk.length = 2; g.grid['4,6'] = { type: 'building', id: 'saegewerk', lvl: 1, in: {}, out: {}, make: 0 }; g.rev++; g.res.getreide = 50; const e = H.endDay(g).event; if (e?.type === 'gesell') { seen.add('gesell'); same(e.kind, 'schreiner', 'Beruf des Gesellen'); } }
+if (TEIL !== 'spiel') for (const e of Object.keys(EVENTS)) if (!seen.has(e) && !events[e]) fail(`Ereignis kommt nie vor: ${e}`);
 console.log('Ränge: ' + RANKS.slice(1).map((r, i) => `${r.name} ${rankAt[i + 1] ? `Tag ${rankAt[i + 1]}` : '-'}`).join(', ') + `. Wünsche erfüllt ${wishDone}, verpasst ${wishLost}`);
 console.log('Gerodet: ' + (Object.entries(clearedAt).map(([id, [d, f]]) => `${id} Tag ${d} (${f})`).join(', ') || '-') + `, ${H.openFields(h)} Felder offen, bebaut ${Object.values(h.grid).filter(c => c.type !== 'find').length}`);
 console.log('Feste: ' + fests.join(', '));
 console.log('Ereignisse: ' + Object.entries(events).map(([k, n]) => `${k} ${n}`).join(', '));
+const forks = Object.entries(techAt).filter(([, [, w]]) => w);
+console.log(`Geforscht mit Wissen (${forks.length}): ` + forks.map(([id, [d]]) => `${id}${H.FORKS[id] ? ` (${H.FORKS[id][h.wahl[id]].name})` : ''} Tag ${d}`).join(', ') + `. Chronik ${h.chronik.n}, übrig ${h.wissen} Wissen, Gunst ${h.gunst}`);
 console.log('Güte: ' + GOODS.filter(g => H.gueteOf(h, g)).map(g => `${g} ${H.gueteOf(h, g)}`).join(', '));
 console.log('Anbauten: ' + shops().filter(([, , c]) => c.add).map(([, , c]) => `${c.id} ${c.add}`).join(', '));
 console.log('Hergestellt: ' + ALL.map(g => `${g} ${h.made[g]}`).join(', '));
@@ -1129,5 +1271,6 @@ if (hungryDays > DAYS / 10) fail(`zu viele Hungertage (${hungryDays})`);
 }
 // Fast jede Ware kommt auch in einer normalen Partie vor (jedes Rezept einzeln prüft werkRules)
 const never = GOODS.filter(g => !h.made[g]);
-if (never.length > 8) fail(`nie hergestellt: ${never.join(', ')}`);
+// (62 Waren: Der Computer spezialisiert sich, ein paar lässt er immer liegen)
+if (never.length > 12) fail(`nie hergestellt: ${never.join(', ')}`);
 console.log('BESTANDEN');
