@@ -1102,7 +1102,7 @@ html, body {
 /* Forschungsbaum: links der Baum zum Wischen, daneben die Erklärung */
 #modal.hoft { width: var(--mw, 480px); overflow: hidden; }
 #modal .tabs2 { display: flex; gap: 2px; margin-bottom: 3px; }
-#modal .tabs2 .btn { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; gap: 2px; margin: 0; padding: 2px 1px; font-size: 6.6px; white-space: nowrap; min-width: 0; }
+#modal .tabs2 .btn { flex: 1 1 auto; position: relative; display: flex; align-items: center; justify-content: center; gap: 2px; margin: 0; padding: 2px 1px; font-size: 6.6px; white-space: nowrap; min-width: 0; }
 #modal .tabs2 .btn img { width: 9px; height: 9px; flex: none; }
 #modal .tdot { position: absolute; right: -1px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); border: 1px solid var(--line); }
 #modal .twrap { display: grid; grid-template-columns: minmax(0, 1fr) 122px; gap: 4px; height: min(calc(var(--mh, 345px) - 62px), 294px); }
