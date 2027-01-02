@@ -123,6 +123,26 @@ export const steg = seite => cached(`steg${seite}`, () => {
   return { img: c, ax: x0 + (b >> 1), ay: y0 + 6 };
 });
 
+// ---------- Wasserrad ----------
+// Rad an Mühle, Sägewerk und Papiermühle, 6 Bilder für eine Achteldrehung. Fußpunkt: Mitte unten. eis = im Winter steht es still
+export const wasserrad = (b, eis = false) => bild(`wrad${b}${eis ? 'e' : ''}`, 30, 32, 15, 27, o => {
+  const H = PAL.wood, cx = 15, cy = 16, d0 = b / 6 * Math.PI / 4;
+  px(o, H[2], cx - 1, cy, 3, 12); px(o, H[1], cx - 1, cy, 1, 12);                          // Bock hinter dem Rad
+  for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
+    const r = Math.hypot(x, y), a = ((Math.atan2(y, x) - d0) / (Math.PI / 4) % 1 + 1) % 1, off = Math.min(a, 1 - a) * Math.PI / 4 * r;
+    let c = null;
+    if (r <= 10.2 && r > 7.4 && off < 1.25) c = off < 0.7 ? '#dca468' : H[1];               // Schaufeln
+    if (r <= 8.2 && r > 6.2) c = x + y < 0 ? '#e0a868' : '#a06a3e';                         // Kranz
+    if (r <= 6.2 && off < 0.75) c = H[1];                                                   // Speichen
+    if (r <= 2.3) c = r < 1.1 ? '#f4c22a' : H[2];
+    if (c && y > 6) c = eis ? null : mixHex(c, PAL.water[1], 0.45);                         // unten im Wasser
+    if (c) px(o, c, cx + x, cy + y, 1, 1);
+  }
+  if (eis) { for (const [x, y, n] of [[-6, -8, 4], [-9, -3, 2], [3, -8, 3], [-4, 5, 3], [5, 2, 2]]) px(o, '#f4faff', cx + x, cy + y, n, 1); for (const [x, n] of [[-6, 2], [-2, 3], [3, 2], [6, 1]]) px(o, '#c8ecff', cx + x, cy + 7, 1, n); }
+});
+// Schaum am Rad: kleine Spritzer, sie wechseln mit dem Bild b
+export const gischt = b => cached('gischt' + b, () => { const [c, g] = cv(24, 10); for (let i = 0; i < 9; i++) { const h = hash(i, b); px(g, i % 3 ? '#ffffff' : PAL.water[3], 1 + h % 22, 3 + (h >>> 6) % 6 - (i % 4 === 0 ? 3 : 0), 1 + (h >>> 10) % 2, 1); } return c; });
+
 // ---------- Brücken ----------
 // 'v' = der Weg läuft von oben nach unten über einen waagrechten Fluss, 'h' = von links nach rechts. n = halbe Länge
 export const bruecke = (dir, n = 14) => (dir === 'v'

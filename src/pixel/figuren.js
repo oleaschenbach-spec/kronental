@@ -114,3 +114,9 @@ export const wagon = (look, step, left, res) => cached(['wagen', look, step, lef
     o.restore();
   }), left);
 });
+
+// Laterne in der Hand eines Trägers (5 × 7), sie leuchtet abends (Schein zeichnet world.js)
+export const lantern = on => cached(`laterne${on}`, () => sprite(7, 9, o => {
+  px(o, '#3a3440', 2, 1, 3, 1); px(o, '#3a3440', 3, 0, 1, 1);
+  px(o, '#5a5264', 1, 2, 5, 1); px(o, on ? '#ffe070' : '#c8b890', 2, 3, 3, 3); px(o, on ? '#fffbe0' : '#e8dcc0', 3, 3, 1, 2); px(o, '#5a5264', 1, 6, 5, 1);
+}));

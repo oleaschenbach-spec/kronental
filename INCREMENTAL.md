@@ -292,7 +292,7 @@ Den Goldfluss gibt es im Laden ab 700 verdienten Talern. Man wählt, wofür man 
 
 *Wunsch des Nutzers („deutlich besser und komplexer“), gebaut im Dezember 2026. Spielstand Fassung 6.*
 
-**Grundsatz:** Am Anfang bleibt alles so einfach wie vorher. Die Tiefe kommt Stück für Stück mit den Ausbaustufen und dem Fähigkeitenbaum. Eine Werkstatt, an der man nichts einstellt, macht einfach ihr erstes Rezept weiter.
+**Grundsatz:** Am Anfang bleibt alles so einfach wie vorher. Die Tiefe kommt Stück für Stück mit den Ausbaustufen und dem Forschungsbaum. Eine Werkstatt, an der man nichts einstellt, macht einfach ihr erstes Rezept weiter.
 
 ### Neue Rezepte und drei neue Werkstätten
 
@@ -527,7 +527,62 @@ Das Tal hat jetzt 20 × 20 Felder. Am Anfang ist davon die Lichtung offen (14 ×
 Am Abend des 7. Tags jeder Jahreszeit feiert das Dorf, das erste Mal im ersten Sommer (Tag 14). Die drei Aufgaben stehen am ersten Morgen der Jahreszeit fest (der Herold sagt sie an), die Mengen richten sich nach den Einwohnern von diesem Morgen. Ein Tipp auf den Kalender unter der Uhr zeigt alles. Abgeben kann man die ganze Woche, auch in Teilen.
 
 | Fest | Aufgaben (je Einwohner) |
+|---|## 4j. Forschungsbaum, 15 neue Waren, Entscheidungen und Gunst (Januar 2027)
+
+Paket 3 aus dem [Ausbauplan](plan/PLAN.md): echte Wahl statt drei gerader Ketten. Alle Tabellen mit Preisen stehen dort in den Abschnitten 3.1 bis 3.7.
+
+### Der Baum
+
+- **49 Forschungen in sechs Ästen** (Feld und Küche, Wald und Holz, Wolle und Papier, Lehm und Glas, Berg und Gold, Dorf und Hof) und fünf Reihen. Die Reihen gehen mit dem Rang auf: Anfang, Freiherr, Graf, Markgraf, Herzog.
+- **Was es schon gab, kostet Taler**, alles Neue kostet Wissen (zusammen 760).
+- **Zehn Weggabelungen:** Man bekommt eins von beiden. Umentscheiden geht, kostet noch einmal gleich viel Wissen und braucht einen zweiten Tipp zur Sicherheit.
+- **Chronik:** ab dem Rang Herzog, wenn die Weggabelung „Winter“ entschieden ist. Kapitel kosten 100, 120, 140 Wissen und so weiter. Jedes bringt für immer 10 Platz im Vorrat, 2 % bessere Preise oder 1 Wohnplatz in jeder Stadt.
+- **Wissen:** jedes Ziel 2, jeder Rang 15, Schreibstube 2 je Stufe und Nacht, mit Papier 4, je Brille 1 dazu (hält für immer), ein Buch in der Nacht 10, dazu Feste und das Kloster.
+- **Bedienung:** Knopf im Laden oder oben auf das Wissen tippen. Links der Baum zum Wischen, rechts (im Hochformat darunter) die Erklärung mit allem, was noch fehlt. Am Laden zeigt eine Zahl, wie viel man gerade erforschen kann.
+
+### Neue Waren
+
+Honig, Flachs und Fisch sind die zweite Ernte von Wald, Acker und Goldfluss. Damit hat jede Landschaft eine. Daraus werden Kerzen, Laternen, Lebkuchen, Met, Räucherfisch, Pasteten, Leinen, Filzstiefel, Papier, Bücher, Brillen und Lauten. Neue Werkstätten: Kerzenzieherei, Räucherei, Papiermühle.
+
+Vieles benutzt das Dorf selbst, der Computer verteilt es jede Nacht:
+
+| Ware | Wirkung |
 |---|---|
+| Kerzen | 1 je Arbeiter und Abend: Die Werkstatt arbeitet bis 20 Uhr, die teuersten Waren zuerst. Abschalten geht unter „Leute“ oder im Warenbuch |
+| Laternen | Ein Träger läuft bis 20 Uhr, hält für immer |
+| Filzstiefel | 20 % schneller zu Fuß, nie krank, halten 14 Arbeitstage |
+| Räucherfisch | 90 % Tempo, im Winter reicht 1 je Einwohner |
+| Met | zählt im Wirtshaus wie 2 Bier |
+| Lauten | 3 Stück beim Fest: 2 Tage länger gute Laune |
+
+- **Wasserrad:** Mühle, Sägewerk und Papiermühle am gegrabenen Fluss sind 25 % schneller, im Winter steht es still.
+- **Feste:** Kerzen, Lebkuchen und Filzstiefel gehören zum Wintermarkt, Pasteten zum Frühlingsmarkt und Met zum Erntefest. Wer sie noch nicht erforscht hat, bekommt die alten Aufgaben.
+- **Mithelfen:** eigene Minispiele für Honig, Flachs und Fisch.
+
+### Ereignisse mit zwei Möglichkeiten
+
+| Ereignis | Möglichkeit 1 | Möglichkeit 2 |
+|---|---|---|
+| Gute Ernte | doppelte Körbe | alle dort lernen dreimal so schnell |
+| Sturm | weiterarbeiten | alle Feldleute sammeln heute Sturmholz (etwa so viel, wie sie sonst geerntet hätten) |
+| Erkältung | Tee für 5 Taler je Krankem | abwarten, morgen sind 2 andere krank |
+| Räuber | Wachen bezahlen | alles über der Grenze zum halben Preis verkaufen |
+| Neue Familien | 1 bis 3 Einwohner | 1 Handwerker auf Stufe 4 |
+| Wandergeselle (neu) | 100 Taler, bleibt auf Stufe 6 | 10 Wissen |
+| Streit unter Nachbarn (neu) | die eine Werkstatt ist 7 Tage 10 % schneller | die andere |
+| Prüfer des Königs (neu) | eine feine Ware zeigen: 7 Tage doppelter Preis | nichts zeigen, 1 Herz weniger |
+
+**Gunst des Königs:** 5 Herzen, am Anfang 3. Erfüllter Wunsch plus 1, verpasster minus 1. Ab 4 Herzen zahlt er ein Viertel mehr, bei 0 kommt 14 Tage lang kein Wunsch.
+
+### Alte Täler und ein reparierter Fehler
+
+Alles Gebaute und Freigeschaltete bleibt. Für geschaffte Ziele und Ränge gibt es das Wissen nachträglich (Fassung 12 des Spielstands). Dabei ist ein alter Fehler aufgefallen: Die gebaute Schreibstube hieß im Spielstand noch `bibliothek`, brachte deshalb nachts kein Wissen und ließ sich nicht ausbauen. Das ist repariert, und wer eine hatte, bekommt 30 Wissen dafür.
+
+**Geprüft mit der Simulation** (drei verschiedene Zufälle, je 4 Jahre): Alle bestanden. Der Anfang ist gleich ruhig geblieben (7 bis 8 Einwohner am Tag 14, 10 am Tag 28). Erste Weggabelung an Tag 12 bis 16, alles erforscht an Tag 84 bis 92. Jede Seite jeder Weggabelung wurde mit 6 Zufällen über 3 Jahre verglichen: Keine ist mehr als etwa 6 % besser als die andere.
+
+**Im Code:** Daten `NODES`, `BRANCHES`, `FORKS`, `CHRONIK` in `src/data/hof.js`, Regeln `src/logic/hofbaum.js` (Rezepte immer mit `H.recipesOf(h, id)` holen, weil Weggabelungen sie ändern), Fenster `src/ui/hofbaum.js`, Ereignisse `eventModal` in `src/ui/hof.js`, Wasserrad `wasserrad` in `src/pixel/fluss.js` und `drawWheels` in `src/render/flusslauf.js`, Laternen `lantern` in `src/pixel/figuren.js`.
+
+---|
 | Frühlingsmarkt | Waren für 10 Taler auf dem Marktkarren, drei Waren in der Güte „Gut“, ein halber Kuchen |
 | Sommerturnier | ein halbes Bier, ein Zehntel Eisenwerkzeug, drei Sterne beim Ringstechen (3 Versuche) |
 | Erntefest | 3 Getreide im Vorrat, ein halbes Brot, ein Viertel Kuchen |
@@ -649,6 +704,8 @@ An manchen Tagen kommt ein Ereignis, der Herold sagt es am Morgen an, damit man 
 
 ## 8. Forschung
 
+*(Erster Entwurf. So ist es gebaut: Abschnitt 4j.)*
+
 Kloster und Bibliothek bringen **Wissen** pro Tag. In der **Gelehrtenstube** forscht man immer an einer Sache, eine Forschung dauert 2 bis 10 Tage.
 
 | Ast | Beispiele |
@@ -747,7 +804,7 @@ Grundlage: vier simulierte Spiele über je 3 Jahre (gleicher Computer-Spieler, v
 | Erster Rang dauert zu lange | Graf erst an Tag 19 bis 21, gedacht war etwa Tag 7 (Abschnitt 12) |
 | Im Winter fehlt Arbeit | Ab dem zweiten Jahr hat im Winter etwa die Hälfte der Leute nichts zu tun |
 | Der Platz ist voll, Taler sind übrig | Nach dem zweiten Jahr sind 0 bis 1 Felder frei. In den letzten zwei Wochen von Jahr 3 wird an 9 bis 12 von 14 Tagen nichts gekauft, 10.000 bis 46.000 Taler liegen herum |
-| Der Fähigkeitenbaum endet früh | Alles freigeschaltet an Tag 27 oder 28. Es sind drei gerade Ketten ohne Wahl. Danach ist Wissen (und damit die Schreibstube) wertlos |
+| Der Fähigkeitenbaum endet früh | Alles freigeschaltet an Tag 27 oder 28. Es sind drei gerade Ketten ohne Wahl. Danach ist Wissen (und damit die Schreibstube) wertlos *(behoben, Abschnitt 4j)* |
 | Mithelfen verliert seinen Wert | In der ersten Woche etwa die Hälfte der Einnahmen, im dritten Jahr 2 bis 5 % |
 | Rohes Erz ist zu gut | Stufe 1, alles direkt nebeneinander: Erz 62 Taler je Einwohner und Tag, Kleider 51, Geschirr 37 (roher Lehm 41), Möbel 31 |
 
@@ -777,7 +834,7 @@ Grundlage: alle Regeln gelesen, vier simulierte Spiele über 3 Jahre und eins ü
 | Zäher Anfang | 5 Einwohner bis Tag 11 bis 17, erster Rang nach 48 bis 63 Minuten |
 | Winter | Mit Konrad steht niemand herum (die Zahl aus Abschnitt 15 gilt nur ohne ihn). Ohne Wintervorrat verdient der Computer weniger als die Hälfte, der Winter zählt also |
 
-Der genaue Plan mit allen Zahlen steht in [plan/PLAN.md](plan/PLAN.md): Rund machen, Roden und Feste, Forschungsbaum mit 15 neuen Waren und zehn Weggabelungen, Hafen und Drache. **Paket 1 ist gebaut** (Abschnitt 4h), mit einem ruhigeren statt schnelleren Anfang. **Paket 2 ist gebaut** (Abschnitt 4i).
+Der genaue Plan mit allen Zahlen steht in [plan/PLAN.md](plan/PLAN.md): Rund machen, Roden und Feste, Forschungsbaum mit 15 neuen Waren und zehn Weggabelungen, Hafen und Drache. **Paket 1 ist gebaut** (Abschnitt 4h), mit einem ruhigeren statt schnelleren Anfang. **Paket 2 ist gebaut** (Abschnitt 4i), **Paket 3 auch** (Abschnitt 4j).
 
 ---
 

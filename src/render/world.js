@@ -21,7 +21,7 @@ import { GRID as HOF_N, AREAS } from '../data/hof.js';
 import { clearOrder } from '../logic/hofland.js';
 import * as FU from '../pixel/funde.js';
 import { floss, bruecke, welle } from '../pixel/fluss.js';
-import { RIVER, course, waterSigs, paintWater, waterItems, drawFlow, raftAt, drawPlan } from './flusslauf.js';
+import { RIVER, course, waterSigs, paintWater, waterItems, drawFlow, raftAt, drawPlan, drawWheels } from './flusslauf.js';
 
 export const C = S.CELL;                 // 24 Pixel pro Feld
 export const MAP_W = 512, MAP_H = 384;
@@ -65,7 +65,7 @@ const TOWNY = new Set(['settlement', 'city']);
 
 export function kindOf(c) {
   if (c.type === 'land') return LAND_KIND[c.res];
-  if (c.type === 'building') return c.id;
+  if (c.type === 'building') return S.artKind(c.id);
   if (c.type === 'find') return `f_${c.id}${c.fix ? 'ok' : ''}`;
   if (c.type === 'deko') return `d_${c.id}`;
   return c.type;
@@ -929,7 +929,7 @@ export class World {
   }
 
   // Bild für ein Feld. Landschaften kommen aus Entwurf 1 (lands.js); landArt kann sie ersetzen (Vergleichsseite).
-  artKey(c) { return c.lvl ? `lvl${c.id}_${c.lvl}${c.add || ''}_${S.artVersion(c.id)}` : `cell${kindOf(c)}_${S.artVersion(kindOf(c))}`; }
+  artKey(c) { return c.lvl ? `lvl${c.id}_${c.lvl}${c.add || ''}_${S.artVersion(S.artKind(c.id))}` : `cell${kindOf(c)}_${S.artVersion(kindOf(c))}`; }
   artFor(c) {
     // Fürstenhof: Gebäude wachsen mit ihrer Stufe (lvl)
     if (c.lvl) return seasonal(this.artKey(c), () => levelSprite(c.id, c.lvl, c.add));
@@ -1100,7 +1100,8 @@ export class World {
 
   // ---------- Fürstenhof: Tageszeit ----------
   // d = { hour (6 bis 26), season (0 bis 3), rings: { 'x,y': Fortschritt 0 bis 1 }, rest: Set der ruhenden Felder,
-  //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode, kind (Beruf), master, ritter, wagen }], piles: [{ k, res, n }], warn: ['x,y'], puffs: ['x,y'] (Rauch über Werkstätten) }
+  //       folk: [{ x, y (Feld, auch Zwischenwerte), dx, dy (Pixel), look, left, res, mode, kind (Beruf), master, ritter, wagen }], piles: [{ k, res, n }], warn: ['x,y'], puffs: ['x,y'] (Rauch über Werkstätten),
+  //       wheels: [{ k, eis }] (Wasserräder) }
   // oder null (übriges Spiel, immer heller Tag)
   setDay(d) { const was = !!this.day; this.day = d; if (was !== !!d) this.rebuild(); }
 
@@ -1141,6 +1142,7 @@ export class World {
       const { x, y } = this.cellPos(...p.k.split(',').map(Number));
       ctx.drawImage(WK.pile(p.res, p.n), x - 2, y + C - 11);
     }
+    if (d.wheels?.length) drawWheels(ctx, this, d.wheels, sec);
     // Erst die Flöße (sie fahren unter den Brücken durch), dann die Leute, jeweils von hinten nach vorn
     const rafts = (d.rafts || []).map(r => ({ ...r, ...raftAt(this, r) })).filter(r => r.x !== undefined).sort((a, b) => a.y - b.y);
     for (const r of rafts) {
@@ -1150,11 +1152,14 @@ export class World {
       this.drawFront(ctx, X - 24, Y - 28, X + 24, Y + 9, o => o.bridge || o.fy > Y + 1);
     }
     const folk = (d.folk || []).map(f => { const [x, y] = this.foot(f.x, f.y); return { f, X: Math.round(x + (f.dx || 0)), Y: Math.round(y + (f.dy || 0)) }; }).sort((a, b) => a.Y - b.Y || a.X - b.X);
+    const lamps = this.lamps = [], L0 = World.light(d.hour, d.season).glow;
     for (const { f, X, Y } of folk) {
       const step = Math.floor(sec * (f.mode === 'work' ? 2.2 : 5) + f.look * 0.37) % 2;
       shadow(ctx, X, Y - 1, 3);
       if (f.wagen && f.mode === 'walk') ctx.drawImage(FG.wagon(f.look, step, f.left, f.res), X - FG.CART[0], Y - FG.CART[1]);
       else ctx.drawImage(FG.walker(f.look, step, f.left, f.res, f.mode, f.ritter, f.kind, f.master), X - FG.FOOT[0], Y - FG.FOOT[1]);
+      // Laterne in der Hand: Der Schein kommt später, wenn es dunkel ist (drawNight)
+      if (f.licht) { const lx = X + (f.left ? -7 : 5) * (f.wagen && f.mode === 'walk' ? 2 : 1), on = (L0 > 0.05 ? 1 : 0); ctx.drawImage(FG.lantern(on), lx - 1, Y - 11); if (on) lamps.push([lx + 2, Y - 7]); }
       this.drawFront(ctx, X - 7, Y - 17, X + 7, Y, o => !o.bridge && o.fy > Y && (!f.k || o.k !== f.k));
     }
   }
@@ -1237,6 +1242,8 @@ export class World {
       px(ctx, L.glow > 0.05 ? '#ffe27a' : '#b8c8d0', lx, ly, 3, 2);
       if (L.glow > 0.05) px(ctx, '#fffbe0', lx + 1, ly, 1, 1);
     }
+    // Laternen der Träger
+    if (L.glow > 0.05) for (const [x, y] of this.lamps || []) { this.halo(ctx, x, y, L.glow); px(ctx, '#ffe27a', x - 1, y - 1, 3, 3); px(ctx, '#fffbe0', x, y - 1, 1, 2); }
     // Fenster leuchten
     if (L.glow > 0.05) {
       for (const [k, c] of Object.entries(grid)) {
