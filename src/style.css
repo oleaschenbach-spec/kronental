@@ -1037,8 +1037,9 @@ html, body {
 #modal .sitem .sinfo b i { font-style: normal; font-weight: 400; font-size: 7px; color: var(--ink2); }
 #modal .sitem .sinfo small { font-size: 7px; line-height: 1.3; color: var(--ink2); }
 #modal .sitem.dim { opacity: .75; }
-#modal .sitem.lock { opacity: .55; filter: grayscale(.8); }
-#modal .sitem.lock img.sart { filter: brightness(.35); }
+#modal .sitem.more { grid-column: 1 / -1; align-items: center; gap: 6px; padding: 5px 6px; }
+#modal .sitem.more > img { flex: none; width: 16px; height: 16px; }
+#modal .sitem.more em { font-style: normal; font-weight: 600; color: var(--ink); }
 #modal .hofhelp p { margin: 0 0 4px; display: block; }
 #modal .hofhelp p img { display: inline-block; vertical-align: -3px; }
 

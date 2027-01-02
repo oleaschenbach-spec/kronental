@@ -4,10 +4,10 @@
 import { morph, morphNumbers, move, calm, OUT } from './feel.js';
 import * as H from '../logic/hof.js';
 import {
-  SHOP, PRICE, TABS, NODES, FORKS, LEVEL_TEMPO, PICK_AT, MASTER, kindName, QUIET_FROM, RES, RAW, ALL, LAND_ALT, ADD_FROM, ADDONS, FOOD_NEED, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, GOALS, shopItem, DAY_MIN, WORK_TO,
+  SHOP, isTech, PRICE, TABS, NODES, FORKS, LEVEL_TEMPO, PICK_AT, MASTER, kindName, QUIET_FROM, RES, RAW, ALL, LAND_ALT, ADD_FROM, ADDONS, FOOD_NEED, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, GOALS, shopItem, DAY_MIN, WORK_TO,
   PACES, paceSec, SEASON_NAME, SEASON_TEXT, SEASON_DAYS, STORE, HELP_BASKETS, PUB_BEER, PUB_BEDS,
   FOODS, FOOD_NAME, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUP_NAME, JOB_NAME, RANKS, EVENTS, CHEER_TEMPO, MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, WISH_DAYS,
-  MEISTER, SCHATZ_CAP, SCHATZ_MAX, WAGEN, KING_TEMPO, BOOT_WALK, MET_BEER, WHEEL, MILLS, GUNST_MAX, GUNST_GOOD, GUNST_BAD, GESELL_COST, GESELL_WISSEN, GESELL_LEVEL, FAMILIE_LEVEL, STREIT_TEMPO, STREIT_DAYS, SIEGEL_DAYS, WISSEN, PAPER_WISSEN, GLASSES_WISSEN, BOOK_WISSEN, GOAL_WISSEN, RANK_WISSEN, TRADE, KIND_NAME, RAFT_LOAD, MOVE_MAX, FINDS, DEKO, FESTE, SCHWUNG, CLEAR_RANK, CHEER_DAYS,
+  MEISTER, SCHATZ_CAP, SCHATZ_MAX, WAGEN, KING_TEMPO, BOOT_WALK, MET_BEER, WHEEL, MILLS, GUNST_MAX, GUNST_GOOD, GUNST_BAD, GESELL_COST, GESELL_WISSEN, GESELL_LEVEL, FAMILIE_LEVEL, STREIT_TEMPO, STREIT_DAYS, SIEGEL_DAYS, WISSEN, PAPER_WISSEN, GLASSES_WISSEN, BOOK_WISSEN, GOAL_WISSEN, RANK_WISSEN, TRADE, KIND_NAME, RAFT_LOAD, MOVE_MAX, FINDS, DEKO, SCHWUNG, CLEAR_RANK, CHEER_DAYS,
 } from '../data/hof.js';
 import { CARDS } from '../data/cards.js';
 import { C } from '../render/world.js';
@@ -1474,21 +1474,15 @@ export class HofScreen {
     const h = this.h;
     this.open = 'shop';
     const tabs = TABS.map(([t, name]) => `<button class="btn ${this.tab === t ? 'blue' : ''}" data-act="hoftab" data-t="${t}">${name}</button>`).join('');
-    const items = SHOP.filter(it => it.tab === this.tab).map(it => {
+    // Nur was freigeschaltet ist, steht im Laden. Festschmuck erst, wenn man welchen geschenkt bekommen hat.
+    const all = SHOP.filter(it => it.tab === this.tab), got = it => H.unlocked(h, it) && (it.kind !== 'deko' || h.deko[it.id] > 0 || Object.values(h.grid).some(c => c.type === 'deko' && c.id === it.id));
+    const items = all.filter(got).map(it => {
       // Festschmuck gibt es nur beim Fest, zum Aufstellen muss welcher da sein
       if (it.kind === 'deko') {
         const n = h.deko[it.id] || 0;
-        if (!n && !Object.values(h.grid).some(c => c.type === 'deko' && c.id === it.id)) return `<div class="sitem lock">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>Gibt es nur als Geschenk beim ${FESTE[it.fest].name} (drei Sterne).</small></div></div>`;
         return `<button class="sitem ${n ? '' : 'dim'}" data-act="${n ? 'hofbuy' : 'hofcal'}" data-id="${it.id}">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>${it.text}</small><div class="pc"><b class="half">${n ? (n > 1 ? `${n}-mal da, jetzt aufstellen` : 'Jetzt aufstellen') : 'Steht schon im Tal'}</b></div></div></button>`;
       }
-      if (it.kind === 'roden') return `<button class="sitem ${h.rank < CLEAR_RANK ? 'lock' : ''}" data-act="hofland">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>${it.text}</small><div class="pc"><b class="half">${landShopLine(h)}</b></div></div></button>`;
-      if (h.rank < (it.rank || 0)) return `<div class="sitem lock">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>Ab dem Rang ${RANKS[it.rank].name} (du bist ${H.rankOf(h).name})</small></div></div>`;
-      if (!H.visible(h, it)) {
-        return `<div class="sitem lock">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>Ab ${num(it.need)} verdienten Talern (bisher ${num(h.earned)})</small></div></div>`;
-      }
-      if (!H.researched(h, it)) {
-        return `<button class="sitem lock" data-act="hoftree" data-id="${it.id}">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>Erst im Forschungsbaum freischalten (tippen).</small></div></button>`;
-      }
+      if (it.kind === 'roden') return `<button class="sitem" data-act="hofland">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>${it.text}</small><div class="pc"><b class="half">${landShopLine(h)}</b></div></div></button>`;
       // Meisterwerk noch nicht gebaut: Antippen zeigt im Warenbuch, was dafür fehlt
       if (it.work && !H.soldOut(h, it) && h.res[it.id] < 1) return `<button class="sitem dim" data-act="hofware" data-g="${it.id}">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>${it.text}</small><div class="pc"><b class="half">Muss erst gebaut werden (tippen)</b></div></div></button>`;
       if (H.soldOut(h, it)) return `<div class="sitem dim">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>Steht schon in deinem Tal.</small></div></div>`;
@@ -1499,8 +1493,16 @@ export class HofScreen {
     this.hud.openModal(`
       ${head('Baumeister-Laden', 'laden')}
       <div class="stabs">${tabs}<span class="have">${ic('taler')}<b>${num(h.taler)}</b></span></div>
-      <div class="sitems">${items}</div>
+      <div class="sitems">${items}${this.shopMore(all.filter(it => !H.unlocked(h, it)))}</div>
       <div class="mbtns">${plankBtn('hoftree', 104, 22, 'wood', `${ic('buch')}<span>Forschungsbaum</span>${H.readyNodes(h).length ? `<i class="nb">${H.readyNodes(h).length}</i>` : ''}`, 63)}${plankBtn('hofclose', 64, 22, 'royal', '<span>Fertig</span>', 35)}</div>`, 'hofs');
+  }
+  // Was hier noch fehlt, steht nicht einzeln im Laden. Eine Karte am Ende sagt nur, woher mehr kommt.
+  shopMore(left) {
+    const h = this.h, tree = left.filter(isTech), rest = left.filter(it => !isTech(it));
+    const ready = H.readyNodes(h).filter(n => tree.some(it => it.id === n.id)), card = (icon, title, text, act = '') => `<${act ? 'button' : 'div'} class="sitem more" ${act}>${ic(icon)}<div class="sinfo"><b>${title}</b><small>${text}</small></div></${act ? 'button' : 'div'}>`;
+    const taler = Math.min(...rest.filter(it => h.earned < (it.need || 0)).map(it => it.need)), rank = Math.min(...rest.filter(it => h.rank < (it.rank || 0)).map(it => it.rank));
+    return (tree.length ? card('buch', 'Mehr gibt es im Forschungsbaum', `${ready.length ? `<em>${ready.length === 1 ? 'Eine Sache' : `${ready.length} Sachen`} für diese Seite kannst du sofort erforschen.</em> ` : ''}Was du dort freischaltest, kannst du danach hier kaufen.`, `data-act="hoftree"${ready.length ? ` data-id="${ready[0].id}"` : ''}`) : '')
+      + (taler < Infinity ? card('taler', `Ab ${num(taler)} verdienten Talern kommt hier etwas dazu`, `Bisher hast du ${num(h.earned)} verdient.`) : rank < Infinity ? card('krone', `Ab dem Rang ${RANKS[rank].name} kommt hier etwas dazu`, `Du bist ${H.rankOf(h).name}. Was dir zum nächsten Rang fehlt, steht beim König.`, 'data-act="hofking"') : '');
   }
   menuModal() {
     this.open = null;

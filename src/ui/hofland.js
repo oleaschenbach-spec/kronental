@@ -1,7 +1,7 @@
 // Der Fürstenhof: Fenster „Wald roden“ (Karte mit den fünf Waldstücken), Tafeln für Funde und Festschmuck, der Herold nach dem Roden.
 // Regeln: src/logic/hofland.js, Zahlen und Texte: AREAS, CLEAR, FINDS in src/data/hof.js. s = der Bildschirm (HofScreen), s.area = gewähltes Waldstück
 import * as H from '../logic/hof.js';
-import { GRID, AREAS, FINDS, DEKO, DEKO_TEMPO, TOWER_COST, MINE_PLUS, CLEAR_WOOD, CLEAR_RANK, RANKS, RES_NAME } from '../data/hof.js';
+import { GRID, AREAS, FINDS, DEKO, DEKO_TEMPO, TOWER_COST, MINE_PLUS, CLEAR_WOOD, CLEAR_RANK, RES_NAME } from '../data/hof.js';
 import { landMap } from '../pixel/funde.js';
 import { cardArtUrl } from './uiart.js';
 import { img, ic, head, plankBtn } from './hud.js';
@@ -153,4 +153,4 @@ export function landAction(s, act, d) {
   }
 }
 // Hinweis im Laden: So weit ist das Roden
-export const landShopLine = h => (h.rode.now ? `Gerade: ${areaName(h.rode.now.id)}, noch ${days(H.clearDays(h))}` : h.rode.done.length >= AREAS.length ? 'Alles ist gerodet' : h.rank < CLEAR_RANK ? `Ab dem Rang ${RANKS[CLEAR_RANK].name}` : `${h.rode.done.length} von ${AREAS.length} gerodet`);
+export const landShopLine = h => (h.rode.now ? `Gerade: ${areaName(h.rode.now.id)}, noch ${days(H.clearDays(h))}` : h.rode.done.length >= AREAS.length ? 'Alles ist gerodet' : `${h.rode.done.length} von ${AREAS.length} gerodet`);
