@@ -3,7 +3,7 @@
 import * as H from '../logic/hof.js';
 import {
   RES, RES_NAME, RECIPES, LAND_NAME, LAND_ALT, CHAINS, PRICE, ADDONS, ADD_FROM, ADD_COST, GUETE_NAME, GUETE_DAYS, TOOLS, TOOL_DAYS, FOOD_NEED, FOOD_NAME, SHOP, shopItem, ALL, nameFor,
-  RANKS, MEISTER, SCHATZ_CAP, SCHATZ_MAX, KIND_MANY,
+  RANKS, MEISTER, SCHATZ_CAP, SEIFE_FOR, SCHATZ_MAX, KIND_MANY,
 } from '../data/hof.js';
 import { ic, img, head, plankBtn } from './hud.js';
 import { starUrl } from './minigame.js';
@@ -189,6 +189,7 @@ export function wareModal(s, g = s.ware) {
   if (food.length) also.push(`Abendessen (${food.join(', ')})`);
   if (g === 'getreide') also.push('Abendessen');
   if (TOOLS.includes(g)) also.push(`Werkzeug für deine Leute (hält ${H.toolDays(h, g)} Tage, mit Güte bis ${TOOL_DAYS + GUETE_DAYS})`);
+  if (g === 'seife') also.push(`Badhaus (jede Nacht 1 für je ${SEIFE_FOR} Einwohner, dann ist das ganze Tal flotter)`);
   if (g === 'kutsche') also.push('Träger mit Kutsche nehmen doppelt so viel mit');
   if (g === 'ritter') also.push('Ritter gegen die Räuber');
   if (g === 'schatz') also.push(`${SCHATZ_CAP} mehr Platz im Vorrat, für immer`);

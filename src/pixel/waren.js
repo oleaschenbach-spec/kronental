@@ -108,6 +108,15 @@ const ICONS = {
   laute: [['.......dd', '......dB.', '.....dB..', '..hhdB...', '.hHHBHo..', 'hHHkkHHo.', 'hHHkkHHo.', '.hHHHHo..', '..oooo...'], { d: '#4a2e1c', B: '#8a5a32', h: '#ffdc98', H: '#e0a050', o: '#9a5c20', k: '#3a2010' }],
   // Brille
   brille: [['.........', '.........', '.GG...GG.', 'GcWG.GcWG', 'GcCcGcCcG', 'gcCg.gcCg', '.gg...gg.', '.........', '.........'], { g: '#c08a10', G: '#f4c22a', c: '#a4e4fa', C: '#62bce4', W: '#ffffff' }],
+  // ---- Mit Wasserkraft ----
+  // zwei blaue Stahlbarren und ein Funke
+  feinstahl: [['......Y..', '.....YWY.', '..hhhhYh.', '.hHHHHHHd', 'hHHHHHHdd', 'bBBBBBBdd', 'hhhhhhhhd', 'hHHHHHHHd', 'bbbbbbbbb'], { h: '#eef6ff', H: '#9cb8dc', B: '#6e8cb4', b: '#3e5880', d: '#3e5880', Y: '#ffd84a', W: '#ffffff' }],
+  // Hammer und Zange gekreuzt, aus Stahl mit Goldband
+  stahlw: [['hHHHH..b.', 'HHHHHbbH.', 'dddddHH..', '...wbHd..', '..wwHGd..', '..bHdGw..', '.bHd..ww.', 'bHd....ww', '.d......o'], { h: '#ffffff', H: '#9cb8dc', d: '#3e5880', b: '#d8e8fa', w: '#c08548', o: '#8a5a32', G: '#f4c22a' }],
+  // Ölkrug mit goldenem Tropfen
+  oel: [['.ccc.....', '.cYc..Y..', 'hCCCo.Y..', 'hCCCCoYYY', 'hCYYCoYYY', 'hCYYCoGYG', 'hCCCCo.G.', '.CCCo....', '.oooo....'], { c: '#8a5224', h: '#eab47c', C: '#c07c40', o: '#7a4620', Y: '#f8d040', G: '#c8940e' }],
+  // Stück Seife mit Schaum und Blasen
+  seife: [['.w...bb..', 'wWw.bWcb.', '.w..bccb.', '..www.bb.', '.wWWWWww.', 'gGGGGGGGd', 'gGHHHHGGd', 'gGGGGGGGd', '.ddddddd.'], { w: '#dff4ff', W: '#ffffff', b: '#8ad0f4', c: '#c8ecff', g: '#eaffc8', G: '#b4dc7c', H: '#8ab850', d: '#6a9438' }],
   // ---- Zeichen im Forschungsbaum ----
   // Herz (Gunst des Königs), voll und leer
   herz: [['.rr...rr.', 'rhRr.rRRr', 'rhRRRRRRd', 'rRRRRRRRd', 'rRRRRRRRd', '.rRRRRRd.', '..rRRRd..', '...rRd...', '....d....'], { r: '#f0505a', R: '#d8263e', h: '#ffc0c0', d: '#8e1428' }],
@@ -136,6 +145,7 @@ export const WAREN_FILL = {
   fein: '#6a9af0', truhe: '#a86c38', raedchen: '#d08a34', ruestung: '#b8c0ce', diadem: '#f060b0', glas: '#7cd0ee', fenster: '#a4e4fa', standuhr: '#c08548',
   honig: '#f4ac28', flachs: '#7aa8ff', fisch: '#5a9cd0', kerzen: '#fff2d0', laterne: '#ffd860', lebkuchen: '#a8602c', met: '#f8c850', raeucher: '#c87a2c', pastete: '#eeb050',
   leinen: '#f4ecd8', stiefel: '#b84a38', papier: '#f8f0dc', buecher: '#3e8a48', laute: '#e0a050', brille: '#a4e4fa',
+  feinstahl: '#9cb8dc', stahlw: '#6e8cb4', oel: '#f8d040', seife: '#b4dc7c',
   kutsche: '#e4523e', tafel: '#ffffff', ritter: '#b8c0ce', schatz: '#f4c22a', bankett: '#cc7c30', kronen: '#f4c22a', turmuhr: '#5c8ae0', hofkutsche: '#4a72d0', thron: '#d8263e',
 };
 

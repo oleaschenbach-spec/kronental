@@ -10,7 +10,8 @@
 //   { type: 'land', res, out, alt }         Landschaft. out = { Ware: Menge }, der Stapel vor dem Feld. alt = liefert ihre zweite Ware (LAND_ALT)
 //   { type: 'settlement' | 'city' }         Siedlung (5 Wohnplätze) oder Stadt (10). Hier wird auch abgegeben (Vorrat).
 //   { type: 'road' }                        Straße (Wege sind hier halb so lang)
-//   { type: 'water', up, neu, bridge, road, t }  ein Stück gegrabener Fluss (siehe hoffluss.js)
+//   { type: 'water', up, neu, bridge, road, rad, t }  ein Feld vom großen Fluss (siehe hoffluss.js)
+// h.bach = { 'b3,4': { up, neu, t } } die Bäche in den Lücken zwischen den Feldern (siehe hoffluss.js)
 //   { type: 'building', id, lvl, in, out, make, plan, add }  Gebäude, Ausbaustufe 1 bis 5. Werkstätten: in = Zutaten, out = Stapel,
 //                                           make = Rezept, das gerade läuft, plan = Produktionsliste [{ i, on, max }], add = Anbau (ADDONS)
 //   { type: 'find', id, fix }               Fund aus einem gerodeten Waldstück (siehe hofland.js)
@@ -21,7 +22,7 @@
 // h.siegel = { g, d } der Prüfer des Königs hat diese Ware gelobt (doppelter Preis, noch d Tage), h.gunst = Gunst des Königs (0 bis 5 Herzen)
 // h.tech, h.wahl, h.chronik, h.wissen: der Forschungsbaum (siehe hofbaum.js)
 // h.hist = { n, made, used, sold, taler, spent, folk } die letzten Tage für die Kurven im Warenbuch (Listen, der letzte Eintrag ist gestern)
-// h.floss = [{ g, n, a, b, way, t }] die Flöße: Ware, Menge, Start, Ziel, Wasserfelder dazwischen, Minuten seit dem Ablegen
+// h.floss = [{ g, n, a, b, way, t, klein }] die Flöße und Kähne: Ware, Menge, Start, Ziel, Wasser dazwischen, Minuten seit dem Ablegen, klein = Kahn auf einem Bach mit 1 oder 2 Körben
 // h.q = { Ware: 0 bis 100 } die Güte der Waren im Tal, h.schatz = so viele Schatztruhen stehen im Vorrat
 //
 // Einwohner (h.folk). Jeder hat höchstens eine Aufgabe (job):
@@ -38,7 +39,7 @@
 import {
   RES, RAW, ALL, GOODS, LUXURY, SHOP, shopItem, PRICE, BASKET_MIN, BASKET, MAX_WORKERS, DEEDS, HELP_BASKETS, BASE_CAP, STORE, HOMES,
   LEVEL_MAX, GOALS, DAY_MIN, WORK_FROM, WORK_TO, FIRST_CLOCK, DAY_START,
-  SEASON_DAYS, SEASON_MULT, SEASON_EAT, EVENING, BOOT_WALK, BOOT_DAYS, MET_BEER, BOOK_WISSEN, PAPER_WISSEN, GLASSES_WISSEN, WHEEL, MILLS, LAUTEN,
+  SEASON_DAYS, SEASON_MULT, SEASON_EAT, EVENING, BOOT_WALK, BOOT_DAYS, MET_BEER, BOOK_WISSEN, PAPER_WISSEN, GLASSES_WISSEN, WHEEL, MILLS, DRIVEN, BY_HAND, WHEEL_COST, SEIFE_FOR, SEIFE_TEMPO, BACH_RAFT, BACH_GAP, LAUTEN,
   FORK_FOLK, FORK_GUEST, FORK_RAFT, FORK_LOAD, FORK_TOOL, GOAL_WISSEN, RANK_WISSEN, CHRONIK, TEE, STREIT_TEMPO, STREIT_DAYS, SIEGEL_DAYS, SIEGEL_PRICE,
   GESELL_LEVEL, GESELL_COST, GESELL_WISSEN, FAMILIE_LEVEL, GUNST_MAX, GUNST_START, GUNST_GOOD, GUNST_PAY, GUNST_BAD, RECIPES, PUB_BEER, PUB_BEDS, WALK, CARRY, STACK, BIN,
   FOODS, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUPS, NAMES, CITY_COST, LEVEL_STUFF,
@@ -50,15 +51,18 @@ import {
   GRID, CLEAR_RANK, KLOSTER_WISSEN, SCHWUNG, DEKO, DEKO_TEMPO, FESTE,
   MEISTER, KEEP_USED, WAGEN, SCHATZ_CAP, SCHATZ_MAX, BAND_POP, LOOT, CLOCK_MIN, WISH_PAY_KUTSCHE, KING_TEMPO, CRAFTS,
 } from '../data/hof.js';
-import { isRoad, route, trails, along, GATE } from './hofwege.js';
-import { SOURCE, BRIDGE_ROW, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digBlock, digPlan, digCost, digCount, digNext, digEndsWell, digStarts, isEnd, fillGain, bridgeBlock, bridgeDir } from './hoffluss.js';
+import { isRoad, route, trails, planks, along, GATE } from './hofwege.js';
+import {
+  SOURCE, BRIDGE_ROW, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digBlock, digPlan, digCost, digCount, digNext, digEndsWell, digStarts, isEnd, fillGain, bridgeBlock, bridgeDir,
+  isBach, bachKey, waterPos, waterAt, narrow, bachBlock, bachPlan, bachStarts, bachCount, bachNext, wheelBlock,
+} from './hoffluss.js';
 
 import { isOpen, clearTick, clearNeeds, findPlus, hasFind, towerOk } from './hofland.js';
 import { newFest, festNight, festNeeds, festToday } from './hoffest.js';
 import { chose, known, nodeVisible, recipesOf, trendSize, forkPrice, forkGuete, gainWissen } from './hofbaum.js';
 
 export { GRID };
-export const HOF_VERSION = 12;
+export const HOF_VERSION = 13;
 const STUBE_AUSGLEICH = 30;   // (so viel Wissen nachträglich, siehe toV12)
 export const key = (x, y) => `${x},${y}`;
 export const unkey = k => k.split(',').map(Number);
@@ -84,6 +88,8 @@ const fresh4 = () => ({
   wissen: 0,                     // Wissen aus der Schreibstube
   autoSkill: false,              // Fähigkeiten sucht sich jeder selbst aus
 });
+// Was ab Fassung 13 dazukam (Bäche, Seife fürs Badhaus)
+const fresh13 = () => ({ bach: {}, seife: false });
 // Was ab Fassung 12 dazukam (Forschungsbaum mit Weggabelungen, Kerzen, Gunst des Königs)
 const fresh12 = () => ({ wahl: {}, chronik: { n: 0, platz: 0, preis: 0, wohnen: 0 }, licht: true, gunst: GUNST_START, siegel: null });
 // Was ab Fassung 11 dazukam (Roden, Feste)
@@ -134,6 +140,7 @@ export function createHof() {
     ...fresh4(),
     ...fresh11(),
     ...fresh12(),
+    ...fresh13(),
   };
   for (let i = 0; i < 3; i++) addFolk(h);
   setJob(h, h.folk[0], 'both', key(6, 5), 'store');
@@ -146,7 +153,7 @@ export function loadable(h) {
   if (h.v === HOF_VERSION) return Array.isArray(h.folk) ? h : null;
   let n = null;
   // Fassung 3 (Werkstätten und Träger): es kommen nur Felder dazu
-  const STEPS = { 5: toV6, 6: toV7, 7: toV8, 8: toV9, 9: toV10, 10: toV11, 11: toV12 }, up = o => { while (STEPS[o.v]) o = STEPS[o.v](o); return o; };
+  const STEPS = { 5: toV6, 6: toV7, 7: toV8, 8: toV9, 9: toV10, 10: toV11, 11: toV12, 12: toV13 }, up = o => { while (STEPS[o.v]) o = STEPS[o.v](o); return o; };
   if (STEPS[h.v]) return Array.isArray(h.folk) ? up(h) : null;
   if (h.v === 4) n = Array.isArray(h.folk) ? h : null;
   else if (h.v === 3) n = Array.isArray(h.folk) ? { ...fresh4(), ...h, nextWish: h.day + 2, news: 4 } : null;
@@ -248,7 +255,7 @@ function toV11(h) {
 }
 // Fassung 11 -> 12: der neue Forschungsbaum und 15 neue Waren. Alles Freigeschaltete bleibt. Für geschaffte Ziele und Ränge gibt es das Wissen nachträglich.
 function toV12(h) {
-  h.v = HOF_VERSION;
+  h.v = 12;
   for (const k of ['res', 'cart', 'made']) h[k] = { ...zero(), ...h[k] };
   h.today = { ...newDay(), ...h.today, got: { ...zero(), ...h.today?.got } };
   for (const [k, v] of Object.entries(fresh12())) h[k] ??= v;
@@ -260,6 +267,25 @@ function toV12(h) {
   if (h.event?.type === 'familie') h.event = null;
   h.rev = (h.rev || 0) + 1;
   if (h.day > 1 && !h.news && !h.migrated) h.news = 12;
+  return h;
+}
+// Fassung 12 -> 13: kleine Bäche zwischen den Häusern, Wasserräder zum Hinstellen, Stahl und Seife. Gegrabene Flüsse bleiben, wie sie sind.
+function toV13(h) {
+  h.v = HOF_VERSION;
+  for (const k of ['res', 'cart', 'made']) h[k] = { ...zero(), ...h[k] };
+  h.today = { ...newDay(), ...h.today, got: { ...zero(), ...h.today?.got } };
+  for (const [k, v] of Object.entries(fresh13())) h[k] ??= v;
+  // Wer schon einen Fluss gegraben hat, darf das weiter
+  if (Object.values(h.grid).some(isWater)) h.tech.fluss = true;
+  h.rev = (h.rev || 0) + 1;
+  // Bisher drehte sich an Mühle, Sägewerk und Papiermühle von selbst ein Rad. Jetzt steht dort ein richtiges, geschenkt.
+  for (const [k, c] of Object.entries(h.grid)) {
+    if (c.type !== 'building' || !['muehle', 'saegewerk', 'papiermuehle'].includes(c.id) || nextWheel(h, k)) continue;
+    const at = (waterMap(h).dock[k] || []).find(w => !isBach(w));
+    if (at) h.grid[at].rad = true;
+  }
+  h.rev++;
+  if (h.day > 1 && !h.news && !h.migrated) h.news = 13;
   return h;
 }
 // Fassung 1 (Echtzeit): Gebautes bleibt stehen, Zahlen werden kleiner, die Zeit beginnt am ersten Frühlingsmorgen
@@ -586,9 +612,13 @@ export function distance(h, a, b) {
   return way(h, a, b === 'store' ? storeNear(h, a) : b);
 }
 // Der Weg von a nach b fürs Bild: [[x, y, w]] in Feldern (a = GATE: von der Brücke links), dazu die Trampelpfade und der Punkt nach einem Anteil des Weges
-const wayOpt = h => ({ size: GRID, gate: BRIDGE_ROW, ice: frozen(h), storeNear: k => storeNear(h, k), open: (x, y) => isOpen(h, x, y) });
+const wayOpt = h => ({ size: GRID, gate: BRIDGE_ROW, ice: frozen(h), storeNear: k => storeNear(h, k), open: (x, y) => isOpen(h, x, y), bach: bachWays(h) });
+// Die Bäche als Linien fürs Wegenetz: [[x1, y1, x2, y2]] in Feldern (ein frischer Graben zählt noch nicht)
+const bachWays = h => Object.entries(h.bach).filter(([, c]) => !c.neu).map(([k, c]) => { const [x, y] = waterPos(k); return [...(c.up === SOURCE ? [x - 1, y] : waterPos(c.up)), x, y]; });
 export const pathOf = (h, a, b) => route(h, a, b, wayOpt(h));
 export const trailsOf = h => trails(h, wayOpt(h));
+// Kleine Stege, wo Wege und Trampelpfade über einen Bach führen
+export const planksOf = h => planks(h, wayOpt(h));
 
 // ---------- Einwohner ----------
 // Eine Zufallszahl, die sich aus der Nummer ergibt (gleich auf allen Geräten)
@@ -712,7 +742,7 @@ export const groupOf = (h, f) => (f.rode ? 'field' : f.job === 'carry' ? 'carry'
 // Tempo in Prozent: Essen, Werkzeug und alles andere werden zusammengezählt
 // Was für alle im Tal gilt: [[Grund, Prozent]]
 export const tempoAll = h => [
-  ['Königsstatue', proud(h) ? STATUE_TEMPO : 0], ['Badhaus', BATH_TEMPO * level(h, 'badhaus')], ['Kathedrale', level(h, 'kathedrale') ? DOM_TEMPO : 0], ['Gute Laune vom Fest', h.cheer ? CHEER_TEMPO : 0],
+  ['Königsstatue', proud(h) ? STATUE_TEMPO : 0], ['Badhaus', BATH_TEMPO * level(h, 'badhaus')], ['Seife im Badhaus', h.seife ? SEIFE_TEMPO * level(h, 'badhaus') : 0], ['Kathedrale', level(h, 'kathedrale') ? DOM_TEMPO : 0], ['Gute Laune vom Fest', h.cheer ? CHEER_TEMPO : 0],
   ['Rang König', h.rank >= 7 ? KING_TEMPO : 0],
 ].filter(t => t[1]);
 const allTempo = h => tempoAll(h).reduce((n, t) => n + t[1], 0);
@@ -727,14 +757,18 @@ export function dekoNear(h, k) {
   }
   return m.at.has(k);
 }
-// Mühle, Sägewerk und Papiermühle mit Wasserrad (im Winter steht es still)
-export const wheelAt = (h, k) => MILLS.has(h.grid[k]?.id) && !frozen(h) && atWater(h, k);
+// Steht direkt neben diesem Feld (auch schräg) ein Wasserrad? Gibt das Feld mit dem Rad zurück.
+export const nextWheel = (h, k) => { const [x, y] = unkey(k), d = N8.find(([a, b]) => h.grid[key(x + a, y + b)]?.rad); return d ? key(x + d[0], y + d[1]) : null; };
+// Diese Werkstatt wird gerade von einem Wasserrad angetrieben (im Winter steht es still)
+export const wheelAt = (h, k) => (MILLS.has(h.grid[k]?.id) || DRIVEN.has(h.grid[k]?.id)) && !frozen(h) && !!nextWheel(h, k);
+// Hammerwerk und Ölmühle: 1 = das Rad dreht sich, BY_HAND = im Winter drehen die Leute selbst, 0 = es fehlt ein Rad
+export const drive = (h, k) => (!DRIVEN.has(h.grid[k]?.id) ? 1 : !nextWheel(h, k) ? 0 : frozen(h) ? BY_HAND : 1);
 export const placeTempo = (h, k) => [
-  ['Schwung', h.grid[k]?.schwung ? SCHWUNG : 0], ['Festschmuck', dekoNear(h, k) ? DEKO_TEMPO : 0], ['Wasserrad', wheelAt(h, k) ? WHEEL : 0], ['Stolz auf dein Lob', h.grid[k]?.lob ? STREIT_TEMPO : 0],
+  ['Schwung', h.grid[k]?.schwung ? SCHWUNG : 0], ['Festschmuck', dekoNear(h, k) ? DEKO_TEMPO : 0], ['Wasserrad', MILLS.has(h.grid[k]?.id) && wheelAt(h, k) ? WHEEL : 0], ['Stolz auf dein Lob', h.grid[k]?.lob ? STREIT_TEMPO : 0],
 ].filter(t => t[1]);
 export const tempoHere = (h, f) => { if (!f.job || f.job === 'carry') return 0; const c = h.grid[f.at]; return (c?.schwung ? SCHWUNG : 0) + (dekoNear(h, f.at) ? DEKO_TEMPO : 0) + (c?.lob ? STREIT_TEMPO : 0) + (MILLS.has(c?.id) && wheelAt(h, f.at) ? WHEEL : 0); };
 // crew und all nur, damit in einer Minute nicht für jeden alles neu gezählt wird
-export const tempo = (h, f, crew = crewOf(h, f), all = allTempo(h)) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + LEVEL_TEMPO * levelNow(h, f) + fxOf(h, f).tempo + crew.team + all + tempoHere(h, f));
+export const tempo = (h, f, crew = crewOf(h, f), all = allTempo(h)) => Math.max(20, FOOD_TEMPO[f.food] + (f.tool ? TOOL_TEMPO[f.tool.k] : 0) - (f.ill ? ILL_TEMPO : 0) + LEVEL_TEMPO * levelNow(h, f) + fxOf(h, f).tempo + crew.team + all + tempoHere(h, f)) * (f.job && DRIVEN.has(h.grid[f.at]?.id) && f.job !== 'carry' ? drive(h, f.at) || 1 : 1);
 // So viele Körbe nimmt ein Träger auf einmal mit, und so lange dauert ein Feld Weg
 export const carry = (h, f = null) => (CARRY + (h.rank >= 3 ? CARRY_PLUS : 0) + (f?.job === 'carry' ? fxFor(f, 'carry').load : 0)) * (f?.wagen && f.job === 'carry' ? WAGEN : 1);
 export const walkMin = (h, f = null) => WALK * (h.event?.type === 'sturm' ? MUD : 1) / (1 + (f ? fxOf(h, f).walk + (f.stiefel ? BOOT_WALK : 0) : 0) / 100) / (f?.job === 'carry' && seasonOf(h.day) === 3 && chose(h, 'winter', 1) ? 2 : 1);
@@ -960,6 +994,7 @@ function act(h, f, t, out) {
   if (c.type === 'land' && h.event?.type === 'sturm' && h.event.pick) { f.why = 'sturm'; return 0; }
   const x = fxOf(h, f);
   if (c.type === 'land' && !x.winter && resting(h, ...unkey(f.at))) { f.why = 'ruht'; return 0; }
+  if (!drive(h, f.at)) { f.why = 'rad'; return 0; }
   if (isShop(c) && !f.batch) {
     const list = todo(h, c);
     if (!list.length) { f.why = 'genug'; return 0; }
@@ -1025,6 +1060,7 @@ function endWork(h, c, r) {
 // ---------- Flöße ----------
 // Was am Steg liegt, fährt von selbst los: mit der Strömung zur nächsten Werkstatt, die es braucht, sonst zu einem Ort oder Lager am Wasser.
 // Liegt ein Ort oder Lager weiter oben am Fluss, schickt es den Werkstätten dahinter Zutaten aus dem Vorrat.
+// Auf dem Bach fahren kleine Kähne, auf dem großen Fluss Flöße.
 const onWay = (h, b, g) => h.floss.reduce((n, r) => n + (r.g === g && (b === 'store' ? isStore(h, r.b) : r.b === b) ? r.n : 0), 0);
 const busyAt = (h, k) => h.grid[k].id === 'wirtshaus' || workersAt(h, k).length > 0;
 // Liegt weiter unten am Fluss ein Ort oder Lager? Dann kommt von hier alles von selbst in den Vorrat.
@@ -1052,9 +1088,10 @@ function raftGoal(h, k, g) {
   if (home && s0 && h.grid[k].shopLast && h.res[g] + onWay(h, 'store', g) < cap(h) * RAFT_KEEP) return home;
   return (s0?.full < 0.5 ? s0 : home) || s0 || null;
 }
-export const raftSize = h => (chose(h, 'weg', 1) ? FORK_RAFT : RAFT);
+// So viele Körbe passen auf ein Boot. Führt auch nur ein Stück über einen Bach, ist es ein Kahn.
+export const raftSize = (h, way = []) => (narrow(way) ? BACH_RAFT : chose(h, 'weg', 1) ? FORK_RAFT : RAFT);
 const raftLoad = h => (chose(h, 'weg', 1) ? FORK_LOAD : RAFT_LOAD);
-const castOff = (h, g, n, a, b) => { h.floss.push({ g, n, a, b, way: floatWay(h, a, b), t: 0 }); };
+const castOff = (h, g, n, a, b, korb) => { const way = floatWay(h, a, b); h.floss.push({ g, n, a, b, way, t: 0, ...(narrow(way) ? { klein: n > korb ? 2 : 1 } : {}) }); };
 export const raftTime = r => Math.max(1, r.way.length) * RAFT_MIN;
 // Ein Floß legt an: abladen, was passt. Gibt zurück, was übrig bleibt.
 function unload(h, r, out) {
@@ -1072,7 +1109,7 @@ function unload(h, r, out) {
 // Hat sich etwas geändert (Fluss zugeschüttet, Ziel abgerissen, Rezept aus), kommt die Ladung in den Vorrat
 function raftsCheck(h) {
   h.floss = h.floss.filter(r => {
-    const c = h.grid[r.b], ok = c && r.way.every(k => isWater(h.grid[k])) && (isStore(h, r.b) || r.g in binOf(h, r.b));
+    const c = h.grid[r.b], ok = c && r.way.every(k => waterAt(h, k)) && (isStore(h, r.b) || r.g in binOf(h, r.b));
     if (!ok) h.res[r.g] = Math.min(cap(h), h.res[r.g] + r.n);
     return ok;
   });
@@ -1085,16 +1122,16 @@ function drift(h, min, out, load = true) {
     h.floss = h.floss.filter(r => r.n > 0);
   }
   if (!load || !m.wet.length || frozen(h)) return;
-  const free = k => !h.floss.some(r => r.a === k && r.t < RAFT_GAP);
+  const free = k => !h.floss.some(r => r.a === k && r.t < (r.klein ? BACH_GAP : RAFT_GAP));
   for (const k of Object.keys(m.dock)) {
     const c = h.grid[k];
     if (!c.out || !free(k)) continue;
     for (const [g, n] of Object.entries(c.out)) {
       const to = raftGoal(h, k, g);
       if (!to) continue;
-      const load = Math.min(n, to.room, raftSize(h) * pileSize(h, k));
+      const load = Math.min(n, to.room, raftSize(h, floatWay(h, k, to.b)) * pileSize(h, k));
       if (!(load > 0)) continue;
-      castOff(h, g, load, k, to.b);
+      castOff(h, g, load, k, to.b, pileSize(h, k));
       c.shopLast = !isStore(h, to.b);
       if (n > load) c.out[g] -= load; else delete c.out[g];
       break;
@@ -1110,8 +1147,9 @@ function drift(h, min, out, load = true) {
     for (const [g, [max, baskets]] of Object.entries(bins(h, k))) {
       const got = (c.in[g] || 0) + onWay(h, k, g);
       if (!free(from) || (baskets > 3 && got > max / 2)) continue;
-      const n = Math.min(max - got, inStore(h, g) - keep);
-      if (n > 0) { h.res[g] -= n; castOff(h, g, n, from, k); }
+      // (ein Korb Zutaten ist das, was die Werkstatt für einen Korb Ware braucht)
+      const way = floatWay(h, from, k), n = Math.min(max - got, inStore(h, g) - keep, narrow(way) ? BACH_RAFT * Math.ceil(max / baskets) : 1e9);
+      if (n > 0) { h.res[g] -= n; castOff(h, g, n, from, k, Math.ceil(max / baskets)); }
     }
   }
 }
@@ -1182,6 +1220,7 @@ export function problems(h) {
   for (const f of h.folk) {
     // Die Werkstatt macht absichtlich Pause (genug im Vorrat): kein Hinweis
     if (f.why === 'voll' && f.to !== 'store' && isShop(h.grid[f.to]) && !todo(h, h.grid[f.to]).length) continue;
+    if (f.why === 'rad') out[f.at] ||= { k: f.at, why: 'rad', g: null };
     if (f.why === 'zutat') out[f.at] ||= { k: f.at, why: 'zutat', g: missing(h, f.at) };
     if (f.why === 'voll') { const k = f.to === 'store' ? f.here : f.to; out[k] ||= { k, why: f.to === 'store' ? 'lager' : 'voll', g: Object.keys(f.load)[0] }; }
   }
@@ -1448,8 +1487,13 @@ export function endDay(h) {
   for (const f of h.folk) if (f.stiefel && f.job) f.stiefel--;
   const walks = f => (f.job === 'carry' ? 0 : f.job === 'both' ? 1 : 2);
   for (const f of [...h.folk].filter(f => f.job && !f.stiefel).sort((a, b) => walks(a) - walks(b) || a.id - b.id)) { if (spare(h, 'stiefel', need) < 1) break; h.res.stiefel--; f.stiefel = BOOT_DAYS; r.stiefel++; count(h, 'used', 'stiefel', 1); }
+  // Seife fürs Badhaus: Reicht sie für alle, sind morgen alle noch etwas flotter
+  const bath = level(h, 'badhaus') ? Math.ceil(h.folk.length / SEIFE_FOR) : 0;
+  h.seife = bath > 0 && spare(h, 'seife', need) >= bath;
+  if (h.seife) { h.res.seife -= bath; count(h, 'used', 'seife', bath); }
+  r.seife = h.seife ? bath : 0;
   // Gegrabene Stücke füllen sich mit Wasser
-  const dug = Object.values(h.grid).filter(c => c.neu);
+  const dug = [...Object.values(h.grid), ...Object.values(h.bach)].filter(c => c.neu);
   for (const c of dug) delete c.neu;
   if (dug.length) { h.rev++; r.dug = dug.length; }
   // Was heute gebaut oder versetzt wurde, gehört ab jetzt fest dazu
@@ -1471,7 +1515,7 @@ export function endDay(h) {
   if (r.newSeason === 3) h.winterHunger = false;
   // Zugefroren oder wieder aufgetaut: Die gemerkten Wege stimmen dann nicht mehr
   if (r.newSeason !== null && (r.newSeason === 3 || season === 3)) {
-    if (digCount(h)) r.ice = r.newSeason === 3 ? 'zu' : 'auf';
+    if (digCount(h) || bachCount(h)) r.ice = r.newSeason === 3 ? 'zu' : 'auf';
     // Was noch auf dem Wasser war, kommt in den Vorrat
     for (const f of h.floss) h.res[f.g] = Math.min(cap(h), h.res[f.g] + f.n);
     h.floss = [];
@@ -1921,6 +1965,7 @@ export const unlocked = (h, item) => visible(h, item) && researched(h, item);
 export const soldOut = (h, item) => !!item.max && (h.bought[item.id] || 0) >= item.max;
 // Preis für das nächste Stück (jedes weitere kostet etwas mehr, auf ganze Zahlen gerundet)
 export function price(h, item) {
+  if (item.kind === 'bach' || item.kind === 'fluss') return { taler: Math.ceil(item.kind === 'bach' ? bachNext(h) : digNext(h)) };
   const f = 1 + (item.add || 0) * (h.bought[item.id] || 0);
   const half = h.event?.type === 'baumeister' && h.event.item === item.id ? 0.5 : 1;
   return Object.fromEntries(Object.entries(item.cost).map(([k, v]) => [k, Math.ceil(v * f * (k === 'taler' ? half : 1))]).filter(e => e[1] > 0));
@@ -1938,12 +1983,14 @@ export function targets(h, item) {
   return out;
 }
 export function canPlace(h, item, x, y) {
-  if (!isOpen(h, x, y) || h.grid[key(x, y)] || item.kind === 'fluss' || item.kind === 'roden') return false;
+  if (!isOpen(h, x, y) || h.grid[key(x, y)] || ['fluss', 'bach', 'rad', 'roden'].includes(item.kind)) return false;
+  // Hammerwerk und Ölmühle brauchen ein Wasserrad direkt daneben (auch schräg)
+  if (item.wheel && !nextWheel(h, key(x, y))) return false;
   const near = list => list.map(([a, b]) => h.grid[key(x + a, y + b)]);
   if (item.kind === 'road') return near(N4).some(c => isRoad(c) || isTown(c));
   if (item.kind === 'settlement') return near(N4).some(isRoad) && !near(N8).some(isTown);
   if (item.kind === 'deko') return near(N8).some(c => c && c.type !== 'find' && c.type !== 'water');
-  // Landschaften und Gebäude stehen neben einer Siedlung (auch schräg) oder direkt am gegrabenen Fluss,
+  // Landschaften und Gebäude stehen neben einer Siedlung (auch schräg) oder direkt am großen Fluss,
   // Hofwerkstätten und Meisterwerke auch am Rand: neben irgendetwas Gebautem
   return near(N8).some(c => isTown(c) || (atEdge(item) && c && c.type !== 'find')) || near(N4).some(isWater);
 }
@@ -2060,42 +2107,67 @@ export function moveTo(h, k, to) {
 
 // ---------- Flussbau ----------
 const openAt = h => (x, y) => isOpen(h, x, y);
-export const digReason = (h, k, from, plan) => digBlock(h, openAt(h), k, from, plan);
-export const planDig = (h, from, list) => digPlan(h, openAt(h), from, list);
-export const digSpots = h => digStarts(h, openAt(h), GRID);
+export const digReason = (h, k, from, plan) => (isBach(k) ? bachBlock : digBlock)(h, openAt(h), k, from, plan);
+// art = 'bach' oder 'fluss'
+export const planDig = (h, from, list, art = 'fluss') => (art === 'bach' ? bachPlan : digPlan)(h, openAt(h), from, list);
+export const digSpots = (h, art = 'fluss') => (art === 'bach' ? bachStarts(h, openAt(h)) : digStarts(h, openAt(h), GRID));
 // Den Plan graben (kostet sofort, das Wasser kommt am nächsten Morgen). Gibt einen Fehlertext oder null zurück.
-export function dig(h, from, list) {
-  if (!unlocked(h, shopItem('fluss'))) return 'Noch nicht freigeschaltet.';
-  const plan = planDig(h, from, list);
-  if (!plan.list.length || plan.list.length < list.length) return 'So geht der Fluss nicht weiter.';
+export function dig(h, from, list, art = 'fluss') {
+  if (!unlocked(h, shopItem(art))) return 'Noch nicht freigeschaltet.';
+  const plan = planDig(h, from, list, art);
+  if (!plan.list.length || plan.list.length < list.length) return art === 'bach' ? 'So geht der Bach nicht weiter.' : 'So geht der Fluss nicht weiter.';
   if (!digEndsWell(plan)) return 'Unter der Brücke muss es noch weitergehen.';
   const cost = digCost(plan);
   if (!canPay(h, cost)) return 'Dafür reicht es noch nicht.';
   pay(h, cost);
-  for (const [k, c] of Object.entries(plan.cells)) h.grid[k] = { ...c, neu: true };
-  h.bought.fluss = (h.bought.fluss || 0) + plan.list.length;
+  for (const [k, c] of Object.entries(plan.cells)) (art === 'bach' ? h.bach : h.grid)[k] = { ...c, neu: true };
+  h.bought[art] = (h.bought[art] || 0) + plan.list.length;
   h.rev++;
   return null;
 }
 // Das letzte Stück zuschütten. Frisch Gegrabenes gibt alles zurück, sonst die Hälfte.
 export function fillIn(h, k) {
-  const c = h.grid[k];
-  if (!isWater(c)) return 'Hier ist kein Fluss.';
-  if (!isEnd(h, k)) return 'Schütte den Fluss vom Ende her zu.';
+  const c = waterAt(h, k);
+  if (!c) return 'Hier ist kein Wasser.';
+  if (!isEnd(h, k)) return `Schütte den ${isBach(k) ? 'Bach' : 'Fluss'} vom Ende her zu.`;
+  if (c.rad) return 'Hier steht ein Wasserrad. Baue es erst ab.';
   // Nach einer Brücke, die über eine Straße führt, bleibt die Straße
   if (c.bridge && !c.road && !bridgeFree(h, k)) return 'An dieser Brücke hängt noch eine Siedlung.';
   h.taler += fillGain(c);
-  if (c.road) h.grid[k] = { type: 'road' }; else delete h.grid[k];
+  if (isBach(k)) delete h.bach[k]; else if (c.road) h.grid[k] = { type: 'road' }; else delete h.grid[k];
   h.rev++;
   raftsCheck(h);
   return null;
 }
+// Wasserräder: hinstellen und wieder abbauen (die Hälfte kommt zurück, am selben Tag alles)
+export const wheelSpots = h => Object.keys(h.grid).filter(k => isWater(h.grid[k]) && !wheelBlock(h, k));
+export function buildWheel(h, k) {
+  if (!unlocked(h, shopItem('wasserrad'))) return 'Noch nicht freigeschaltet.';
+  const err = wheelBlock(h, k);
+  if (err) return err;
+  if (!canPay(h, WHEEL_COST)) return 'Dafür reicht es noch nicht.';
+  pay(h, WHEEL_COST);
+  h.grid[k].rad = true;
+  h.bought.wasserrad = (h.bought.wasserrad || 0) + 1;
+  h.rev++;
+  return null;
+}
+export const wheelGain = () => Object.fromEntries(Object.entries(WHEEL_COST).map(([g, n]) => [g, Math.floor(n / 2)]));
+export function removeWheel(h, k) {
+  if (!h.grid[k]?.rad) return 'Hier steht kein Wasserrad.';
+  delete h.grid[k].rad;
+  for (const [g, n] of Object.entries(wheelGain())) { if (g === 'taler') h.taler += n; else h.res[g] = Math.min(cap(h), h.res[g] + n); }
+  h.rev++;
+  return null;
+}
+// Was treibt dieses Rad an? [Feld, ...]
+export const wheelDrives = (h, k) => { const [x, y] = unkey(k); return N8.map(([a, b]) => key(x + a, y + b)).filter(q => MILLS.has(h.grid[q]?.id) || DRIVEN.has(h.grid[q]?.id)); };
 // Ohne diese Brücke hätte noch jede Siedlung eine Straße?
 function bridgeFree(h, k) {
   const [x, y] = unkey(k);
   return !N4.some(([a, b]) => isTown(h.grid[key(x + a, y + b)]) && !N4.some(([p, q]) => (p + a || q + b) && isRoad(h.grid[key(x + a + p, y + b + q)])));
 }
-export const fillSpots = h => Object.keys(h.grid).filter(k => isEnd(h, k));
+export const fillSpots = h => [...Object.keys(h.grid), ...Object.keys(h.bach)].filter(k => isEnd(h, k));
 export const bridgeSpots = h => Object.keys(h.grid).filter(k => isWater(h.grid[k]) && !bridgeBlock(h, k));
 export function buildBridge(h, k) {
   const err = bridgeBlock(h, k);
@@ -2229,4 +2301,4 @@ export function checkGoal(h) {
 export * from './hofland.js';
 export * from './hoffest.js';
 export * from './hofbaum.js';
-export { SHOP, RANKS, SOURCE, BRIDGE_ROW, BRIDGE, DIG, digCount, digNext, GATE, along, isRoad, isWater, waterMap, atWater, floatWay, downFrom, upFrom, digCost, digEndsWell, isEnd };
+export { SHOP, RANKS, SOURCE, BRIDGE_ROW, BRIDGE, DIG, digCount, digNext, GATE, along, isRoad, isWater, isBach, bachKey, waterPos, waterAt, bachNext, bachCount, WHEEL_COST, waterMap, atWater, floatWay, downFrom, upFrom, digCost, digEndsWell, isEnd };

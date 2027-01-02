@@ -7,7 +7,7 @@ import {
   SHOP, isTech, PRICE, TABS, NODES, FORKS, LEVEL_TEMPO, PICK_AT, MASTER, kindName, QUIET_FROM, RES, RAW, ALL, LAND_ALT, ADD_FROM, ADDONS, FOOD_NEED, RES_NAME, LAND_NAME, MAX_WORKERS, LEVEL_MAX, GOALS, shopItem, DAY_MIN, WORK_TO,
   PACES, paceSec, SEASON_NAME, SEASON_TEXT, SEASON_DAYS, STORE, HELP_BASKETS, PUB_BEER, PUB_BEDS,
   FOODS, FOOD_NAME, FOOD_TEMPO, TOOLS, TOOL_TEMPO, TOOL_DAYS, STATUE_TEMPO, GROUP_NAME, JOB_NAME, RANKS, EVENTS, CHEER_TEMPO, MARKET_BONUS, BATH_TEMPO, HALL_BONUS, DOM_TEMPO, DOM_MOVE, WISH_DAYS,
-  MEISTER, SCHATZ_CAP, SCHATZ_MAX, WAGEN, KING_TEMPO, BOOT_WALK, MET_BEER, WHEEL, MILLS, GUNST_MAX, GUNST_GOOD, GUNST_BAD, GESELL_COST, GESELL_WISSEN, GESELL_LEVEL, FAMILIE_LEVEL, STREIT_TEMPO, STREIT_DAYS, SIEGEL_DAYS, WISSEN, PAPER_WISSEN, GLASSES_WISSEN, BOOK_WISSEN, GOAL_WISSEN, RANK_WISSEN, TRADE, KIND_NAME, RAFT_LOAD, MOVE_MAX, FINDS, DEKO, SCHWUNG, CLEAR_RANK, CHEER_DAYS,
+  MEISTER, SCHATZ_CAP, SCHATZ_MAX, WAGEN, KING_TEMPO, BOOT_WALK, MET_BEER, WHEEL, MILLS, DRIVEN, BACH, BACH_RAFT, SEIFE_FOR, SEIFE_TEMPO, GUNST_MAX, GUNST_GOOD, GUNST_BAD, GESELL_COST, GESELL_WISSEN, GESELL_LEVEL, FAMILIE_LEVEL, STREIT_TEMPO, STREIT_DAYS, SIEGEL_DAYS, WISSEN, PAPER_WISSEN, GLASSES_WISSEN, BOOK_WISSEN, GOAL_WISSEN, RANK_WISSEN, TRADE, KIND_NAME, RAFT_LOAD, MOVE_MAX, FINDS, DEKO, SCHWUNG, CLEAR_RANK, CHEER_DAYS,
 } from '../data/hof.js';
 import { CARDS } from '../data/cards.js';
 import { C } from '../render/world.js';
@@ -20,7 +20,7 @@ import { lessonPages, lessonEnd } from './hofcoach.js';
 import { cartScene, stormPic, gesellPic, streitPic, prueferPic } from '../pixel/hof.js';
 import { warenAction, recipeLine, wareModal } from './hofwaren.js';
 import { treeAction } from './hofbaum.js';
-import { startDig, stopDig, digTool, updateDig, digCard, digDown, digMove, digUp, digTap, digOk, digNo, waterPanel, dockLine } from './hofdig.js';
+import { startDig, stopDig, digTool, updateDig, digCard, digDown, digMove, digUp, digTap, digOk, digNo, waterPanel, wheelOff, dockLine } from './hofdig.js';
 import { landAction, landModal, landNote, landNow, landShopLine, rodeFigures, areaName, findPanel, dekoPanel } from './hofland.js';
 import { festAction, festModal, festScene, festFigures, newFestPage, festLine, festName } from './hoffest.js';
 import { leuteAction, skillHtml, skillsHtml, personHead, lvlHtml, grownPages, she } from './hofleute.js';
@@ -62,7 +62,7 @@ const flowHtml = (inp, out, store) => {
 const jobText = (h, f) => (f.rode ? `Rodet den ${areaName(f.rode.id)}` : !f.job ? 'Hat nichts zu tun' : f.job === 'carry' ? `${placeName(h, f.at)} → ${placeName(h, f.to)}`
   : f.job === 'both' && H.goodOf(cellOf(h, f.at)) !== 'taler' ? `${placeName(h, f.at)} → ${placeName(h, f.to)}` : placeName(h, f.at));
 const WHY = {
-  stapel: 'Der Stapel ist voll, die Körbe müssen weg', umzug: 'Richtet sich nach dem Umzug ein, morgen geht es weiter', floss: 'Wartet auf das nächste Floß', genug: 'Pause: Davon ist genug da', zutat: 'Wartet auf Zutaten', voll: 'Wartet: Beim Ziel ist alles voll', leer: 'Wartet: Es gibt gerade nichts zu tragen', ruht: 'Winterpause',
+  stapel: 'Der Stapel ist voll, die Körbe müssen weg', umzug: 'Richtet sich nach dem Umzug ein, morgen geht es weiter', floss: 'Wartet auf das nächste Boot', rad: 'Steht still: Hier fehlt ein Wasserrad', genug: 'Pause: Davon ist genug da', zutat: 'Wartet auf Zutaten', voll: 'Wartet: Beim Ziel ist alles voll', leer: 'Wartet: Es gibt gerade nichts zu tragen', ruht: 'Winterpause',
 };
 const dayName = h => `${SEASON_NAME[H.seasonOf(h.day)]}, Tag ${H.dayInSeason(h.day)}`;
 
@@ -334,8 +334,8 @@ export class HofScreen {
     const river = [
       { title: 'Dein Tal hat mehr Platz', icon: 'leute', text: 'Zwischen deinen Gebäuden ist jetzt richtig Platz, und deine Leute sehen ganz neu aus. Wo eine Straße ist, laufen sie auch auf der Straße. Überall sonst treten sie sich kleine Wege.',
         lines: ['Alles, was du gebaut hast, steht noch da, wo es war.'] },
-      { title: 'Bau dir einen Fluss', icon: 'floss', text: `Im Laden gibt es unter „Orte“ jetzt <b>Fluss graben</b>. Zieh mit dem Finger vom großen Fluss aus durch dein Tal. Das erste Feld kostet ${H.DIG} Taler, und am nächsten Morgen kommt das Wasser.`,
-        lines: ['Häuser und Felder am Wasser bekommen von selbst einen Steg. Flöße bringen ihre Waren dann mit der Strömung weiter, ganz ohne Träger.', 'Der beste Trick: Felder und Werkstätten weiter oben am Fluss, die Siedlung oder das Lager weiter unten.'] },
+      { title: 'Wasser für dein Tal', icon: 'kahn', text: `Im Laden gibt es unter „Orte“ jetzt <b>Bach graben</b>. Zieh mit dem Finger vom Strom links aus durch dein Tal. Das erste Stück kostet ${BACH} Taler, und am nächsten Morgen kommt das Wasser.`,
+        lines: ['Häuser und Felder am Wasser bekommen von selbst einen Steg. Kähne bringen ihre Waren dann mit der Strömung weiter, ganz ohne Träger.', 'Der beste Trick: Felder und Werkstätten weiter oben am Bach, die Siedlung oder das Lager weiter unten.'] },
     ];
     // Fassung 10: Graphen, Versetzen, drei Ziele, Eis und ruhigerer Zuzug
     const neu = [
@@ -344,7 +344,7 @@ export class HofScreen {
       { title: 'Umbauen ist jetzt leichter', icon: 'hammer', text: 'Häuser, Felder und Siedlungen kannst du <b>versetzen</b>: Ort antippen, dann „Versetzen“. Stufe, Vorräte und Leute ziehen mit um.',
         lines: ['Was du heute erst gebaut hast, kannst du bis zum Abend umsonst wieder wegnehmen. Später bekommst du beim Abreißen die Hälfte von allem zurück, auch von den Baustoffen.', 'Unten links stehen jetzt drei Ziele auf einmal. Und unter der Uhr kannst du den Tag schneller laufen lassen.'] },
       { title: 'Ein ruhigerer Anfang, ein echter Winter', icon: 'schnee', text: 'Neue Einwohner kommen jetzt langsamer ins Tal. Am Anfang zieht nur jede zweite Nacht jemand zu, mit jedem Rang werden es mehr.',
-        lines: ['Der gegrabene Fluss friert im Winter zu. Flöße fahren dann nicht, dafür laufen alle einfach übers Eis.', `Körbe am Steg zu verladen dauert jetzt ${RAFT_LOAD} Minuten, und jedes neue Feld Fluss kostet etwas mehr als das vorige.`] },
+        lines: ['Jedes Wasser friert im Winter zu. Boote fahren dann nicht, dafür laufen alle einfach übers Eis.', `Körbe am Steg zu verladen dauert jetzt ${RAFT_LOAD} Minuten, und jedes neue Stück Wasser kostet etwas mehr als das vorige.`] },
     ];
     // Fassung 11: Roden, Feste, Schwung
     const land = [
@@ -359,13 +359,21 @@ export class HofScreen {
       { title: 'Der neue Forschungsbaum', icon: 'buch', text: `Aus dem Fähigkeitenbaum ist ein richtiger <b>Forschungsbaum</b> geworden, mit sechs Ästen und viel mehr zu entdecken. Was du schon hattest, bleibt natürlich.`,
         lines: [`Neu sind zehn <b>Weggabelungen</b>, zum Beispiel: ${FORKS.weg[0].name} oder ${FORKS.weg[1].name}? Du bekommst immer nur eins von beiden.`, `${this.h.wissen ? `Du startest mit <b>${this.h.wissen} Wissen</b>. ` : ''}Mehr bekommst du für Ziele, neue Ränge und aus der Schreibstube. Der Knopf ist im Laden, oder du tippst oben auf dein Wissen.`] },
       { title: '15 neue Waren', icon: 'kerzen', text: 'Aus Wald, Feld und Fluss kommen jetzt auch <b>Honig, Flachs und Fisch</b>. Daraus werden Kerzen, Lebkuchen, Met, Räucherfisch, Papier, Bücher, Lauten und noch mehr.',
-        lines: ['Vieles davon benutzt dein Dorf selbst: Mit Kerzen arbeiten die Werkstätten bis 20 Uhr, mit Papier schreibt die Schreibstube doppelt so viel Wissen auf.', `Mühle, Sägewerk und Papiermühle bekommen direkt am gegrabenen Fluss ein <b>Wasserrad</b> und sind ${WHEEL} % schneller.`] },
+        lines: ['Vieles davon benutzt dein Dorf selbst: Mit Kerzen arbeiten die Werkstätten bis 20 Uhr, mit Papier schreibt die Schreibstube doppelt so viel Wissen auf.'] },
       { title: 'Jetzt entscheidest du', icon: 'krone', text: 'Bei fast jedem Ereignis hast du jetzt <b>zwei Möglichkeiten</b>. Und der König merkt sich, wie du mit seinen Wünschen umgehst.',
         lines: [`Ein erfüllter Wunsch bringt ein Herz, ein verpasster kostet eins. Ab ${GUNST_GOOD} Herzen zahlt er mehr. Du siehst sie unter „König“.`, ...(H.level(this.h, 'schreibstube') ? ['In der alten Fassung hat deine <b>Schreibstube</b> durch einen Fehler nachts kein Wissen gebracht. Das ist repariert, und du hast 30 Wissen dafür bekommen.'] : [])] },
     ];
-    const show = pages => this.hud.herald([...pages, ...neu, ...land, ...baum], () => this.refresh());
-    if (n === 12) { this.hud.herald(baum, () => this.refresh()); return; }
-    if (n === 11) { this.hud.herald([...land, ...baum], () => this.refresh()); return; }
+    // Fassung 13: Bäche, großer Fluss, Wasserrad
+    const bach = [
+      { title: 'Kleine Bäche', icon: 'bach', text: 'Im Laden gibt es unter „Orte“ jetzt <b>Bach graben</b>. Ein Bach läuft zwischen deinen Häusern hindurch und braucht kein eigenes Feld mehr.',
+        lines: [`Auf ihm fahren kleine Kähne, da passen höchstens ${BACH_RAFT} Körbe drauf. Wege führen von selbst über kleine Stege.`, Object.values(this.h.grid).some(c => c.type === 'water') ? 'Dein alter Fluss bleibt, wie er ist. Er zählt jetzt als <b>großer Fluss</b>, und du darfst ihn weiter ausbauen.' : 'Den <b>großen Fluss</b> mit richtigen Flößen gibt es später auch. Er steht im Forschungsbaum.'] },
+      { title: 'Das Wasserrad', icon: 'wasserrad', text: `Am großen Fluss kann jetzt ein <b>Wasserrad</b> stehen. Es treibt alle passenden Werkstätten direkt daneben an, sie sind dann ${WHEEL}\u00a0% schneller. Erforsche es im Forschungsbaum unter „Dorf und Hof“.`,
+        lines: [...(Object.values(this.h.grid).some(c => c.rad) ? ['An deinen Mühlen am Fluss steht schon eins, geschenkt.'] : []), 'Zwei neue Werkstätten laufen nur mit einem Rad: Im <b>Hammerwerk</b> entsteht Stahlwerkzeug, das beste von allen. Die <b>Ölmühle</b> macht Seife für dein Badhaus.'] },
+    ];
+    const show = pages => this.hud.herald([...pages, ...neu, ...land, ...baum, ...bach], () => this.refresh());
+    if (n === 13) { this.hud.herald(bach, () => this.refresh()); return; }
+    if (n === 12) { this.hud.herald([...baum, ...bach], () => this.refresh()); return; }
+    if (n === 11) { this.hud.herald([...land, ...baum, ...bach], () => this.refresh()); return; }
     if (n === 10) { show([]); return; }
     if (n === 9) { show(river); return; }
     const hof = [
@@ -600,7 +608,8 @@ export class HofScreen {
     if (r.kloster) lines.push(`Im alten Kloster habt ihr ${r.kloster} Wissen gefunden.`);
     if (r.fest) lines.push(festLine(r.fest));
     if (h.rode.now && H.clearPart(h) >= 0.01) lines.push(`Im ${areaName(h.rode.now.id)} sind ${Math.round(H.clearPart(h) * 100)} % der Bäume gefällt.`);
-    if (r.dug) lines.push(`<b>Das Wasser ist da!</b> Dein Fluss ist jetzt ${r.dug === 1 ? 'ein Feld' : `${r.dug} Felder`} länger. Wer am Wasser liegt, hat einen Steg bekommen.`);
+    if (r.dug) lines.push('<b>Das Wasser ist da!</b> Dein Graben ist vollgelaufen. Wer am Wasser liegt, hat einen Steg bekommen.');
+    if (r.seife) lines.push(`Im Badhaus wurden <b>${r.seife}</b> ${ic('seife', 'inl')} Seife verbraucht. Heute sind alle noch flotter.`);
     if (r.tools) lines.push(`${r.tools === 1 ? 'Ein Einwohner hat' : `${r.tools} Einwohner haben`} neues Werkzeug bekommen.`);
     if (r.wagen) lines.push(`${r.wagen === 1 ? 'Ein Träger fährt' : `${r.wagen} Träger fahren`} ab heute mit einer Kutsche und ${r.wagen === 1 ? 'nimmt' : 'nehmen'} doppelt so viel mit.`);
     if (r.laterne) lines.push(`${r.laterne === 1 ? 'Ein Träger hat eine Laterne' : `${r.laterne} Träger haben Laternen`} bekommen und ${r.laterne === 1 ? 'läuft' : 'laufen'} ab heute bis 20 Uhr.`);
@@ -625,8 +634,8 @@ export class HofScreen {
       const s = r.newSeason, more = [];
       if (s === 2) more.push(`Für den Winter brauchst du etwa <b>${H.mouths(h) * (H.chose(h, 'winter', 0) ? 1 : 2) * SEASON_DAYS} Getreide</b> (7 Tage, ${H.chose(h, 'winter', 0) ? 1 : 2} je Einwohner)${H.chose(h, 'winter', 0) ? '' : ' oder halb so viel Brot'}.${H.known(h, 'raeucherei') ? ' Auch Räucherfisch macht satt, einer je Einwohner reicht.' : ''} Ins Lager passen ${H.cap(h)} von jeder Sorte.`);
       if (s === 3) more.push(`Im Lager liegen ${h.res.getreide} Getreide und ${h.res.brot} Brot. Jeden Abend brauchen deine Einwohner ${H.eatNeed(h)} Getreide oder ${H.mouths(h)} Brot.`);
-      if (r.ice === 'zu') more.push('<b>Dein Fluss ist zugefroren.</b> Bis zum Frühling fahren keine Flöße. Wer am Wasser arbeitet, trägt seine Körbe wieder selbst oder braucht einen Träger. Dafür kann man übers Eis laufen.');
-      if (r.ice === 'auf') more.push('<b>Das Eis ist geschmolzen.</b> Deine Flöße fahren wieder.');
+      if (r.ice === 'zu') more.push('<b>Das Wasser ist zugefroren.</b> Bis zum Frühling fahren keine Kähne und Flöße, und Wasserräder stehen still. Wer am Wasser arbeitet, trägt seine Körbe wieder selbst oder braucht einen Träger. Dafür kann man übers Eis laufen.');
+      if (r.ice === 'auf') more.push('<b>Das Eis ist geschmolzen.</b> Deine Boote fahren wieder.');
       pages.push({ title: `Der ${SEASON_NAME[s]} beginnt`, icon: SEASON_ICON[s], text: SEASON_TEXT[s], lines: more });
     }
     if (r.newSeason !== null) pages[pages.length - 1].lines.push(this.trendText());
@@ -654,7 +663,7 @@ export class HofScreen {
     }
     const targets = this.placing ? (this.placing.move ? H.moveTargets(h, this.placing.move) : H.targets(h, this.placing)) : this.pick ? this.pickTargets().map(H.unkey) : h.lesson === 'go' && !this.sel && h.grid[h.lessonAt] ? [H.unkey(h.lessonAt)] : [];
     this.world.setLand(h.rode.done, landNow(h));
-    this.world.setGrid(grid, { targets, docks: H.waterMap(h).side, trails: H.trailsOf(h) });
+    this.world.setGrid(grid, { targets, ...this.waterNow(), trails: H.trailsOf(h) });
     this.updateBar();
     this.updateGoal();
     updateDig(this);
@@ -662,8 +671,15 @@ export class HofScreen {
     if (this.sel) this.showPanel(); else { this.$('hofpanel').classList.add('hidden'); this.panelOf = null; }
     this.app.queueSave?.();
   }
+  // Alles vom Wasser, was nicht im Raster steht (siehe setGrid in world.js)
+  waterNow() {
+    const h = this.h, m = H.waterMap(h);
+    return { docks: m.side, stege: m.steg, bach: Object.fromEntries(Object.entries(h.bach).map(([k, c]) => [k, c.neu ? { up: c.up, neu: 1 } : { up: c.up }])), planks: H.planksOf(h),
+      antrieb: Object.fromEntries(Object.keys(h.grid).filter(k => h.grid[k].rad).map(k => [k, H.wheelDrives(h, k)])) };
+  }
+  nameAt(k) { return placeName(this.h, k); }
   // Ein Feld so, wie die Welt es zeichnet
-  cellArt(c) { return c.type === 'water' ? { type: 'water', up: c.up, ...(c.neu ? { neu: 1 } : {}), ...(c.bridge ? { bridge: c.bridge } : {}) } : c.type === 'land' ? { type: 'land', res: c.res, ...(c.alt ? { alt: H.cropOf(c) } : {}) } : c.type === 'building' ? { type: 'building', id: c.id, lvl: c.lvl, ...(c.add ? { add: c.add } : {}) } : c.type === 'find' ? { type: 'find', id: c.id, ...(c.fix ? { fix: 1 } : {}) } : c.type === 'deko' ? { type: 'deko', id: c.id } : { type: c.type }; }
+  cellArt(c) { return c.type === 'water' ? { type: 'water', up: c.up, ...(c.neu ? { neu: 1 } : {}), ...(c.bridge ? { bridge: c.bridge } : {}), ...(c.rad ? { rad: 1 } : {}) } : c.type === 'land' ? { type: 'land', res: c.res, ...(c.alt ? { alt: H.cropOf(c) } : {}) } : c.type === 'building' ? { type: 'building', id: c.id, lvl: c.lvl, ...(c.add ? { add: c.add } : {}) } : c.type === 'find' ? { type: 'find', id: c.id, ...(c.fix ? { fix: 1 } : {}) } : c.type === 'deko' ? { type: 'deko', id: c.id } : { type: c.type }; }
   // Vorschau unter dem Finger beim Platzieren
   ghostCell() {
     const it = this.placing;
@@ -711,15 +727,15 @@ export class HofScreen {
     // Flöße. Ist beim Ziel noch kein Platz, warten sie hintereinander am Steg.
     const wait = {}, rafts = h.floss.map(r => {
       const q = Math.min(1, r.t / H.raftTime(r)), last = r.way[r.way.length - 1], i = q < 1 ? 0 : (wait[last] = (wait[last] || 0) + 1) - 1;
-      return { way: r.way, q, back: i * 25, go: q < 1, g: r.g, n: Math.max(1, Math.min(3, Math.ceil(r.n / 3))) };
+      return { way: r.way, q, back: i * (r.klein ? 19 : 25), go: q < 1, g: r.g, klein: !!r.klein, n: r.klein || Math.max(1, Math.min(3, Math.ceil(r.n / 3))) };
     });
     // Wer rodet, steht bei den Bäumen. Dort wird der Wald im Lauf des Tages weniger.
     folk.push(...rodeFigures(h, quiet));
     if (h.rode.now && this.world.setLand(h.rode.done, landNow(h))) { this.world.rebuild(); this.world.dirty = true; }
     const fest = festScene(h);
     if (fest) folk.push(...festFigures(h, fest, performance.now() / 1000));
-    // Mühlen am gegrabenen Fluss haben ein Wasserrad (im Winter steht es still)
-    const wheels = Object.entries(h.grid).filter(([k, c]) => c.type === 'building' && MILLS.has(c.id) && H.atWater(h, k)).map(([k]) => ({ k, eis: H.frozen(h) }));
+    // Wasserräder und was sie antreiben (im Winter stehen sie still)
+    const wheels = Object.entries(this.world.antrieb || {}).map(([k, zu]) => ({ k, zu, eis: H.frozen(h) }));
     const warn = probs.filter(p => busy || p.why !== 'zutat').map(p => p.k);
     // Wer wohnt wo? Die Häuser werden der Reihe nach gefüllt (die Neuen ziehen ins letzte Haus mit Platz)
     const houses = Object.entries(h.grid).map(([k, c]) => [k, H.homesIn(h, c)])
@@ -922,6 +938,7 @@ export class HofScreen {
   // Satz zu einem Hinweis aus H.problems
   problemText(p) {
     const h = this.h, name = placeName(h, p.k), g = RES_NAME[p.g] || 'Ware';
+    if (p.why === 'rad') return `${name}: Hier fehlt ein Wasserrad direkt daneben. Ohne läuft nichts.`;
     if (p.why === 'stapel') return `${name}: Hier stapeln sich Körbe mit ${g}. Es fehlt ein Träger.`;
     if (p.why === 'zutat') return `${name}: Zu wenig ${g}.`;
     if (p.why === 'lager') return `Der Vorrat ist voll mit ${g}. Verkaufe etwas oder baue ein Lager.`;
@@ -980,7 +997,7 @@ export class HofScreen {
       <div class="prows">${h.rode.now ? `<div class="grow"><button class="gh" data-act="hofland" data-id="${h.rode.now.id}">${ic('beil')}<span><b>${areaName(h.rode.now.id)}</b><small>wird gerodet, ${Math.round(H.clearPart(h) * 100)} %</small></span></button><span class="gp">${H.rodeFolk(h).map(chip).join('')}</span></div>` : ''}${rows}</div>`;
   }
   problemShort(p) {
-    return p.why === 'stapel' ? 'Es fehlt ein Träger' : p.why === 'zutat' ? `Zu wenig ${RES_NAME[p.g] || 'Zutaten'}` : p.why === 'lager' ? 'Der Vorrat ist voll' : p.why === 'ziel' ? 'Der Träger kommt nicht weiter' : 'Hier ist alles voll';
+    return p.why === 'rad' ? 'Es fehlt ein Wasserrad' : p.why === 'stapel' ? 'Es fehlt ein Träger' : p.why === 'zutat' ? `Zu wenig ${RES_NAME[p.g] || 'Zutaten'}` : p.why === 'lager' ? 'Der Vorrat ist voll' : p.why === 'ziel' ? 'Der Träger kommt nicht weiter' : 'Hier ist alles voll';
   }
   placeHtml(probs) {
     const h = this.h;
@@ -1145,7 +1162,7 @@ export class HofScreen {
     if (!c) { el.classList.add('hidden'); this.sel = null; return; }
     const k = H.key(x, y), n = H.workersAt(h, k).length, shop = H.isShop(c);
     const prob = H.problems(h).find(p => p.k === k);
-    const warn = prob && !(prob.why === 'zutat' && !H.working(h)) ? `<div class="pl warn">${prob.why === 'stapel' ? 'Der Stapel ist fast voll, es fehlt ein Träger' : prob.why === 'zutat' ? `Zu wenig ${RES_NAME[prob.g] || 'eine Zutat'}` : prob.why === 'lager' ? `Vorrat voll: ${RES_NAME[prob.g]}` : prob.why === 'ziel' ? `Der Träger kommt nicht weiter: „${placeName(h, prob.to)}“ ist voll` : 'Hier passt nichts mehr hinein'}</div>` : '';
+    const warn = prob && !(prob.why === 'zutat' && !H.working(h)) ? `<div class="pl warn">${prob.why === 'rad' ? 'Steht still: Hier fehlt ein Wasserrad direkt daneben' : prob.why === 'stapel' ? 'Der Stapel ist fast voll, es fehlt ein Träger' : prob.why === 'zutat' ? `Zu wenig ${RES_NAME[prob.g] || 'eine Zutat'}` : prob.why === 'lager' ? `Vorrat voll: ${RES_NAME[prob.g]}` : prob.why === 'ziel' ? `Der Träger kommt nicht weiter: „${placeName(h, prob.to)}“ ist voll` : 'Hier passt nichts mehr hinein'}</div>` : '';
     const sum = H.workersAt(h, k).reduce((s, f) => s + H.estimate(h, f).n, 0);
     const stack = H.stackOf(h, k), helpers = H.carriersOf(h, k).length;
     // Ein Träger holt hier ab, aber die Arbeiter tragen alles selbst weg: Dann bleibt für ihn nichts liegen
@@ -1164,8 +1181,9 @@ export class HofScreen {
     const gain = H.removeGain(h, x, y);
     const mcost = H.moveCost(h, k), undo = c.heute && c.type !== 'water' && !MEISTER.includes(c.id);
     const gone = gain === null && mcost === null ? '' : `<div class="gones">${mcost === null ? '' : `<button class="btn tiny gone" data-act="hofmove">${ic('tausch')}Versetzen${mcost ? ` ${num(mcost)}${ic('taler')}` : ''}</button>`}${gain === null ? '' : `<button class="btn tiny gone" data-act="hofremove">${ic(undo ? 'zurueck' : 'abriss')}${undo ? 'Zurücknehmen' : MEISTER.includes(c.id) ? 'Abbauen' : 'Abreißen'}</button>`}</div>`;
-    const at = H.placeTempo(h, k).filter(([t]) => t !== 'Schwung'), mill = MILLS.has(c.id) && !H.wheelAt(h, k);
-    const swing = `${c.schwung ? `<div class="pl good">${ic('hand', 'inl')} Schwung: Alle arbeiten hier heute ${SCHWUNG} % schneller.</div>` : ''}${at.length ? `<div class="pl good">${at.map(([t, p]) => `${t}: +${p} %`).join(', ')} Tempo</div>` : ''}${mill ? `<div class="pl small">${H.atWater(h, k) ? 'Das Wasserrad steht still, der Fluss ist zugefroren.' : `${ic('wasserrad', 'inl')} Am gegrabenen Fluss: +${WHEEL}\u00a0%`}</div>` : ''}`;
+    const at = H.placeTempo(h, k).filter(([t]) => t !== 'Schwung'), mill = (MILLS.has(c.id) && !H.wheelAt(h, k) && (H.nextWheel(h, k) || H.unlocked(h, shopItem('wasserrad')))) || DRIVEN.has(c.id);
+    const rad = !mill ? '' : DRIVEN.has(c.id) ? (!H.nextWheel(h, k) ? '' : H.frozen(h) ? 'Der Fluss ist zugefroren. Hier wird von Hand gedreht, das geht nur halb so schnell.' : 'Das Wasserrad treibt alles an.') : H.nextWheel(h, k) ? 'Das Wasserrad steht still, der Fluss ist zugefroren.' : `Mit einem Wasserrad direkt daneben: +${WHEEL}\u00a0%`;
+    const swing = `${c.schwung ? `<div class="pl good">${ic('hand', 'inl')} Schwung: Alle arbeiten hier heute ${SCHWUNG} % schneller.</div>` : ''}${at.length ? `<div class="pl good">${at.map(([t, p]) => `${t}: +${p} %`).join(', ')} Tempo</div>` : ''}${rad ? `<div class="pl small">${ic('wasserrad', 'inl')} ${rad}</div>` : ''}`;
     const busy = swing + (c.umzug ? '<div class="pl warn">Gerade umgezogen: Hier wird ab morgen früh wieder gearbeitet.</div>' : '');
     let title, body = '', cls = 'land';
     if (c.type === 'land') {
@@ -1203,7 +1221,7 @@ export class HofScreen {
       }
       if (c.id === 'denkmal') eff += `<div class="pl">Alle sind stolz: <b>+${STATUE_TEMPO} %</b> Tempo, und jede Nacht zieht 1 Einwohner mehr zu.</div>`;
       if (c.id === 'markt') { eff += `<div class="pl">Der Marktkarren bekommt <b>+${MARKET_BONUS * c.lvl} %</b> bessere Preise, und sie fallen langsamer.</div>`; next = `+${MARKET_BONUS * (c.lvl + 1)} % Preise`; }
-      if (c.id === 'badhaus') { eff += `<div class="pl">Alle sind sauber und gesund: <b>+${BATH_TEMPO * c.lvl} %</b> Tempo, und niemand wird krank.</div>`; next = `+${BATH_TEMPO * (c.lvl + 1)} % Tempo`; }
+      if (c.id === 'badhaus') { eff += `<div class="pl">Alle sind sauber und gesund: <b>+${BATH_TEMPO * c.lvl} %</b> Tempo, und niemand wird krank.</div>${H.known(h, 'seife') ? `<div class="pl small">${ic('seife', 'inl')} Seife für heute Nacht: <b>${Math.floor(h.res.seife)}/${Math.ceil(h.folk.length / SEIFE_FOR)}</b>, damit morgen +${SEIFE_TEMPO * c.lvl} % mehr</div>` : ''}`; next = `+${BATH_TEMPO * (c.lvl + 1)} % Tempo`; }
       if (c.id === 'rathaus') { eff += `<div class="pl">Jede Nacht ${c.lvl === 1 ? 'zieht 1 Einwohner' : `ziehen ${c.lvl} Einwohner`} mehr zu. Wünsche des Königs bringen <b>+${HALL_BONUS * c.lvl} %</b>.</div>`; next = `${c.lvl + 1} mehr Zuzug, +${HALL_BONUS * (c.lvl + 1)} % Lohn`; }
       if (c.id === 'kathedrale') eff += `<div class="pl">Ihre Glocken hört man im ganzen Königreich: <b>+${DOM_TEMPO} %</b> Tempo für alle, und jede Nacht ziehen ${DOM_MOVE} Einwohner mehr zu.</div>`;
       if (c.id === 'turmuhr') eff += `<div class="pl">Ihr Läuten weckt das ganze Tal: Die Arbeit beginnt schon um <b>${H.startHour(h)} Uhr</b>, jeden Tag eine Stunde mehr.</div>`;
@@ -1488,7 +1506,7 @@ export class HofScreen {
       if (H.soldOut(h, it)) return `<div class="sitem dim">${img(artFor(it), 'sart')}<div class="sinfo"><b>${it.name}</b><small>Steht schon in deinem Tal.</small></div></div>`;
       const cost = H.price(h, it), ok = H.canPay(h, cost), own = h.bought[it.id] || 0, half = h.event?.type === 'baumeister' && h.event.item === it.id;
       return `<button class="sitem ${ok ? '' : 'dim'}" data-act="hofbuy" data-id="${it.id}">${img(artFor(it), 'sart')}
-        <div class="sinfo"><b>${it.name}${own ? `<i> · ${own} gekauft</i>` : ''}</b><small>${it.text}</small><div class="pc">${Object.keys(cost).length ? (it.work ? '<b class="half">Fertig! Jetzt aufstellen</b>' : costHtml(h, cost)) : '<b class="half">Schon bezahlt</b>'}${half ? '<b class="half">Heute halber Preis!</b>' : ''}</div></div></button>`;
+        <div class="sinfo"><b>${it.name}${own ? `<i> · ${['bach', 'fluss'].includes(it.kind) ? (own === 1 ? '1 Stück' : `${own} Stücke`) : `${own} gekauft`}</i>` : ''}</b><small>${it.kind === 'land' && Object.values(h.grid).some(c => c.type === 'water') ? it.text.replace('liegen.', 'liegen oder am großen Fluss.') : it.text}</small><div class="pc">${Object.keys(cost).length ? (it.work ? '<b class="half">Fertig! Jetzt aufstellen</b>' : costHtml(h, cost)) : '<b class="half">Schon bezahlt</b>'}${half ? '<b class="half">Heute halber Preis!</b>' : ''}</div></div></button>`;
     }).join('');
     this.hud.openModal(`
       ${head('Baumeister-Laden', 'laden')}
@@ -1530,7 +1548,8 @@ export class HofScreen {
         <p>${ic('leute')} <b>Einwohner:</b> Tippe eine Landschaft an und setze Einwohner mit „+“ darauf (bis zu 3). Von ${this.h ? H.startHour(this.h) : 8} bis 18 Uhr füllen sie Körbe und bringen sie zur nächsten Siedlung oder zum nächsten Lager. Beides zusammen ist dein Vorrat.</p>
         <p>${ic('haus')} <b>Aufgeräumtes Tal:</b> Ab ${QUIET_FROM} Einwohnern siehst du auf jedem Feld nur noch einen. Tippe auf einen Ort, dann erscheinen dort alle. Im Menü kannst du auch immer alle zeigen lassen.</p>
         <p>${ic('traeger')} <b>Aufgaben:</b> Mit dem Knopf „Leute“ gibst du jedem eine Aufgabe. „Arbeiten und Tragen“ geht immer. Ab der ersten Werkstatt gibt es auch „Nur Arbeiten“ und „Nur Tragen“: Ein Träger nimmt mehrere Körbe auf einmal mit. Das lohnt sich meistens, sobald 3 Leute an einem Ort arbeiten. Dann erscheint dort der Knopf „Träger einsetzen“. Auf Straßen geht es doppelt so schnell.${this.h?.special ? ' <button class="btn tiny" data-act="hoflesson">Noch einmal zeigen</button>' : ''}</p>
-        <p>${ic('floss')} <b>Fluss bauen:</b> Kaufe im Laden „Fluss graben“ und zieh mit dem Finger vom großen Fluss aus durch dein Tal (das erste Feld kostet ${H.DIG} Taler, jedes weitere etwas mehr). Am nächsten Morgen kommt das Wasser. Was direkt daran liegt, bekommt einen Steg, und Flöße bringen die Waren von selbst mit der Strömung weiter: zur Werkstatt, die sie braucht, oder zur nächsten Siedlung. Im Winter friert der Fluss zu, dann fahren keine Flöße. Über Straßen kommt von selbst eine Brücke, das kostet ${H.BRIDGE.taler} Taler und ${H.BRIDGE.holz} Holz.</p>
+        <p>${ic('bach')} <b>Bach graben:</b> Kaufe im Laden „Bach graben“ und zieh mit dem Finger vom Strom links aus zwischen deinen Häusern hindurch (das erste Stück kostet ${BACH} Taler, jedes weitere etwas mehr). Er braucht kein eigenes Feld. Am nächsten Morgen kommt das Wasser. Was direkt daran liegt, bekommt einen Steg, und kleine Kähne bringen die Waren von selbst weiter, immer mit der Strömung. Auf einen Kahn passen ${BACH_RAFT} Körbe. Wege führen von selbst über kleine Stege.</p>
+        <p>${ic('floss')} <b>Großer Fluss:</b> Ihn musst du erst erforschen. Er braucht ganze Felder, dafür passen auf ein Floß ${H.raftSize(this.h)} Körbe, und an seinem Ufer darfst du auch ohne Siedlung bauen. Ohne Brücke muss man langsam hindurchwaten. Im Winter friert jedes Wasser zu, dann läuft man übers Eis.</p>
         <p>${ic('beil')} <b>Wald roden:</b> Rund um die Lichtung stehen fünf Waldstücke. Ab dem Rang ${RANKS[CLEAR_RANK].name} kannst du sie roden (Wald antippen oder im Laden unter „Orte“). Das kostet Taler, Eisenwerkzeug und Baumaterial, und ein paar Leute sind einige Tage dort beschäftigt. Dafür bekommst du neue Felder, Holz und jedes Mal einen Fund, zum Beispiel eine heiße Quelle oder eine alte Mine.</p>
         <p>${ic('kalender')} <b>Kalender und Feste:</b> Am 7. Tag jeder Jahreszeit feiert dein Dorf abends ein Fest (das erste im ersten Sommer). Tippe auf den Kalender unter der Uhr, dort stehen die drei Aufgaben. Jede ist ein Stern: Ein Stern macht ${CHEER_DAYS} Tage lang alle ${CHEER_TEMPO} % schneller, zwei bringen dazu Wissen, und mit drei Sternen suchst du dir ein Geschenk aus. Ohne Stern passiert nichts Schlimmes.</p>
         <p>${ic('feier')} <b>Festschmuck:</b> Maibaum, Fahnenmast, Dorfbrunnen und Laternenbaum gibt es nur beim Fest. Du stellst sie über den Laden auf. Wer direkt daneben arbeitet, ist ein bisschen schneller.</p>
@@ -1546,14 +1565,15 @@ export class HofScreen {
         <p>${ic('hand')} <b>Mithelfen:</b> Du selbst kannst jeden Tag ${this.h ? H.deedsPerDay(this.h) : 3}-mal mithelfen. Dafür spielst du ein kurzes Spiel, das zur Landschaft passt. Je nach Sternen bringt die Landschaft 1, 2 oder 3 Körbe. Bei drei Sternen arbeiten dort außerdem alle bis zum Abend ${SCHWUNG} % schneller.</p>
         <p>${ic('karren')} <b>Marktkarren:</b> Lege Rohstoffe und Waren auf den Karren. Er verkauft sie über Nacht, die Taler kommen am Morgen. In jeder Jahreszeit sind andere Dinge gefragt. Verkaufst du viel vom Gleichen, fällt der Preis und erholt sich in den nächsten Tagen wieder. Abwechslung lohnt sich also.</p>
         <p>${ic('brot')} <b>Essen:</b> Was es abends gibt, bestimmt das Tempo am nächsten Tag: Getreide ${FOOD_TEMPO.getreide} %, Räucherfisch ${FOOD_TEMPO.raeucher} %, Brot ${FOOD_TEMPO.brot} %, Festessen (Brot und Bier) ${FOOD_TEMPO.fest} %, Königsmahl (dazu Käse) ${FOOD_TEMPO.mahl} %, Festbankett ${FOOD_TEMPO.bankett} %, Hunger nur ${FOOD_TEMPO.hunger} %. Unter „Leute“ stellst du ein, was zuerst gegessen wird und wer zuerst drankommt.</p>
-        <p>${ic('eisenw')} <b>Werkzeug:</b> Holzwerkzeug bringt ${TOOL_TEMPO.holzw} % und Eisenwerkzeug ${TOOL_TEMPO.eisenw} % mehr Tempo. Es wird nachts verteilt und hält ${TOOL_DAYS} Arbeitstage.</p>
+        <p>${ic('eisenw')} <b>Werkzeug:</b> Holzwerkzeug bringt ${TOOL_TEMPO.holzw} %, Eisenwerkzeug ${TOOL_TEMPO.eisenw} % und Stahlwerkzeug ${TOOL_TEMPO.stahlw} % mehr Tempo. Es wird nachts verteilt und hält ${TOOL_DAYS} Arbeitstage.</p>
         <p>${ic('haus')} <b>Zuzug:</b> Sind alle satt und bleibt Essen übrig, ziehen neue Einwohner zu, solange Wohnplätze frei sind. Am Anfang kommt nur jede zweite Nacht jemand, mit jedem Rang und mit jeder Siedlung werden es mehr. Ein Wirtshaus mit Bier lockt noch mehr Leute an, sogar im Winter.</p>
         <p>${ic('schnee')} <b>Jahreszeiten:</b> Jede Jahreszeit hat 7 Tage. Im Winter ruhen Äcker und Weiden. Lege im Herbst Vorräte an und baue Lager!</p>
         <p>${ic('laden')} <b>Laden:</b> Kaufe Land, Straßen, Siedlungen und Gebäude. Vieles kommt erst in den Laden, wenn du es im Forschungsbaum erforscht hast.</p>
         <p>${ic('buch')} <b>Forschungsbaum:</b> Der Knopf ist im Laden, oder du tippst oben auf dein Wissen. Neue Landschaften und die meisten Werkstätten kosten dort Taler, neue Waren und Weggabelungen kosten Wissen. Bei einer <b>Weggabelung</b> bekommst du nur eins von beiden. Umentscheiden geht später, kostet aber noch einmal Wissen. Wer alles hat, schreibt an der <b>Chronik</b> weiter: Jedes Kapitel bringt für immer eine kleine Verbesserung.</p>
         <p>${ic('feder')} <b>Wissen:</b> Jedes Ziel bringt ${GOAL_WISSEN}, jeder neue Rang ${RANK_WISSEN}. Die Schreibstube schreibt jede Nacht ${WISSEN} Wissen je Stufe auf, mit Papier ${WISSEN + PAPER_WISSEN}. Brillen und Bücher bringen noch mehr. Auch gute Feste und manche Funde im Wald geben Wissen.</p>
         <p>${ic('kerzen')} <b>Abends:</b> Mit Kerzen arbeiten deine Werkstätten bis 20 Uhr, eine je Arbeiter und Abend. Ein Träger mit Laterne läuft auch so lange. Filzstiefel machen alle zu Fuß schneller, und wer sie trägt, wird nie krank.</p>
-        <p>${ic('wasserrad')} <b>Wasserrad:</b> Mühle, Sägewerk und Papiermühle direkt an deinem gegrabenen Fluss sind ${WHEEL} % schneller. Nur im Winter steht das Rad still.</p>
+        <p>${ic('wasserrad')} <b>Wasserrad:</b> Es steht am großen Fluss und treibt Werkstätten in den acht Feldern rundherum an. Mühle, Sägewerk, Weberei, Eisengießerei, Schmiede und Papiermühle sind damit ${WHEEL} % schneller. Hammerwerk und Ölmühle laufen überhaupt nur mit einem Rad. Im Winter wird dort von Hand gedreht, das geht halb so schnell.</p>
+        <p>${ic('seife')} <b>Seife:</b> Das Badhaus braucht jede Nacht 1 Stück für je ${SEIFE_FOR} Einwohner. Dann bringt jede Stufe am nächsten Tag ${SEIFE_TEMPO} % mehr Tempo.</p>
         <p>${ic('m_lehrling')} <b>Berufe:</b> Jede Arbeit gehört zu einem Beruf, zum Beispiel Bauer, Schmied oder Läufer. Wer arbeitet, lernt dazu, bis Stufe ${MASTER}. Jede Stufe macht ${LEVEL_TEMPO} % schneller und in den Werkstätten auch die Ware besser. In seinem Talent lernt jeder schneller. Mit „+“ kommt immer, wer am besten passt.</p>
         <p>${ic('fx_guete')} <b>Fähigkeiten:</b> Auf Stufe ${PICK_AT[0]} und ${PICK_AT[1]} suchst du eine von zwei Fähigkeiten aus (Knopf „Leute“, Reiter „Können“). Du kannst das auch automatisch machen lassen.</p>
         <p>${ic('m_meister')} <b>Meister:</b> Wer Stufe ${MASTER} erreicht, ist Meister und trägt im Tal eine goldene Schärpe. Wer im selben Beruf daneben arbeitet, lernt doppelt so schnell.</p>
@@ -1767,13 +1787,13 @@ export class HofScreen {
       }
       case 'hofbuy': {
         const it = shopItem(d.id);
-        if (it.kind === 'fluss') { startDig(this); break; }
+        if (['fluss', 'bach', 'rad'].includes(it.kind)) { startDig(this, it.id); break; }
         if (it.kind === 'roden') { landModal(this); break; }
         if (!H.canPay(h, H.price(h, it))) { app.sfx.play('nope'); hud.toast('Dafür reicht es noch nicht.'); break; }
         if (!H.targets(h, it).length) {
           app.sfx.play('nope');
           hud.toast(it.kind === 'settlement' ? 'Kein Platz: Eine Siedlung braucht eine Straße daneben und Abstand zu anderen Siedlungen.'
-            : it.kind === 'road' ? 'Kein Platz für eine Straße.' : H.atEdge(it) ? 'Im Tal ist kein Platz mehr frei. Reiße etwas ab, das du nicht mehr brauchst.' : 'Kein freier Platz neben einer Siedlung. Baue eine neue Siedlung!');
+            : it.kind === 'road' ? 'Kein Platz für eine Straße.' : it.wheel ? 'Kein freier Platz neben einem Wasserrad. Baue erst eins am großen Fluss.' : H.atEdge(it) ? 'Im Tal ist kein Platz mehr frei. Reiße etwas ab, das du nicht mehr brauchst.' : 'Kein freier Platz neben einer Siedlung. Baue eine neue Siedlung!');
           break;
         }
         this.open = null;
@@ -1784,7 +1804,9 @@ export class HofScreen {
         break;
       }
       case 'hofcancel': this.placing = null; this.pick = null; this.last = performance.now(); this.refresh(); break;
-      case 'hofdig': startDig(this); break;
+      case 'hofdig': startDig(this, 'fluss'); break;
+      case 'hofdigrad': startDig(this, 'wasserrad'); break;
+      case 'hofradab': wheelOff(this, H.key(...this.sel)); break;
       case 'hofdigtool': digTool(this, d.t); break;
       case 'hofdigok': digOk(this); break;
       case 'hofdigno': digNo(this); break;

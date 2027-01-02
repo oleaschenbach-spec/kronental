@@ -15,7 +15,7 @@ const ICON = {
   muehle: 'mehl', baeckerei: 'brot', brauhaus: 'bier', kaeserei: 'kaese', wirtshaus: 'leute', raeucherei: 'raeucher', saegewerk: 'bretter', tischlerei: 'moebel', koehlerei: 'kohle',
   kerzenzieherei: 'kerzen', land_wolle: 'wolle', weberei: 'tuch', schneiderei: 'kleider', papiermuehle: 'papier', land_lehm: 'lehm', ziegelei: 'ziegel', toepferei: 'geschirr', bauhof: 'baustoff',
   glashuette: 'glas', land_erz: 'erz', giesserei: 'eisen', land_gold: 'gold', schmiede: 'eisenw', goldschmiede: 'schmuck', muenze: 'taler', uhrmacher: 'standuhr', lager: 'waren',
-  schreibstube: 'buch', denkmal: 'krone', chronik: 'feder',
+  schreibstube: 'buch', denkmal: 'krone', chronik: 'feder', fluss: 'floss', hammerwerk: 'stahlw', oelmuehle: 'oel',
 };
 const iconOf = id => ICON[id] || id;
 // Wozu ist die neue Ware gut?
@@ -98,10 +98,10 @@ function detail(s) {
         ${own ? `<span class="tyes">${ic('haken')}Das hast du gewählt</span>` : `<button class="btn small ${pick === undefined ? 'blue' : ''}" data-act="hofresearch" data-id="${n.id}" data-pick="${i}" ${block || !rich ? 'disabled' : ''}>${sure ? 'Wirklich? Ja, wechseln' : pick === undefined ? `Das nehmen ${price}` : `Wechseln ${price}`}</button>`}</div>`; }).join('')}
 `, !block && !rich && st !== 'done' ? `<div class="tbox tact">Dir fehlen noch <b>${c - (h.wissen || 0)}</b> Wissen.</div>` : ''];
   }
-  const it = shopItem(n.id), make = it ? null : makerOf(n.id), alt = altFor(n.id), art = it ? (it.kind === 'land' ? LAND_KIND[it.res] : it.card) : make?.id;
+  const it = shopItem(n.id), make = it ? null : makerOf(n.id), alt = altFor(n.id), art = it ? (it.kind === 'land' ? LAND_KIND[it.res] : it.card || it.kind) : make?.id;
   const goods = it && RECIPES[n.id] ? [...new Set(RECIPES[n.id].map(r => r.out))].filter(g => g !== 'taler' && !nodeOf(g)) : [];
   const text = it ? it.text : GOOD[n.id];
-  return [`<div class="tbox full">${top(H.nodeName(n.id), iconOf(n.id), it ? (it.kind === 'land' ? 'Landschaft' : RECIPES[n.id] ? 'Werkstatt' : 'Gebäude') : `Neue Ware aus: ${shopItem(make.id).name}, Stufe ${make.r.lvl || 1}`)}
+  return [`<div class="tbox full">${top(H.nodeName(n.id), iconOf(n.id), it ? (it.kind === 'land' ? 'Landschaft' : RECIPES[n.id] ? 'Werkstatt' : it.card ? 'Gebäude' : 'Am Wasser') : `Neue Ware aus: ${shopItem(make.id).name}, Stufe ${make.r.lvl || 1}`)}
       <div class="tpic">${img(cardArtUrl(art, 90, 40, 'a'))}</div>
       <p>${text}</p>
       ${goods.length ? `<div class="tgoods">${goods.map(g => `<span>${ic(g)}${RES_NAME[g]}</span>`).join('')}</div>` : ''}

@@ -230,7 +230,7 @@ Mit den 47 Waren von jetzt sind es dann 62. Alle Preise sind so gerechnet, dass 
 | Räucherei | 140 Taler, 10 Bretter, 10 Ziegel | Koch |
 | Papiermühle | 250 Taler, 15 Bretter, 10 Ziegel | Schneider |
 
-**Wasserrad:** Stehen Getreidemühle, Sägewerk oder Papiermühle am gegrabenen Fluss, dreht sich ein Wasserrad, und sie arbeiten ein Viertel schneller. Im Winter steht es still.
+**Wasserrad** (inzwischen umgebaut, siehe INCREMENTAL.md 4g: eigenes Bauwerk am großen Fluss): Stehen Getreidemühle, Sägewerk oder Papiermühle am gegrabenen Fluss, dreht sich ein Wasserrad, und sie arbeiten ein Viertel schneller. Im Winter steht es still.
 
 ### 3.5 Die zehn Weggabelungen
 
@@ -285,7 +285,7 @@ Alles Gebaute und Freigeschaltete bleibt. Für schon geschaffte Ziele und Ränge
 
 Das ist noch grob (Einschätzung) und wird genauer geplant, wenn die ersten drei Pakete stehen.
 
-- **Hafen:** Der gegrabene Fluss führt bis zum Meer rechts vom Tal. Dort baut man einen Hafen und aus Leinen und Brettern ein Schiff. Es fährt zu einem von drei Zielen, ist 5 Tage weg und bringt Dinge mit, die es im Tal nicht gibt (Gewürze, Salz, Seide).
+- **Hafen:** Der große Fluss führt bis zum Meer rechts vom Tal. Dort baut man einen Hafen und aus Leinen und Brettern ein Schiff. Es fährt zu einem von drei Zielen, ist 5 Tage weg und bringt Dinge mit, die es im Tal nicht gibt (Gewürze, Salz, Seide).
 - **Der Drache Glutwurm:** kommt einmal im Jahr in einer Winternacht, der Kalender kündigt ihn an. Ritter halten ihn auf. Verliert man, ist ein Gebäude 3 Tage lang kaputt, es geht aber nichts für immer verloren.
 - **Erfolge:** etwa 30 nur für den Fürstenhof, jeder mit einer kleinen Belohnung.
 - **Hofbuch:** zeigt als Kurve, wie Einwohner und Taler gewachsen sind, und die besten Tage.
@@ -300,6 +300,7 @@ Das ist noch grob (Einschätzung) und wird genauer geplant, wenn die ersten drei
 1. Paket 1 komplett, dann spielst du es an.
 2. Paket 2: Roden, Kalender und Feste (gebaut).
 3. Paket 3: der neue Baum, die Weggabelungen, alle neuen Waren und die Ereignisse (gebaut).
+   Dazwischen auf Wunsch des Nutzers: kleiner Bach, großer Fluss, Wasserrad, Hammerwerk und Ölmühle (gebaut, INCREMENTAL.md 4g).
 4. Paket 4.
 
 Nach jedem Schritt müssen alle Prüfungen bestehen (`npm run check`), und alles wird in den drei Looks angeschaut.
