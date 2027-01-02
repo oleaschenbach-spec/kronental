@@ -1,6 +1,6 @@
 # Ausbauplan für den Fürstenhof
 
-**Stand:** Januar 2027. **Die Pakete 1 und 2 sind gebaut.** Die Pakete 3 und 4 sind noch offen.
+**Stand:** Januar 2027. **Die Pakete 1, 2 und 3 sind gebaut.** Paket 4 ist noch offen.
 
 Der Plan hat vier Pakete. Jedes Paket macht das Spiel für sich allein schon besser, man kann also nach jedem aufhören oder umplanen.
 
@@ -105,7 +105,7 @@ Alles bleibt stehen. Preise und Regeln gelten ab dann neu. Der Herold erklärt b
 - Der Finsterwald in der Ecke kommt erst dran, wenn daneben gerodet ist. Jedes gerodete Feld bringt 1 Holz.
 - Bei drei Sternen gibt es **je nach Rang 1 bis 3 neue Einwohner** statt immer 3, damit der Anfang ruhig bleibt.
 - Festschmuck macht 5 % schneller, wenn man direkt daneben arbeitet.
-- Kerzen, Lebkuchen, Met und Filzstiefel gibt es erst mit Paket 3. Bis dahin verlangen die Feste Glas, Kuchen und Kleider.
+- Kerzen, Lebkuchen, Met und Filzstiefel kamen erst mit Paket 3. Bis man sie erforscht hat, verlangen die Feste Glas, Kuchen und Kleider.
 - Im Probelauf ist das erste Waldstück um Tag 48 bis 53 gerodet, vier bis fünf Stücke nach vier Jahren.
 
 ### 2.1 Roden: Das Tal wächst
@@ -163,6 +163,15 @@ Schafft man im Minispiel 3 Sterne, arbeiten alle auf diesem Feld den Rest des Ta
 
 ## Paket 3: Echte Wahl (der neue Forschungsbaum)
 
+**Gebaut (Januar 2027).** Genau beschrieben in [INCREMENTAL.md](../INCREMENTAL.md), Abschnitt 4j. Was anders ist als geplant:
+
+- **Zeiten:** Die erste Weggabelung kommt an Tag 12 bis 16 (geplant: Tag 10), alles erforscht ist an Tag 84 bis 92 (geplant: Tag 72). Der Anfang sollte ja nicht schneller werden.
+- **Gästehaus:** 1 Einwohner mehr je Nacht statt 2. Sonst wäre das Tal zu schnell voll geworden.
+- **Sturm:** Das Holz gibt es sofort, und die Menge wächst mit dem Tal (etwa eine Tagesernte der Feldleute). Feste 20 Holz wären später nichts wert gewesen.
+- **Kerzen** kann man abschalten, zum Beispiel wenn man sie lieber verkauft.
+- **Alte Schreibstuben** haben durch einen Fehler nachts kein Wissen gebracht. Das ist repariert, und dafür gibt es 30 Wissen.
+- **Dazu gekommen:** drei Minispiele (Honig, Flachs, Fische), Laternen, die abends im Tal leuchten, und ein Knopf zum Forschungsbaum oben in der Leiste.
+
 ![Der neue Forschungsbaum](forschungsbaum.png)
 
 ### 3.1 So funktioniert der Baum
@@ -211,7 +220,7 @@ Mit den 47 Waren von jetzt sind es dann 62. Alle Preise sind so gerechnet, dass 
 | Brillen | 1 Glas, 1 Eisen ergeben 1 | Glashütte Stufe 3 | 26 | Mehr Wissen |
 | Lauten | 3 Bretter, 1 Leinen, 1 Eisen ergeben 1 | Tischlerei Stufe 4 | 36 | 3 Lauten beim Fest: Die gute Laune hält 2 Tage länger |
 
-**Damit hat jede der sechs Landschaften eine zweite Ernte.** Jetzt haben das nur Weide, Hügelland und Gebirge.
+**Damit hat jede der sechs Landschaften eine zweite Ernte.** Vorher hatten das nur Weide, Hügelland und Gebirge.
 
 ### 3.4 Drei neue Werkstätten
 
@@ -230,7 +239,7 @@ Mit den 47 Waren von jetzt sind es dann 62. Alle Preise sind so gerechnet, dass 
 | Dorf | **Pflasterwege:** Auf Straßen braucht man nur noch ein Drittel der Zeit statt der Hälfte | **Große Flöße:** 12 statt 8 Körbe, Verladen dauert nur 8 statt 15 Minuten | 20 |
 | Küche | **Fruchtwechsel:** Ein Acker neben einer anderen Landschaft bringt 1 mehr je Korb | **Wintersaat:** Äcker ruhen im Winter nicht, die Körbe sind dann halb voll | 25 |
 | Dorf | **Stammkunden:** Gefallene Preise erholen sich doppelt so schnell | **Fernhandel:** Jede Jahreszeit sind 5 statt 3 Waren gefragt | 30 |
-| Dorf | **Schule:** Neue Einwohner beginnen in ihrem Talent auf Stufe 4 statt 2 | **Gästehaus:** Jede Nacht ziehen 2 mehr zu, außer im Winter | 35 |
+| Dorf | **Schule:** Neue Einwohner beginnen in ihrem Talent auf Stufe 4 statt 2 | **Gästehaus:** Jede Nacht zieht 1 mehr zu, außer im Winter | 35 |
 | Holz | **Aufforsten:** Jeder Wald bringt 1 mehr je Korb | **Guter Meiler:** Die Köhlerei macht 3 statt 2 Holzkohle | 35 |
 | Dorf | **Warme Stuben:** Im Winter reicht 1 Getreide statt 2 | **Schlitten:** Träger laufen im Winter doppelt so schnell | 35 |
 | Lehm | **Doppelter Ofen:** Ziegelei und Glashütte machen 3 statt 2 Stück | **Feine Glasur:** Geschirr aller Art wird 25 Punkte besser | 45 |
@@ -251,11 +260,11 @@ Beim Bauen spielt der Computer jede Seite einmal durch. Ist eine klar besser, wi
 
 ### 3.7 Ereignisse mit Folgen
 
-Jetzt kann man nur bei 3 von 8 Ereignissen etwas tun. Neu hat fast jedes eine Entscheidung:
+Vorher konnte man nur bei 3 von 8 Ereignissen etwas tun. Jetzt hat fast jedes eine Entscheidung:
 
 | Ereignis | Möglichkeit 1 | Möglichkeit 2 |
 |---|---|---|
-| Sturm | Alle arbeiten weiter, Wege dauern anderthalbmal so lange | Heute nur in Werkstätten arbeiten, dafür liegen morgen 20 Holz am Waldrand |
+| Sturm | Alle arbeiten weiter, Wege dauern anderthalbmal so lange | Alle von den Feldern sammeln heute Sturmholz, die Werkstätten arbeiten weiter |
 | Erkältung | Tee für 5 Taler je Krankem, sofort gesund | Nichts tun, morgen werden 2 weitere krank |
 | Räuber | Wachen bezahlen | Waren heute zum halben Preis schnell verkaufen, damit nichts zu holen ist |
 | Neue Familien | 1 bis 3 normale Einwohner | 1 Handwerker auf Stufe 4 in einem Beruf, der gerade fehlt |
@@ -289,10 +298,9 @@ Das ist noch grob (Einschätzung) und wird genauer geplant, wenn die ersten drei
 ## Reihenfolge beim Bauen
 
 1. Paket 1 komplett, dann spielst du es an.
-2. Paket 3, erster Teil: der neue Baum, die Weggabelungen und die ersten Waren (Honig, Kerzen, Flachs, Leinen, Papier).
-3. Paket 2: Roden, Kalender und Feste (schon gebaut, vor Paket 3). Kerzen und Lebkuchen kommen mit Paket 3 in die Festaufgaben.
-4. Paket 3, zweiter Teil: die restlichen Waren und die Ereignisse.
-5. Paket 4.
+2. Paket 2: Roden, Kalender und Feste (gebaut).
+3. Paket 3: der neue Baum, die Weggabelungen, alle neuen Waren und die Ereignisse (gebaut).
+4. Paket 4.
 
 Nach jedem Schritt müssen alle Prüfungen bestehen (`npm run check`), und alles wird in den drei Looks angeschaut.
 

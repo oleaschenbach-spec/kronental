@@ -1164,6 +1164,8 @@ html, body {
 #modal .thd span { flex: 1; display: flex; flex-direction: column; line-height: 1.15; }
 #modal .thd b { font-size: 8.5px; }
 #modal .thd small { font-size: 7px; color: var(--ink2); }
+#modal .thd small img { width: 9px; height: 9px; vertical-align: -2px; }
+#modal .thd small .tpr { display: inline; }
 #modal .thd button { align-self: flex-start; font: inherit; font-size: 10px; line-height: 1; padding: 1px 4px 3px; margin: -2px -3px 0 0; color: var(--ink2); background: none; border: 0; }
 #modal .tpic { margin-top: 3px; border: 1px solid var(--line); line-height: 0; }
 #modal .tpic img { width: 100%; }

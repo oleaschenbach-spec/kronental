@@ -59,7 +59,7 @@ function card(s, n) {
   const name = fork ? (pick !== undefined ? fork[pick].name : FORK_NAME[n.id]) : n.id === 'chronik' ? (h.chronik?.n ? `Chronik ${h.chronik.n}` : 'Chronik') : H.nodeName(n.id);
   const plus = st === 'done' ? [] : n.plus.filter(p => !H.known(h, p));
   return `<button class="tn2 ${st} ${fork ? 'fork' : n.id === 'chronik' ? 'kap' : n.wissen ? 'neu' : ''} ${s.tsel === n.id ? 'sel' : ''}" style="left:${xOf(n)}px;top:${yOf(n)}px" data-act="hoftsel" data-id="${n.id}">
-    <span class="ti ${fork && pick === undefined ? 'two' : ''}">${pics}</span><b class="${name.length > 11 && !name.includes(' ') ? 'lg' : ''}">${name}</b>${plus.length ? `<span class="tp">+${plus.map(p => ic(iconOf(p))).join('')}</span>` : ''}
+    <span class="ti ${fork && pick === undefined ? 'two' : ''}">${pics}</span><b class="${name.length > 10 && !name.includes(' ') ? 'lg' : ''}">${name}</b>${plus.length ? `<span class="tp">+${plus.map(p => ic(iconOf(p))).join('')}</span>` : ''}
     ${st === 'done' ? `<i class="tok">${ic('haken')}</i>` : `<i class="tc">${c}${ic(ci)}</i>`}</button>`;
 }
 
