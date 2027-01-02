@@ -239,7 +239,7 @@ export const MAX_WORKERS = 3;   // so viele Arbeiter passen auf eine Landschaft 
 export const DEEDS = 3;         // so oft kann der Fürst pro Tag mithelfen
 // Mithelfen ist ein kleines Minispiel (src/ui/minigame.js). So viele Körbe gibt es für 0, 1, 2 oder 3 Sterne:
 export const HELP_BASKETS = [1, 1, 2, 3];
-export const BASE_CAP = 50;     // so viel passt am Anfang von jedem Rohstoff ins Lager
+export const BASE_CAP = 50;     // so viel passte früher ohne Lager in den Vorrat (nur noch für alte Spielstände)
 export const STORE = 50;        // jede Stufe eines Lagers fasst so viel mehr
 export const HOMES = { settlement: 5, city: 10 };  // Wohnplätze
 export const LEVEL_MAX = 5;     // höchste Ausbaustufe eines Gebäudes
@@ -262,7 +262,7 @@ export const SEASON_TEXT = [
 // need: freigeschaltet ab so vielen insgesamt verdienten Talern.
 const land = (res, taler, need = 0) => ({
   id: `land_${res}`, tab: 'land', kind: 'land', res, name: LAND_NAME[res], cost: { taler }, add: 0.5, need,
-  text: `Bringt ${RES_NAME[res]}. Muss neben einer Siedlung liegen.`,
+  text: `Bringt ${RES_NAME[res]}. Muss neben einer Siedlung liegen, am besten nah an einem Lager.`,
 });
 // Werkstatt: { Zutaten } werden zu einer Ware
 // Name passend zur Menge: „1 Brett“, aber „2 Bretter“
@@ -301,7 +301,7 @@ export const SHOP = [
   { id: 'bach', tab: 'orte', kind: 'bach', name: 'Bach graben', cost: { taler: BACH }, add: 0, need: 100,
     text: `Läuft zwischen den Häusern hindurch und braucht kein eigenes Feld. Kähne bringen die Waren von selbst weiter, höchstens ${BACH_RAFT} Körbe auf einmal.` },
   { id: 'settlement', tab: 'orte', kind: 'settlement', name: 'Siedlung', cost: { taler: 60, holz: 15, lehm: 15, wolle: 5, getreide: 10 }, add: 1, need: 100,
-    text: '5 Wohnplätze und viel Platz für Landschaften und Gebäude. Muss an einer Straße liegen. Wie viele Leute zuziehen, hängt von deinem Rang ab.' },
+    text: 'Hier wohnen und schlafen 5 Leute. Bringt auch Platz für Landschaften und Gebäude. Muss an einer Straße liegen. Wie viele Leute zuziehen, hängt von deinem Rang ab.' },
   { id: 'fluss', tab: 'orte', kind: 'fluss', name: 'Großer Fluss', cost: { taler: DIG }, add: 0, need: 0,
     text: `Braucht ganze Felder, trägt aber richtige Flöße mit ${RAFT} Körben. An seinem Ufer darfst du auch ohne Siedlung bauen, und hier passt ein Wasserrad hin.` },
   { id: 'wasserrad', tab: 'orte', kind: 'rad', name: 'Wasserrad', cost: { ...WHEEL_COST }, add: 0, need: 0,
@@ -314,8 +314,8 @@ export const SHOP = [
   boost('ziegelei', 'lehm', 50, { holz: 10, lehm: 10 }, 100),
   boost('weberei', 'wolle', 70, { holz: 10, wolle: 10 }, 150),
   boost('giesserei', 'erz', 100, { holz: 15, lehm: 10, erz: 10 }, 300),
-  { id: 'lager', tab: 'bau', kind: 'building', card: 'lager', name: CARDS.lager.name, cost: { taler: 40, holz: 10, lehm: 5 }, add: 0.5, need: 60, store: STORE,
-    text: `Fasst ${STORE} mehr von allem, jede Ausbaustufe noch ${STORE} mehr. Hier kann man auch Waren abgeben, das spart Wege.` },
+  { id: 'lager', tab: 'bau', kind: 'building', card: 'scheune', name: 'Lager', cost: { taler: 40, holz: 10, lehm: 5 }, add: 0.5, need: 60, store: STORE,
+    text: `Hier geben alle ihre Körbe ab. Ein zweites nah an deinen Feldern spart viel Weg, es darf auch einfach an einer Straße stehen. Jedes Lager und jede Ausbaustufe fasst ${STORE} mehr von allem.` },
   { id: 'denkmal', tab: 'bau', kind: 'building', card: 'denkmal', name: CARDS.denkmal.name, cost: { taler: 400, gold: 25, ziegel: 20 }, add: 1, need: 1200, max: 1,
     text: `Alle sind stolz: ${STATUE_TEMPO} % mehr Tempo für jeden, und jede Nacht zieht 1 Einwohner mehr zu. Nur einmal.` },
   { id: 'markt', tab: 'bau', kind: 'building', card: 'markt', name: 'Marktplatz', cost: { taler: 500, bretter: 15, ziegel: 10 }, add: 1, need: 0, rank: 1, max: 1, grow: true,
@@ -687,7 +687,7 @@ export const GOALS = [
   { id: 'night', text: 'Erlebe deinen ersten Abend. Ab 18 Uhr kannst du schlafen gehen.', test: h => h.day >= 2, reward: 5 },
   { id: 'land', text: 'Kaufe im Laden eine neue Landschaft.', test: h => Object.keys(h.bought).some(k => k.startsWith('land_')), reward: 10 },
   { id: 'boost', text: 'Kaufe ein Sägewerk und stelle es neben deine Wälder.', test: h => (h.bought.saegewerk || 0) >= 1, reward: 15 },
-  { id: 'store', text: 'Baue ein Befestigtes Lager für mehr Platz.', test: h => (h.bought.lager || 0) >= 1, reward: 15 },
+  { id: 'store', text: 'Baue ein zweites Lager. Dort geben alle ihre Körbe ab, nah an den Feldern spart es Wege.', test: h => (h.bought.lager || 0) >= 1, reward: 15 },
   { id: 'planks', text: 'Setze jemanden ins Sägewerk (antippen, dann „+“) und mache die ersten Bretter.', test: h => h.made.bretter >= 1, reward: 20 },
   { id: 'road', text: 'Baue eine Straße an deine Siedlung.', test: h => (h.bought.road || 0) >= 1, reward: 15 },
   { id: 'river', since: 9, text: 'Grabe einen Bach ins Tal (Laden, dann „Orte“). Am nächsten Morgen kommt das Wasser.', test: h => [...Object.values(h.bach || {}), ...Object.values(h.grid).filter(c => c.type === 'water')].some(c => !c.neu), reward: 40 },

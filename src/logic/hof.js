@@ -8,7 +8,7 @@
 //
 // Felder im Raster (20 × 20, offen sind am Anfang 14 × 14, siehe hofland.js):
 //   { type: 'land', res, out, alt }         Landschaft. out = { Ware: Menge }, der Stapel vor dem Feld. alt = liefert ihre zweite Ware (LAND_ALT)
-//   { type: 'settlement' | 'city' }         Siedlung (5 Wohnplätze) oder Stadt (10). Hier wird auch abgegeben (Vorrat).
+//   { type: 'settlement' | 'city' }         Siedlung (5 Wohnplätze) oder Stadt (10). Hier wird nur gewohnt, abgegeben wird im Lager (building 'lager').
 //   { type: 'road' }                        Straße (Wege sind hier halb so lang)
 //   { type: 'water', up, neu, bridge, road, rad, t }  ein Feld vom großen Fluss (siehe hoffluss.js)
 // h.bach = { 'b3,4': { up, neu, t } } die Bäche in den Lücken zwischen den Feldern (siehe hoffluss.js)
@@ -30,7 +30,7 @@
 //   'work'   Nur Arbeiten: bleibt bei at, die Körbe stapeln sich dort
 //   'carry'  Nur Tragen: läuft zwischen at und to hin und her
 //   null     hat nichts zu tun (oder rodet gerade, dann steht es in f.rode, siehe hofland.js)
-// at und to sind Felder ('x,y') oder 'store' (der nächste Ort oder das nächste Lager, alles ist ein gemeinsamer Vorrat).
+// at und to sind Felder ('x,y') oder 'store' (das nächste Lager, alle Lager zusammen sind ein gemeinsamer Vorrat).
 // s = was er gerade tut: 'work', 'go' (unterwegs), 'drop' (abgeben), 'take' (aufladen), 'fetch' (Zutaten holen), 'unpack' (Zutaten hinlegen)
 // p = Fortschritt des Korbs, batch = verarbeitete Menge, bm = Rezept dazu, used = dafür genommene Zutaten, load = was er trägt,
 // why = warum es gerade nicht weitergeht, wagen = hat eine Kutsche (hilft nur beim Tragen), ritter = zum Ritter geschlagen
@@ -62,7 +62,7 @@ import { newFest, festNight, festNeeds, festToday } from './hoffest.js';
 import { chose, known, nodeVisible, recipesOf, trendSize, forkPrice, forkGuete, gainWissen } from './hofbaum.js';
 
 export { GRID };
-export const HOF_VERSION = 13;
+export const HOF_VERSION = 14;
 const STUBE_AUSGLEICH = 30;   // (so viel Wissen nachträglich, siehe toV12)
 export const key = (x, y) => `${x},${y}`;
 export const unkey = k => k.split(',').map(Number);
@@ -103,6 +103,7 @@ const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
 export function createHof() {
   const grid = {};
   grid[key(5, 6)] = { type: 'settlement' };
+  grid[key(5, 5)] = { type: 'building', id: 'lager', lvl: 1 };   // hier wird alles abgegeben
   grid[key(6, 6)] = { type: 'road' };
   grid[key(4, 5)] = { type: 'land', res: 'holz', out: {} };
   grid[key(6, 5)] = { type: 'land', res: 'getreide', out: {} };
@@ -142,6 +143,7 @@ export function createHof() {
     ...fresh12(),
     ...fresh13(),
   };
+  h.tech.lager = true;
   for (let i = 0; i < 3; i++) addFolk(h);
   setJob(h, h.folk[0], 'both', key(6, 5), 'store');
   return h;
@@ -153,7 +155,7 @@ export function loadable(h) {
   if (h.v === HOF_VERSION) return Array.isArray(h.folk) ? h : null;
   let n = null;
   // Fassung 3 (Werkstätten und Träger): es kommen nur Felder dazu
-  const STEPS = { 5: toV6, 6: toV7, 7: toV8, 8: toV9, 9: toV10, 10: toV11, 11: toV12, 12: toV13 }, up = o => { while (STEPS[o.v]) o = STEPS[o.v](o); return o; };
+  const STEPS = { 5: toV6, 6: toV7, 7: toV8, 8: toV9, 9: toV10, 10: toV11, 11: toV12, 12: toV13, 13: toV14 }, up = o => { while (STEPS[o.v]) o = STEPS[o.v](o); return o; };
   if (STEPS[h.v]) return Array.isArray(h.folk) ? up(h) : null;
   if (h.v === 4) n = Array.isArray(h.folk) ? h : null;
   else if (h.v === 3) n = Array.isArray(h.folk) ? { ...fresh4(), ...h, nextWish: h.day + 2, news: 4 } : null;
@@ -271,7 +273,7 @@ function toV12(h) {
 }
 // Fassung 12 -> 13: kleine Bäche zwischen den Häusern, Wasserräder zum Hinstellen, Stahl und Seife. Gegrabene Flüsse bleiben, wie sie sind.
 function toV13(h) {
-  h.v = HOF_VERSION;
+  h.v = 13;
   for (const k of ['res', 'cart', 'made']) h[k] = { ...zero(), ...h[k] };
   h.today = { ...newDay(), ...h.today, got: { ...zero(), ...h.today?.got } };
   for (const [k, v] of Object.entries(fresh13())) h[k] ??= v;
@@ -286,6 +288,24 @@ function toV13(h) {
   }
   h.rev++;
   if (h.day > 1 && !h.news && !h.migrated) h.news = 13;
+  return h;
+}
+// Fassung 13 -> 14: In Siedlungen wird nur noch gewohnt, abgegeben wird im Lager. Jedes alte Tal bekommt eins geschenkt (es ersetzt
+// den Platz, den es bisher ohne Lager gab). Wären die Wege damit viel länger als vorher, kommen noch weitere dazu.
+function toV14(h) {
+  const before = storeWays(h, Object.keys(h.grid).filter(k => isTown(h.grid[k]) || h.grid[k].id === 'lager')), most = Math.max(1, towns(h));
+  h.v = HOF_VERSION;
+  h.tech.lager = true;
+  for (let i = 0; i < most; i++) {
+    const at = storeSpot(h);
+    if (!at || (i && (at.gain < 6 || storeWays(h) <= before * 1.15))) break;
+    h.grid[at.k] = newBuilding('lager');
+    h.rev = (h.rev || 0) + 1;
+  }
+  // Wer gerade zu einer Siedlung unterwegs war, fängt seinen Weg neu an
+  for (const k of Object.keys(h.grid)) if (isTown(h.grid[k])) rewalk(h, k);
+  raftsCheck(h);
+  if (h.day > 1 && !h.news && !h.migrated) h.news = 14;
   return h;
 }
 // Fassung 1 (Echtzeit): Gebautes bleibt stehen, Zahlen werden kleiner, die Zeit beginnt am ersten Frühlingsmorgen
@@ -365,7 +385,8 @@ export const level = (h, id) => { for (const k in h.grid) if (h.grid[k].id === i
 export const proud = h => level(h, 'denkmal') > 0;
 export const nameOf = f => NAMES[f.n % NAMES.length] + (f.n >= NAMES.length ? ` ${['II', 'III', 'IV', 'V'][Math.min(3, Math.floor(f.n / NAMES.length) - 1)]}` : '');
 export function cap(h) {
-  let n = BASE_CAP + SCHATZ_CAP * (h.schatz || 0) + CHRONIK.platz.n * (h.chronik?.platz || 0);
+  // (alte Fassungen hatten diesen Platz auch ohne Lager)
+  let n = (h.v < 14 || !hasStore(h) ? BASE_CAP : 0) + SCHATZ_CAP * (h.schatz || 0) + CHRONIK.platz.n * (h.chronik?.platz || 0);
   for (const c of buildings(h, 'lager')) n += STORE * c.lvl;
   return n;
 }
@@ -544,7 +565,15 @@ function bins(h, k) {
   }
   return bin;
 }
-const isStore = (h, k) => k === 'store' || isTown(h.grid[k]) || (h.grid[k]?.type === 'building' && h.grid[k].id === 'lager');
+const storeMem = new WeakMap();
+// Steht überhaupt ein Lager? (gemerkt bis zum nächsten Umbau)
+function hasStore(h) {
+  let m = storeMem.get(h.grid);
+  if (!m || m.rev !== h.rev) storeMem.set(h.grid, m = { rev: h.rev, yes: level(h, 'lager') > 0 });
+  return m.yes;
+}
+// Abgegeben wird im Lager. Nur wenn es gar keins gibt, stellt man die Sachen notfalls in der Siedlung ab.
+const isStore = (h, k) => k === 'store' || (h.grid[k]?.type === 'building' && h.grid[k].id === 'lager') || (isTown(h.grid[k]) && !hasStore(h));
 export const asStore = (h, k) => (isStore(h, k) ? 'store' : k);
 // Kann etwas von at nach to getragen werden?
 export function routeOk(h, at, to) {
@@ -598,7 +627,28 @@ function waysFrom(h, k) {
 const far = (h, a, b) => { const n = cellNo(b), d = n < 0 ? 65535 : waysFrom(h, a)[n]; return d === 65535 ? 1 : d / FIELD; };
 // Wegstrecke von a nach b in Feldern. Mindestens 1, damit auch der Nachbar etwas Zeit kostet.
 export const way = (h, a, b) => Math.max(1, far(h, a, b), far(h, b, a));
-// Nächste Abgabestelle (Ort oder Lager) von einem Feld aus
+// Wie weit laufen alle zusammen zum nächsten Lager? (stores: andere Abgabestellen annehmen) Wer am Wasser darüber liegt, schickt ein Boot.
+const producers = h => Object.keys(h.grid).filter(k => h.grid[k].type === 'land' || isShop(h.grid[k]));
+function storeWays(h, stores = Object.keys(h.grid).filter(k => isStore(h, k))) {
+  return producers(h).reduce((n, k) => { const down = downFrom(h, k); return n + Math.min(20, ...stores.map(s => (down.includes(s) ? 0.5 : Math.max(1, far(h, k, s))))); }, 0);
+}
+// Bester freier Platz für ein neues Lager: { k, gain = so viele Felder Weg sparen alle zusammen } oder null
+export function storeSpot(h, ok = () => true) {
+  const open = [];
+  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (isOpen(h, x, y) && !h.grid[key(x, y)] && ok(x, y)) open.push(key(x, y));
+  const item = shopItem('lager'), near = open.filter(k => canPlace(h, item, ...unkey(k))), list = near.length ? near : open;
+  if (!list.length) return null;
+  // Alle Plätze auf einmal probeweise bebauen, dann zeigt die Wasserkarte, wer wohin ein Boot schicken könnte
+  const probe = { ...h, grid: { ...h.grid, ...Object.fromEntries(list.map(k => [k, { type: 'building', id: 'lager', lvl: 1 }])) } };
+  const stores = Object.keys(h.grid).filter(k => h.grid[k].id === 'lager'), sum = Object.fromEntries(list.map(k => [k, 0]));
+  for (const p of producers(h)) {
+    const down = new Set(frozen(h) ? [] : downFrom(probe, p)), len = s => (down.has(s) ? 0.5 : Math.max(1, far(h, p, s))), now = Math.min(20, ...stores.map(len));
+    for (const k of list) sum[k] += Math.max(0, now - len(k));
+  }
+  const k = list.reduce((a, b) => (sum[b] > sum[a] ? b : a));
+  return { k, gain: sum[k] };
+}
+// Nächste Abgabestelle (das nächste Lager) von einem Feld aus
 export function storeNear(h, k) {
   if (isStore(h, k) && k !== 'store') return k;
   const { near } = waysOf(h);
@@ -1058,14 +1108,14 @@ function endWork(h, c, r) {
   replan(h, c);
 }
 // ---------- Flöße ----------
-// Was am Steg liegt, fährt von selbst los: mit der Strömung zur nächsten Werkstatt, die es braucht, sonst zu einem Ort oder Lager am Wasser.
-// Liegt ein Ort oder Lager weiter oben am Fluss, schickt es den Werkstätten dahinter Zutaten aus dem Vorrat.
+// Was am Steg liegt, fährt von selbst los: mit der Strömung zur nächsten Werkstatt, die es braucht, sonst zu einem Lager am Wasser.
+// Liegt ein Lager weiter oben am Fluss, schickt es den Werkstätten dahinter Zutaten aus dem Vorrat.
 // Auf dem Bach fahren kleine Kähne, auf dem großen Fluss Flöße.
 const onWay = (h, b, g) => h.floss.reduce((n, r) => n + (r.g === g && (b === 'store' ? isStore(h, r.b) : r.b === b) ? r.n : 0), 0);
 const busyAt = (h, k) => h.grid[k].id === 'wirtshaus' || workersAt(h, k).length > 0;
-// Liegt weiter unten am Fluss ein Ort oder Lager? Dann kommt von hier alles von selbst in den Vorrat.
+// Liegt weiter unten am Fluss ein Lager? Dann kommt von hier alles von selbst in den Vorrat.
 export const toStore = (h, k) => !frozen(h) && downFrom(h, k).some(b => isStore(h, b));
-// Nimmt das Floß diesem Einwohner das Tragen ab? Ohne Ort weiter unten nur, solange dort eine Werkstatt die Ware gerade brauchen kann.
+// Nimmt das Floß diesem Einwohner das Tragen ab? Ohne Lager weiter unten nur, solange dort eine Werkstatt die Ware gerade brauchen kann.
 // (Soll er in eine bestimmte Werkstatt liefern, muss genau die am Fluss liegen.)
 const byRaft = (h, f, g) => (f.to === 'store' ? toStore(h, f.at) || !!raftGoal(h, f.at, g) : !frozen(h) && !!floatWay(h, f.at, f.to));
 // Ziel für ein Floß ab k: { b, room } oder null, wenn gerade nirgends Platz ist
@@ -1990,6 +2040,8 @@ export function canPlace(h, item, x, y) {
   if (item.kind === 'road') return near(N4).some(c => isRoad(c) || isTown(c));
   if (item.kind === 'settlement') return near(N4).some(isRoad) && !near(N8).some(isTown);
   if (item.kind === 'deko') return near(N8).some(c => c && c.type !== 'find' && c.type !== 'water');
+  // Ein Lager darf auch einfach an der Straße stehen, dann nimmt es den Feldern keinen Platz weg
+  if (item.id === 'lager' && near(N4).some(isRoad)) return true;
   // Landschaften und Gebäude stehen neben einer Siedlung (auch schräg) oder direkt am großen Fluss,
   // Hofwerkstätten und Meisterwerke auch am Rand: neben irgendetwas Gebautem
   return near(N8).some(c => isTown(c) || (atEdge(item) && c && c.type !== 'find')) || near(N4).some(isWater);
@@ -2035,6 +2087,8 @@ function worth(c) {
 export function removeGain(h, x, y) {
   const c = h.grid[key(x, y)];
   if (!c || (isTown(c) && !(c.heute && c.type === 'settlement')) || isWater(c) || c.id === 'kathedrale' || c.type === 'find') return null;
+  // Das letzte Lager bleibt stehen, sonst wüsste niemand, wohin mit den Sachen
+  if (c.id === 'lager' && byId(h, 'lager').length < 2) return null;
   if (c.type === 'deko') return {};
   // Die letzte Landschaft bleibt stehen, sonst gäbe es nichts mehr zu verdienen
   if (c.type === 'land' && Object.values(h.grid).filter(o => o.type === 'land').length < 2) return null;
@@ -2060,7 +2114,7 @@ export function remove(h, x, y) {
   for (const [g, n] of Object.entries(gain)) { if (g === 'taler') h.taler += n; else { h.res[g] += n; if (c.heute) count(h, 'used', g, -n); } }
   h.rev++;
   rewalk(h, k);
-  // Ohne Lager passt weniger hinein
+  // Mit einem Lager weniger passt weniger hinein
   for (const g of ALL) h.res[g] = Math.min(h.res[g], cap(h));
   return null;
 }

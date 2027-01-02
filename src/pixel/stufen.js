@@ -34,8 +34,20 @@ const OWN = {
   },
   lager(o, l) {
     if (l < 3) {
-      S.palisade(o, X + 1, X + 22, Y + 9); S.tent(o, X + 12, Y + 19, '#3e64d0', '#2a46a0'); S.palisade(o, X + 1, X + 7, Y + 24); S.palisade(o, X + 16, X + 22, Y + 24);
-      if (l === 2) { S.crates(o, X + 1, Y + 18); S.barrel(o, X + 18, Y + 19); }
+      // Holzscheune mit blauem Dach, offenem Tor und einem Seilzug unter dem Giebel
+      const R = PAL.roofs.blue, top = Y - 1;
+      px(o, '#6a4020', X + 2, Y + 9, 20, 13);
+      for (let i = 0; i < 7; i++) { px(o, '#b07a44', X + 2 + i * 3, Y + 9, 2, 13); px(o, '#c8935a', X + 2 + i * 3, Y + 9, 1, 13); }
+      for (let i = 0; i < 11; i++) { const w = Math.min(13, 3 + i); px(o, R[1], X + 12 - w, top + i, w * 2, 1); px(o, R[0], X + 12 - w, top + i, w, 1); if (i % 3 === 2) px(o, R[2] || R[3], X + 12 - w, top + i, w * 2, 1); }
+      px(o, R[3], X - 1, top + 11, 26, 1);
+      // Giebelluke mit Balken und Seil
+      px(o, '#3a2414', X + 10, Y + 3, 4, 4); px(o, '#e0b070', X + 9, Y + 2, 6, 1); px(o, '#e0b070', X + 12, Y + 5, 1, 5);
+      // Tor: innen dunkel, darin Säcke und Kisten bis oben
+      px(o, '#3a2414', X + 6, Y + 12, 12, 10); px(o, '#8a5428', X + 5, Y + 11, 14, 1); px(o, '#8a5428', X + 5, Y + 11, 1, 11); px(o, '#8a5428', X + 18, Y + 11, 1, 11);
+      px(o, '#c8935a', X + 7, Y + 17, 4, 4); px(o, '#8a5428', X + 7, Y + 19, 4, 1); px(o, '#e8d8a8', X + 12, Y + 18, 4, 3); px(o, '#c0a870', X + 12, Y + 20, 4, 1);
+      if (l === 2) { px(o, '#c8935a', X + 8, Y + 13, 4, 3); px(o, '#8a5428', X + 8, Y + 15, 4, 1); px(o, '#e8d8a8', X + 13, Y + 14, 3, 3); S.flag(o, X + 12, Y - 8, '#3e64d0'); }
+      S.sacks(o, X + 1, Y + 25); S.barrel(o, X + 19, Y + 25);
+      if (l === 2) S.crates(o, X + 12, Y + 26);
       return;
     }
     // ab Stufe 3 ein richtiges Lagerhaus mit großem Tor

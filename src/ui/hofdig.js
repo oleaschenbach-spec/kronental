@@ -217,6 +217,6 @@ export function dockLine(s, k, name) {
   const klein = H.waterMap(s.h).dock[k].every(H.isBach), boote = klein ? 'Kähne' : 'Flöße';
   const list = l => [...new Set(l.map(name))].slice(0, 2).join(' und '), to = list(d.to), from = list(d.from);
   const text = [to && `${boote} fahren von hier zu: <b>${to}</b>.`, from && `Hier kommen ${boote} an von: <b>${from}</b>.`].filter(Boolean).join(' ')
-    || (d.store ? 'Weiter oben am Wasser liegt noch nichts, was hierher etwas schicken kann.' : 'Weiter unten am Wasser fehlt noch ein Ort, ein Lager oder eine passende Werkstatt.');
+    || (d.store ? 'Weiter oben am Wasser liegt noch nichts, was hierher etwas schicken kann.' : 'Weiter unten am Wasser fehlt noch ein Lager oder eine passende Werkstatt.');
   return `<div class="pl small dock">${ic(klein ? 'kahn' : 'floss', 'inl')} ${text}</div>`;
 }
